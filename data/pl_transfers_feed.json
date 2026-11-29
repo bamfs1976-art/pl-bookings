@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-07-31",
+  "since": "2026-08-01",
   "moves": [
     {
       "n": "B. Williams",
@@ -4698,87 +4698,6 @@
       "fromCode": "BRE",
       "toCode": null,
       "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "T. Watson",
-      "from": "Brighton",
-      "to": "Leicester",
-      "fromCode": "BHA",
-      "toCode": null,
-      "date": "2026-07-31",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Szmodics",
-      "from": "Ipswich",
-      "to": "Derby",
-      "fromCode": "IPS",
-      "toCode": "DER",
-      "date": "2026-07-31",
-      "type": "Loan"
-    },
-    {
-      "n": "Osman Kamara",
-      "from": "Arsenal",
-      "to": "Crawley Town",
-      "fromCode": "ARS",
-      "toCode": null,
-      "date": "2026-07-31",
-      "type": "Loan"
-    },
-    {
-      "n": "Omar Khedr",
-      "from": "Aston Villa",
-      "to": "Masr",
-      "fromCode": "AVL",
-      "toCode": null,
-      "date": "2026-07-31",
-      "type": "Transfer"
-    },
-    {
-      "n": "Nathan Tinsdale",
-      "from": "Hull City",
-      "to": "Crawley Town",
-      "fromCode": "HUL",
-      "toCode": null,
-      "date": "2026-07-31",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Sangaré",
-      "from": "Lens",
-      "to": "Brentford",
-      "fromCode": null,
-      "toCode": "BRE",
-      "date": "2026-07-31",
-      "type": "Transfer"
-    },
-    {
-      "n": "Elijah Briscoe",
-      "from": "Aston Villa",
-      "to": "Briscoe Elijah",
-      "fromCode": "AVL",
-      "toCode": null,
-      "date": "2026-07-31",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Welbeck",
-      "from": "Brighton",
-      "to": "Chelsea",
-      "fromCode": "BHA",
-      "toCode": "CHE",
-      "date": "2026-07-31",
-      "type": "Transfer"
-    },
-    {
-      "n": "António Silva",
-      "from": "Benfica",
-      "to": "Bournemouth",
-      "fromCode": null,
-      "toCode": "BOU",
-      "date": "2026-07-31",
       "type": "Transfer"
     }
   ]
