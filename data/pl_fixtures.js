@@ -120,7 +120,7 @@ const PL_FIXTURES = [
   {id:1557479,d:"2026-11-29T14:05:00+00:00",r:12,h:"CRY",a:"HUL",ref:"Jarred Gillett",st:"FT"},
   {id:1557481,d:"2026-11-29T14:05:00+00:00",r:12,h:"FUL",a:"BOU",ref:"Stuart Attwell",st:"FT"},
   {id:1557486,d:"2026-11-29T14:05:00+00:00",r:12,h:"SUN",a:"TOT",ref:"Peter Bankes",st:"FT"},
-  {id:1557477,d:"2026-11-29T16:30:00+00:00",r:12,h:"ARS",a:"MCI",ref:"John Brooks",st:"NS"},
+  {id:1557477,d:"2026-11-29T16:30:00+00:00",r:12,h:"ARS",a:"MCI",ref:"John Brooks",st:"FT"},
   {id:1557491,d:"2026-12-01T20:00:00+00:00",r:13,h:"COV",a:"IPS",ref:null,st:"NS"},
   {id:1557490,d:"2026-12-02T19:30:00+00:00",r:13,h:"CHE",a:"CRY",ref:null,st:"NS"},
   {id:1557492,d:"2026-12-02T19:30:00+00:00",r:13,h:"HUL",a:"NFO",ref:null,st:"NS"},
