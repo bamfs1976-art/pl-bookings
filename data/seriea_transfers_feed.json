@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-01",
+  "since": "2026-08-02",
   "moves": [
     {
       "n": "T. De Nipoti",
@@ -19,6 +19,15 @@
       "toCode": null,
       "date": "2026-10-30",
       "type": "Free agent"
+    },
+    {
+      "n": "N. Coradazzi",
+      "from": "Udinese",
+      "to": "Cittadella U19",
+      "fromCode": "UDI",
+      "toCode": null,
+      "date": "2026-10-30",
+      "type": "-"
     },
     {
       "n": "Matteo Nuvoli",
@@ -2964,6 +2973,15 @@
       "type": "Transfer"
     },
     {
+      "n": "C. Lykogiannis",
+      "from": "Bologna",
+      "to": "AEK Athens FC",
+      "fromCode": "BGN",
+      "toCode": null,
+      "date": "2026-08-18",
+      "type": "Free agent"
+    },
+    {
       "n": "C. Favasuli",
       "from": "Catanzaro",
       "to": "Napoli",
@@ -3239,6 +3257,15 @@
       "to": "Hellas Verona",
       "fromCode": "VEN",
       "toCode": null,
+      "date": "2026-08-16",
+      "type": "Transfer"
+    },
+    {
+      "n": "L. Kusic",
+      "from": "Radomlje",
+      "to": "Bologna",
+      "fromCode": null,
+      "toCode": "BGN",
       "date": "2026-08-16",
       "type": "Transfer"
     },
@@ -4348,87 +4375,6 @@
       "toCode": null,
       "date": "2026-08-02",
       "type": "Free agent"
-    },
-    {
-      "n": "W. Geubbels",
-      "from": "Paris FC",
-      "to": "Lecce",
-      "fromCode": null,
-      "toCode": "LEC",
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "V. Iliev",
-      "from": "Cagliari",
-      "to": "Cosenza",
-      "fromCode": "CAG",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Sohm",
-      "from": "Fiorentina",
-      "to": "Venezia",
-      "fromCode": "FIO",
-      "toCode": "VEN",
-      "date": "2026-08-01",
-      "type": "Loan"
-    },
-    {
-      "n": "R. Kolo Muani",
-      "from": "Paris Saint Germain",
-      "to": "Juventus",
-      "fromCode": null,
-      "toCode": "JUV",
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "Mattia Esposito",
-      "from": "Sorrento",
-      "to": "Napoli",
-      "fromCode": null,
-      "toCode": "NAP",
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "Kerim-Sam Alajbegović",
-      "from": "Bayer Leverkusen",
-      "to": "Juventus",
-      "fromCode": null,
-      "toCode": "JUV",
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Zemura",
-      "from": "Udinese",
-      "to": "Watford",
-      "fromCode": "UDI",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Puzzoli",
-      "from": "Fiorentina",
-      "to": "Alcione",
-      "fromCode": "FIO",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "Andra Cogoni",
-      "from": "Cagliari",
-      "to": "Cosenza",
-      "fromCode": "CAG",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Transfer"
     }
   ]
 }

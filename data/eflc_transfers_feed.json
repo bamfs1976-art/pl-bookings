@@ -1,7 +1,16 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-01",
+  "since": "2026-08-02",
   "moves": [
+    {
+      "n": "T. Chilvers",
+      "from": "Norwich",
+      "to": "Leiston",
+      "fromCode": "NOR",
+      "toCode": null,
+      "date": "2026-11-12",
+      "type": "Loan"
+    },
     {
       "n": "R. Clayton",
       "from": "Scunthorpe",
@@ -1200,6 +1209,15 @@
       "type": "Loan"
     },
     {
+      "n": "M. Whittaker",
+      "from": "Middlesbrough",
+      "to": "Colorado Rapids",
+      "fromCode": "MID",
+      "toCode": null,
+      "date": "2026-08-31",
+      "type": "Transfer"
+    },
+    {
       "n": "M. Terry",
       "from": "Port Vale",
       "to": "West Ham",
@@ -2334,6 +2352,15 @@
       "type": "-"
     },
     {
+      "n": "A. Kanté",
+      "from": "Middlesbrough",
+      "to": "Al-Ettifaq",
+      "fromCode": "MID",
+      "toCode": null,
+      "date": "2026-08-28",
+      "type": "Transfer"
+    },
+    {
       "n": "T. Kaminski",
       "from": "Charlton",
       "to": "Omonia Nicosia",
@@ -3369,6 +3396,15 @@
       "type": "Transfer"
     },
     {
+      "n": "S. Dieng",
+      "from": "Middlesbrough",
+      "to": "Atromitos",
+      "fromCode": "MID",
+      "toCode": null,
+      "date": "2026-08-15",
+      "type": "Free agent"
+    },
+    {
       "n": "N. Dlamini",
       "from": "Blackburn",
       "to": "Dlamini Nathan",
@@ -4000,21 +4036,21 @@
     },
     {
       "n": "B. Forbes",
-      "from": "Norwich",
-      "to": "Alloa Athletic",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Free agent"
-    },
-    {
-      "n": "B. Forbes",
       "from": "King's Lynn Town",
       "to": "Norwich",
       "fromCode": null,
       "toCode": "NOR",
       "date": "2026-08-09",
       "type": "Return from loan"
+    },
+    {
+      "n": "B. Forbes",
+      "from": "Norwich",
+      "to": "Alloa Athletic",
+      "fromCode": "NOR",
+      "toCode": null,
+      "date": "2026-08-09",
+      "type": "Free agent"
     },
     {
       "n": "A. Patterson",
@@ -4150,6 +4186,15 @@
       "toCode": null,
       "date": "2026-08-06",
       "type": "Loan"
+    },
+    {
+      "n": "K. Sène",
+      "from": "Middlesbrough",
+      "to": "BSC Young Boys",
+      "fromCode": "MID",
+      "toCode": null,
+      "date": "2026-08-06",
+      "type": "Transfer"
     },
     {
       "n": "Jay Robinson",
@@ -4779,78 +4824,6 @@
       "fromCode": "SWA",
       "toCode": null,
       "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "Li-Bao Stowell",
-      "from": "Preston",
-      "to": "Chorley",
-      "fromCode": "PRE",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Loan"
-    },
-    {
-      "n": "L. Wheeldon",
-      "from": "South Shields",
-      "to": "Derby",
-      "fromCode": null,
-      "toCode": "DER",
-      "date": "2026-08-01",
-      "type": "Return from loan"
-    },
-    {
-      "n": "L. Wheeldon",
-      "from": "Derby",
-      "to": "Boston United",
-      "fromCode": "DER",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. Zemura",
-      "from": "Udinese",
-      "to": "Watford",
-      "fromCode": null,
-      "toCode": "WAT",
-      "date": "2026-08-01",
-      "type": "Loan"
-    },
-    {
-      "n": "Daniel Ezendu",
-      "from": "Bristol City",
-      "to": "Ezendu Daniel",
-      "fromCode": "BRC",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Batth",
-      "from": "Derby",
-      "to": "Millwall",
-      "fromCode": "DER",
-      "toCode": "MIL",
-      "date": "2026-08-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Abimbola",
-      "from": "Bolton",
-      "to": "Hednesford Town",
-      "fromCode": "BOL",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Congreve",
-      "from": "Swansea",
-      "to": "KVC Westerlo",
-      "fromCode": "SWA",
-      "toCode": null,
-      "date": "2026-08-01",
       "type": "Transfer"
     }
   ]

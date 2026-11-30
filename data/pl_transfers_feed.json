@@ -1,7 +1,16 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-01",
+  "since": "2026-08-02",
   "moves": [
+    {
+      "n": "N. Huggins",
+      "from": "Sunderland",
+      "to": "Gateshead",
+      "fromCode": "SUN",
+      "toCode": null,
+      "date": "2026-11-22",
+      "type": "Transfer"
+    },
     {
       "n": "B. Williams",
       "from": "Hull City",
@@ -4644,60 +4653,6 @@
       "fromCode": "SUN",
       "toCode": null,
       "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "V. Barco",
-      "from": "Strasbourg",
-      "to": "Chelsea",
-      "fromCode": null,
-      "toCode": "CHE",
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Horníček",
-      "from": "SC Braga",
-      "to": "Newcastle",
-      "fromCode": null,
-      "toCode": "NEW",
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "Kyle James McAdam",
-      "from": "Nottingham Forest",
-      "to": "Southend",
-      "fromCode": "NFO",
-      "toCode": null,
-      "date": "2026-08-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "Gonzalo García",
-      "from": "Real Madrid",
-      "to": "Fulham",
-      "fromCode": null,
-      "toCode": "FUL",
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "César Palacios",
-      "from": "Real Madrid",
-      "to": "Fulham",
-      "fromCode": null,
-      "toCode": "FUL",
-      "date": "2026-08-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "Conor McManus",
-      "from": "Brentford",
-      "to": "Gillingham",
-      "fromCode": "BRE",
-      "toCode": null,
-      "date": "2026-08-01",
       "type": "Transfer"
     }
   ]
