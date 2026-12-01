@@ -2254,4 +2254,52 @@ console.log('why this price');
   });
 }
 
+console.log('card magnets (opponent factor)');
+{
+  const fx = [
+    { id: 1, d: '2026-08-01', h: 'A', a: 'B', st: 'FT' },
+    { id: 2, d: '2026-08-08', h: 'B', a: 'C', st: 'FT' },
+    { id: 3, d: '2026-08-15', h: 'C', a: 'A', st: 'NS' }
+  ];
+  const st = { 1: { A: { yc: 1 }, B: { yc: 3 } }, 2: { B: { yc: 2 }, C: { yc: 4 } } };
+  t('drawTable counts the yellows shown to each club\'s opponents', () => {
+    const tb = core.drawTable(fx, st);
+    assert.equal(tb.fixtures, 2);
+    assert.deepEqual(tb.clubs.A, { n: 1, drawn: 3 });
+    assert.deepEqual(tb.clubs.B, { n: 2, drawn: 5 });
+    assert.equal(tb.perSide, 2.5);
+  });
+  t('drawTable with before leaves out later fixtures', () => {
+    const tb = core.drawTable(fx, st, { before: '2026-08-08' });
+    assert.equal(tb.fixtures, 1);
+    assert.equal(tb.clubs.C, undefined);
+  });
+  t('magnetFactor is neutral early in a season and for unknown tables', () => {
+    assert.equal(core.magnetFactor(core.drawTable(fx, st), 'A').value, 1);
+    assert.equal(core.magnetFactor(null, 'A').value, 1);
+  });
+  t('magnetFactor shrinks, weights and caps', () => {
+    const tb = { fixtures: 100, perSide: 2, clubs: { X: { n: 5, drawn: 12 }, Z: { n: 50, drawn: 300 } } };
+    // (12 + 5*2) / (5 + 5) = 2.2 -> (1.1)^0.59
+    assert.ok(Math.abs(core.magnetFactor(tb, 'X').value - Math.pow(1.1, core.MAGNET_WEIGHT)) < 1e-12);
+    assert.equal(core.magnetFactor(tb, 'Z').value, 1.1);
+    assert.equal(core.magnetFactor(tb, 'nobody').value, 1);
+  });
+  t('contextProb takes the opponent factor on the odds scale, neutral by default', () => {
+    assert.equal(core.contextProb(0.2, 1, 1, 1, 1), core.contextProb(0.2, 1, 1, 1, 1, 1));
+    assert.ok(Math.abs(core.contextProb(0.2, 1, 1, 1, 1, 1.1) - core.scaleOdds(0.2, 1.1)) < 1e-12);
+  });
+  t('priceSteps explains and rebuilds the opponent step', () => {
+    const rate = { yc: 4, minutes: 900, prior: 0.18, priorLabel: 'midfielder', strength: 5 };
+    const y90 = core.shrinkRate(4, 900, 0.18, 5);
+    const price = core.pCardFromLambda(core.cardLambda(y90, 80, { ref: 1.1, opponent: 1.06 }));
+    const r = core.priceSteps({ engine: 'lambda', rate, expMin: 80, price, leagueRate: 0.18,
+      factors: [{ key: 'referee', value: 1.1, name: 'R' },
+        { key: 'opponent', value: 1.06, name: 'Arsenal', rate: 2.4, league: 2.05 }] });
+    assert.ok(r.ok);
+    const s = r.steps.find((x) => x.key === 'opponent').sentence;
+    assert.ok(/^Faces Arsenal, whose opponents are shown 2\.40 yellow cards a game \(league 2\.05\), which raises/.test(s), s);
+  });
+}
+
 console.log(`\n${passed} tests passed`);

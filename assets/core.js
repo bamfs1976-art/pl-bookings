@@ -815,13 +815,73 @@
      optional and defaults to neutral, so a caller that predates the
      simulator wiring — or a service worker serving a stale index.html —
      gets exactly the old three-factor answer. */
-  function contextProb(baseP, refFactor, derbyFactor, venueFactorV, chaseFactorV) {
+  function contextProb(baseP, refFactor, derbyFactor, venueFactorV, chaseFactorV, magnetFactorV) {
     if (baseP == null) return null;
     let p = scaleOdds(baseP, refFactor == null ? 1 : refFactor);
     p = scaleOdds(p, derbyFactor == null ? 1 : derbyFactor);
     p = scaleOdds(p, venueFactorV == null ? 1 : venueFactorV);
     p = scaleOdds(p, chaseFactorV == null ? 1 : chaseFactorV);
+    p = scaleOdds(p, magnetFactorV == null ? 1 : magnetFactorV);
     return Math.min(0.95, Math.max(0.005, p));
+  }
+
+  /* ---- the opponent: card magnets ----
+     Some sides get their opponents booked more than others do. Measured, not
+     assumed: scripts/check-magnet.mjs walks eight seasons (2018/19-2025/26) of
+     the Premier League, La Liga and Serie A forward, about 15,800 team-games,
+     predicting each side's yellows from what was known before kick-off (its
+     own rate, the referee, home or away). The opponent's "cards drawn" (the
+     yellows ITS opponents have been shown, per game, to date) adds to that:
+     fitted on 2018/19-2022/23, it improves the prediction on the three unseen
+     seasons, and sides facing the top third of magnets took about 0.35 more
+     yellows a game than sides facing the bottom third, against a gate of 0.2.
+     It survives a team-strength control (goal difference) almost unchanged.
+
+     MAGNET_WEIGHT is the exponent fitted on the training seasons. The cap
+     (±10%) is the agreed limit, close to what the measured spread implies, and
+     it also bounds any overlap with the Premier League's game-state factor.
+
+     NOT THE CHAMPIONSHIP. The record has no Championship seasons, and its own
+     2026-27 games show no effect yet, so that desk does not use it (the guard
+     asserts as much) until its own data says otherwise. */
+  const MAGNET_WEIGHT = 0.59, MAGNET_SHRINK = 5, MAGNET_CAP = 0.10, MAGNET_MIN_FIXTURES = 30;
+  const MAGNET_LEAGUES = ['PL', 'LL', 'SA'];
+
+  /* Cards drawn per club from finished fixtures: for each club, games played
+     and the yellows shown to its opponents. `before` (ISO date) keeps only
+     fixtures that kicked off earlier, for walking a record forward. */
+  function drawTable(fixtures, fxstats, opts) {
+    const o = opts || {};
+    const clubs = {};
+    let cards = 0, sides = 0, n = 0;
+    for (const f of fixtures || []) {
+      if (!f || f.st !== 'FT') continue;
+      if (o.before && !(String(f.d || '') < String(o.before))) continue;
+      const st = fxstats && fxstats[String(f.id)];
+      const h = st && st[f.h], a = st && st[f.a];
+      if (!h || !a || h.yc == null || a.yc == null) continue;
+      const hy = Number(h.yc), ay = Number(a.yc);
+      if (!isFinite(hy) || !isFinite(ay)) continue;
+      const H = clubs[f.h] || (clubs[f.h] = { n: 0, drawn: 0 });
+      const A = clubs[f.a] || (clubs[f.a] = { n: 0, drawn: 0 });
+      H.n++; A.n++; H.drawn += ay; A.drawn += hy;
+      cards += hy + ay; sides += 2; n++;
+    }
+    return { clubs, fixtures: n, perSide: sides ? cards / sides : null };
+  }
+
+  /* The factor for a side facing `opp`. Shrunk towards the league with
+     MAGNET_SHRINK games of weight, raised to MAGNET_WEIGHT, clamped to ±10%.
+     Neutral (1) with no table, too few fixtures, or an unknown club. */
+  function magnetFactor(table, opp) {
+    const L = table && Number(table.perSide);
+    if (!table || !(L > 0) || !(table.fixtures >= MAGNET_MIN_FIXTURES)) return { value: 1, rate: null, league: null, n: 0 };
+    const c = table.clubs && table.clubs[opp];
+    const n = c ? c.n : 0, drawn = c ? c.drawn : 0;
+    const rate = (drawn + MAGNET_SHRINK * L) / (n + MAGNET_SHRINK);
+    const raw = Math.pow(rate / L, MAGNET_WEIGHT);
+    const value = Math.min(1 + MAGNET_CAP, Math.max(1 - MAGNET_CAP, raw));
+    return { value, rate: n ? drawn / n : null, league: L, n };
   }
 
   /* ---- venue ----
@@ -2785,10 +2845,10 @@
    * spec: { engine, rate: {yc, minutes, prior, priorLabel, strength} | null,
    *         base (odds: the desk's starting chance), expMin (lambda, null =
    *         full match), minutesSource ('sheet' | 'share'),
-   *         factors: [{ key: 'referee'|'derby'|'venue'|'gameState', value,
+   *         factors: [{ key: 'referee'|'derby'|'venue'|'gameState'|'opponent', value,
    *                     name, appointed, isHome }],
    *         price (what the desk printed), leagueRate (league yellows per 90) } */
-  const WHY_KEYS = ['base', 'shrink', 'minutes', 'referee', 'derby', 'venue', 'gameState'];
+  const WHY_KEYS = ['base', 'shrink', 'minutes', 'referee', 'derby', 'venue', 'gameState', 'opponent'];
   function whyPct(v) { return v == null ? '—' : (v * 100).toFixed(1) + '%'; }
   function whyX(v) { return '×' + Number(v).toFixed(2); }
 
@@ -2807,6 +2867,14 @@
     if (f.key === 'gameState') return 'The match model expects this side to '
       + (v > 1 ? 'be on the back foot, which raises' : 'have the upper hand, which lowers')
       + ' card rates (' + whyX(v) + ')' + at;
+    if (f.key === 'opponent') {
+      const who = f.name || 'This opponent';
+      const rates = (f.rate != null && f.league != null)
+        ? ', whose opponents are shown ' + Number(f.rate).toFixed(2) + ' yellow cards a game (league '
+          + Number(f.league).toFixed(2) + ')' : '';
+      return 'Faces ' + who + rates + ', which ' + (v > 1 ? 'raises' : 'lowers')
+        + ' card rates (' + whyX(v) + ')' + at;
+    }
     return f.key + ' (' + whyX(v) + ')' + at;
   }
 
@@ -2863,7 +2931,7 @@
       for (const f of factors) val[f.key] = f.value;
       const ctx = (upto) => {
         const on = (k) => (factors.findIndex((f) => f.key === k) <= upto && val[k] != null ? val[k] : 1);
-        return contextProb(base, on('referee'), on('derby'), on('venue'), on('gameState'));
+        return contextProb(base, on('referee'), on('derby'), on('venue'), on('gameState'), on('opponent'));
       };
       factors.forEach((f, i) => {
         const v = Number(f.value);
@@ -2872,7 +2940,8 @@
         push(f.key, f.key, c, factorSentence(f, c));
       });
       final = contextProb(base, val.referee == null ? 1 : val.referee, val.derby == null ? 1 : val.derby,
-        val.venue == null ? 1 : val.venue, val.gameState == null ? 1 : val.gameState);
+        val.venue == null ? 1 : val.venue, val.gameState == null ? 1 : val.gameState,
+        val.opponent == null ? 1 : val.opponent);
       note = 'On this desk each adjustment scales the odds of a booking rather than the chance itself, '
         + 'and a price stays between 0.5% and 95%.';
     }
@@ -2986,7 +3055,8 @@
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
     minuteWeights, matchLambdas, lambdasFromWeights,
-    venueFactor, chaseFactor, cardLambda, pCardFromLambda, pCardSeason,
+    venueFactor, chaseFactor, cardLambda, drawTable, magnetFactor, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
+    MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason,
     HOME_FACTOR, AWAY_FACTOR,
     simLambdas, simPoissonPmf, simScoreGrid, simOutcomes, simFixture, simResultShare,
     SIM_MAX_GOALS, SIM_GOAL_LINES,

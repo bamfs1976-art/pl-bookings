@@ -44,7 +44,8 @@ for (const L of A.LEAGUES) {
     const hit = fx.ref ? C.matchRefName(fx.ref, refs.map((r) => r.n)) : null;
     const ref = hit ? refs.find((r) => r.n === hit) : null;
     const factor = ref ? C.refCardFactor(ref, avgs, {}) : 1;
-    const home = A.sideTop(players, fx.h, factor), away = A.sideTop(players, fx.a, factor);
+    const home = A.sideTop(players, fx.h, factor, A.magnetFor(L, fixtures, fx, fx.a).value),
+      away = A.sideTop(players, fx.a, factor, A.magnetFor(L, fixtures, fx, fx.h).value);
     const m = C.teamCardMarkets(home.map((c) => c.prob), away.map((c) => c.prob), [3.5]);
     return { fx, m, ref: { ref, name: fx.ref || null, appointed: !!fx.ref }, factor,
              home: { top: home.slice(0, 5) }, away: { top: away.slice(0, 5) } };

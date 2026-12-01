@@ -1210,7 +1210,7 @@
     return C.lineupRoles(sheet[short], squad);
   }
 
-  function sideProbs(short, factor, roles) {
+  function sideProbs(short, factor, roles, opponent) {
     var squad = PLAYERS.filter(function (p) { return p.c === short && p._y90 != null; });
     if (!squad.length) return { ps: [], top: [] };
     /* THE ONLY BRANCH. With no roles this is the weighting that has always
@@ -1221,7 +1221,7 @@
       : C.minuteWeights(squad.map(function (p) { return p.min; }), 11);
     var rows = squad.map(function (p, i) {
       var expMin = Math.max(0, w[i]) * 90;
-      var lam = C.cardLambda(p._y90, expMin, { ref: factor });
+      var lam = C.cardLambda(p._y90, expMin, { ref: factor, opponent: opponent });
       return { p: p, prob: C.pCardFromLambda(lam) || 0, expMin: expMin };
     });
     return {
@@ -1238,6 +1238,18 @@
      which is displayed as the referee's ×figure: folding it in there would
      report an official as stricter than he is because of who is playing. */
   var DERBY_BOOST = 1.08;
+  /* CARD MAGNETS. The opponent's cards drawn (yellows shown to ITS opponents a
+     game), from finished fixtures that kicked off before this one, so a past
+     fixture is priced from what was known then. See PLDCore.magnetFactor and
+     scripts/check-magnet.mjs for the test it passed. Cached by kick-off. */
+  var DRAW_CACHE = {};
+  function magnetFor(fx, opp) {
+    var key = String(fx.d || '');
+    if (!DRAW_CACHE) DRAW_CACHE = {};
+    var t = DRAW_CACHE[key] || (DRAW_CACHE[key] = C.drawTable(FIXTURES,
+      typeof LALIGA_FXSTATS !== 'undefined' ? LALIGA_FXSTATS : null, { before: fx.d || '9999' }));
+    return C.magnetFactor(t, opp);
+  }
   /* Reds a game across the division, weighted by matches refereed. Computed
      once: it is the fallback for every fixture with no official appointed. */
   var LEAGUE_RED = C.leagueRedRate(REFLIST);
@@ -1254,7 +1266,8 @@
        total is their sum. */
     var rh = rolesFor(fx, fx.h), ra = rolesFor(fx, fx.a);
     if (!rh || !ra) { rh = null; ra = null; }
-    var home = sideProbs(fx.h, priced, rh), away = sideProbs(fx.a, priced, ra);
+    var mh = magnetFor(fx, fx.a), ma = magnetFor(fx, fx.h);
+    var home = sideProbs(fx.h, priced, rh, mh.value), away = sideProbs(fx.a, priced, ra, ma.value);
     var m = C.teamCardMarkets(home.ps, away.ps, [3.5, 4.5, 5.5]);
     /* Booking points: the market a bookmaker actually posts for cards, 10 a
        yellow and 25 a red. Reds come from the APPOINTED referee's own rate
@@ -1268,7 +1281,7 @@
        confirmed/unconfirmed button used to ask the reader for. */
     m.xi = !!(rh && ra);
     return { fx: fx, ref: r, factor: factor, derby: derby, home: home, away: away,
-             m: m, bp: bp };
+             m: m, bp: bp, magnet: { home: mh, away: ma } };
   }
 
   function whenText(iso) {
@@ -1419,6 +1432,10 @@
     return { yc: p.yc, minutes: p.min, prior: priorFor(p.p).y,
              priorLabel: (p.p && PRIOR[p.p] && PRIOR[p.p].y != null) ? posWord(p.p) : 'league', strength: SHRINK_MATCHES };
   }
+  function whyOpponent(f, opp, mg) {
+    return { key: 'opponent', value: mg.value, name: (clubBy[opp] || {}).name || opp,
+             rate: mg.rate, league: mg.league };
+  }
   function whyFor(key) {
     var parts = String(key || '').split('|');
     var find = function (k) { return PLAYERS.filter(function (p) { return keyOf(p) === k; })[0]; };
@@ -1435,7 +1452,8 @@
         spec: { engine: 'lambda', rate: whyRate(row.p), expMin: row.expMin,
                 minutesSource: x.m.xi ? 'sheet' : 'share',
                 factors: [{ key: 'referee', value: x.factor, name: refName },
-                          { key: 'derby', value: x.derby ? DERBY_BOOST : 1 }],
+                          { key: 'derby', value: x.derby ? DERBY_BOOST : 1 },
+                          whyOpponent(f, row.p.c === f.h ? f.a : f.h, row.p.c === f.h ? x.magnet.home : x.magnet.away)],
                 price: row.prob, leagueRate: PRIOR._league.y }
       };
     }
