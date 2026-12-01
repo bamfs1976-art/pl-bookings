@@ -1,4 +1,4 @@
-Serie A harvest, run 254
+Serie A harvest, run 255
 == discover ==
 Serie A: API-Football league 135, season 2026
 
@@ -24,13 +24,13 @@ seriea_clubs.json written (20 clubs)
     UDI  Udinese
     VEN  Venezia
 
-API-Football: 1 call(s) this run; 191 of 7500 used today (3%), 7309 left
+API-Football: 1 call(s) this run; 435 of 7500 used today (6%), 7065 left
 == squads ==
 Serie A: API-Football league 135, season 2026
   fetching 20 squads
-    AC Milan                    31 players
+    AC Milan                    32 players
     AS Roma                     31 players
-    Atalanta                    34 players
+    Atalanta                    35 players
     Bologna                     30 players
     Cagliari                    36 players
     Como                        33 players
@@ -49,22 +49,22 @@ Serie A: API-Football league 135, season 2026
     Udinese                     32 players
     Venezia                     35 players
 
-seriea_players.json written (659 players from 20 clubs, API-Football, SA season 2026)
+seriea_players.json written (661 players from 20 clubs, API-Football, SA season 2026)
 
-API-Football: 41 call(s) this run; 232 of 7500 used today (3%), 7268 left
+API-Football: 41 call(s) this run; 241 of 7500 used today (3%), 7259 left
 == rosters ==
 Serie A: API-Football league 135, season 2026
     AC Milan                    34 players
     AS Roma                     29 players
-    Atalanta                    32 players
+    Atalanta                    33 players
     Bologna                     31 players
     Cagliari                    32 players
-    Como                        33 players
-    Fiorentina                  28 players
+    Como                        34 players
+    Fiorentina                  29 players
     Frosinone                   29 players
     Genoa                       35 players
-    Inter                       29 players
-    Juventus                    40 players
+    Inter                       30 players
+    Juventus                    41 players
     Lazio                       33 players
     Lecce                       33 players
     Monza                       33 players
@@ -73,17 +73,17 @@ Serie A: API-Football league 135, season 2026
     Sassuolo                    33 players
     Torino                      31 players
     Udinese                     28 players
-    Venezia                     33 players
+    Venezia                     34 players
 
-sa_squads.json written (639 players from 20 clubs, API-Football current rosters)
+sa_squads.json written (645 players from 20 clubs, API-Football current rosters)
 
-API-Football: 21 call(s) this run; 253 of 7500 used today (3%), 7247 left
+API-Football: 21 call(s) this run; 262 of 7500 used today (3%), 7238 left
 == season-cards ==
 Serie A: API-Football league 135, season 2026
   fetching 20 squads
-    AC Milan                    31 players
+    AC Milan                    32 players
     AS Roma                     31 players
-    Atalanta                    34 players
+    Atalanta                    35 players
     Bologna                     30 players
     Cagliari                    36 players
     Como                        33 players
@@ -102,9 +102,9 @@ Serie A: API-Football league 135, season 2026
     Udinese                     32 players
     Venezia                     35 players
 
-seriea_season_cards.json written (659 players from 20 clubs, API-Football, SA season 2026)
+seriea_season_cards.json written (661 players from 20 clubs, API-Football, SA season 2026)
 
-API-Football: 41 call(s) this run; 294 of 7500 used today (4%), 7206 left
+API-Football: 41 call(s) this run; 303 of 7500 used today (4%), 7197 left
 == serie-b ==
 Serie B: API-Football league 136, season 2025
   not in this desk's club list (17): Avellino, Bari, Carrarese, Catanzaro, Cesena, Empoli, Juve Stabia, Mantova, Modena, Padova, Palermo, Pescara, Reggiana, Sampdoria, Spezia, Sudtirol, Virtus Entella
@@ -115,13 +115,13 @@ Serie B: API-Football league 136, season 2025
 
 serieb_players.json written (116 players from 3 clubs, API-Football, SERB season 2025)
 
-API-Football: 8 call(s) this run; 302 of 7500 used today (4%), 7198 left
+API-Football: 8 call(s) this run; 311 of 7500 used today (4%), 7189 left
 == ref-fixtures ==
 Serie A: API-Football league 135, season 2025
 
 seriea_ref_fixtures.js written (380 matches over 20 clubs, 380 with an official named)
 
-API-Football: 1 call(s) this run; 303 of 7500 used today (4%), 7197 left
+API-Football: 1 call(s) this run; 312 of 7500 used today (4%), 7188 left
 == fixtures ==
 Serie A: API-Football league 135, season 2026
   SA appointments overlay: 0 applied, 7 already harvested
@@ -202,17 +202,17 @@ Serie A: API-Football league 135, season 2026
 
 seriea_fixtures.js written (380 fixtures over 38 matchdays, 130 with a referee appointed)
 
-API-Football: 1 call(s) this run; 304 of 7500 used today (4%), 7196 left
+API-Football: 1 call(s) this run; 313 of 7500 used today (4%), 7187 left
 == build ==
 Division: 17 clubs were in it last season, 3 came up
   promoted: Frosinone, Monza, Venezia
-  SA    562 players from the Serie A feed, 2026-27 form
+  SA    564 players from the Serie A feed, 2026-27 form
   SB    116 players from the Serie B feed, 2025-26 form
-  NEW    97 players from the squad fill feed
+  NEW    92 players from the squad fill feed
 Reusing the previous build for sources that did not harvest:
-  - seriea_squads.json (97 players kept from the previous build)
+  - seriea_squads.json (92 players kept from the previous build)
     15 duplicate row(s) collapsed after the moves, keeping the row with a rate on it
-Squads reconciled against the FPL feed: 17 moved, 6 joined, 112 left the division, 10 left alone as ambiguous (758 rows in, 637 out).
+Squads reconciled against the FPL feed: 17 moved, 5 joined, 110 left the division, 10 left alone as ambiguous (763 rows in, 643 out).
     A. Dembélé TOR -> LEC
     A. Guðmundsson FIO -> LAZ
     A. Njie TOR -> FIO
@@ -240,14 +240,14 @@ Squads reconciled against the FPL feed: 17 moved, 6 joined, 112 left the divisio
     AMBIGUOUS, left at NAP: Amir Rrahmani
     AMBIGUOUS, left at MON: M. Pessina
     AMBIGUOUS, left at MON: L. Colombo
-Photographs: filled 6 from sa_squads.json; 637 of 637 rows carry a face.
+Photographs: filled 5 from sa_squads.json; 643 of 643 rows carry a face.
 
 club rates from mirror (380 matches)
-players: 637  by basis: NEW=92, SA=500, SB=45
+players: 643  by basis: NEW=90, SA=507, SB=46
 form: SA=2026-27, SB=2025-26
 clubs with players: 20 of 20
 club rates from match records: 17 of 20
-season cautions (2026-27): 586 players
+season cautions (2026-27): 594 players
 referees: 32
 RESULT: WRITTEN seriea_data.js
 == referee-join ==
