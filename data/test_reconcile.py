@@ -194,6 +194,27 @@ gabriels = sorted(r["n"] for r in out if r["n"].startswith("Gabriel"))
 ok(gabriels == ["Gabriel", "Gabriel Jesus"],
    f"two players who share a name must both survive; got {gabriels}")
 
+# A DROPPED MIDDLE NAME IS THE SAME MAN TOO. Coventry shipped "Caleb Marfo
+# Yirenkyi" (three yellows) beside "Caleb Yirenkyi" (no rate): neither side is
+# an initial, so the abbreviation rule passed both.
+pair = [shipped("Caleb Marfo Yirenkyi", "COV"),
+        shipped("Caleb Yirenkyi", "COV", b="NEW", y=None, f=None, yc=None, min=0)]
+out = b.reconcile_squads(pair, league(extra=[{"c": "COV", "n": "Caleb Yirenkyi",
+                                              "pos": "Midfielder"}]))
+cy = [r for r in out if "Yirenkyi" in r["n"]]
+ok(len(cy) == 1, f"a name and its form without the middle name are one player; got {cy}")
+ok(cy[0]["yc"] == 4 and cy[0]["b"] == "PL", f"and the row with the rate survives; got {cy[0]}")
+
+# BUT ONLY WHEN FORENAME AND SURNAME BOTH AGREE. Two players at one club who
+# share a surname, or a forename, stay two players.
+pairs = [shipped("Jay Dasilva", "COV"), shipped("Josh Dasilva", "COV"),
+         shipped("Joan García", "COV"), shipped("Eric García", "COV"),
+         shipped("Andrés Martín", "COV"), shipped("Andrés Pedro Martínez", "COV")]
+out = b.reconcile_squads(pairs, league(extra=[{"c": "COV", "n": r["n"], "pos": "Midfielder"}
+                                              for r in pairs]))
+ok(len([r for r in out if r["c"] == "COV" and r["n"] in {p["n"] for p in pairs}]) == 6,
+   f"a shared surname or forename is not a dropped middle name; got {[r['n'] for r in out]}")
+
 print("reconcile: a signing does not demote the club he joins")
 # club_basis labels the TEAM aggregate. Before the reconcile, a NEW row could
 # only appear at a promoted club, so "not all PL" and "no Premier League data"
