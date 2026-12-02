@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-02",
+  "since": "2026-08-04",
   "moves": [
     {
       "n": "N. Huggins",
@@ -10,6 +10,24 @@
       "toCode": null,
       "date": "2026-11-22",
       "type": "Transfer"
+    },
+    {
+      "n": "J. Allen",
+      "from": "Coventry",
+      "to": "Rochdale",
+      "fromCode": "COV",
+      "toCode": null,
+      "date": "2026-11-12",
+      "type": "Transfer"
+    },
+    {
+      "n": "S. Keogh",
+      "from": "Southend",
+      "to": "Brighton",
+      "fromCode": null,
+      "toCode": "BHA",
+      "date": "2026-10-24",
+      "type": "Return from loan"
     },
     {
       "n": "B. Williams",
@@ -135,7 +153,7 @@
       "fromCode": "NEW",
       "toCode": null,
       "date": "2026-09-28",
-      "type": "-"
+      "type": "Free agent"
     },
     {
       "n": "S. Keogh",
@@ -1434,6 +1452,15 @@
       "type": "Loan"
     },
     {
+      "n": "O. Azeez",
+      "from": "Millwall",
+      "to": "Brighton",
+      "fromCode": "MIL",
+      "toCode": "BHA",
+      "date": "2026-08-30",
+      "type": "Transfer"
+    },
+    {
       "n": "N. Patterson",
       "from": "Everton",
       "to": "Torino",
@@ -2017,6 +2044,15 @@
       "toCode": null,
       "date": "2026-08-28",
       "type": "Loan"
+    },
+    {
+      "n": "G. Sandiford",
+      "from": "Coventry",
+      "to": "Larne",
+      "fromCode": "COV",
+      "toCode": null,
+      "date": "2026-08-28",
+      "type": "Free agent"
     },
     {
       "n": "E. Martínez",
@@ -4197,6 +4233,15 @@
       "type": "Free agent"
     },
     {
+      "n": "J. Markelo",
+      "from": "Coventry",
+      "to": "Shabab Al Ahli Dubai",
+      "fromCode": "COV",
+      "toCode": null,
+      "date": "2026-08-06",
+      "type": "Transfer"
+    },
+    {
       "n": "J. Hjertø-Dahl",
       "from": "Tromso",
       "to": "Hull City",
@@ -4509,150 +4554,6 @@
       "fromCode": "BOU",
       "toCode": null,
       "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "R. Welch",
-      "from": "Everton",
-      "to": "Bradford",
-      "fromCode": "EVE",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "Mohamed Salah",
-      "from": "Liverpool",
-      "to": "Trabzonspor",
-      "fromCode": "LIV",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "M. Wilson",
-      "from": "Leeds",
-      "to": "Cleethorpes Town",
-      "fromCode": "LEE",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "K. Tzolakis",
-      "from": "Olympiakos Piraeus",
-      "to": "Hull City",
-      "fromCode": null,
-      "toCode": "HUL",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "Florentino",
-      "from": "Burnley",
-      "to": "Ipswich",
-      "fromCode": "BUR",
-      "toCode": "IPS",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Thompson",
-      "from": "Tottenham",
-      "to": "Enfield Town",
-      "fromCode": "TOT",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "C. Rushworth",
-      "from": "Brighton",
-      "to": "Coventry",
-      "fromCode": "BHA",
-      "toCode": "COV",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Abdullahi",
-      "from": "Sunderland",
-      "to": "Eyüpspor",
-      "fromCode": "SUN",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Horníček",
-      "from": "SC Braga",
-      "to": "Newcastle",
-      "fromCode": null,
-      "toCode": "NEW",
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "Kyle James McAdam",
-      "from": "Nottingham Forest",
-      "to": "Southend",
-      "fromCode": "NFO",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. Henderson",
-      "from": "Brentford",
-      "to": "Chelsea",
-      "fromCode": "BRE",
-      "toCode": "CHE",
-      "date": "2026-08-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "Gonzalo García",
-      "from": "Real Madrid",
-      "to": "Fulham",
-      "fromCode": null,
-      "toCode": "FUL",
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Antwi",
-      "from": "Chelsea",
-      "to": "Strasbourg",
-      "fromCode": "CHE",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Loan"
-    },
-    {
-      "n": "César Palacios",
-      "from": "Real Madrid",
-      "to": "Fulham",
-      "fromCode": null,
-      "toCode": "FUL",
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "Conor McManus",
-      "from": "Brentford",
-      "to": "Gillingham",
-      "fromCode": "BRE",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Abdullahi",
-      "from": "Sunderland",
-      "to": "Eyüpspor",
-      "fromCode": "SUN",
-      "toCode": null,
-      "date": "2026-08-02",
       "type": "Transfer"
     }
   ]

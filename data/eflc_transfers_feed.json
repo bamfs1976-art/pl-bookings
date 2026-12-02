@@ -1,7 +1,25 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-02",
+  "since": "2026-08-04",
   "moves": [
+    {
+      "n": "Sam Aston",
+      "from": "Buxton",
+      "to": "Sheffield Utd",
+      "fromCode": null,
+      "toCode": "SHU",
+      "date": "2026-11-25",
+      "type": "Return from loan"
+    },
+    {
+      "n": "Brian Okonkwo",
+      "from": "Leamington",
+      "to": "West Brom",
+      "fromCode": null,
+      "toCode": "WBA",
+      "date": "2026-11-14",
+      "type": "Return from loan"
+    },
     {
       "n": "T. Chilvers",
       "from": "Norwich",
@@ -91,6 +109,15 @@
       "toCode": "STK",
       "date": "2026-10-29",
       "type": "Return from loan"
+    },
+    {
+      "n": "A. Da Silva",
+      "from": "Birmingham",
+      "to": "Redditch United",
+      "fromCode": "BIR",
+      "toCode": null,
+      "date": "2026-10-29",
+      "type": "Loan"
     },
     {
       "n": "S. Duffy",
@@ -2141,6 +2168,15 @@
       "to": "Wrexham",
       "fromCode": "SHU",
       "toCode": "WRE",
+      "date": "2026-08-30",
+      "type": "Transfer"
+    },
+    {
+      "n": "B. Pereira",
+      "from": "NEC Nijmegen",
+      "to": "West Brom",
+      "fromCode": null,
+      "toCode": "WBA",
       "date": "2026-08-30",
       "type": "Transfer"
     },
@@ -4573,258 +4609,6 @@
       "toCode": "BUR",
       "date": "2026-08-04",
       "type": "Free agent"
-    },
-    {
-      "n": "S. Kendall",
-      "from": "Millwall",
-      "to": "Gillingham",
-      "fromCode": "MIL",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Arfsten",
-      "from": "Columbus Crew",
-      "to": "Middlesbrough",
-      "fromCode": null,
-      "toCode": "MID",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Thompson",
-      "from": "Derby",
-      "to": "Mansfield Town",
-      "fromCode": "DER",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "Kyrell Wilson",
-      "from": "Swansea",
-      "to": "Gent",
-      "fromCode": "SWA",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Moylan",
-      "from": "Lincoln",
-      "to": "Cardiff",
-      "fromCode": "LIN",
-      "toCode": "CAR",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "I. Bowat",
-      "from": "Portsmouth",
-      "to": "Huddersfield",
-      "fromCode": "POR",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "Florentino",
-      "from": "Burnley",
-      "to": "Ipswich",
-      "fromCode": "BUR",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "F. Tattum",
-      "from": "Birmingham",
-      "to": "Alfreton Town",
-      "fromCode": "BIR",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "F. Potts",
-      "from": "West Ham",
-      "to": "Club Brugge KV",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "F. Myhre",
-      "from": "Brann",
-      "to": "West Brom",
-      "fromCode": null,
-      "toCode": "WBA",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Yongwa",
-      "from": "Lorient",
-      "to": "Norwich",
-      "fromCode": null,
-      "toCode": "NOR",
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Barden",
-      "from": "Norwich",
-      "to": "Stevenage",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Ballard",
-      "from": "Leyton Orient",
-      "to": "Bristol City",
-      "fromCode": null,
-      "toCode": "BRC",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "B. Whiteman",
-      "from": "Preston",
-      "to": "Wrexham",
-      "fromCode": "PRE",
-      "toCode": "WRE",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "Alfie Marriott",
-      "from": "Watford",
-      "to": "Chelmsford City",
-      "fromCode": "WAT",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "Tiago Parente",
-      "from": "Benfica",
-      "to": "Swansea",
-      "fromCode": null,
-      "toCode": "SWA",
-      "date": "2026-08-02",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Inwood",
-      "from": "Bolton",
-      "to": "Swindon Town",
-      "fromCode": "BOL",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Loan"
-    },
-    {
-      "n": "O. Cooper",
-      "from": "Swansea",
-      "to": "Notts County",
-      "fromCode": "SWA",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Arfsten",
-      "from": "Columbus Crew",
-      "to": "Middlesbrough",
-      "fromCode": null,
-      "toCode": "MID",
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Wheeldon",
-      "from": "Derby",
-      "to": "Boston United",
-      "fromCode": "DER",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. Mullins",
-      "from": "Watford",
-      "to": "Wealdstone",
-      "fromCode": "WAT",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Kamara",
-      "from": "Rennes",
-      "to": "QPR",
-      "fromCode": null,
-      "toCode": "QPR",
-      "date": "2026-08-02",
-      "type": "Loan"
-    },
-    {
-      "n": "F. Potts",
-      "from": "West Ham",
-      "to": "West Ham United U21",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "-"
-    },
-    {
-      "n": "F. Potts",
-      "from": "West Ham",
-      "to": "Club Brugge KV",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Yongwa",
-      "from": "Lorient",
-      "to": "Norwich",
-      "fromCode": null,
-      "toCode": "NOR",
-      "date": "2026-08-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Ballard",
-      "from": "Leyton Orient",
-      "to": "Bristol City",
-      "fromCode": null,
-      "toCode": "BRC",
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Abimbola",
-      "from": "Bolton",
-      "to": "Hednesford Town",
-      "fromCode": "BOL",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Congreve",
-      "from": "Swansea",
-      "to": "KVC Westerlo",
-      "fromCode": "SWA",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Transfer"
     }
   ]
 }
