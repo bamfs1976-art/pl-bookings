@@ -54,6 +54,7 @@
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-11a-giornata-28822/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-12a-giornata-28854/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-13a-giornata-28879/",
+  "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-4a-giornata-27632/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-5a-giornata-27667/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-6a-giornata-28755/",
@@ -3772,6 +3773,105 @@
    "refResolved": null,
    "resolvedBy": null,
    "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-13a-giornata-28879/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-04",
+   "h": "BGN",
+   "a": "ROM",
+   "ko": "20:45",
+   "ref": "MARCENARO",
+   "refResolved": "Matteo Marcenaro",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-05",
+   "h": "FRO",
+   "a": "INT",
+   "ko": "18:00",
+   "ref": "MARINELLI",
+   "refResolved": "Livio Marinelli",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-05",
+   "h": "MON",
+   "a": "COM",
+   "ko": "15:00",
+   "ref": "MAZZONI",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-05",
+   "h": "NAP",
+   "a": "LEC",
+   "ko": "20:45",
+   "ref": "ZUFFERLI",
+   "refResolved": "Luca Zufferli",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-06",
+   "h": "ACM",
+   "a": "PAR",
+   "ko": "20:45",
+   "ref": "CHIFFI",
+   "refResolved": "Daniele Chiffi",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-06",
+   "h": "GEN",
+   "a": "TOR",
+   "ko": "12:30",
+   "ref": "DI LORETO",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-06",
+   "h": "JUV",
+   "a": "UDI",
+   "ko": "18:00",
+   "ref": "ABISSO",
+   "refResolved": "Rosario Abisso",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-07",
+   "h": "FIO",
+   "a": "CAG",
+   "ko": "20:45",
+   "ref": "BONACINA",
+   "refResolved": "Kevin Bonacina",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-07",
+   "h": "VEN",
+   "a": "SAS",
+   "ko": "18:30",
+   "ref": "DOVERI",
+   "refResolved": "Daniele Doveri",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
   }
  ]
 }
