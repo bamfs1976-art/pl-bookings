@@ -22,7 +22,7 @@ const CLUBS = [
   {short:"IPS",name:"Ipswich Town",img:"https://media.api-sports.io/football/teams/57.png",basis:"PL",ca:1.69,caH:null,caA:null,fm:10.9,squad:38},
   {short:"CRY",name:"Crystal Palace",img:"https://media.api-sports.io/football/teams/52.png",basis:"PL",ca:1.5,caH:1.22,caA:1.78,fm:10.3,squad:36},
   {short:"MCI",name:"Manchester City",img:"https://media.api-sports.io/football/teams/50.png",basis:"PL",ca:1.5,caH:1.3,caA:1.7,fm:10.8,squad:33},
-  {short:"COV",name:"Coventry City",img:"https://media.api-sports.io/football/teams/1346.png",basis:"PL",ca:1.0,caH:null,caA:null,fm:9.9,squad:38},
+  {short:"COV",name:"Coventry City",img:"https://media.api-sports.io/football/teams/1346.png",basis:"PL",ca:1.0,caH:null,caA:null,fm:9.9,squad:36},
 ];
 const PL_PLAYERS = [
   {c:"ARS",n:"M. Dowman",p:"MF",min:29,yc:0,rc:0,y:0.0,f:6.207,fw:0.0,r:6.207,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/442044.png"},
@@ -250,8 +250,6 @@ const PL_PLAYERS = [
   {c:"COV",n:"J. Latibeaudiere",p:"DF",min:1,yc:0,rc:0,y:0.0,f:0.0,fw:0.0,r:0.0,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/145538.png"},
   {c:"COV",n:"K. Kesler-Hayden",p:"DF",min:12,yc:0,rc:0,y:0.0,f:0.0,fw:7.5,r:0.0,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/298128.png"},
   {c:"COV",n:"B. Wilson",p:"GK",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/20484.png"},
-  {c:"COV",n:"Bobby Thomas",p:"DF",min:946,yc:null,rc:null,y:null,f:null,fw:1.154,r:null,ls:false,b:"NEW",ph:"https://media.api-sports.io/football/players/264437.png"},
-  {c:"COV",n:"Caleb Yirenkyi",p:"MF",min:647,yc:null,rc:null,y:null,f:null,fw:1.521,r:null,ls:false,b:"NEW",ph:"https://media.api-sports.io/football/players/475575.png"},
   {c:"COV",n:"D. Bentley",p:"GK",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/19341.png"},
   {c:"COV",n:"George Shepherd",p:"MF",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"EFL",ph:"https://media.api-sports.io/football/players/580675.png"},
   {c:"COV",n:"J. Eccles",p:"MF",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/19984.png"},

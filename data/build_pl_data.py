@@ -644,11 +644,24 @@ def _reconcile_against_feed(rows, squads=None, *,
     def abbreviated(ta, tb):
         return (len(ta[0]) == 1 or len(tb[0]) == 1) and same_tokens(ta, tb)
 
+    # AND A DROPPED MIDDLE NAME. The form feed wrote "Caleb Marfo Yirenkyi"
+    # and the FPL feed "Caleb Yirenkyi": no initial on either side, so the rule
+    # above let both through and Coventry shipped him twice, once with three
+    # yellows and once with none. Collapsed when BOTH names have a forename
+    # and a surname, those two agree, and one name's tokens all sit inside the
+    # other's. Gabriel and Gabriel Jesus stay two players: a one-token name
+    # has no surname to agree on.
+    def middle_dropped(ta, tb):
+        return (len(ta) >= 2 and len(tb) >= 2 and len(ta) != len(tb)
+                and ta[0] == tb[0] and ta[-1] == tb[-1]
+                and (_covers(ta, tb) or _covers(tb, ta)))
+
     best, canon = {}, {}
     for r in out:
         toks = name_tokens(r.get("n"))
         seen = canon.setdefault(r["c"], [])
-        key = next((k for k in seen if k == toks or abbreviated(toks, k)), None)
+        key = next((k for k in seen if k == toks or abbreviated(toks, k)
+                    or middle_dropped(toks, k)), None)
         if key is None:
             key = toks
             seen.append(key)

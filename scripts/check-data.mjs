@@ -404,6 +404,43 @@ assert.ok(/<script\s+src="data\/model\.js"><\/script>/.test(html),
 assert.ok(/<script\s+src="data\/sim_model\.js"><\/script>/.test(html),
   'index.html no longer loads data/sim_model.js');
 
+/* ONE PLAYER, ONE ROW, in every division. The same man spelt two ways ships
+   as two rows at two prices: "Caleb Marfo Yirenkyi" (3 yellows) beside
+   "Caleb Yirenkyi" (none), and "B. Thomas" beside "Bobby Thomas", both at
+   Coventry. Flagged when two rows at one club agree on forename and surname
+   and one name holds every token of the other (a dropped middle name), or
+   when one forename is an initial of the other's and the rest is identical.
+   Two different men who share a surname ("Jay Dasilva", "Josh Dasilva") or a
+   forename ("Gabriel", "Gabriel Jesus") are left alone. */
+{
+  const toks = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\./g, '').split(/\s+/).filter(Boolean);
+  const within = (a, b) => { const pool = [...b]; return a.every((t) => { const k = pool.indexOf(t); if (k < 0) return false; pool.splice(k, 1); return true; }); };
+  const twins = (a, b) => {
+    if (a.length < 2 || b.length < 2) return false;
+    if (a[0] === b[0] && a[a.length - 1] === b[b.length - 1] && a.length !== b.length) return within(a, b) || within(b, a);
+    const ini = (x, y) => x[0].length === 1 && y[0].length > 1 && y[0].startsWith(x[0])
+      && x.slice(1).join(' ') === y.slice(1).join(' ');
+    return ini(a, b) || ini(b, a);
+  };
+  const DIVISIONS = [['pl_data.js', 'PL_PLAYERS'], ['eflc_data.js', 'EFLC_PLAYERS'],
+    ['laliga_data.js', 'LALIGA_PLAYERS'], ['seriea_data.js', 'SERIEA_PLAYERS']];
+  const found = [];
+  for (const [file, name] of DIVISIONS) {
+    const c = {};
+    vm.createContext(c);
+    vm.runInContext(readFileSync(join(root, 'data', file), 'utf8') + `;this.__p=${name};`, c);
+    const byClub = {};
+    for (const p of c.__p || []) (byClub[p.c] = byClub[p.c] || []).push(p);
+    for (const [club, rows] of Object.entries(byClub)) {
+      for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) {
+        if (twins(toks(rows[i].n), toks(rows[j].n))) found.push(`${file} ${club}: "${rows[i].n}" / "${rows[j].n}"`);
+      }
+    }
+  }
+  assert.equal(found.length, 0, `${found.length} player(s) ship twice under two spellings: ${found.slice(0, 6).join('; ')}`);
+}
+
 console.log(`data guard OK: ${PL_PLAYERS.length} players (${promotedRows} at promoted clubs, ${efl} of them on Championship form), ` +
   `${CLUBS.length} clubs, ${REFS.length} refs, ${suspNote}, ` +
   `${REF_HISTORY.refs.length} historical refs over ${REF_HISTORY.seasons.length} seasons, ` +
