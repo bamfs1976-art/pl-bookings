@@ -457,8 +457,8 @@ group('the card nine-fold: built across three divisions, from real data');
       const ref = hit ? refs.find((r) => r.n === hit) || null : null;
       const factor = (ref ? C.refCardFactor(ref, avgs, {}) : 1)
         * (derbies.has([fx.h, fx.a].sort().join('|')) ? boost : 1);
-      const home = A.sideTop(players, fx.h, factor).map((c) => c.prob);
-      const away = A.sideTop(players, fx.a, factor).map((c) => c.prob);
+      const home = A.sideTop(players, fx.h, factor, A.magnetFor(L, fixtures, fx, fx.a).value).map((c) => c.prob);
+      const away = A.sideTop(players, fx.a, factor, A.magnetFor(L, fixtures, fx, fx.h).value).map((c) => c.prob);
       if (home.length + away.length < 12) continue;          // thin, same gate the page uses
       /* The 2.5 line the desks do not print. Through teamCardMarkets, the
          same entry point every board goes through. */

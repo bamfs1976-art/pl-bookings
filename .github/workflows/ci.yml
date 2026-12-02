@@ -288,6 +288,13 @@ jobs:
       - name: Why this price
         run: node scripts/check-why.mjs
 
+      # Card magnets: eight seasons of three leagues walked forward. The
+      # opponent's cards drawn must still improve unseen-season predictions,
+      # clear the 0.2-card gate and survive a strength control, and the
+      # Championship desk must not apply it.
+      - name: Card magnets
+        run: node scripts/check-magnet.mjs
+
       # Referee alerts: all four leagues' files load, every named referee makes
       # a clean alert with the league figure, and four desks' stars survive
       # each other's re-syncs on one browser.

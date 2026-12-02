@@ -84,10 +84,14 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const AF_KEY = process.env.API_FOOTBALL_KEY || '';
 
 const ALL_LEAGUES = [
-  { code: 'PL', data: 'data/pl_data.js', players: 'PL_PLAYERS', fixtures: 'data/pl_fixtures.js', fx: 'PL_FIXTURES' },
-  { code: 'EFLC', data: 'data/eflc_data.js', players: 'EFLC_PLAYERS', fixtures: 'data/eflc_fixtures.js', fx: 'EFLC_FIXTURES' },
-  { code: 'LL', data: 'data/laliga_data.js', players: 'LALIGA_PLAYERS', fixtures: 'data/laliga_fixtures.js', fx: 'LALIGA_FIXTURES' },
-  { code: 'SA', data: 'data/seriea_data.js', players: 'SERIEA_PLAYERS', fixtures: 'data/seriea_fixtures.js', fx: 'SERIEA_FIXTURES' }
+  { code: 'PL', data: 'data/pl_data.js', players: 'PL_PLAYERS', fixtures: 'data/pl_fixtures.js', fx: 'PL_FIXTURES',
+    stats: 'data/pl_fxstats.js', st: 'PL_FXSTATS' },
+  { code: 'EFLC', data: 'data/eflc_data.js', players: 'EFLC_PLAYERS', fixtures: 'data/eflc_fixtures.js', fx: 'EFLC_FIXTURES',
+    stats: 'data/eflc_fxstats.js', st: 'EFLC_FXSTATS' },
+  { code: 'LL', data: 'data/laliga_data.js', players: 'LALIGA_PLAYERS', fixtures: 'data/laliga_fixtures.js', fx: 'LALIGA_FIXTURES',
+    stats: 'data/laliga_fxstats.js', st: 'LALIGA_FXSTATS' },
+  { code: 'SA', data: 'data/seriea_data.js', players: 'SERIEA_PLAYERS', fixtures: 'data/seriea_fixtures.js', fx: 'SERIEA_FIXTURES',
+    stats: 'data/seriea_fxstats.js', st: 'SERIEA_FXSTATS' }
 ];
 /* A division whose dataset the refresh workflow has not produced yet is left
    out, and said so on stderr: a desk added before its first harvest must not
@@ -166,15 +170,31 @@ function leagueAverages(refs) {
    the logged price is what was offered at that moment. Re-pricing it later off
    an XI would not make the record more accurate, it would make it a different
    claim. See docs/lineup-pricing.md — settled 17 August, not an oversight. */
-function sideTop(players, short, refFactor) {
+/* CARD MAGNETS, as the La Liga and Serie A desks apply them (the Premier
+   League desk applies the same factor on its odds scale): the opponent's cards
+   drawn from finished fixtures that kicked off before this one. Neutral (1) on
+   any league outside PLDCore.MAGNET_LEAGUES, which is the Championship. */
+const DRAW_TABLES = new Map();
+function magnetFor(L, fixtures, fx, opp) {
+  if (!L || C.MAGNET_LEAGUES.indexOf(L.code) < 0 || !L.stats) return { value: 1, rate: null, league: null, n: 0 };
+  const key = L.code + '|' + String(fx.d || '');
+  if (!DRAW_TABLES.has(key)) {
+    const st = existsSync(join(root, L.stats)) ? (loadConsts(L.stats, [L.st])[L.st] || {}) : {};
+    DRAW_TABLES.set(key, C.drawTable(fixtures, st, { before: fx.d || '9999' }));
+  }
+  return C.magnetFactor(DRAW_TABLES.get(key), opp);
+}
+
+function sideTop(players, short, refFactor, opponent) {
   const squad = players.filter((p) => p.c === short && p._y90 != null);
   if (!squad.length) return [];
   const rf = refFactor == null ? 1 : refFactor;
+  const om = opponent == null ? 1 : opponent;
   const w = C.minuteWeights(squad.map((p) => p.min), 11);
   return squad
     .map((p, i) => ({
       p,
-      prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: rf })) || 0
+      prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: rf, opponent: om })) || 0
     }))
     .sort((a, b) => b.prob - a.prob);
 }
@@ -228,7 +248,8 @@ function candidatesFor(league) {
        to be able to tell them apart later. */
     const ref = fx.ref ? refByName(fx.ref) : null;
     const rf = ref ? C.refCardFactor(ref, avgs, {}) : 1;
-    const home = sideTop(players, fx.h, rf), away = sideTop(players, fx.a, rf);
+    const home = sideTop(players, fx.h, rf, magnetFor(league, fixtures, fx, fx.a).value),
+      away = sideTop(players, fx.a, rf, magnetFor(league, fixtures, fx, fx.h).value);
     /* THE CALIBRATION POOL. Eight a side is what the fixture card ranks, and
        it is the set the desk actually shows — so grading it grades what a
        reader saw, not a private shortlist. The acca takes the single best of
@@ -321,8 +342,8 @@ function matchesFor(league) {
     const rf = ref ? C.refCardFactor(ref, avgs, {}) : 1;
     const derby = derbies.has([fx.h, fx.a].sort().join('|'));
     const factor = rf * (derby ? boost : 1);
-    const home = sideTop(players, fx.h, factor).map((c) => c.prob);
-    const away = sideTop(players, fx.a, factor).map((c) => c.prob);
+    const home = sideTop(players, fx.h, factor, magnetFor(league, fixtures, fx, fx.a).value).map((c) => c.prob);
+    const away = sideTop(players, fx.a, factor, magnetFor(league, fixtures, fx, fx.h).value).map((c) => c.prob);
     if (!home.length && !away.length) continue;          // no rated squad either side
 
     /* The desk's own two calls, with the desk's own lines (eflc.html:1096-1103).
@@ -855,7 +876,7 @@ const pctStr = (p) => (p * 100).toFixed(0).padStart(3) + '%';
    text; executing the real function is the only way that cannot happen. */
 export {
   candidatesFor, collect, buildAcca, wasBooked, LEAGUES, MODEL_VERSION, SHRINK_MATCHES,
-  matchesFor, outcomeTotals, derbySet, sideTop, priors, shrunk, leagueAverages, loadConsts
+  matchesFor, outcomeTotals, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts
 };
 /* Exported as a lookup rather than the object, so a guard has to ask about a
    league that exists instead of reading `undefined` off a typo and passing. */

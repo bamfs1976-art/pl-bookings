@@ -1398,6 +1398,9 @@
       <p>The desk models cards. It does not model football matches — so it borrowed one. <a href="https://plsimulation.netlify.app" target="_blank" rel="noopener">Plsimulator</a> fits a Dixon–Coles attack/defence model to three seasons of results each week and publishes the ratings; the desk vendors them and reproduces its arithmetic exactly, so both products quote the same match.</p>
       <p>It is used for one thing on your numbers: <strong>game state</strong>. A side being outplayed chases the game and fouls tactically; a comfortable favourite does not. Each fixture card shows the model's win probabilities, and every player's booking chance is scaled by <em>his own side's</em> expected result share — the underdog's players up, the favourite's down, on the log-odds scale like every other factor here. In practice it runs between about ×0.89 and ×1.11 and is clamped at ×0.85–×1.20; a level fixture is exactly neutral, and the two sides' factors are mirror images, so a mismatch <em>redistributes</em> risk between the sides rather than adding any to the league.</p>
       <p>Each card also shows <strong>tight</strong>: the fitted chance the match finishes within one goal. Cards follow games that stay live, so this is a better closeness signal than a fixed list of rivalries — but it is shown and not yet used. Swapping what orders the fixture list is a decision for a backtest, so booking heat still uses the derby list. Fixtures the model has not rated get no game-state factor at all rather than an assumed average, and the desk works exactly as it did before if the model file is missing.</p>
+      <h3>Card magnets (the opponent)</h3>
+      <p>Some sides get their opponents booked more than others. Each club's <strong>cards drawn</strong> is the number of yellows its opponents have been shown a game this season, weighted towards the league average while the sample is small. A player facing a side that draws a lot of cards prices up, and one facing a side that draws few prices down, on the log-odds scale like the other factors. The adjustment is capped at ×0.90 to ×1.10, and it stays neutral until the season has 30 finished fixtures.</p>
+      <p>It went in because it passed a test, not on instinct. Eight seasons of the Premier League, La Liga and Serie A were walked forward, game by game, using only what was known before kick-off. The weight was fitted on 2018/19 to 2022/23 and judged on 2023/24 to 2025/26. On those unseen seasons, sides facing the top third of card magnets took about 0.35 more yellows a game than sides facing the bottom third. The pass mark was 0.2, the same bar fixture congestion failed. The effect held in all three leagues and survived a team-strength control. The test reruns on every build (<code>scripts/check-magnet.mjs</code>). The Championship desk does not use it: there is no Championship history to test it on, and this season's Championship games show no effect yet.</p>
       <h3>Suspension watch</h3>
       <p>Premier League bans trigger at 5 yellows (up to gameweek 19), 10 (up to gameweek 32) and 15 (all season). The strip above the players table flags anyone one booking from a ban — a player with a card to burn is a lean, one protecting a threshold often isn't — and lists players currently suspended or injured so you don't back an absentee.</p>
       <h3>Watchlist</h3>
@@ -4379,13 +4382,25 @@ function confidence(p){
    fixture is unrated. A player on the side more likely to be chasing is
    marked up, the comfortable favourite's side down — clamped to ±20%/-15%
    inside chaseFactor, so it moves the number without re-rating anyone. */
-function fixtureProb(p,ref,derby,isHome,sim){
+/* CARD MAGNETS: the opponent's cards drawn (yellows shown to ITS opponents a
+   game this season), from PL_FIXTURES and PL_FXSTATS. Tested in
+   scripts/check-magnet.mjs; capped at ±10% in PLDCore.magnetFactor, which also
+   bounds any overlap with the game-state factor below. */
+let PL_DRAW=null;
+function plMagnet(opp){
+  if(typeof PLDCore.drawTable!=="function"||typeof PL_FIXTURES==="undefined"||typeof PL_FXSTATS==="undefined")
+    return {value:1,rate:null,league:null,n:0};
+  if(!PL_DRAW) PL_DRAW=PLDCore.drawTable(PL_FIXTURES,PL_FXSTATS);
+  return PLDCore.magnetFactor(PL_DRAW,opp);
+}
+function fixtureProb(p,ref,derby,isHome,sim,opp){
   const base=pImp(p); if(base==null) return null;
   const rf=ref?refFactor(ref):1, df=derby?1.08:1;
   const vf=(typeof PLDCore.venueFactor==="function")?PLDCore.venueFactor(isHome):1;
   const cf=chaseFor(sim,isHome);
-  if(MODEL_OK&&typeof PLDCore.contextProb==="function") return PLDCore.contextProb(base,rf,df,vf,cf);
-  return Math.min(0.95,Math.max(0.005,base*rf*df*vf*(cf==null?1:cf))); // legacy fallback if core.js is stale
+  const mf=opp?plMagnet(opp).value:1;
+  if(MODEL_OK&&typeof PLDCore.contextProb==="function") return PLDCore.contextProb(base,rf,df,vf,cf,mf);
+  return Math.min(0.95,Math.max(0.005,base*rf*df*vf*(cf==null?1:cf)*mf)); // legacy fallback if core.js is stale
 }
 // One-booking-from-a-ban / banned flag, from the live feed.
 function suspFlagInline(p){
@@ -4399,7 +4414,7 @@ function gwCandidates(h,a,ref,derby,sim){
   const s=sim===undefined?simFor(h,a):sim;
   return PL_PLAYERS
     .filter(p=>(p.c===h||p.c===a)&&rEff(p)!=null&&pImp(p)!=null&&!p.ls&&!(p.live&&"isu".includes(p.live.st)))
-    .map(p=>({p,prob:fixtureProb(p,ref,derby,p.c===h,s)}))
+    .map(p=>({p,prob:fixtureProb(p,ref,derby,p.c===h,s,p.c===h?a:h)}))
     .filter(c=>c.prob!=null)
     .sort((x,y)=>y.prob-x.prob);
 }
@@ -5196,7 +5211,8 @@ function plWhyFor(key){
     const M=f&&fixtureMeta(f); if(!M) return null;
     const p=playerByKey(parts.slice(2).join("|")); if(!p) return null;
     const isHome=p.c===M.h;
-    const price=fixtureProb(p,M.ref,M.derby,isHome,M.sim); if(price==null) return null;
+    const opp=isHome?M.a:M.h, mg=plMagnet(opp);
+    const price=fixtureProb(p,M.ref,M.derby,isHome,M.sim,opp); if(price==null) return null;
     return {
       player:`${p.n} (${p.c})`,
       context:`${M.h} v ${M.a} · price for this match, assuming a full match`,
@@ -5204,7 +5220,8 @@ function plWhyFor(key){
         {key:"referee",value:M.ref?refFactor(M.ref):1,name:M.ref?M.ref.n:null},
         {key:"derby",value:M.derby?1.08:1},
         {key:"venue",value:PLDCore.venueFactor(isHome),isHome},
-        {key:"gameState",value:chaseFor(M.sim,isHome)}]}
+        {key:"gameState",value:chaseFor(M.sim,isHome)},
+        {key:"opponent",value:mg.value,name:(CLUBMAP[opp]&&CLUBMAP[opp].name)||opp,rate:mg.rate,league:mg.league}]}
     };
   }
   if(parts[0]==="pl"){
@@ -5541,7 +5558,7 @@ function renderWatchDash(){
     let opp="—", ha="", gw="", prob=pImp(p), ref=null;
     if(LIVE){
       const f=nextFixtureFor(p.c);
-      if(f){ const H=LIVE.teamMap[f.team_h], A=LIVE.teamMap[f.team_a]; const home=(H===p.c); ref=refFor(f.id); prob=fixtureProb(p,ref,isDerby(H,A),home,simFor(H,A)); opp=home?A:H; ha=home?"H":"A"; gw=f.event?("GW"+f.event):""; }
+      if(f){ const H=LIVE.teamMap[f.team_h], A=LIVE.teamMap[f.team_a]; const home=(H===p.c); ref=refFor(f.id); prob=fixtureProb(p,ref,isDerby(H,A),home,simFor(H,A),home?A:H); opp=home?A:H; ha=home?"H":"A"; gw=f.event?("GW"+f.event):""; }
     }
     return {p,opp,ha,gw,ref,prob:prob==null?-1:prob};
   }).sort((x,y)=>y.prob-x.prob);
@@ -6374,7 +6391,7 @@ if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostnam
 // ---- Glossary: plain-English definitions of the desk's terms ----
 const GLOSS=[
   ["Booking heat","A fixture's expected card total — every rated available player's own chance of being booked, added up, with the referee's card rate and any derby boost already in. The same number the Model detail panel calls Expected cards. Fixtures sort hottest to coolest by it; hot is 4.0 plus, warm 3.5 plus."],
-  ["Booking probability / P(card)","The model's chance that a player picks up a card in a given match. On This Gameweek it's fixture-aware (scaled by the referee, the derby list, the venue and the game state); the Season table shows the pre-fixture season chance."],
+  ["Booking probability / P(card)","The model's chance that a player picks up a card in a given match. On This Gameweek it's fixture-aware (scaled by the referee, the derby list, the venue, the game state and the opponent's cards drawn); the Season table shows the pre-fixture season chance."],
   ["Fair odds","The price that exactly matches the model's probability — 1 ÷ P(card). A bookmaker paying more than this is, on the model's view, value."],
   ["Edge %","How much a bookmaker's price beats the model: (odds × probability − 1). Positive means the price pays more than the model thinks the chance is worth. A research screen, not a guarantee."],
   ["×factor","The referee multiplier on a fixture. A strict whistle lifts every candidate's booking chance; a lenient one lowers it. Shown on each fixture card once you assign the official."],
