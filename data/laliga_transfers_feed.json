@@ -1,7 +1,43 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-02",
+  "since": "2026-08-04",
   "moves": [
+    {
+      "n": "Miguel Ángel Morro",
+      "from": "Rayo Vallecano",
+      "to": "Racing Ferrol",
+      "fromCode": "RAY",
+      "toCode": null,
+      "date": "2026-11-19",
+      "type": "Free agent"
+    },
+    {
+      "n": "Bafode Gassama Gassama",
+      "from": "Getafe",
+      "to": "Getafe",
+      "fromCode": "GET",
+      "toCode": "GET",
+      "date": "2026-11-15",
+      "type": "-"
+    },
+    {
+      "n": "B. Alonso",
+      "from": "Real Madrid III",
+      "to": "Real Betis",
+      "fromCode": null,
+      "toCode": "BET",
+      "date": "2026-11-10",
+      "type": "-"
+    },
+    {
+      "n": "H. Mejia",
+      "from": "Torrent",
+      "to": "Racing Santander",
+      "fromCode": null,
+      "toCode": "RAC",
+      "date": "2026-10-27",
+      "type": "Free agent"
+    },
     {
       "n": "Dani Carvajal",
       "from": "Real Madrid",
@@ -219,6 +255,15 @@
       "type": "Free agent"
     },
     {
+      "n": "Miguel Ángel Morro",
+      "from": "Rayo Vallecano",
+      "to": "Racing Ferrol",
+      "fromCode": "RAY",
+      "toCode": null,
+      "date": "2026-09-01",
+      "type": "Free agent"
+    },
+    {
       "n": "M. Prevedini",
       "from": "Valencia",
       "to": "Juventud Torremolinos",
@@ -399,6 +444,15 @@
       "type": "Loan"
     },
     {
+      "n": "N. Celorio",
+      "from": "Racing Santander",
+      "to": "Rayo Majadahonda",
+      "fromCode": "RAC",
+      "toCode": null,
+      "date": "2026-08-31",
+      "type": "Free agent"
+    },
+    {
       "n": "Mujaid Sadick",
       "from": "Genk",
       "to": "Rayo Vallecano",
@@ -505,6 +559,15 @@
       "toCode": "MAL",
       "date": "2026-08-31",
       "type": "Free agent"
+    },
+    {
+      "n": "Javier Gil",
+      "from": "Juventus",
+      "to": "Atletico Madrid",
+      "fromCode": null,
+      "toCode": "ATM",
+      "date": "2026-08-31",
+      "type": "Loan"
     },
     {
       "n": "J. Giménez",
@@ -831,6 +894,15 @@
       "type": "Transfer"
     },
     {
+      "n": "Marco Sangalli",
+      "from": "Racing Santander",
+      "to": "Zaragoza",
+      "fromCode": "RAC",
+      "toCode": null,
+      "date": "2026-08-30",
+      "type": "Free agent"
+    },
+    {
       "n": "Manuel Ángel",
       "from": "Real Madrid",
       "to": "Fulham",
@@ -1011,6 +1083,15 @@
       "type": "Transfer"
     },
     {
+      "n": "O. Naasei",
+      "from": "Granada CF",
+      "to": "Real Madrid",
+      "fromCode": null,
+      "toCode": "RMA",
+      "date": "2026-08-29",
+      "type": "Transfer"
+    },
+    {
       "n": "N. Gudelj",
       "from": "Sevilla",
       "to": "Getafe",
@@ -1052,6 +1133,15 @@
       "to": "Strasbourg",
       "fromCode": "SEV",
       "toCode": null,
+      "date": "2026-08-28",
+      "type": "Transfer"
+    },
+    {
+      "n": "O. Naasei",
+      "from": "Granada CF",
+      "to": "Real Madrid",
+      "fromCode": null,
+      "toCode": "RMA",
       "date": "2026-08-28",
       "type": "Transfer"
     },
@@ -1189,6 +1279,15 @@
       "toCode": null,
       "date": "2026-08-26",
       "type": "Free agent"
+    },
+    {
+      "n": "Javier Boñar",
+      "from": "Atletico Madrid",
+      "to": "Girona",
+      "fromCode": "ATM",
+      "toCode": null,
+      "date": "2026-08-26",
+      "type": "Transfer"
     },
     {
       "n": "Javi Muñoz",
@@ -1335,6 +1434,15 @@
       "type": "Free agent"
     },
     {
+      "n": "Javier Boñar",
+      "from": "Atletico Madrid",
+      "to": "Girona",
+      "fromCode": "ATM",
+      "toCode": null,
+      "date": "2026-08-25",
+      "type": "Transfer"
+    },
+    {
       "n": "G. Bouare",
       "from": "Real Betis",
       "to": "Rayo Vallecano",
@@ -1441,6 +1549,15 @@
       "toCode": "VIL",
       "date": "2026-08-24",
       "type": "Transfer"
+    },
+    {
+      "n": "M. Serrano",
+      "from": "Real Madrid",
+      "to": "Deportivo La Coruña II",
+      "fromCode": "RMA",
+      "toCode": null,
+      "date": "2026-08-24",
+      "type": "Free agent"
     },
     {
       "n": "Jesús Owono",
@@ -1702,6 +1819,15 @@
       "toCode": null,
       "date": "2026-08-20",
       "type": "Free agent"
+    },
+    {
+      "n": "A. Ciria",
+      "from": "Sevilla",
+      "to": "Real Madrid",
+      "fromCode": "SEV",
+      "toCode": "RMA",
+      "date": "2026-08-20",
+      "type": "Transfer"
     },
     {
       "n": "Tomás Marqués",
@@ -1981,6 +2107,15 @@
       "toCode": null,
       "date": "2026-08-16",
       "type": "Loan"
+    },
+    {
+      "n": "Francho Serrano",
+      "from": "Zaragoza",
+      "to": "Getafe",
+      "fromCode": null,
+      "toCode": "GET",
+      "date": "2026-08-16",
+      "type": "Free agent"
     },
     {
       "n": "E. Ávila",
@@ -2613,6 +2748,15 @@
       "type": "Loan"
     },
     {
+      "n": "Alejandro Postigo",
+      "from": "Gimnástica Segoviana",
+      "to": "Real Betis",
+      "fromCode": null,
+      "toCode": "BET",
+      "date": "2026-08-06",
+      "type": "Transfer"
+    },
+    {
       "n": "A. Bayındır",
       "from": "Manchester United",
       "to": "Celta Vigo",
@@ -2863,177 +3007,6 @@
       "toCode": null,
       "date": "2026-08-04",
       "type": "-"
-    },
-    {
-      "n": "Ø. Nyland",
-      "from": "Sevilla",
-      "to": "RB Leipzig",
-      "fromCode": "SEV",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "Vicente",
-      "from": "Celta Vigo",
-      "to": "Trofense",
-      "fromCode": "CEL",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "V. Kysil",
-      "from": "Ponferradina",
-      "to": "Getafe",
-      "fromCode": null,
-      "toCode": "GET",
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "Unai Elgezabal",
-      "from": "Levante",
-      "to": "Eibar",
-      "fromCode": "LEV",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "Rafa Mir",
-      "from": "Sevilla",
-      "to": "Aris Thessalonikis",
-      "fromCode": "SEV",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "Pau Cabanes",
-      "from": "Villarreal",
-      "to": "Eldense",
-      "fromCode": "VIL",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "Pablo Ramón",
-      "from": "Espanyol",
-      "to": "Racing Santander",
-      "fromCode": "ESP",
-      "toCode": "RAC",
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. ter Stegen",
-      "from": "Barcelona",
-      "to": "Ajax",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Bouldini",
-      "from": "Deportivo La Coruna",
-      "to": "Academico Viseu",
-      "fromCode": "DEP",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Free agent"
-    },
-    {
-      "n": "H. Cuenca",
-      "from": "Genoa",
-      "to": "Celta Vigo",
-      "fromCode": null,
-      "toCode": "CEL",
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "E. Alcaniz",
-      "from": "Levante",
-      "to": "Atlético Madrid II",
-      "fromCode": "LEV",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "-"
-    },
-    {
-      "n": "Alexis Olmedo",
-      "from": "Barcelona",
-      "to": "Celta de Vigo II",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "-"
-    },
-    {
-      "n": "Ø. Nyland",
-      "from": "Sevilla",
-      "to": "RB Leipzig",
-      "fromCode": "SEV",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "Suleiman Camara",
-      "from": "Racing Santander",
-      "to": "Slovan Bratislava",
-      "fromCode": "RAC",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "-"
-    },
-    {
-      "n": "P. Gulácsi",
-      "from": "RB Leipzig",
-      "to": "Villarreal",
-      "fromCode": null,
-      "toCode": "VIL",
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Spatz",
-      "from": "Villarreal",
-      "to": "FC Andorra",
-      "fromCode": "VIL",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "Gonzalo García",
-      "from": "Real Madrid",
-      "to": "Fulham",
-      "fromCode": "RMA",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "César Palacios",
-      "from": "Real Madrid",
-      "to": "Fulham",
-      "fromCode": "RMA",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Faye",
-      "from": "Bayer Leverkusen",
-      "to": "Celta Vigo",
-      "fromCode": null,
-      "toCode": "CEL",
-      "date": "2026-08-02",
-      "type": "Loan"
     }
   ]
 }

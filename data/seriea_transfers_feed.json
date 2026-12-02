@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-02",
+  "since": "2026-08-04",
   "moves": [
     {
       "n": "T. De Nipoti",
@@ -1041,6 +1041,15 @@
       "n": "Javier Gil",
       "from": "Juventus",
       "to": "Atlético Madrid II",
+      "fromCode": "JUV",
+      "toCode": null,
+      "date": "2026-08-31",
+      "type": "Loan"
+    },
+    {
+      "n": "Javier Gil",
+      "from": "Juventus",
+      "to": "Atletico Madrid",
       "fromCode": "JUV",
       "toCode": null,
       "date": "2026-08-31",
@@ -4249,132 +4258,6 @@
       "toCode": null,
       "date": "2026-08-04",
       "type": "Transfer"
-    },
-    {
-      "n": "Mattia Esposito",
-      "from": "Napoli",
-      "to": "Bari",
-      "fromCode": "NAP",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Obleac",
-      "from": "Frosinone",
-      "to": "Casarano",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Esposito",
-      "from": "Napoli",
-      "to": "Bari",
-      "fromCode": "NAP",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "H. Cuenca",
-      "from": "Genoa",
-      "to": "Celta Vigo",
-      "fromCode": "GEN",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "C. Früchtl",
-      "from": "Lecce",
-      "to": "Red Bull Salzburg",
-      "fromCode": "LEC",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Debenedetti",
-      "from": "Genoa",
-      "to": "Cesena",
-      "fromCode": "GEN",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Ceresoli",
-      "from": "Atalanta",
-      "to": "1. FC Nürnberg",
-      "fromCode": "ATA",
-      "toCode": null,
-      "date": "2026-08-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "Vasilije Adžić",
-      "from": "Juventus",
-      "to": "Sassuolo",
-      "fromCode": "JUV",
-      "toCode": "SAS",
-      "date": "2026-08-02",
-      "type": "Loan"
-    },
-    {
-      "n": "Mattia Esposito",
-      "from": "Sorrento",
-      "to": "Napoli",
-      "fromCode": null,
-      "toCode": "NAP",
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Esposito",
-      "from": "Sorrento",
-      "to": "Napoli",
-      "fromCode": null,
-      "toCode": "NAP",
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Cerri",
-      "from": "Juventus",
-      "to": "Grenoble",
-      "fromCode": "JUV",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "João Mário",
-      "from": "Juventus",
-      "to": "Fiorentina",
-      "fromCode": "JUV",
-      "toCode": "FIO",
-      "date": "2026-08-02",
-      "type": "Loan"
-    },
-    {
-      "n": "Francesco Calia",
-      "from": "Cagliari",
-      "to": "Lokomotiv Plovdiv",
-      "fromCode": "CAG",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Yesin",
-      "from": "Torino",
-      "to": "Kudrivka",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-08-02",
-      "type": "Free agent"
     }
   ]
 }
