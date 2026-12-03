@@ -641,8 +641,22 @@ def _reconcile_against_feed(rows, squads=None, *,
     # these duplicates take. Matching on the full join instead would merge
     # Arsenal's Gabriel with Arsenal's Gabriel Jesus: a one-token name is
     # covered by any name containing it, and they are two players.
+    # THE INITIAL MUST STAND FOR THE FORENAME AND NOTHING ELSE. same_tokens is
+    # a join rule and deliberately loose: it calls "B. Thomas" a match for
+    # "Brandon Thomas-Asante", because an initial plus a token the longer name
+    # contains is enough to JOIN on. Used to COLLAPSE rows it deleted a
+    # footballer: Coventry's Thomas-Asante was folded into Bobby Thomas's row
+    # on every build, so he never shipped, and Bobby Thomas shipped twice.
+    # Collapsing needs more: the initial begins the other forename, the
+    # SURNAMES (last tokens) are the same, and anything between is in the
+    # longer name. "M. Cho" is still Mohamed-Ali Cho and "S. Egeli" is still
+    # Sindre Walle Egeli.
     def abbreviated(ta, tb):
-        return (len(ta[0]) == 1 or len(tb[0]) == 1) and same_tokens(ta, tb)
+        def ini(a, b):
+            return (len(a) >= 2 and len(b) >= 2 and len(a[0]) == 1 and len(b[0]) > 1
+                    and b[0].startswith(a[0]) and a[-1] == b[-1]
+                    and _covers(a[1:-1], b[1:-1]))
+        return ini(ta, tb) or ini(tb, ta)
 
     # AND A DROPPED MIDDLE NAME. The form feed wrote "Caleb Marfo Yirenkyi"
     # and the FPL feed "Caleb Yirenkyi": no initial on either side, so the rule
@@ -660,8 +674,11 @@ def _reconcile_against_feed(rows, squads=None, *,
     for r in out:
         toks = name_tokens(r.get("n"))
         seen = canon.setdefault(r["c"], [])
-        key = next((k for k in seen if k == toks or abbreviated(toks, k)
-                    or middle_dropped(toks, k)), None)
+        # UNIQUE OR NOTHING: a name that could be two of the players already
+        # seen at this club joins neither.
+        hits = [k for k in seen if k == toks or abbreviated(toks, k)
+                or middle_dropped(toks, k)]
+        key = hits[0] if len(hits) == 1 else None
         if key is None:
             key = toks
             seen.append(key)

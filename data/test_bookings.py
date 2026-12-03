@@ -344,7 +344,12 @@ for lg, (fname, _konst) in B.OUT_FOR.items():
     led = B.load_shipped(path)
     keys = sorted({(p["c"], p["n"]) for p in led.get("players") or []}
                   | {(a["c"], a["n"]) for a in led.get("apps") or []})
-    canon = B.identities(keys, {(p["c"], p["n"]): p["id"] for p in led.get("players") or [] if p.get("id") is not None})
+    # The ids the build itself joined on, from both blocks: a check that
+    # ignores them would ask the ledger to merge what the build, rightly,
+    # refuses to (two different feed ids are never one man by name).
+    known = {(a["c"], a["n"]): a["id"] for a in led.get("apps") or [] if a.get("id") is not None}
+    known.update({(p["c"], p["n"]): p["id"] for p in led.get("players") or [] if p.get("id") is not None})
+    canon = B.identities(keys, known)
     unfolded = sorted(f"{c} {n} -> {canon[(c, n)]}" for c, n in keys if canon[(c, n)] != n)
     check(f"{fname} holds one row per player", unfolded[:3], [])
 
