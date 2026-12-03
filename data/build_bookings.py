@@ -310,8 +310,14 @@ def merge(shipped, rows, season):
         "rounds": max(rounds, int(shipped.get("rounds") or 0)),
         "fixtures": sorted(fixtures),
         "players": players,
-        "apps": [{"c": c, "n": n, "r": sorted(rs)[-APPS_KEEP:],
-                  "f": [rs[k] for k in sorted(rs)[-APPS_KEEP:]]}
+        # THE FEED ID TRAVELS WITH THE APPEARANCES TOO. A spelling seen only in
+        # appearances (no card yet) kept its id for one build and lost it on
+        # the next, so the same two rows were "different ids, never joined"
+        # one morning and joined by name the next. Atlético's "M. Llorente"
+        # (feed id unlike Marcos Llorente's 753) is the case that showed it.
+        "apps": [dict({"c": c, "n": n, "r": sorted(rs)[-APPS_KEEP:],
+                       "f": [rs[k] for k in sorted(rs)[-APPS_KEEP:]]},
+                      **({"id": pid_of[(c, n)]} if (c, n) in pid_of else {}))
                  for (c, n), rs in sorted(apps.items()) if rs],
         "apps_fouls": apps_fouls,
     }

@@ -215,6 +215,30 @@ out = b.reconcile_squads(pairs, league(extra=[{"c": "COV", "n": r["n"], "pos": "
 ok(len([r for r in out if r["c"] == "COV" and r["n"] in {p["n"] for p in pairs}]) == 6,
    f"a shared surname or forename is not a dropped middle name; got {[r['n'] for r in out]}")
 
+# AN INITIAL IS NOT A WILDCARD. "B. Thomas" joins Bobby Thomas, never
+# Brandon Thomas-Asante: the loose join rule matched both, and the collapse
+# deleted Thomas-Asante from Coventry on every build.
+for order in (0, 1):
+    trio = [shipped("Brandon Thomas-Asante", "COV", b="NEW", y=None, f=None, yc=None, min=0),
+            shipped("B. Thomas", "COV"),
+            shipped("Bobby Thomas", "COV", b="NEW", y=None, f=None, yc=None, min=0)]
+    if order:
+        trio.reverse()
+    out = b.reconcile_squads(trio, league(extra=[
+        {"c": "COV", "n": "Bobby Thomas", "pos": "Defender"},
+        {"c": "COV", "n": "Brandon Thomas-Asante", "pos": "Attacker"}]))
+    names = sorted(r["n"] for r in out if r["c"] == "COV" and "Thomas" in r["n"])
+    ok(names == ["B. Thomas", "Brandon Thomas-Asante"],
+       f"Bobby Thomas once, with his rate, and Thomas-Asante kept (order {order}); got {names}")
+
+# ...WHILE AN INITIAL STILL STANDS FOR A HYPHENATED OR LONGER FORENAME.
+for short, full, club in (("M. Cho", "Mohamed-Ali Cho", "HUL"), ("S. Egeli", "Sindre Walle Egeli", "IPS")):
+    out = b.reconcile_squads([shipped(short, club),
+                              shipped(full, club, b="NEW", y=None, f=None, yc=None, min=0)],
+                             league(extra=[{"c": club, "n": full, "pos": "Attacker"}]))
+    got = [r["n"] for r in out if r["c"] == club and r["n"] in (short, full)]
+    ok(got == [short], f"{short} and {full} are one player, with the rate kept; got {got}")
+
 print("reconcile: a signing does not demote the club he joins")
 # club_basis labels the TEAM aggregate. Before the reconcile, a NEW row could
 # only appear at a promoted club, so "not all PL" and "no Premier League data"
