@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-04",
+  "since": "2026-08-05",
   "moves": [
     {
       "n": "T. De Nipoti",
@@ -4150,114 +4150,6 @@
       "toCode": null,
       "date": "2026-08-05",
       "type": "Loan"
-    },
-    {
-      "n": "Timurs Azarovs",
-      "from": "Monza",
-      "to": "Foggia",
-      "fromCode": "MON",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Sazonov",
-      "from": "Torino",
-      "to": "Getafe",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Free agent"
-    },
-    {
-      "n": "Miguel Gutiérrez",
-      "from": "Napoli",
-      "to": "Bayer Leverkusen",
-      "fromCode": "NAP",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Obleac",
-      "from": "Frosinone",
-      "to": "Casarano",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Bah",
-      "from": "AS Roma",
-      "to": "Bah Muhammed",
-      "fromCode": "ROM",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Free agent"
-    },
-    {
-      "n": "L. Deli",
-      "from": "Fiorentina",
-      "to": "Empoli",
-      "fromCode": "FIO",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Loan"
-    },
-    {
-      "n": "K. Leone",
-      "from": "Sassuolo",
-      "to": "Arezzo",
-      "fromCode": "SAS",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Loan"
-    },
-    {
-      "n": "Federico Tavernaro",
-      "from": "Venezia",
-      "to": "Vis Pesaro",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Loan"
-    },
-    {
-      "n": "D. Sow",
-      "from": "Sevilla",
-      "to": "Genoa",
-      "fromCode": null,
-      "toCode": "GEN",
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Früchtl",
-      "from": "Lecce",
-      "to": "Red Bull Salzburg",
-      "fromCode": "LEC",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "Angeliño",
-      "from": "AS Roma",
-      "to": "Deportivo La Coruna",
-      "fromCode": "ROM",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Vogliacco",
-      "from": "Genoa",
-      "to": "Cremonese",
-      "fromCode": "GEN",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-04",
+  "since": "2026-08-05",
   "moves": [
     {
       "n": "Sam Aston",
@@ -9,6 +9,24 @@
       "fromCode": null,
       "toCode": "SHU",
       "date": "2026-11-25",
+      "type": "Return from loan"
+    },
+    {
+      "n": "Finley Woodham",
+      "from": "Billericay Town",
+      "to": "Charlton",
+      "fromCode": null,
+      "toCode": "CHA",
+      "date": "2026-11-22",
+      "type": "Return from loan"
+    },
+    {
+      "n": "L. Derrick",
+      "from": "Weston-super-Mare",
+      "to": "Bristol City",
+      "fromCode": null,
+      "toCode": "BRC",
+      "date": "2026-11-16",
       "type": "Return from loan"
     },
     {
@@ -28,6 +46,15 @@
       "toCode": null,
       "date": "2026-11-12",
       "type": "Loan"
+    },
+    {
+      "n": "R. Egan",
+      "from": "Worthing",
+      "to": "Wrexham",
+      "fromCode": null,
+      "toCode": "WRE",
+      "date": "2026-11-09",
+      "type": "Return from loan"
     },
     {
       "n": "R. Clayton",
@@ -55,6 +82,24 @@
       "toCode": "QPR",
       "date": "2026-11-06",
       "type": "Return from loan"
+    },
+    {
+      "n": "G. Docherty",
+      "from": "Charlton",
+      "to": "Preston",
+      "fromCode": "CHA",
+      "toCode": "PRE",
+      "date": "2026-11-05",
+      "type": "Free agent"
+    },
+    {
+      "n": "Joshua Laqueretabua",
+      "from": "Charlton",
+      "to": "Eastleigh",
+      "fromCode": "CHA",
+      "toCode": null,
+      "date": "2026-11-04",
+      "type": "Loan"
     },
     {
       "n": "M. Diomande",
@@ -244,6 +289,15 @@
       "toCode": null,
       "date": "2026-10-12",
       "type": "-"
+    },
+    {
+      "n": "R. Egan",
+      "from": "Wrexham",
+      "to": "Worthing",
+      "fromCode": "WRE",
+      "toCode": null,
+      "date": "2026-10-09",
+      "type": "Loan"
     },
     {
       "n": "C. Agu",
@@ -1520,6 +1574,15 @@
       "to": "Docherty Greg",
       "fromCode": "CHA",
       "toCode": null,
+      "date": "2026-08-31",
+      "type": "Free agent"
+    },
+    {
+      "n": "G. Docherty",
+      "from": "Charlton",
+      "to": "Preston",
+      "fromCode": "CHA",
+      "toCode": "PRE",
       "date": "2026-08-31",
       "type": "Free agent"
     },
@@ -4464,150 +4527,6 @@
       "fromCode": "POR",
       "toCode": null,
       "date": "2026-08-05",
-      "type": "Free agent"
-    },
-    {
-      "n": "S. Mandey",
-      "from": "West Brom",
-      "to": "Grazer AK",
-      "fromCode": "WBA",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Melia",
-      "from": "Tottenham",
-      "to": "Lincoln",
-      "fromCode": null,
-      "toCode": "LIN",
-      "date": "2026-08-04",
-      "type": "Loan"
-    },
-    {
-      "n": "L. Thompson",
-      "from": "Derby",
-      "to": "Mansfield Town",
-      "fromCode": "DER",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Dykes",
-      "from": "Charlton",
-      "to": "Millwall",
-      "fromCode": "CHA",
-      "toCode": "MIL",
-      "date": "2026-08-04",
-      "type": "Free agent"
-    },
-    {
-      "n": "Kyrell Wilson",
-      "from": "Swansea",
-      "to": "Gent",
-      "fromCode": "SWA",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "Kenneth Aboh",
-      "from": "Norwich",
-      "to": "Aboh Ken",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Free agent"
-    },
-    {
-      "n": "Joshua Beecher",
-      "from": "Cardiff",
-      "to": "Cambrian & Clydach",
-      "fromCode": "CAR",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. Moylan",
-      "from": "Lincoln",
-      "to": "Cardiff",
-      "fromCode": "LIN",
-      "toCode": "CAR",
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "I. Bowat",
-      "from": "Portsmouth",
-      "to": "Huddersfield",
-      "fromCode": "POR",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "Florentino",
-      "from": "Burnley",
-      "to": "Ipswich",
-      "fromCode": "BUR",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "Fabian Salmon",
-      "from": "Wolves",
-      "to": "Worcester City",
-      "fromCode": "WOL",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Free agent"
-    },
-    {
-      "n": "F. Myhre",
-      "from": "Brann",
-      "to": "West Brom",
-      "fromCode": null,
-      "toCode": "WBA",
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Barden",
-      "from": "Norwich",
-      "to": "Stevenage",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Free agent"
-    },
-    {
-      "n": "Conal McDermott",
-      "from": "Portsmouth",
-      "to": "Derry City",
-      "fromCode": "POR",
-      "toCode": null,
-      "date": "2026-08-04",
-      "type": "Free agent"
-    },
-    {
-      "n": "B. Whiteman",
-      "from": "Preston",
-      "to": "Wrexham",
-      "fromCode": "PRE",
-      "toCode": "WRE",
-      "date": "2026-08-04",
-      "type": "Transfer"
-    },
-    {
-      "n": "B. Amos",
-      "from": "Port Vale",
-      "to": "Burnley",
-      "fromCode": null,
-      "toCode": "BUR",
-      "date": "2026-08-04",
       "type": "Free agent"
     }
   ]
