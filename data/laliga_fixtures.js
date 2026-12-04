@@ -71,7 +71,7 @@ const LALIGA_FIXTURES = [
   {id:1570402,d:"2026-09-20T16:30:00+00:00",r:7,h:"VIL",a:"LEV",ref:"M. Busquets",st:"FT"},
   {id:1570401,d:"2026-09-20T19:00:00+00:00",r:7,h:"VAL",a:"RSO",ref:"Jos\u00e9 Luis Munuera Montero",st:"FT"},
   {id:1570408,d:"2026-10-09T19:00:00+00:00",r:8,h:"MAL",a:"ESP",ref:"F. Maeso",st:"FT"},
-  {id:1570410,d:"2026-10-10T12:00:00+00:00",r:8,h:"RAY",a:"ATH",ref:"J. Sanchez",st:"ABD"},
+  {id:1570410,d:"2026-10-10T12:00:00+00:00",r:8,h:"RAY",a:"ATH",ref:"J. Sanchez",st:"INT"},
   {id:1570403,d:"2026-10-10T14:15:00+00:00",r:8,h:"ALA",a:"ATM",ref:"A. Quintero",st:"FT"},
   {id:1570404,d:"2026-10-10T16:30:00+00:00",r:8,h:"BAR",a:"GET",ref:"J. Manzano",st:"FT"},
   {id:1570411,d:"2026-10-10T19:00:00+00:00",r:8,h:"RMA",a:"VIL",ref:"I. Diaz",st:"FT"},
