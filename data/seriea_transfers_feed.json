@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-05",
+  "since": "2026-08-06",
   "moves": [
     {
       "n": "T. De Nipoti",
@@ -3918,6 +3918,15 @@
       "type": "Transfer"
     },
     {
+      "n": "V. Castelli",
+      "from": "Lazio",
+      "to": "Unipomezia",
+      "fromCode": "LAZ",
+      "toCode": null,
+      "date": "2026-08-07",
+      "type": "Free agent"
+    },
+    {
       "n": "Sergi Roberto",
       "from": "Como",
       "to": "Los Angeles Galaxy",
@@ -4051,105 +4060,6 @@
       "toCode": null,
       "date": "2026-08-06",
       "type": "Transfer"
-    },
-    {
-      "n": "Yan Couto",
-      "from": "Borussia Dortmund",
-      "to": "Como",
-      "fromCode": null,
-      "toCode": "COM",
-      "date": "2026-08-05",
-      "type": "Loan"
-    },
-    {
-      "n": "Timurs Azarovs",
-      "from": "Monza",
-      "to": "Foggia",
-      "fromCode": "MON",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Ascione",
-      "from": "Venezia",
-      "to": "Vis Pesaro",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "N. Valentini",
-      "from": "Fiorentina",
-      "to": "Alaves",
-      "fromCode": "FIO",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "I. Bennacer",
-      "from": "AC Milan",
-      "to": "Bennacer Ismael",
-      "fromCode": "ACM",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Free agent"
-    },
-    {
-      "n": "I. Bennacer",
-      "from": "AC Milan",
-      "to": "Al-Gharafa",
-      "fromCode": "ACM",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "F. Kostić",
-      "from": "Juventus",
-      "to": "PSV Eindhoven",
-      "fromCode": "JUV",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Sow",
-      "from": "Sevilla",
-      "to": "Genoa",
-      "fromCode": null,
-      "toCode": "GEN",
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "B. Bjarkason",
-      "from": "Venezia",
-      "to": "Sudtirol",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Vogliacco",
-      "from": "Genoa",
-      "to": "Cremonese",
-      "fromCode": "GEN",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Sidibé",
-      "from": "Venezia",
-      "to": "Vitória SC",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Loan"
     }
   ]
 }

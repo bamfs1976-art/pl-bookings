@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-05",
+  "since": "2026-08-06",
   "moves": [
     {
       "n": "Miguel Ángel Morro",
@@ -1335,6 +1335,15 @@
       "type": "Transfer"
     },
     {
+      "n": "Cristian Herrera",
+      "from": "Deportivo La Coruna",
+      "to": "Huesca",
+      "fromCode": "DEP",
+      "toCode": null,
+      "date": "2026-08-26",
+      "type": "Free agent"
+    },
+    {
       "n": "C. Mbondi",
       "from": "Espanyol",
       "to": "Amiens",
@@ -1413,7 +1422,7 @@
       "fromCode": "VAL",
       "toCode": null,
       "date": "2026-08-25",
-      "type": "Transfer"
+      "type": "Free agent"
     },
     {
       "n": "M. Serrano",
@@ -1557,7 +1566,7 @@
       "fromCode": "VAL",
       "toCode": null,
       "date": "2026-08-24",
-      "type": "Transfer"
+      "type": "Free agent"
     },
     {
       "n": "N. Saliba",
@@ -2791,96 +2800,6 @@
       "toCode": "CEL",
       "date": "2026-08-06",
       "type": "Loan"
-    },
-    {
-      "n": "Álex Forés",
-      "from": "Villarreal",
-      "to": "Burgos",
-      "fromCode": "VIL",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "Y. Diomande",
-      "from": "RB Leipzig",
-      "to": "Real Madrid",
-      "fromCode": null,
-      "toCode": "RMA",
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "Unai Núñez",
-      "from": "Celta Vigo",
-      "to": "Espanyol",
-      "fromCode": "CEL",
-      "toCode": "ESP",
-      "date": "2026-08-05",
-      "type": "Loan"
-    },
-    {
-      "n": "O. Mangala",
-      "from": "Lyon",
-      "to": "Getafe",
-      "fromCode": null,
-      "toCode": "GET",
-      "date": "2026-08-05",
-      "type": "Loan"
-    },
-    {
-      "n": "N. Valentini",
-      "from": "Fiorentina",
-      "to": "Alaves",
-      "fromCode": null,
-      "toCode": "ALA",
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "Juanlu Sánchez",
-      "from": "Sevilla",
-      "to": "Bournemouth",
-      "fromCode": "SEV",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Morcillo",
-      "from": "Atletico Madrid",
-      "to": "Elche",
-      "fromCode": "ATM",
-      "toCode": "ELC",
-      "date": "2026-08-05",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Bita",
-      "from": "Kustosija",
-      "to": "Racing Santander",
-      "fromCode": null,
-      "toCode": "RAC",
-      "date": "2026-08-05",
-      "type": "Free agent"
-    },
-    {
-      "n": "Domingos Duarte",
-      "from": "Getafe",
-      "to": "Sao Paulo",
-      "fromCode": "GET",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Sow",
-      "from": "Sevilla",
-      "to": "Genoa",
-      "fromCode": "SEV",
-      "toCode": null,
-      "date": "2026-08-05",
-      "type": "Transfer"
     }
   ]
 }
