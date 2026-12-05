@@ -144,7 +144,7 @@ const LALIGA_FIXTURES = [
   {id:1570561,d:"2026-12-02T18:00:00+00:00",r:23,h:"RSO",a:"RMA",ref:"Jose Maria Sanchez Martinez",st:"FT"},
   {id:1570555,d:"2026-12-02T20:30:00+00:00",r:23,h:"BAR",a:"ATM",ref:"Jose Luis Munuera Montero",st:"FT"},
   {id:1570473,d:"2026-12-04T20:00:00+00:00",r:15,h:"ALA",a:"ESP",ref:"Alejandro Hernandez",st:"FT"},
-  {id:1570479,d:"2026-12-05T13:00:00+00:00",r:15,h:"RAC",a:"DEP",ref:"Ricardo De Burgos Bengoetxea",st:"NS"},
+  {id:1570479,d:"2026-12-05T13:00:00+00:00",r:15,h:"RAC",a:"DEP",ref:"Ricardo De Burgos Bengoetxea",st:"1H"},
   {id:1570480,d:"2026-12-05T15:15:00+00:00",r:15,h:"RAY",a:"LEV",ref:"Jesus Gil Manzano",st:"NS"},
   {id:1570482,d:"2026-12-05T17:30:00+00:00",r:15,h:"VIL",a:"RSO",ref:"Jose Luis Munuera Montero",st:"NS"},
   {id:1570476,d:"2026-12-05T20:00:00+00:00",r:15,h:"BAR",a:"CEL",ref:"Jose Maria Sanchez Martinez",st:"NS"},
