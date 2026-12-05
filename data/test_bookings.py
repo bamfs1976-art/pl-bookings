@@ -193,7 +193,9 @@ backfill = B.merge({"season": "2026-27", "rounds": 1, "fixtures": [1],
                     "players": [{"n": "A One", "c": "SEV", "rds": {"1": 1}}]},
                    [app(1, 1, "SEV", "A One", yc=1)], "2026-27")
 check("a ledger from before appearances picks them up on the re-walk",
-      backfill["apps"], [{"c": "SEV", "n": "A One", "r": [1], "f": [0]}])
+      backfill["apps"], [{"c": "SEV", "n": "A One", "r": [1], "f": [0], "m": [90]}])
+check("each appearance keeps its minutes, for the price top-up",
+      {a["n"]: a["m"] for a in re["apps"]}["A One"], [90, 90])
 check("while its card stays at one",
       backfill["players"][0]["rds"], {"1": 1})
 long = B.merge(EMPTY, [app(i, i, "SEV", "A One") for i in range(1, 9)], "2026-27")

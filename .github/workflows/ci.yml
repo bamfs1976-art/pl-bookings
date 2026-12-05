@@ -128,6 +128,12 @@ jobs:
       - name: The bookings ledger merges rather than replaces
         run: python3 data/test_bookings.py
 
+      # The price top-up: a booking the season summary has not caught up with
+      # is priced from the card-by-card record, with its minutes; a last-season
+      # row keeps its season; and no shipped price file trails the record.
+      - name: Price files are level with the card-by-card record
+        run: python3 data/test_topup.py
+
       # The multi-league data layer. Holds the Premier League path byte-stable
       # while a second competition moves in beside it, and holds the rule that
       # a league whose records name no official is refused rather than shipped

@@ -655,6 +655,14 @@ jobs:
 
       # After build_pl_data regenerates CLUBS, re-add the home/away
       # cards-against splits (same free source as the referees step).
+      # THE PRICES TRAIL THE CARDS BY A DAY. The season summary the builders
+      # read lags the card-by-card record, so a player booked last night is
+      # priced as if he were not. This raises each this-season row to the
+      # record's count, with the minutes of those games. BEFORE the model
+      # build below, which bakes the league hazard from this file.
+      - name: Top the Premier League price file up to the card-by-card record
+        run: python3 data/topup_cards.py --league PL
+
       - name: Refresh club home/away splits
         run: python3 data/build_club_splits.py --season "${{ inputs.refs_season || '2526' }}"
 
@@ -704,6 +712,9 @@ jobs:
         run: |
           echo "== build ==" >> data/seriea_harvest.log
           python3 data/build_seriea_data.py --season "${{ inputs.season_it || '2526' }}" 2>&1 | tee -a data/seriea_harvest.log
+
+      - name: Top the other price files up to the card-by-card record
+        run: python3 data/topup_cards.py --league EFLC,LL,SA
 
       - name: Join the Italian referees onto the free match records
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.refresh_seriea) }}
