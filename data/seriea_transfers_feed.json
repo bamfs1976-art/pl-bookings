@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-06",
+  "since": "2026-08-07",
   "moves": [
     {
       "n": "T. De Nipoti",
@@ -3961,105 +3961,6 @@
       "toCode": null,
       "date": "2026-08-07",
       "type": "Loan"
-    },
-    {
-      "n": "Z. Kennedy",
-      "from": "Mjallby AIF",
-      "to": "Como",
-      "fromCode": null,
-      "toCode": "COM",
-      "date": "2026-08-06",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Ascione",
-      "from": "Venezia",
-      "to": "Vis Pesaro",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-06",
-      "type": "Transfer"
-    },
-    {
-      "n": "N. Valentini",
-      "from": "Fiorentina",
-      "to": "Alaves",
-      "fromCode": "FIO",
-      "toCode": null,
-      "date": "2026-08-06",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Kumbulla",
-      "from": "AS Roma",
-      "to": "Rayo Vallecano",
-      "fromCode": "ROM",
-      "toCode": null,
-      "date": "2026-08-06",
-      "type": "Loan"
-    },
-    {
-      "n": "L. Sgarbi",
-      "from": "Napoli",
-      "to": "Sambenedettese",
-      "fromCode": "NAP",
-      "toCode": null,
-      "date": "2026-08-06",
-      "type": "Loan"
-    },
-    {
-      "n": "Jay Robinson",
-      "from": "Southampton",
-      "to": "Monza",
-      "fromCode": null,
-      "toCode": "MON",
-      "date": "2026-08-06",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Zacchi",
-      "from": "Sassuolo",
-      "to": "Union Brescia",
-      "fromCode": "SAS",
-      "toCode": null,
-      "date": "2026-08-06",
-      "type": "Loan"
-    },
-    {
-      "n": "Franco Mastantuono",
-      "from": "Real Madrid",
-      "to": "Fiorentina",
-      "fromCode": null,
-      "toCode": "FIO",
-      "date": "2026-08-06",
-      "type": "Loan"
-    },
-    {
-      "n": "E. Touré",
-      "from": "Atalanta",
-      "to": "Parma",
-      "fromCode": "ATA",
-      "toCode": "PAR",
-      "date": "2026-08-06",
-      "type": "Loan"
-    },
-    {
-      "n": "C. Padula",
-      "from": "Torino",
-      "to": "Audace Cerignola",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-08-06",
-      "type": "Loan"
-    },
-    {
-      "n": "B. Bjarkason",
-      "from": "Venezia",
-      "to": "Sudtirol",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-06",
-      "type": "Transfer"
     }
   ]
 }
