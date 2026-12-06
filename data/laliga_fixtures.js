@@ -150,7 +150,7 @@ const LALIGA_FIXTURES = [
   {id:1570476,d:"2026-12-05T20:00:00+00:00",r:15,h:"BAR",a:"CEL",ref:"Jose Maria Sanchez Martinez",st:"FT"},
   {id:1570478,d:"2026-12-06T13:00:00+00:00",r:15,h:"OSA",a:"ELC",ref:"Mateo Busquets Ferrer",st:"NS"},
   {id:1570474,d:"2026-12-06T15:15:00+00:00",r:15,h:"ATH",a:"RMA",ref:"Victor Garcia Verdura",st:"NS"},
-  {id:1570477,d:"2026-12-06T17:30:00+00:00",r:15,h:"GET",a:"VAL",ref:"Manuel Jes\u00fas Orellana",st:"NS"},
+  {id:1570477,d:"2026-12-06T17:30:00+00:00",r:15,h:"GET",a:"VAL",ref:"Manuel Jesus Orellana Cid",st:"NS"},
   {id:1570475,d:"2026-12-06T20:00:00+00:00",r:15,h:"ATM",a:"BET",ref:"Adrian Cordero Vega",st:"NS"},
   {id:1570481,d:"2026-12-07T20:00:00+00:00",r:15,h:"SEV",a:"MAL",ref:null,st:"NS"},
   {id:1570483,d:"2026-12-13T16:00:00+00:00",r:16,h:"ATM",a:"VAL",ref:null,st:"NS"},
