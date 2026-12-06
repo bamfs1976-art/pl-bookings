@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-07",
+  "since": "2026-08-08",
   "moves": [
     {
       "n": "Miguel Ángel Morro",
@@ -2710,33 +2710,6 @@
       "toCode": null,
       "date": "2026-08-08",
       "type": "Free agent"
-    },
-    {
-      "n": "T. Almada",
-      "from": "Atletico Madrid",
-      "to": "River Plate",
-      "fromCode": "ATM",
-      "toCode": null,
-      "date": "2026-08-07",
-      "type": "Transfer"
-    },
-    {
-      "n": "Mario Domínguez",
-      "from": "Valencia",
-      "to": "Excelsior",
-      "fromCode": "VAL",
-      "toCode": null,
-      "date": "2026-08-07",
-      "type": "Loan"
-    },
-    {
-      "n": "F. Buonanotte",
-      "from": "Brighton",
-      "to": "Elche",
-      "fromCode": null,
-      "toCode": "ELC",
-      "date": "2026-08-07",
-      "type": "Loan"
     }
   ]
 }
