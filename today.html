@@ -373,6 +373,7 @@
       <select id="day" aria-label="Date"></select>
       <button class="btn primary" id="shareBtn" type="button">⬇ Share the day</button>
       <button class="btn primary" id="calBtn" type="button" hidden>⬇ Share the calendar</button>
+      <button class="btn" id="strongBtn" type="button" hidden>⬇ Share strongest games</button>
       <label id="multiOnly" hidden style="font-size:13px;display:inline-flex;align-items:center;gap:6px">
         <input type="checkbox" id="multiChk"> more than one league only
       </label>
@@ -728,8 +729,12 @@
        match. The other two desks have no such model and use the shrink-then-
        hazard path below, which is what THEY show. */
     if (L.code === 'PL' && window.PLModel) {
+      /* The same card-magnet factor the desk prices with: the opponent's
+         cards drawn, from this season's finished fixtures. */
+      var plDraw = (C.drawTable && L.fxstats) ? C.drawTable(L.fixtures, L.fxstats) : null;
       L.pl = window.PLModel.create({
-        model: L.model, sim: L.sim, refs: L.refs, players: L.players
+        model: L.model, sim: L.sim, refs: L.refs, players: L.players,
+        magnet: function (opp) { return plDraw ? C.magnetFactor(plDraw, opp).value : 1; }
       });
       return;
     }
@@ -781,7 +786,7 @@
       .map(function (p) { return p.n; }));
   }
 
-  function sideProbs(L, short, factor, roles) {
+  function sideProbs(L, short, factor, roles, opponent) {
     var squad = L.players.filter(function (p) {
       return p.c === short && p._y90 != null;
     });
@@ -795,7 +800,7 @@
       ? C.xiWeights(squad.map(function (p) { return roles[p.n] || null; }))
       : C.minuteWeights(squad.map(function (p) { return p.min; }), 11);
     var rows = squad.map(function (p, i) {
-      var lam = C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: factor });
+      var lam = C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: factor, opponent: opponent });
       return { p: p, prob: C.pCardFromLambda(lam) || 0 };
     });
     return {
@@ -805,6 +810,19 @@
          man's price rather than a side's top four. */
       all: rows
     };
+  }
+
+  /* CARD MAGNETS, as the La Liga and Serie A desks price them: the opponent's
+     cards drawn from fixtures that kicked off before this one, cached by
+     kick-off. Neutral outside PLDCore.MAGNET_LEAGUES (the Championship has no
+     history to test it on). The Premier League gets it through plmodel.js. */
+  function magnetFor(L, fx, opp) {
+    if (!C.MAGNET_LEAGUES || C.MAGNET_LEAGUES.indexOf(L.code) < 0 || !L.fxstats) return 1;
+    var key = String(fx.d || '');
+    L.drawCache = L.drawCache || {};
+    var t = L.drawCache[key] || (L.drawCache[key] = C.drawTable(L.fixtures, L.fxstats,
+      { before: fx.d || '9999' }));
+    return C.magnetFactor(t, opp).value;
   }
 
   function price(L, fx) {
@@ -833,7 +851,8 @@
     }
     var ref = L.refFor(fx.ref);
     var factor = refFactor(L, ref);
-    var home = sideProbs(L, fx.h, factor, rh), away = sideProbs(L, fx.a, factor, ra);
+    var mh = magnetFor(L, fx, fx.a), ma = magnetFor(L, fx, fx.h);
+    var home = sideProbs(L, fx.h, factor, rh, mh), away = sideProbs(L, fx.a, factor, ra, ma);
     if (!home || !away) return null;
     var m = C.teamCardMarkets(home.ps, away.ps, [3.5, 4.5, 5.5]);
     /* Whether a harvested team sheet was actually used, so a shared card can
@@ -2815,6 +2834,7 @@
        `= all` alone would UN-hide it in single-date mode on a browser with no
        canvas, where boot had deliberately hidden it. */
     $('#shareBtn').hidden = all || accas || !S;
+    $('#strongBtn').hidden = all || accas || !S || !S.strongestCard;
     $('#calBtn').hidden = !all || !S || !S.calendarCard;
     $('#multiOnly').hidden = !all;
     if (!all) { $('#reveal').hidden = true; $('#reveal').innerHTML = ''; }
@@ -3039,6 +3059,49 @@
     };
     btn = btn || $('#shareBtn');
     building(btn, S.roundCard(spec), 'bookings-desk-' + S.slug(key) + '.png');
+  }
+
+  /* ---- the strongest games card -----------------------------------------
+     The week ahead across every league, the most cards expected first, as one
+     shareable card. PLDCore.strongestGames does the choosing; every number it
+     is given is this page's own price for the fixture, so the card and the
+     rows on screen cannot disagree. Exposed for scripts/check-strongest.mjs. */
+  function strongestRows() {
+    var tbc = {};
+    LEAGUES.forEach(function (L) { tbc[L.code] = C.kickoffTbc(L.fixtures); });
+    return ALL.map(function (p) {
+      var st = String(p.fx.st || 'NS').toUpperCase();
+      var club = function (s) { return (p.L.clubBy[s] || {}).name || s; };
+      return {
+        code: p.L.code, id: p.fx.id, kickoff: p.fx.d,
+        finished: !(st === 'NS' || st === 'TBD'),
+        home: p.fx.h, away: p.fx.a, homeName: club(p.fx.h), awayName: club(p.fx.a),
+        when: tbc[p.L.code] && tbc[p.L.code].has(String(p.fx.id))
+          ? new Date(p.fx.d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · time TBC'
+          : fmtWhen(p.fx.d),
+        ref: p.ref && p.ref.ref ? p.ref.ref.n : (p.ref && p.ref.name) || null,
+        refFactor: p.factor,
+        exp: p.m.expected, o35: p.m.over ? p.m.over[3.5] : null,
+        picks: candidates(p).slice(0, 3).map(function (t) { return { name: t.name, prob: t.prob }; })
+      };
+    });
+  }
+  function strongestSpec(now) {
+    var rows = C.strongestGames(strongestRows(), { now: now || new Date().toISOString() });
+    return {
+      title: 'Strongest card games',
+      subtitle: 'Next ' + C.STRONGEST_DAYS + ' days · every league · most cards expected first',
+      rows: rows,
+      note: rows.some(function (r) { return r.refDriven; })
+        ? 'Referee-driven: adjustment ×' + C.STRONGEST_REF_FLAG.toFixed(2)
+          + '+, which our test found barely predicts bookings'
+        : 'Research, not advice · prices are model estimates'
+    };
+  }
+  window.__strongestSpec = strongestSpec;
+  function shareStrongest(btn) {
+    if (!S || !S.strongestCard) return;
+    building(btn, S.strongestCard(strongestSpec()), 'bookings-desk-strongest-games.png');
   }
 
   /* Shared so the two cards cannot disagree about what a button does while it
@@ -3426,6 +3489,7 @@
     $('#day').value = defaultDay();
     $('#day').addEventListener('change', render);
     $('#shareBtn').addEventListener('click', function () { shareDay($('#day').value); });
+    $('#strongBtn').addEventListener('click', function () { shareStrongest($('#strongBtn')); });
     $('#calBtn').addEventListener('click', shareCalendar);
     $('#nineShare').addEventListener('click', function () { shareNine(this); });
     /* Delegated: the button is rebuilt by every render that fails to fill. */
@@ -3547,7 +3611,7 @@
     }
 
     if (!S) {
-      $('#shareBtn').hidden = true;
+      $('#shareBtn').hidden = true; $('#strongBtn').hidden = true;
       /* No canvas support: hide the calendar's buttons too, rather than
          shipping rows of controls that silently do nothing. */
       var st = document.createElement('style');

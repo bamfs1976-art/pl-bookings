@@ -825,6 +825,62 @@
     return Math.min(0.95, Math.max(0.005, p));
   }
 
+  /* ---- the strongest games: the share card's selection ----
+     The home page's "Share strongest games" card. Pure, so the selection is
+     tested rather than trusted: unplayed fixtures kicking off within `days`
+     of `now`, the highest expected cards first, at most `limit`, each with its
+     three highest player prices. Every number is passed in from the page's
+     own pricing; this only chooses and orders.
+
+     REFEREE-DRIVEN: scripts/check-ref-factor.mjs found last season's referee
+     figures barely predict bookings once the teams are known, and the desk
+     keeps the factor by decision. So a game whose referee adjustment is
+     STRONGEST_REF_FLAG or more is tagged, and the card says why. */
+  const STRONGEST_DAYS = 7, STRONGEST_LIMIT = 6, STRONGEST_REF_FLAG = 1.15;
+
+  /* KICK-OFF TIMES NOT YET SET. Until a league schedules a round, the feed
+     files every match in it at one placeholder time (La Liga's round 16 all
+     read Sunday 16:00 in December 2026), and a card printing that time states
+     something nobody has decided. A round of five or more fixtures that all
+     share one timestamp is treated as unscheduled, EXCEPT the last two rounds
+     of a season, which really are played simultaneously. Returns the set of
+     fixture ids whose time is to be confirmed. */
+  function kickoffTbc(fixtures) {
+    const byRound = {};
+    let maxR = 0;
+    for (const f of fixtures || []) {
+      if (!f || f.r == null) continue;
+      (byRound[f.r] = byRound[f.r] || []).push(f);
+      maxR = Math.max(maxR, Number(f.r) || 0);
+    }
+    const out = new Set();
+    for (const [r, fs] of Object.entries(byRound)) {
+      if (fs.length < 5 || Number(r) >= maxR - 1) continue;
+      const t = fs[0].d;
+      if (t && fs.every((f) => f.d === t)) fs.forEach((f) => out.add(String(f.id)));
+    }
+    return out;
+  }
+  function strongestGames(rows, opts) {
+    const o = opts || {};
+    const now = Date.parse(o.now || new Date().toISOString());
+    const until = now + (o.days == null ? STRONGEST_DAYS : o.days) * 86400000;
+    const flag = o.refFlag == null ? STRONGEST_REF_FLAG : o.refFlag;
+    return (rows || [])
+      .filter((r) => {
+        const t = Date.parse(r && r.kickoff);
+        return isFinite(t) && t > now && t <= until && !r.finished
+          && isFinite(Number(r.exp)) && Number(r.exp) > 0;
+      })
+      .sort((a, b) => Number(b.exp) - Number(a.exp) || String(a.kickoff).localeCompare(String(b.kickoff)))
+      .slice(0, o.limit == null ? STRONGEST_LIMIT : o.limit)
+      .map((r) => Object.assign({}, r, {
+        refDriven: Number(r.refFactor) >= flag,
+        picks: (r.picks || []).filter((x) => x && x.prob > 0)
+          .slice().sort((a, b) => b.prob - a.prob).slice(0, 3)
+      }));
+  }
+
   /* ---- the opponent: card magnets ----
      Some sides get their opponents booked more than others do. Measured, not
      assumed: scripts/check-magnet.mjs walks eight seasons (2018/19-2025/26) of
@@ -3055,7 +3111,8 @@
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
     minuteWeights, matchLambdas, lambdasFromWeights,
-    venueFactor, chaseFactor, cardLambda, drawTable, magnetFactor, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
+    venueFactor, chaseFactor, cardLambda, drawTable, magnetFactor, strongestGames, kickoffTbc,
+    STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason,
     HOME_FACTOR, AWAY_FACTOR,
     simLambdas, simPoissonPmf, simScoreGrid, simOutcomes, simFixture, simResultShare,

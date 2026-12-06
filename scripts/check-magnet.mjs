@@ -198,6 +198,20 @@ for (const [page, fx] of [['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SE
     'the Premier League board prices a side against the wrong opponent');
 }
 {
+  /* The cross-league home page prices the same fixtures. It must apply the
+     factor exactly where the desks do, or a shared card and a desk would print
+     two numbers for one match. */
+  const today = read('today.html');
+  assert.ok(/function magnetFor\(L, fx, opp\)[\s\S]{0,400}C\.MAGNET_LEAGUES[\s\S]{0,400}before: fx\.d/.test(today),
+    'the home page does not price the card-magnet factor the way the desks do');
+  assert.ok(/sideProbs\(L, fx\.h, factor, rh, mh\)/.test(today) && /opponent: opponent/.test(today),
+    'the home page prices a side against the wrong opponent, or not at all');
+  assert.ok(/magnet: function \(opp\)/.test(today), 'the home page builds the Premier League model without the magnet');
+  const plm = read('assets/plmodel.js');
+  assert.ok(/C\.contextProb\(base, rf, df, vf, cf, mf\)/.test(plm) && /p\.c === h \? a : h/.test(plm),
+    'assets/plmodel.js drops the opponent factor');
+}
+{
   const eflc = read('eflc.html');
   assert.ok(!/drawTable|magnetFactor|opponent:/.test(eflc),
     'the Championship desk applies the card-magnet factor, which was never tested on Championship data');

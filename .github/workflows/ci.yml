@@ -301,6 +301,11 @@ jobs:
       - name: Card magnets
         run: node scripts/check-magnet.mjs
 
+      # The "Share strongest games" card prints the home page's own prices,
+      # chosen by PLDCore.strongestGames, with the 18+ line and no tipping words.
+      - name: Strongest games share card
+        run: node scripts/check-strongest.mjs
+
       # The referee factor: seven Premier League seasons walked forward. It is
       # priced by decision while it underperforms "no factor"; this fails the
       # day that changes, so the Methodology note cannot go stale.

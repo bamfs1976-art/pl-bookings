@@ -2302,4 +2302,38 @@ console.log('card magnets (opponent factor)');
   });
 }
 
+console.log('strongest games (share card selection)');
+{
+  const now = '2026-12-05T09:00:00Z';
+  const g = (id, d, exp, extra) => Object.assign({ code: 'PL', id, kickoff: d, home: 'A' + id, away: 'B' + id,
+    exp, o35: 0.5, refFactor: 1, picks: [{ name: 'x', prob: 0.1 }, { name: 'y', prob: 0.3 }, { name: 'z', prob: 0.2 }, { name: 'w', prob: 0.05 }] }, extra || {});
+  const rows = [g(1, '2026-12-05T12:30:00Z', 4.1), g(2, '2026-12-06T15:00:00Z', 4.7), g(3, '2026-12-04T15:00:00Z', 9),
+    g(4, '2026-12-13T15:00:00Z', 8), g(5, '2026-12-05T15:00:00Z', 4.5, { finished: true }),
+    g(6, '2026-12-07T20:00:00Z', 4.2, { refFactor: 1.2 }), g(7, '2026-12-06T12:00:00Z', 3.0),
+    g(8, '2026-12-06T13:00:00Z', 3.1), g(9, '2026-12-06T14:00:00Z', 3.2), g(10, '2026-12-06T16:00:00Z', 3.3)];
+  const out = core.strongestGames(rows, { now });
+  t('only unplayed fixtures inside the window, most cards first', () => {
+    assert.deepEqual(out.map((r) => r.id), [2, 6, 1, 10, 9, 8]);
+  });
+  t('at most six', () => assert.equal(out.length, core.STRONGEST_LIMIT));
+  t('a large referee adjustment is tagged, a normal one is not', () => {
+    assert.equal(out.find((r) => r.id === 6).refDriven, true);
+    assert.equal(out.find((r) => r.id === 2).refDriven, false);
+  });
+  t('three picks, highest first, numbers untouched', () => {
+    assert.deepEqual(out[0].picks.map((p) => p.prob), [0.3, 0.2, 0.1]);
+    assert.equal(out[0].exp, 4.7);
+  });
+  t('no input, no rows', () => assert.deepEqual(core.strongestGames(null, { now }), []));
+  t('a round filed at one placeholder time is "time TBC", the season finale is not', () => {
+    const fx = [];
+    for (let r = 1; r <= 38; r++) for (let i = 0; i < 10; i++) {
+      fx.push({ id: r * 100 + i, r, d: r === 16 || r >= 37 ? `2026-12-13T16:00:00Z` : `2026-12-${10 + (i % 3)}T1${i % 9}:00:00Z` });
+    }
+    const tbc = core.kickoffTbc(fx);
+    assert.ok(tbc.has('1600') && tbc.has('1609'));
+    assert.ok(!tbc.has('3800') && !tbc.has('3700') && !tbc.has('1500'));
+  });
+}
+
 console.log(`\n${passed} tests passed`);

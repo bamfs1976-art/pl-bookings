@@ -2308,10 +2308,80 @@
     return out;
   }
 
+  /* ---- the strongest games card ------------------------------------------
+   *
+   * Up to six fixtures across every league, the most cards expected first,
+   * chosen by PLDCore.strongestGames from the home page's own prices: the card
+   * prints the numbers the rows on screen print. A game whose referee
+   * adjustment is large enough to be doing much of the work carries a
+   * "referee-driven" tag, because the desk's own test found a referee's record
+   * barely predicts bookings once the teams are known (Methodology).
+   *
+   * spec = { title, subtitle, rows: [{ code, homeName, awayName, when, ref,
+   *          refFactor, refDriven, exp, o35, picks: [{ name, prob }] }], note }
+   */
+  function strongestCard(spec) {
+    return ready().then(function () {
+      var th = theme('ALL'), k = canvas(), x = k.x;
+      brandBand(x, th, spec.title || 'Strongest card games', spec.subtitle || '');
+      var rows = (spec.rows || []).slice(0, 6);
+      var top = 250, bottom = H - 120;
+      if (!rows.length) {
+        x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
+        x.fillText('No unplayed fixtures in the window.', P, top + 40);
+      }
+      var rh = Math.min(150, (bottom - top) / Math.max(1, rows.length));
+      x.fillStyle = '#8b94a5'; x.font = '700 15px ' + BODY;
+      x.textAlign = 'right';
+      x.fillText('EXP. CARDS', W - P - 150, top - 12);
+      x.fillText('OVER 3.5', W - P, top - 12);
+      x.textAlign = 'left';
+      rows.forEach(function (r, i) {
+        var y = top + i * rh;
+        x.fillStyle = i % 2 === 0 ? '#f4f6fa' : '#ffffff';
+        roundRect(x, P - 16, y + 4, W - 2 * (P - 16), rh - 8, 16); x.fill();
+        var nx = leagueChip(x, P, y + 34, r.code);
+        x.fillStyle = '#0c1322'; x.font = '800 30px ' + DISP;
+        x.fillText(fit(x, (r.homeName || r.home) + ' v ' + (r.awayName || r.away), W - P - 330 - nx), nx + 6, y + 44);
+        var sub = (r.when || '') + ' · ' + (r.ref ? r.ref : 'referee not yet named');
+        x.fillStyle = '#586275'; x.font = '600 18px ' + BODY;
+        var subW = W - P - 330 - P;
+        if (r.refDriven) {
+          var tag = 'REFEREE-DRIVEN ×' + Number(r.refFactor).toFixed(2);
+          x.font = '800 13px ' + BODY;
+          var tw = x.measureText(tag).width + 18;
+          x.font = '600 18px ' + BODY;
+          var st = fit(x, sub, subW - tw - 10);
+          x.fillText(st, P, y + 76);
+          var tx = P + x.measureText(st).width + 10;
+          x.fillStyle = '#fef3c7'; roundRect(x, tx, y + 59, tw, 24, 12); x.fill();
+          x.fillStyle = '#92400e'; x.font = '800 13px ' + BODY;
+          x.fillText(tag, tx + 9, y + 76);
+        } else {
+          x.fillText(fit(x, sub, subW), P, y + 76);
+        }
+        var picks = (r.picks || []).map(function (q) {
+          return q.name + ' ' + Math.round(q.prob * 100) + '%';
+        }).join(' · ');
+        x.fillStyle = '#334155'; x.font = '700 18px ' + BODY;
+        x.fillText(fit(x, picks ? 'Top: ' + picks : '', W - P - 330 - P), P, y + 108);
+        x.textAlign = 'right';
+        x.fillStyle = heatHex(r.exp, 3.6, 4.4); x.font = '800 44px ' + DISP;
+        x.fillText(Number(r.exp).toFixed(2), W - P - 150, y + rh / 2 + 14);
+        x.fillStyle = probHex(r.o35); x.font = '800 40px ' + DISP;
+        x.fillText(r.o35 == null ? '—' : Math.round(r.o35 * 100) + '%', W - P, y + rh / 2 + 14);
+        x.textAlign = 'left';
+      });
+      footer(x, th, spec.note || 'Research, not advice · prices are model estimates');
+      return toBlob(k.c);
+    });
+  }
+
   root.PLDShare = {
     W: W, H: H, PAD: P,
     THEMES: THEMES, theme: theme,
     matchCard: matchCard, roundCard: roundCard, calendarCard: calendarCard,
+    strongestCard: strongestCard,
     statSheetCard: statSheetCard, SHEET_W: SW, SHEET_H: SH,
     trendRows: trendRows,
     rankCard: rankCard, streakCard: streakCard,

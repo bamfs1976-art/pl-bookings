@@ -733,7 +733,7 @@ const tfn = (name) => {
   /* The sibling arm needs no roles argument BECAUSE p.home.ps was already
      built from them in price(); this pins the reason so the asymmetry above
      does not read as an oversight. */
-  assert.ok(/sideProbs\(L,\s*fx\.h,\s*factor,\s*rh\)/.test(tfn('price')),
+  assert.ok(/sideProbs\(L,\s*fx\.h,\s*factor,\s*rh[,)]/.test(tfn('price')),
     'price() no longer feeds the resolved roles into sideProbs, so p.home.ps is ' +
     'squad-weighted and the sibling 2.5 leg silently stops tracking the board');
   ok('the 2.5 line comes from each league\'s own board, on the same weights');
