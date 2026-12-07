@@ -1,7 +1,16 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-08",
+  "since": "2026-08-09",
   "moves": [
+    {
+      "n": "B. McKenzie",
+      "from": "Waterford",
+      "to": "Swansea",
+      "fromCode": null,
+      "toCode": "SWA",
+      "date": "2026-11-29",
+      "type": "Return from loan"
+    },
     {
       "n": "Sam Aston",
       "from": "Buxton",
@@ -4185,24 +4194,6 @@
       "fromCode": null,
       "toCode": "POR",
       "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Solomon",
-      "from": "Tottenham",
-      "to": "West Ham",
-      "fromCode": null,
-      "toCode": "WHU",
-      "date": "2026-08-08",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Kamara",
-      "from": "Hull City",
-      "to": "Portsmouth",
-      "fromCode": null,
-      "toCode": "POR",
-      "date": "2026-08-08",
       "type": "Transfer"
     }
   ]

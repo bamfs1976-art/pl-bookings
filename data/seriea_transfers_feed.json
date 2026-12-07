@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-08",
+  "since": "2026-08-09",
   "moves": [
     {
       "n": "T. De Nipoti",
@@ -3861,51 +3861,6 @@
       "fromCode": null,
       "toCode": "PAR",
       "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "T. Chalobah",
-      "from": "Chelsea",
-      "to": "Como",
-      "fromCode": null,
-      "toCode": "COM",
-      "date": "2026-08-08",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Ciocci",
-      "from": "Cagliari",
-      "to": "Spezia",
-      "fromCode": "CAG",
-      "toCode": null,
-      "date": "2026-08-08",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Quieto",
-      "from": "Inter",
-      "to": "Cosenza",
-      "fromCode": "INT",
-      "toCode": null,
-      "date": "2026-08-08",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Maldini",
-      "from": "Atalanta",
-      "to": "Cagliari",
-      "fromCode": "ATA",
-      "toCode": "CAG",
-      "date": "2026-08-08",
-      "type": "Loan"
-    },
-    {
-      "n": "B. Djimsiti",
-      "from": "Atalanta",
-      "to": "Al Diriyah",
-      "fromCode": "ATA",
-      "toCode": null,
-      "date": "2026-08-08",
       "type": "Transfer"
     }
   ]
