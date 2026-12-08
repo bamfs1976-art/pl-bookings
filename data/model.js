@@ -5,37 +5,37 @@ const CARD_MODEL = {
   "basis": "match-fit",
   "fitRows": 4323,
   "slope": 1.1,
-  "baseRate": 0.1869,
+  "baseRate": 0.1878,
   "recencyDecay": 0.97,
   "shrink": {
     "strengthMatches": 6,
     "ycMean": {
-      "GK": 0.0398,
-      "DF": 0.1901,
-      "MF": 0.2144,
-      "FW": 0.1916
+      "GK": 0.0394,
+      "DF": 0.1914,
+      "MF": 0.2155,
+      "FW": 0.1918
     },
     "foulMean": {
-      "GK": 0.0072,
-      "DF": 0.9684,
-      "MF": 1.2794,
-      "FW": 1.3877
+      "GK": 0.0071,
+      "DF": 0.9707,
+      "MF": 1.2807,
+      "FW": 1.3954
     },
-    "ycLeague": 0.1869,
-    "foulLeague": 1.0843
+    "ycLeague": 0.1878,
+    "foulLeague": 1.0867
   },
   "glm": {
-    "intercept": -3.5995,
+    "intercept": -3.6229,
     "weights": {
-      "yc90": 0.0153,
-      "foul90": 0.3397,
-      "DF": 1.458,
-      "MF": 1.2384,
-      "FW": 0.8575
+      "yc90": 0.0143,
+      "foul90": 0.3579,
+      "DF": 1.4563,
+      "MF": 1.2355,
+      "FW": 0.8538
     }
   },
   "twoStage": {
-    "baseHazard": 0.1908,
+    "baseHazard": 0.1914,
     "refPivotYpg": 3.705
   },
   "nbFouls": {

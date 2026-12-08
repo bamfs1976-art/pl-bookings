@@ -4,7 +4,7 @@
      of this file is that every number in it came out of a real run. -->
 
 **Premier League** · 3087 out-of-sample predictions over 14 rounds
-· source `data/match_history.json` · generated 2026-12-07T15:07:45.598Z
+· source `data/match_history.json` · generated 2026-12-08T15:28:44.233Z
 
 ## Headline
 
@@ -13,8 +13,8 @@ The refit is **indistinguishable** from the naive base rate — on this sample t
 | model | Brier | log loss |
 |---|---|---|
 | base | 0.1143 | 0.3895 |
-| prior | 0.1132 | 0.3837 |
-| fit | 0.1136 | 0.3856 |
+| prior | 0.1131 | 0.3836 |
+| fit | 0.1136 | 0.3855 |
 
 Lower is better. `base` is the league base rate for every player — the naive
 baseline the model has to beat to justify itself. `prior` is the shipped
@@ -23,8 +23,8 @@ is what a live model would have known at the time.
 
 ## Is the difference real?
 
-- fit vs base: **is indistinguishable from** — mean Brier difference -0.00067 ± 0.00075 (2 s.e.)
-- fit vs prior: **is WORSE than** — mean Brier difference 0.00044 ± 0.00041 (2 s.e.)
+- fit vs base: **is indistinguishable from** — mean Brier difference -0.00067 ± 0.00080 (2 s.e.)
+- fit vs prior: **is WORSE than** — mean Brier difference 0.00047 ± 0.00044 (2 s.e.)
 
 The predictions are paired — same rows, same order — so the difference in
 squared error has a standard error of its own, and an interval spanning zero
@@ -39,15 +39,15 @@ score suggests.
 
 | predicted band | n | mean predicted | actual | gap |
 |---|---:|---:|---:|---:|
-| 0–10% | 351 | 5.8% | 7.7% | +1.9pp |
-| 10–20% | 2721 | 13.5% | 13.7% | +0.2pp |
-| 20–30% | 13 | 21.8% | 38.5% | +16.7pp |
+| 0–10% | 381 | 6.1% | 7.3% | +1.3pp |
+| 10–20% | 2688 | 13.6% | 13.8% | +0.3pp |
+| 20–30% | 16 | 22.2% | 37.5% | +15.3pp |
 | 30–40% | 0 | — | — | — |
 | 40–50% | 0 | — | — | — |
-| 50–60% | 1 | 53.2% | 0.0% | -53.2pp |
+| 50–60% | 1 | 57.5% | 0.0% | -57.5pp |
 | 60–70% | 0 | — | — | — |
-| 70–80% | 1 | 79.0% | 0.0% | -79.0pp |
-| 80–90% | 0 | — | — | — |
+| 70–80% | 0 | — | — | — |
+| 80–90% | 1 | 83.2% | 0.0% | -83.2pp |
 | 90–100% | 0 | — | — | — |
 
 A positive gap means the model was too cautious in that band; a negative gap
