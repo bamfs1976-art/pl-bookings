@@ -2302,4 +2302,103 @@ console.log('card magnets (opponent factor)');
   });
 }
 
+/* ---- targets (assets/targets.js) ----
+   A ranking over prices the desk already publishes. These pin the three
+   things a reader relies on: the score is relative to the round, a missing
+   market drops out rather than counting as nought, and the season table
+   reads the opponent's line for the "drawn" columns. */
+{
+  const T = require('../assets/targets.js');
+  console.log('targets');
+  const fx = (h, a, o45, btc, o25, btts, ph, pa) => ({ key: h + a, h, a,
+    board: { over: { 4.5: o45 }, bothCarded: btc },
+    sim: { over: { 2.5: o25 }, btts, home: ph, away: pa } });
+  t('fairOdds is 1/p to two places and null outside (0,1)', () => {
+    assert.equal(T.fairOdds(0.5), 2);
+    assert.equal(T.fairOdds(0.4), 2.5);
+    assert.equal(T.fairOdds(0), null);
+    assert.equal(T.fairOdds(1), null);
+    assert.equal(T.fairOdds(null), null);
+  });
+  t('rankMatches leads each fixture with the market it stands out on', () => {
+    const r = T.rankMatches([
+      fx('AAA', 'BBB', 0.50, 0.60, 0.50, 0.50, 0.4, 0.3),
+      fx('CCC', 'DDD', 0.30, 0.60, 0.70, 0.50, 0.4, 0.3),
+      fx('EEE', 'FFF', 0.30, 0.60, 0.50, 0.50, 0.4, 0.3)
+    ]);
+    const by = Object.fromEntries(r.rows.map((x) => [x.key, x]));
+    assert.equal(by.AAABBB.angle.id, 'cards45');
+    assert.equal(by.CCCDDD.angle.id, 'goals25');
+    assert.ok(by.AAABBB.score > 50 && by.CCCDDD.score > 50);
+    assert.equal(by.EEEFFF.score, 50, 'a fixture level with the round on its best market scores exactly 50');
+    assert.equal(r.rows[r.rows.length - 1].key, 'EEEFFF');
+  });
+  t('rankMatches scores 50 when every fixture is identical', () => {
+    const r = T.rankMatches([fx('A', 'B', 0.3, 0.6, 0.5, 0.5, 0.4, 0.3), fx('C', 'D', 0.3, 0.6, 0.5, 0.5, 0.4, 0.3)]);
+    r.rows.forEach((x) => assert.equal(x.score, 50));
+  });
+  t('a missing market drops out instead of counting as nought', () => {
+    const r = T.rankMatches([
+      { key: 'x', h: 'A', a: 'B', board: null, sim: { over: { 2.5: 0.6 }, btts: 0.5, home: 0.5, away: 0.2 } },
+      fx('C', 'D', 0.3, 0.6, 0.5, 0.5, 0.4, 0.3)
+    ]);
+    const x = r.rows.find((y) => y.key === 'x');
+    assert.equal(x.markets.cards45, undefined);
+    assert.equal(r.baseline.cards45.n, 1);
+  });
+  t('a fixture with no markets keeps its place at the foot with a null score', () => {
+    const r = T.rankMatches([{ key: 'z', h: 'A', a: 'B' }, fx('C', 'D', 0.3, 0.6, 0.5, 0.5, 0.4, 0.3)]);
+    assert.equal(r.rows[1].key, 'z');
+    assert.equal(r.rows[1].score, null);
+  });
+  t('best by market names the highest chance and its fair odds', () => {
+    const r = T.rankMatches([fx('A', 'B', 0.2, 0.5, 0.4, 0.4, 0.7, 0.1), fx('C', 'D', 0.4, 0.5, 0.4, 0.4, 0.3, 0.4)]);
+    const c = r.best.find((b) => b.id === 'cards45');
+    assert.equal(c.row.h, 'C');
+    assert.equal(c.odds, 2.5);
+    assert.equal(r.best.find((b) => b.id === 'fav').p, 0.7);
+  });
+  t('teamSeason reads the opponent line for the drawn columns, finished games only', () => {
+    const fixtures = [
+      { id: 1, h: 'AAA', a: 'BBB', st: 'FT' },
+      { id: 2, h: 'BBB', a: 'AAA', st: 'FT' },
+      { id: 3, h: 'AAA', a: 'BBB', st: 'NS' }
+    ];
+    const fxstats = {
+      1: { AAA: { yc: 2, rc: 1, fouls: 10, corners: 6 }, BBB: { yc: 1, rc: 0, fouls: 14, corners: 2 } },
+      2: { BBB: { yc: 3, rc: 0, fouls: 12 }, AAA: { yc: 1, rc: 0, fouls: 8 } },
+      3: { AAA: { yc: 9, rc: 0, fouls: 99, corners: 9 }, BBB: { yc: 9, rc: 0, fouls: 99, corners: 9 } }
+    };
+    const s = T.teamSeason(fixtures, fxstats);
+    assert.equal(s.AAA.played, 2);
+    assert.equal(s.AAA.cards, 2);          // (3 + 1) / 2
+    assert.equal(s.AAA.cardsDrawn, 2);     // (1 + 3) / 2
+    assert.equal(s.AAA.fouls, 9);
+    assert.equal(s.AAA.foulsDrawn, 13);
+    assert.equal(s.AAA.corners, 6, 'a game with no corners recorded is skipped, not counted as nought');
+    assert.equal(s.BBB.cornersAgainst, 6);
+  });
+  t('teamSeason skips a fixture the feed carries for one side only', () => {
+    const s = T.teamSeason([{ id: 1, h: 'A', a: 'B', st: 'FT' }], { 1: { A: { yc: 2, fouls: 10 } } });
+    assert.deepEqual(s, {});
+  });
+  t('teamRows tags the top four on a column, ties at the cut included', () => {
+    const season = {};
+    ['A', 'B', 'C', 'D', 'E', 'F'].forEach((c, i) => { season[c] = { played: 5, cards: [3, 2.5, 2, 1.5, 1.5, 1][i] }; });
+    const rows = T.teamRows(season, { teams: {} }, {}, ['A', 'B', 'C', 'D', 'E', 'F']);
+    const tagged = rows.filter((r) => r.tags.some((x) => x.id === 'magnet')).map((r) => r.c);
+    assert.deepEqual(tagged, ['A', 'B', 'C', 'D', 'E']);
+  });
+  t('nextFixtures takes each club\'s earliest unfinished fixture', () => {
+    const n = T.nextFixtures([
+      { id: 1, d: '2026-12-01', h: 'A', a: 'B', st: 'FT' },
+      { id: 3, d: '2026-12-20', h: 'A', a: 'C', st: 'NS' },
+      { id: 2, d: '2026-12-13', h: 'B', a: 'A', st: 'NS' }
+    ]);
+    assert.equal(n.A.fx.id, 2);
+    assert.equal(n.A.home, false);
+    assert.equal(n.C.opp, 'A');
+  });
+}
+
 console.log(`\n${passed} tests passed`);
