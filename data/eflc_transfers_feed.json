@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-09",
+  "since": "2026-08-10",
   "moves": [
     {
       "n": "B. McKenzie",
@@ -4087,114 +4087,6 @@
       "toCode": null,
       "date": "2026-08-10",
       "type": "Loan"
-    },
-    {
-      "n": "T. Ouma",
-      "from": "Slavia Praha",
-      "to": "Charlton",
-      "fromCode": null,
-      "toCode": "CHA",
-      "date": "2026-08-09",
-      "type": "Loan"
-    },
-    {
-      "n": "Sam Morsy",
-      "from": "Bristol City",
-      "to": "Blackburn",
-      "fromCode": "BRC",
-      "toCode": "BLB",
-      "date": "2026-08-09",
-      "type": "Free agent"
-    },
-    {
-      "n": "S. Charles",
-      "from": "Southampton",
-      "to": "Fulham",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "R. Nzingoula",
-      "from": "Strasbourg",
-      "to": "West Brom",
-      "fromCode": null,
-      "toCode": "WBA",
-      "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "N. Oyekunle",
-      "from": "Southampton",
-      "to": "Leyton Orient",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Solomon",
-      "from": "Tottenham",
-      "to": "West Ham",
-      "fromCode": null,
-      "toCode": "WHU",
-      "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "Finley Munroe",
-      "from": "Middlesbrough",
-      "to": "Blackpool",
-      "fromCode": "MID",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Loan"
-    },
-    {
-      "n": "Ethan Sutherland",
-      "from": "Wolves",
-      "to": "Exeter City",
-      "fromCode": "WOL",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Loan"
-    },
-    {
-      "n": "B. Forbes",
-      "from": "King's Lynn Town",
-      "to": "Norwich",
-      "fromCode": null,
-      "toCode": "NOR",
-      "date": "2026-08-09",
-      "type": "Return from loan"
-    },
-    {
-      "n": "B. Forbes",
-      "from": "Norwich",
-      "to": "Alloa Athletic",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Free agent"
-    },
-    {
-      "n": "A. Patterson",
-      "from": "Sunderland",
-      "to": "Wrexham",
-      "fromCode": null,
-      "toCode": "WRE",
-      "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Kamara",
-      "from": "Hull City",
-      "to": "Portsmouth",
-      "fromCode": null,
-      "toCode": "POR",
-      "date": "2026-08-09",
-      "type": "Transfer"
     }
   ]
 }

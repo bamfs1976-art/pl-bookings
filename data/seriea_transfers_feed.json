@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-09",
+  "since": "2026-08-10",
   "moves": [
     {
       "n": "T. De Nipoti",
@@ -3772,96 +3772,6 @@
       "toCode": "SAS",
       "date": "2026-08-10",
       "type": "Loan"
-    },
-    {
-      "n": "S. Scaglia",
-      "from": "Juventus",
-      "to": "Padova",
-      "fromCode": "JUV",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Free agent"
-    },
-    {
-      "n": "R. Żelezny",
-      "from": "AS Roma",
-      "to": "Perugia",
-      "fromCode": "ROM",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Loan"
-    },
-    {
-      "n": "R. Braschi",
-      "from": "Fiorentina",
-      "to": "FC Thun",
-      "fromCode": "FIO",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "P. Masini",
-      "from": "Genoa",
-      "to": "Frosinone",
-      "fromCode": "GEN",
-      "toCode": "FRO",
-      "date": "2026-08-09",
-      "type": "Loan"
-    },
-    {
-      "n": "Kevin Carlos",
-      "from": "Nice",
-      "to": "Cagliari",
-      "fromCode": null,
-      "toCode": "CAG",
-      "date": "2026-08-09",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Ciocci",
-      "from": "Cagliari",
-      "to": "Spezia",
-      "fromCode": "CAG",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Free agent"
-    },
-    {
-      "n": "G. Bonfanti",
-      "from": "Atalanta",
-      "to": "Las Palmas",
-      "fromCode": "ATA",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Aurelio",
-      "from": "Spezia",
-      "to": "Cagliari",
-      "fromCode": null,
-      "toCode": "CAG",
-      "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Quieto",
-      "from": "Inter",
-      "to": "Cosenza",
-      "fromCode": "INT",
-      "toCode": null,
-      "date": "2026-08-09",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Zouin",
-      "from": "Inter U23",
-      "to": "Parma",
-      "fromCode": null,
-      "toCode": "PAR",
-      "date": "2026-08-09",
-      "type": "Transfer"
     }
   ]
 }
