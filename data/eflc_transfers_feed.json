@@ -1,7 +1,16 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-10",
+  "since": "2026-08-11",
   "moves": [
+    {
+      "n": "C. Allen",
+      "from": "FC Halifax Town",
+      "to": "Derby",
+      "fromCode": null,
+      "toCode": "DER",
+      "date": "2026-11-29",
+      "type": "Return from loan"
+    },
     {
       "n": "B. McKenzie",
       "from": "Waterford",
@@ -3978,114 +3987,6 @@
       "fromCode": null,
       "toCode": "POR",
       "date": "2026-08-11",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Walker",
-      "from": "Bradford",
-      "to": "Watford",
-      "fromCode": null,
-      "toCode": "WAT",
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Tronstad",
-      "from": "Blackburn",
-      "to": "Brann",
-      "fromCode": "BLB",
-      "toCode": null,
-      "date": "2026-08-10",
-      "type": "Free agent"
-    },
-    {
-      "n": "S. Charles",
-      "from": "Southampton",
-      "to": "Fulham",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "Rio Cardines",
-      "from": "Crystal Palace",
-      "to": "Bristol City",
-      "fromCode": null,
-      "toCode": "BRC",
-      "date": "2026-08-10",
-      "type": "Loan"
-    },
-    {
-      "n": "R. Nzingoula",
-      "from": "Strasbourg",
-      "to": "West Brom",
-      "fromCode": null,
-      "toCode": "WBA",
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "R. Hardie",
-      "from": "Wrexham",
-      "to": "Bolton",
-      "fromCode": "WRE",
-      "toCode": "BOL",
-      "date": "2026-08-10",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Hamer",
-      "from": "Sheffield Utd",
-      "to": "Coventry",
-      "fromCode": "SHU",
-      "toCode": null,
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Mubama",
-      "from": "Manchester City",
-      "to": "Southampton",
-      "fromCode": null,
-      "toCode": "SOU",
-      "date": "2026-08-10",
-      "type": "Loan"
-    },
-    {
-      "n": "D. Cirkin",
-      "from": "Sunderland",
-      "to": "QPR",
-      "fromCode": null,
-      "toCode": "QPR",
-      "date": "2026-08-10",
-      "type": "Free agent"
-    },
-    {
-      "n": "B. Forbes",
-      "from": "Norwich",
-      "to": "Alloa Athletic",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-10",
-      "type": "Free agent"
-    },
-    {
-      "n": "A. Patterson",
-      "from": "Sunderland",
-      "to": "Wrexham",
-      "fromCode": null,
-      "toCode": "WRE",
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Gilchrist",
-      "from": "West Brom",
-      "to": "Leyton Orient",
-      "fromCode": "WBA",
-      "toCode": null,
-      "date": "2026-08-10",
       "type": "Loan"
     }
   ]

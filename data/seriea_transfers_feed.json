@@ -1,7 +1,16 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-10",
+  "since": "2026-08-11",
   "moves": [
+    {
+      "n": "E. Borsani",
+      "from": "AC Milan",
+      "to": "Borsani Emanuele",
+      "fromCode": "ACM",
+      "toCode": null,
+      "date": "2026-11-30",
+      "type": "Free agent"
+    },
     {
       "n": "T. De Nipoti",
       "from": "Atalanta",
@@ -3691,87 +3700,6 @@
       "toCode": null,
       "date": "2026-08-11",
       "type": "Free agent"
-    },
-    {
-      "n": "R. Schmid",
-      "from": "Werder Bremen",
-      "to": "Frosinone",
-      "fromCode": null,
-      "toCode": "FRO",
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "R. Braschi",
-      "from": "Fiorentina",
-      "to": "FC Thun",
-      "fromCode": "FIO",
-      "toCode": null,
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "N. Molina",
-      "from": "Atletico Madrid",
-      "to": "AS Roma",
-      "fromCode": null,
-      "toCode": "ROM",
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Venturi",
-      "from": "Venezia",
-      "to": "Avellino",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-10",
-      "type": "Loan"
-    },
-    {
-      "n": "J. Kumi",
-      "from": "Sassuolo",
-      "to": "Juve Stabia",
-      "fromCode": "SAS",
-      "toCode": null,
-      "date": "2026-08-10",
-      "type": "Loan"
-    },
-    {
-      "n": "Gabriele Minotti",
-      "from": "AC Milan",
-      "to": "Renate",
-      "fromCode": "ACM",
-      "toCode": null,
-      "date": "2026-08-10",
-      "type": "Transfer"
-    },
-    {
-      "n": "F. Grillitsch",
-      "from": "SC Braga",
-      "to": "Frosinone",
-      "fromCode": null,
-      "toCode": "FRO",
-      "date": "2026-08-10",
-      "type": "Free agent"
-    },
-    {
-      "n": "C. Corradi",
-      "from": "Hellas Verona",
-      "to": "Juventus",
-      "fromCode": null,
-      "toCode": "JUV",
-      "date": "2026-08-10",
-      "type": "Loan"
-    },
-    {
-      "n": "B. Domínguez",
-      "from": "Bologna",
-      "to": "Sassuolo",
-      "fromCode": "BGN",
-      "toCode": "SAS",
-      "date": "2026-08-10",
-      "type": "Loan"
     }
   ]
 }
