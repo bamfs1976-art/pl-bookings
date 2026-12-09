@@ -1,0 +1,24 @@
+# Handover: where things stand (9 December 2026)
+
+For the next session. Branch `claude/scouting-stats-premier-league-zrqp53`; main is live at bookingsdesk.netlify.app.
+
+## On the branch, NOT yet merged (owner says "merge" to ship)
+
+1. **Price top-up** (`data/topup_cards.py`, commit "Price files no longer trail the cards"): price files raised to the card-by-card record; runs in data-refresh (PL before build-model) and extra-feeds (EFLC/LL/SA). Test: `data/test_topup.py`.
+2. **Share strongest games** (home page button, `PLDCore.strongestGames`, `kickoffTbc`, `PLDShare.strongestCard`, `scripts/check-strongest.mjs`); also brings the card-magnet factor to the home page and `assets/plmodel.js`. Service worker v33.
+3. **Corners research** (`research/corners/`): see its README.
+4. `share/strongest-games-5-7-dec.png`: a one-off card image (can be deleted).
+
+Merge routine: merge origin/main into the branch (take theirs on data, re-run `data/build_bookings.py` for all 4 leagues if ledgers conflict), `node scripts/check-all.mjs`, `node tests/test-core.mjs`, the `data/test_*.py` files, then open the PR with `gh api`, wait for checks, squash-merge with the head sha, verify the live site, reset the branch to origin/main.
+
+## Open items, in suggested order
+
+1. **Europe view basis bug** (today.html `/europe`): PL clubs' players are priced at full-match chance, other leagues at minute share, so City names crowd the Barcelona v City board (Cherki 24.7% v 12.5% minute-adjusted). Fix: price every side on the same basis.
+2. **Corners sister site**: owner to create the new repo; then follow `research/corners/README.md`.
+3. **Bzzoiro API probe**: owner to add `BZZOIRO_API_KEY` as a GitHub Actions secret and a cloud-environment secret; then check (a) seasons of La Liga / Serie A referee history (to run the referee test there), (b) bookings counts v our ledger, (c) predicted-XI accuracy, (d) `total_corners` odds for the sister site. Licence: derived outputs fine, no raw redistribution.
+4. **Derby photo bug**: Charlie Taylor shows Corey Blackett-Taylor's photo (attach_photos name join).
+5. Decided and done, for reference: card magnets live (PL/LL/SA, ±10%); referee factor kept by decision with `check-ref-factor.mjs` guarding the published finding (option C).
+
+## Owner preferences (keep)
+
+Plain British English, segmented, short sentences, no em dashes or semicolons; betting answers end with "18+ only. Bet only what you're happy to lose. Help: BeGambleAware." Show the plan before building features; "merge" means ship. Never share the owner's email.
