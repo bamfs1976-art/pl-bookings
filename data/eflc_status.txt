@@ -1,5 +1,5 @@
 EFL Championship 2026-27 — build_eflc_data.py
-players: 714  by basis: EFLC=666, L1=12, NEW=36
+players: 717  by basis: EFLC=670, L1=12, NEW=35
 clubs with players: 24 of 24
 club rates from match records: 18 of 24
 referees: 30
