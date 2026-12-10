@@ -36,10 +36,23 @@ Our own two files against each other (fxstats `yc` v cardevents Y + Y2):
 | LL | 284 | 251 | 25 | 26 | 8 |
 | SA | 246 | 234 | 10 | 10 | 2 |
 
-Part of the gap is cards to managers (in cardevents, not in team stats, and
-usually not counted by bookmakers). The rest looks like late cards the team
-statistics feed missed (Bernardo Silva, 90+6). `fxstats.yc` feeds card
-magnets (`drawTable`). Not fixed.
+CORRECTED THE SAME DAY: the team totals are right. Checked against a third
+source, the bookings ledger (built from the player match feed, players only),
+the team totals agree with the ledger in most of the cases where they differ
+from the card-by-card record:
+
+| League | All three agree | Team total = ledger | Card record = ledger | Neither |
+|---|---|---|---|---|
+| PL | 224 | 26 | 2 | 4 |
+| EFLC | 380 | 27 | 9 | 8 |
+| LL | 242 | 22 | 9 | 11 |
+| SA | 229 | 8 | 3 | 6 |
+
+So the extra cards in the card-by-card record (and in Bzzoiro) are mostly
+cards to managers and staff, which team totals and card markets leave out
+(Mourinho, Real Madrid v Alaves). The remaining one-card disagreements are
+scattered with no source consistently right. No change made to `fxstats.yc`.
+If Bzzoiro is ever used for counts, drop incidents whose player is the coach.
 
 ## (c) Predicted line-ups
 
