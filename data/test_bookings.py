@@ -145,6 +145,24 @@ check("one man listed twice with one photograph is not an ambiguity",
       with_squad([("VAL", "H. Duro", "face7"), ("VAL", "Hugo Duro", "face7")],
                  [("VAL", "Hugo Duro")]),
       {"Hugo Duro": "face7"})
+# A HYPHENATED SURNAME IS ONE SURNAME. Derby, November 2026: the squad's
+# "C. Taylor" (Charlie, a defender) gave his face to Corey Blackett-Taylor,
+# because the name rule let "C. Taylor" drop "Blackett".
+check("half a hyphenated surname is not the man",
+      with_squad([("DER", "C. Taylor", "face8")],
+                 [("DER", "Charlie Taylor"), ("DER", "Corey Blackett-Taylor")]),
+      {"Charlie Taylor": "face8", "Corey Blackett-Taylor": None})
+check("nor does an initial stand for the second half of one",
+      with_squad([("TOT", "L. Williams-Barnett", "face9"), ("TOT", "B. Williams", "face10")],
+                 [("TOT", "L. Williams-Barnett")]),
+      {"L. Williams-Barnett": "face9"})
+check("the same surname written with or without its hyphen is one man",
+      with_squad([("BOL", "S. Iling-Junior", "face11"), ("POR", "R. Kavuma McQueen", "face12")],
+                 [("BOL", "Samuel Iling Junior"), ("POR", "Ryan Kavuma-McQueen")]),
+      {"Samuel Iling Junior": "face11", "Ryan Kavuma-McQueen": "face12"})
+check("a hyphenated forename may still be shortened to its initial",
+      with_squad([("CRY", "J. Mateta", "face13")], [("CRY", "Jean-Philippe Mateta")]),
+      {"Jean-Philippe Mateta": "face13"})
 # AND IT IS REBUILT, NOT INHERITED. A photograph carried over from the shipped
 # ledger would outlive the transfer that made it wrong.
 stale = {"season": "2026-27", "rounds": 1, "fixtures": [1],
@@ -399,7 +417,7 @@ check("different feed ids never join by name", len(apart["players"]), 2)
 clubs = B.merge(EMPTY, [row(61, 1, "ARS", "Ben White"), row(62, 2, "BHA", "B. White")], "2026-27")
 check("the same name at two clubs stays two rows", len(clubs["players"]), 2)
 
-print(f"bookings ledger OK: {5 + 21 + 33 + 14 + 4} checks — second yellows counted once, the "
+print(f"bookings ledger OK: {5 + 21 + 33 + 14 + 4 + 4} checks — second yellows counted once, the "
       "merge keeps earlier rounds and never doubles a fixture, unbooked players "
       "stay out, the last-five window slices on rounds, a face is attached "
       "only to the man it belongs to, appearances survive a re-walk, the "

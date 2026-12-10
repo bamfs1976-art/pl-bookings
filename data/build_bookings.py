@@ -429,6 +429,29 @@ def attach_form(led, league):
     return joined, len(hits)
 
 
+def hyphen_parts(name):
+    """The pieces of a hyphenated LAST word, folded: "Corey Blackett-Taylor"
+    gives {"blackett", "taylor"}. A hyphenated forename is not one ("J.
+    Mateta" is a fair way to write Jean-Philippe Mateta), and "C. Taylor"
+    gives none."""
+    flat = P.fold_letters(leagues.strip_accents(name or "")).lower().split()
+    if not flat or "-" not in flat[-1]:
+        return set()
+    return set(P.name_tokens(flat[-1]))
+
+
+def hyphens_kept(parts, toks):
+    """A HYPHENATED NAME IS NOT HALF A NAME. same_tokens splits on the hyphen,
+    so "C. Taylor" covers "Corey Blackett-Taylor" by dropping "Blackett", and
+    at Derby that gave Corey Blackett-Taylor the photograph of the squad's
+    "C. Taylor", a defender who is Charlie Taylor. For the photograph only:
+    every piece of a hyphenated surname on one side must be written on the other,
+    with or without the hyphen, so "Iling Junior" still finds "S. Iling-Junior"
+    and "Bae Jun-Ho" still finds "Jun-Ho Bae". Pairs with no hyphen are left
+    to same_tokens exactly as before."""
+    return parts <= set(toks)
+
+
 def attach_photos(led, league):
     """Give each booked player his face, from the division's own dataset.
 
@@ -464,13 +487,17 @@ def attach_photos(led, league):
     for s in squad:
         if not s.get("ph"):
             continue
-        by_club.setdefault(s.get("c"), []).append((P.name_tokens(s.get("n")), s["ph"]))
+        by_club.setdefault(s.get("c"), []).append(
+            (P.name_tokens(s.get("n")), s["ph"], hyphen_parts(s.get("n"))))
 
     matched = 0
     for p in led.get("players") or []:
         p.pop("ph", None)
         toks = P.name_tokens(p.get("n"))
-        hits = [ph for t, ph in by_club.get(p.get("c"), []) if P.same_tokens(toks, t)]
+        parts = hyphen_parts(p.get("n"))
+        hits = [ph for t, ph, sp in by_club.get(p.get("c"), [])
+                if P.same_tokens(toks, t)
+                and hyphens_kept(parts, t) and hyphens_kept(sp, toks)]
         # `set` rather than `len(hits) == 1`: one man listed twice in a squad
         # with the same photograph is not an ambiguity, two men are.
         if len(set(hits)) == 1:
