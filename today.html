@@ -1932,11 +1932,17 @@
                                   f ? { factor: f } : null, false, null)
         .filter(function (c) { return c.p.c === short; });
       if (!cands.length) return null;
-      return {
-        ps: C.matchLambdas(cands.map(function (c) { return c.prob; }),
-                           cands.map(function (c) { return c.p.min; })),
-        top: cands.slice(0, 4)
-      };
+      var ps = C.matchLambdas(cands.map(function (c) { return c.prob; }),
+                              cands.map(function (c) { return c.p.min; }));
+      /* ONE BASIS ACROSS THE TIE. candidates() prices each man as if he plays
+         the full match; the other desks' sideProbs() weight by his share of
+         the side's minutes. A European row sets a City player beside a
+         Barcelona one, so the City names are listed at the same minute-share
+         chance that already feeds the team total (ps), never at the full-90
+         figure the Premier League desk prints. */
+      var rows = cands.map(function (c, i) { return { p: c.p, prob: ps[i] }; })
+        .sort(function (a, b) { return b.prob - a.prob; });
+      return { ps: ps, top: rows.slice(0, 4) };
     }
     return sideProbs(L, short, f, null);
   }

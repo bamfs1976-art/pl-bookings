@@ -13,7 +13,7 @@ Merge routine: merge origin/main into the branch (take theirs on data, re-run `d
 
 ## Open items, in suggested order
 
-1. **Europe view basis bug** (today.html `/europe`): PL clubs' players are priced at full-match chance, other leagues at minute share, so City names crowd the Barcelona v City board (Cherki 24.7% v 12.5% minute-adjusted). Fix: price every side on the same basis.
+1. **Europe view basis bug**: FIXED on the branch (not yet merged). `europeSide()` in today.html now lists Premier League players at the same minute-share chance that feeds the team total. Guarded in `check-ucl.mjs`.
 2. **Corners sister site**: owner to create the new repo; then follow `research/corners/README.md`.
 3. **Bzzoiro API probe**: owner to add `BZZOIRO_API_KEY` as a GitHub Actions secret and a cloud-environment secret; then check (a) seasons of La Liga / Serie A referee history (to run the referee test there), (b) bookings counts v our ledger, (c) predicted-XI accuracy, (d) `total_corners` odds for the sister site. Licence: derived outputs fine, no raw redistribution.
 4. **Derby photo bug**: Charlie Taylor shows Corey Blackett-Taylor's photo (attach_photos name join).
