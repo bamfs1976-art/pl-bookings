@@ -787,5 +787,6 @@ const REFS = [
   {n:"Paul Tierney",region:"",matches:6,ypg:2.83,red:0.0,pen:null,fpg:21.67,cpf:0.1308},
   {n:"Andrew Kitchen",region:"",matches:25,ypg:2.8,red:0.12,pen:null,fpg:20.4,cpf:0.1373},
   {n:"D Webb",region:"",matches:25,ypg:2.72,red:0.04,pen:null,fpg:19.92,cpf:0.1365},
+  {n:"Craig Pawson",region:"",matches:21,ypg:2.64,red:0.1,pen:0.29,fpg:21.71,cpf:0.1228,borrowed:"PL"},
   {n:"B Speedie",region:"",matches:7,ypg:2.0,red:0.14,pen:null,fpg:19.29,cpf:0.1037},
 ];
