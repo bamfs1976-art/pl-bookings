@@ -5,6 +5,7 @@
   "efl.com — Championship referee appointments, 22-23 August 2026 (supplied as text; exact article URL not captured)",
   "efl.com — Championship referee appointments, 28 August - 2 September 2026 (supplied as text; exact article URL not captured)",
   "efl.com — Sky Bet Championship referee appointments, 5-9 September 2026 (supplied as text; exact article URL not captured)",
+  "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/",
   "https://efl.com/news/2026/october/07/referee-appointments--9---15-october/",
   "https://efl.com/news/2026/october/14/referee-appointments--/",
   "https://efl.com/news/2026/october/20/referee-appointments--16-20-october/",
@@ -60,6 +61,7 @@
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-12a-giornata-28854/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-13a-giornata-28879/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/",
+  "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-4a-giornata-27632/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-5a-giornata-27667/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-6a-giornata-28755/",
@@ -67,7 +69,6 @@
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-8a-giornata-28785/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-9a-giornata-28800/",
   "https://www.efl.com/news/2026/august/11/referee-appointments--14-20-august/",
-  "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/",
   "https://www.premierleague.com/en/news/4729629/match-officials-for-matchweek-6",
   "https://www.premierleague.com/news/match-officials-matchweek-4",
   "rfef.es — CTA designaciones, Primera División, jornada 4, 7 September 2026 (published sheet supplied; exact PDF URL not captured)",
@@ -1369,7 +1370,7 @@
    "ref": "Gavin Ward",
    "refResolved": "G Ward",
    "resolvedBy": "initial",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1380,7 +1381,7 @@
    "ref": "Oliver Langford",
    "refResolved": "O Langford",
    "resolvedBy": "initial",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1391,7 +1392,7 @@
    "ref": "Craig Pawson",
    "refResolved": null,
    "resolvedBy": null,
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1402,7 +1403,7 @@
    "ref": "David Webb",
    "refResolved": "D Webb",
    "resolvedBy": "initial",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1413,7 +1414,7 @@
    "ref": "Josh Smith",
    "refResolved": "Josh Smith",
    "resolvedBy": "exact",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1424,7 +1425,7 @@
    "ref": "Matt Corlett",
    "refResolved": null,
    "resolvedBy": null,
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1435,7 +1436,7 @@
    "ref": "Anthony Backhouse",
    "refResolved": "A Backhouse",
    "resolvedBy": "initial",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1446,7 +1447,7 @@
    "ref": "Elliot Bell",
    "refResolved": "E Bell",
    "resolvedBy": "initial",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1457,7 +1458,7 @@
    "ref": "John Busby",
    "refResolved": "J Busby",
    "resolvedBy": "initial",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1468,7 +1469,7 @@
    "ref": "Tom Parsons",
    "refResolved": null,
    "resolvedBy": null,
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1479,7 +1480,7 @@
    "ref": "Will Finnie",
    "refResolved": "W Finnie",
    "resolvedBy": "initial",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "EFLC",
@@ -1490,7 +1491,7 @@
    "ref": "Lewis Smith",
    "refResolved": "Lewis Smith",
    "resolvedBy": "exact",
-   "source": "https://www.efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
+   "source": "https://efl.com/news/2026/december/10/referee-appointments-11th---17th-december/"
   },
   {
    "league": "LL",
@@ -4131,6 +4132,105 @@
    "refResolved": "Daniele Doveri",
    "resolvedBy": "surname",
    "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-11",
+   "h": "UDI",
+   "a": "FRO",
+   "ko": "20:45",
+   "ref": "CALZAVARA",
+   "refResolved": "Andrea Calzavara",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-12",
+   "h": "CAG",
+   "a": "VEN",
+   "ko": "15:00",
+   "ref": "FELICIANI",
+   "refResolved": "Ermanno Feliciani",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-12",
+   "h": "COM",
+   "a": "BGN",
+   "ko": "20:45",
+   "ref": "GUIDA",
+   "refResolved": "Marco Guida",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-12",
+   "h": "LEC",
+   "a": "SAS",
+   "ko": "18:00",
+   "ref": "MARIANI",
+   "refResolved": "Maurizio Mariani",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-13",
+   "h": "INT",
+   "a": "TOR",
+   "ko": "15:00",
+   "ref": "ZUFFERLI",
+   "refResolved": "Luca Zufferli",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-13",
+   "h": "NAP",
+   "a": "ACM",
+   "ko": "20:45",
+   "ref": "MARCENARO",
+   "refResolved": "Matteo Marcenaro",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-13",
+   "h": "PAR",
+   "a": "FIO",
+   "ko": "18:00",
+   "ref": "MASSA",
+   "refResolved": "Davide Massa",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-14",
+   "h": "ATA",
+   "a": "GEN",
+   "ko": "18:30",
+   "ref": "PAIRETTO",
+   "refResolved": "Luca Pairetto",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-14",
+   "h": "JUV",
+   "a": "MON",
+   "ko": "20:45",
+   "ref": "MARCHETTI",
+   "refResolved": "Matteo Marchetti",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
   }
  ]
 }
