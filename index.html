@@ -748,6 +748,28 @@
   .src-note{margin:.25rem 0 0;font-size:.8rem;color:var(--text-2);line-height:1.5}
   .src-forbidden{border-color:color-mix(in srgb,var(--danger) 35%,transparent);
     background:color-mix(in srgb,var(--danger) 6%,transparent)}
+  /* ═══ Targets: the round and the clubs, ranked by market ═══════════════ */
+  .tg-best{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.6rem;margin:0 0 1rem}
+  /* On a phone the five leaders stacked are three screens of cards before the
+     table; a swipeable row keeps the ranking one scroll away. */
+  @media (max-width:640px){.tg-best{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:72%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:.3rem}
+    .tg-bcard{scroll-snap-align:start}}
+  .tg-bcard{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:.65rem .8rem}
+  .tg-bcard h3{margin:0 0 .25rem;font-size:.72rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--text-3)}
+  .tg-bfix{font-weight:700;font-size:.9rem}
+  .tg-bnum{font-size:1.15rem;font-weight:800;margin-top:.15rem}
+  .tg-table{width:100%;border-collapse:collapse;font-size:.84rem}
+  .tg-table th{text-align:right;padding:.55rem .5rem;font-size:.72rem;color:var(--text-3);font-weight:700;white-space:nowrap}
+  .tg-table td{text-align:right;padding:.5rem .5rem;border-top:1px solid var(--border);white-space:nowrap}
+  .tg-table th.tg-l,.tg-table td.tg-l{text-align:left}
+  .tg-lead{background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:700;border-radius:6px}
+  .tg-score{display:inline-block;min-width:2.4rem;text-align:center;padding:.15rem .4rem;border-radius:999px;font-weight:800;font-size:.8rem}
+  .tg-tag{display:inline-block;font-size:.66rem;font-weight:700;padding:.08rem .45rem;border-radius:999px;margin:0 .25rem .15rem 0;
+    background:var(--surface-3);color:var(--text-2)}
+  .tg-sort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-transform:inherit;letter-spacing:inherit}
+  th[aria-sort="descending"] .tg-sort{color:var(--accent)}
+  .tg-who{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-align:left}
+  .tg-who:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -1089,6 +1111,48 @@
       three to win, three both teams carded, three over 2.5 cards, drawn from every
       Premier League, Championship and La Liga match in a seven-day window — is on
       <a href="/today">the season calendar</a>.</p>
+  </section>
+
+  <!-- TARGETS — the round read across, not down.
+       Every fixture card prices its own markets; this page asks the opposite
+       question: across the round, where does each market stand out? Nothing
+       here is a new price. Every number comes from the same card board and
+       match model the fixture cards use (see assets/targets.js). -->
+  <section id="panel-targets" class="page">
+    <div class="page-head">
+      <h1>Matches to target</h1>
+      <p>Every fixture in the round scored against the others, market by market, from the desk&rsquo;s own model.</p>
+    </div>
+    <p class="deskline">
+      <span class="rg-18" aria-hidden="true">18+</span>
+      <span><b>A research screen, not advice.</b> Modelled estimates, compared across one round.
+        Fair odds carry no bookmaker margin. Over 18s only.
+        <a href="#p=guide">How the model works</a> &middot;
+        <a href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer">BeGambleAware</a></span>
+    </p>
+    <h2 style="font-size:15px;margin:0 0 .5rem">Leaders by market</h2>
+    <div class="tg-best" id="tgBest"></div>
+    <h2 style="font-size:15px;margin:0 0 .5rem" id="tgRoundHead">The round, ranked</h2>
+    <div class="surface" style="border-radius:12px;overflow:auto;margin-bottom:.8rem" id="tgWrap">
+      <div id="tgList"></div>
+    </div>
+    <p class="faint" style="font-size:.78rem">How the score works: for each market, a fixture&rsquo;s chance is set against the rest of the round. Its <b>lead angle</b> is the market where it sits furthest above the round&rsquo;s average, and the score maps that gap onto 0 to 100. 50 is an ordinary fixture. Each spread above the average adds 20. A score of 50 or under means nothing in the match stands out this round. Card lines come from the same board as each fixture card, with the referee and derby already applied. Goal lines come from the fitted match model. Tap a player for his full profile.</p>
+  </section>
+
+  <section id="panel-teams" class="page">
+    <div class="page-head">
+      <h1>Teams to target</h1>
+      <p>This season&rsquo;s cards, fouls and corners per game for all twenty clubs, beside the match model&rsquo;s ratings and each club&rsquo;s next fixture.</p>
+    </div>
+    <p class="deskline">
+      <span class="rg-18" aria-hidden="true">18+</span>
+      <span><b>A research screen, not advice.</b> Season averages describe the past, not the next match. Over 18s only.
+        <a href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer">BeGambleAware</a></span>
+    </p>
+    <div class="surface" style="border-radius:12px;overflow:auto;margin-bottom:.8rem">
+      <div id="tmList"></div>
+    </div>
+    <p class="faint" style="font-size:.78rem">Per-game figures are this season&rsquo;s Premier League matches where the feed carries both sides. <b>Cards</b> count yellows and reds against the club. <b>Drawn</b> columns are the opponent&rsquo;s line in the same games. <b>Attack</b> and <b>defence</b> are the fitted match model&rsquo;s ratings: higher attack scores more, higher defence concedes more. A tag marks a club in the league&rsquo;s top four on that column. Tap a column heading to sort.</p>
   </section>
 
   <!-- PLAYERS — one panel, two lenses.
@@ -1775,6 +1839,7 @@ License: MIT
 <script src="assets/save.js"></script>
 <script src="assets/leaguebar.js"></script>
 <script src="assets/plmodel.js"></script>
+<script src="assets/targets.js"></script>
 <script src="assets/suspension.js"></script>
 <script src="assets/metric.js"></script>
 <script src="assets/a11y.js"></script>
@@ -2895,6 +2960,7 @@ const NICON={
      `tracker` (a target) or `fixtures` (a calendar) — the sidebar is read by
      icon at a glance and two areas sharing one glyph is two areas nobody can
      tell apart. */
+  targets:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
   accas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>'
 
 };
@@ -2905,6 +2971,13 @@ const NAV=[
      scrolling past the thing the reader came for to reach a thing they had no
      way of knowing was there. */
   {id:"accas",label:"Accas",icon:"accas",panels:[{id:"panel-accas",label:"Nine-folds"}]},
+  /* The round read across rather than down: which fixtures and which clubs
+     stand out on each market. Its own area for the reason the accas have
+     theirs — a ranking of the round is not something to find under a card. */
+  {id:"targets",label:"Targets",icon:"targets",panels:[
+    {id:"panel-targets",label:"Matches"},
+    {id:"panel-teams",label:"Teams"}
+  ]},
   {id:"desk",label:"Desk",icon:"desk",panels:[
     // "All players" used to sit here as its own destination. It listed the
     // same players as the season table with an overlapping half of the
@@ -2962,6 +3035,10 @@ const ROUTE_META={
     d:"Every fixture in the current Premier League gameweek ranked by booking heat, with each match's highest-risk players and the appointed referee's card rate folded into the price."},
   "panel-accas":{t:"Accas — the round's goals nine-fold",
     d:"Nine legs across nine different Premier League matches — three to win, three both teams to score, three over 1.5 goals — priced from the fitted match model, with the joint chance and what the bookmaker's margin costs across nine legs."},
+  "panel-targets":{t:"Matches to target — the round ranked by market",
+    d:"Every Premier League fixture in the round scored against the others on cards, goals and the favourite, with each match's lead angle, fair odds and top booking candidate."},
+  "panel-teams":{t:"Teams to target — Premier League club form by market",
+    d:"All twenty Premier League clubs by this season's cards, fouls and corners per game, cards and fouls drawn, the match model's attack and defence ratings and each club's next fixture."},
   "panel-players":{t:"Players — Premier League booking risk table",
     d:"Every Premier League squad player ranked by season booking risk: yellow cards and fouls per 90, sample confidence from minutes played, and the bookmaker prices you have checked."},
   "panel-clubs":{t:"Clubs — Premier League club discipline",
@@ -3111,6 +3188,8 @@ function openPanel(panelId,opts){
   // stars set on other tabs.
   if(panelId==="panel-gameweek"&&typeof renderGameweek==="function") renderGameweek();
   if(panelId==="panel-players") dkRender();
+  if(panelId==="panel-targets") renderTargets();
+  if(panelId==="panel-teams") renderTeams();
   renderAreaTabs();
   syncNav(); closeSidebar(); window.scrollTo({top:0});
   writeHash();
@@ -3825,6 +3904,7 @@ async function loadLive(){
     status.title="Live FPL feed unreachable — showing the baked 2025-26 basis. ("+((e&&e.message)||e)+")";
     $("gwSideDeadline").textContent="Live feed offline";
     initFixturesUI(); renderTrackRecord(); renderGameweek();
+    try{ renderTargets(); renderTeams(); }catch(e){ console.warn("[Bookings Desk] targets:",e); }
     return;
   }
   // Stage 2 — processing & render. The feed IS up; a downstream error here must
@@ -3869,7 +3949,7 @@ async function loadLive(){
     if(!isNaN(prevGw)&&prevGw!==LIVE.currentGW) flashEl(gwEl,LIVE.currentGW-prevGw);  // roll to a new gameweek pulses the strip
     $("gwSideDeadline").innerHTML=curEv&&curEv.deadline_time?("Deadline <b>"+fmtKO(curEv.deadline_time)+"</b>"):"Schedule live";
     // Each renderer isolated so one failing view can't blank the others or the live pill.
-    [renderPlayers,renderClubs,renderSuspWatch,initFixturesUI,updateAccuracy,renderGameweek,fillApClubFilter,renderAllPlayers].forEach(fn=>{
+    [renderPlayers,renderClubs,renderSuspWatch,initFixturesUI,updateAccuracy,renderGameweek,fillApClubFilter,renderAllPlayers,renderTargets,renderTeams].forEach(fn=>{
       try{ fn(); }catch(e){ console.error("[Bookings Desk] render "+fn.name+":",e); }
     });
   }catch(e){
@@ -5762,6 +5842,166 @@ function renderGameweek(){
     : '<div class="fx-grid">'+shownFx.map(f=>fixtureCardHtml(f,{expanded:GW_EXPANDED.has(f.id),pos:gwPos})).join("")+'</div>';
   gwReport(shownFx);
 }
+/* ── Targets: the round read across, and the twenty clubs ─────────────────
+   Every number on these two pages is one the desk already prints elsewhere:
+   the card board is teamCardBoard, the goals grid is simFor, the candidates
+   are gwCandidates. assets/targets.js only compares them across the round,
+   so a fixture cannot read one way here and another on its own card. */
+function tgPct(p){ return p==null||!isFinite(p)?"–":(p*100).toFixed(0)+"%"; }
+function tgOdds(o){ return o==null||!isFinite(o)?"":o.toFixed(2); }
+/* The round as Targets sees it. With the FPL feed up, the gameweek the
+   fixture cards show, through fixtureMeta, so a hand-picked referee carries
+   through. Without it, the committed fixture list's next round, priced
+   through the same two calls with the harvested appointment. */
+function tgRound(){
+  if(LIVE){
+    const gw=LIVE.currentGW;
+    const rows=(LIVE.fixtures||[]).filter(f=>f.event===gw).map(f=>{
+      const m=fixtureMeta(f); if(!m) return null;
+      return {key:"l"+f.id,h:m.h,a:m.a,ref:m.ref,board:m.board,sim:m.sim,ko:f.kickoff_time,
+        cands:gwCandidates(m.h,m.a,m.ref,m.derby),done:!!f.finished};
+    }).filter(Boolean);
+    return {label:"GW"+gw,rows};
+  }
+  if(typeof PL_FIXTURES==="undefined"||!window.PLDTargets) return null;
+  const nx=PLDTargets.nextFixtures(PL_FIXTURES);
+  const rs=Object.keys(nx).map(c=>nx[c].fx.r).filter(r=>r!=null);
+  if(!rs.length) return null;
+  const r=Math.min.apply(null,rs);
+  const rows=PL_FIXTURES.filter(f=>f.r===r).map(f=>{
+    const ref=refByName(f.ref), derby=isDerby(f.h,f.a);
+    return {key:"c"+f.id,h:f.h,a:f.a,ref,board:teamCardBoard(f.h,f.a,ref,derby,f.id),sim:simFor(f.h,f.a),
+      ko:f.d,cands:gwCandidates(f.h,f.a,ref,derby),done:f.st==="FT"};
+  });
+  return {label:"Round "+r,rows};
+}
+function tgScoreCls(s){ return s==null?"tier-fade":s>=70?"tier-target":s>=55?"tier-mid":"tier-fade"; }
+function renderTargets(){
+  const list=$("tgList"), best=$("tgBest"); if(!list||!best) return;
+  if(!window.PLDTargets){ best.innerHTML=""; list.innerHTML='<p class="muted" style="padding:1rem;margin:0">The targets module did not load. Refresh the page.</p>'; return; }
+  if(!LIVE&&LIVE_STATE==="loading"){ best.innerHTML=""; list.innerHTML='<p class="muted" style="padding:1rem;margin:0">Loading the round…</p>'; return; }
+  const R=tgRound();
+  if(!R||!R.rows.length){
+    best.innerHTML="";
+    list.innerHTML='<p class="muted" style="padding:1rem;margin:0">No fixtures in this round yet. The ranking appears as soon as the schedule is published.</p>';
+    return;
+  }
+  const rk=PLDTargets.rankMatches(R.rows);
+  const head=$("tgRoundHead"); if(head) head.textContent=R.label+", ranked";
+  best.innerHTML=rk.best.map(b=>`<div class="tg-bcard">
+      <h3>${esc(b.label)}</h3>
+      <div class="tg-bfix">${esc(clubName(b.row.h))} v ${esc(clubName(b.row.a))}</div>
+      <div class="tg-bnum mono">${tgPct(b.p)} <span class="faint" style="font-size:.78rem;font-weight:600">fair ${tgOdds(b.odds)}</span></div>
+      <div class="faint" style="font-size:.74rem">Round average ${tgPct(b.mean)}</div>
+    </div>`).join("");
+  const M=PLDTargets.MARKETS;
+  const th=`<tr><th class="tg-l" scope="col">Score</th><th class="tg-l" scope="col">Match</th><th class="tg-l" scope="col">Lead angle</th>`
+    +M.map(m=>`<th scope="col" title="${esc(m.label)}">${esc(m.short)}</th>`).join("")
+    +`<th class="tg-l" scope="col">Top booking</th></tr>`;
+  const tr=rk.rows.map(r=>{
+    const lead=r.angle&&r.score>50
+      ? `<b>${esc(r.angle.label)}</b> <span class="mono">${tgPct(r.angle.p)}</span><div class="faint" style="font-size:.72rem">fair ${tgOdds(PLDTargets.fairOdds(r.angle.p))} · round avg ${tgPct(r.angle.mean)}</div>`
+      : `<span class="faint">Nothing stands out</span>`;
+    const cells=M.map(m=>{
+      const v=r.markets[m.id];
+      if(!v) return `<td class="mono faint">–</td>`;
+      const on=r.angle&&r.score>50&&r.angle.id===m.id;
+      let txt=tgPct(v.p);
+      if(m.id==="fav"&&r.sim) txt=esc(Number(r.sim.home)>=Number(r.sim.away)?r.h:r.a)+" "+txt;
+      return `<td class="mono${on?" tg-lead":""}" title="Fair odds ${tgOdds(v.odds)}">${txt}</td>`;
+    }).join("");
+    const c=r.cands&&r.cands[0];
+    const who=c?`<button class="tg-who" type="button" data-pk="${esc(watchKey(c.p))}">${esc(c.p.n)}</button> <span class="mono faint">${tgPct(c.prob)}</span>`:`<span class="faint">–</span>`;
+    const when=r.ko?fmtKOShort(r.ko):"TBC";
+    const ref=r.ref&&r.ref.n?r.ref.n:"Ref TBC";
+    return `<tr>
+      <td class="tg-l"><span class="tg-score mono ${tgScoreCls(r.score)}">${r.score==null?"–":r.score}</span></td>
+      <td class="tg-l"><b>${esc(r.h)} v ${esc(r.a)}</b>${r.done?' <span class="chip tier-fade">FT</span>':""}<div class="faint" style="font-size:.72rem">${esc(when)} · ${esc(ref)}</div></td>
+      <td class="tg-l">${lead}</td>${cells}<td class="tg-l">${who}</td></tr>`;
+  }).join("");
+  list.innerHTML=`<table class="tg-table"><caption class="visually-hidden">${esc(R.label)} fixtures ranked by target score</caption><thead>${th}</thead><tbody>${tr}</tbody></table>`;
+}
+(function(){
+  const el=$("tgList"); if(!el) return;
+  el.addEventListener("click",e=>{ const b=e.target.closest(".tg-who[data-pk]"); if(b) openPlayerProfile(b.dataset.pk); });
+})();
+
+const TM_COLS=[
+  {id:"c",label:"Club",l:1},
+  {id:"tags",label:"Tags",l:1,nosort:1},
+  {id:"played",label:"P",title:"Matches counted this season"},
+  {id:"cards",label:"Cards/g",title:"Yellows and reds against the club per game"},
+  {id:"cardsDrawn",label:"Drawn/g",title:"Cards shown to opponents per game"},
+  {id:"fouls",label:"Fouls/g",title:"Fouls committed per game"},
+  {id:"foulsDrawn",label:"Fouls won/g",title:"Fouls committed by opponents per game"},
+  {id:"corners",label:"Corners/g",title:"Corners won per game"},
+  {id:"cornersAgainst",label:"Ag. corners/g",title:"Corners conceded per game"},
+  {id:"attack",label:"Attack",title:"Match model attack rating. Higher scores more."},
+  {id:"defence",label:"Defence",title:"Match model defence rating. Higher concedes more."},
+  {id:"next",label:"Next",l:1,nosort:1}
+];
+let TM_SORT="cards";
+function renderTeams(){
+  const el=$("tmList"); if(!el) return;
+  if(!window.PLDTargets||typeof PL_FIXTURES==="undefined"||typeof PL_FXSTATS==="undefined"){
+    el.innerHTML='<p class="muted" style="padding:1rem;margin:0">This season&rsquo;s match data has not loaded. Refresh the page.</p>'; return;
+  }
+  const season=PLDTargets.teamSeason(PL_FIXTURES,PL_FXSTATS);
+  const nx=PLDTargets.nextFixtures(PL_FIXTURES);
+  /* One board per fixture, not per club: both sides of a match read the
+     same board, so twenty clubs cost ten boards. */
+  const boards={};
+  const next={};
+  Object.keys(nx).forEach(c=>{
+    const n=nx[c], f=n.fx;
+    if(!(f.id in boards)){
+      const ref=refByName(f.ref);
+      boards[f.id]=teamCardBoard(f.h,f.a,ref,isDerby(f.h,f.a),f.id);
+    }
+    const b=boards[f.id], sim=simFor(f.h,f.a);
+    next[c]={opp:n.opp,home:n.home,when:f.d,
+      win:sim?(n.home?sim.home:sim.away):null,
+      expCards:b?(n.home?b.expectedHome:b.expectedAway):null};
+  });
+  const clubs=Object.keys(CLUBMAP).length?Object.keys(CLUBMAP):Object.keys(season);
+  const rows=PLDTargets.teamRows(season,SIM,next,clubs);
+  const col=TM_COLS.find(c=>c.id===TM_SORT)||TM_COLS[2];
+  rows.sort((x,y)=>{
+    if(col.id==="c") return x.c<y.c?-1:x.c>y.c?1:0;
+    const a=x[col.id], b=y[col.id];
+    if(a==null&&b==null) return 0; if(a==null) return 1; if(b==null) return -1;
+    return b-a;
+  });
+  const f2=v=>v==null?"–":Number(v).toFixed(2);
+  const f1=v=>v==null?"–":Number(v).toFixed(1);
+  const th="<tr>"+TM_COLS.map(c=>{
+    const cls=c.l?' class="tg-l"':"";
+    if(c.nosort) return `<th${cls} scope="col">${esc(c.label)}</th>`;
+    const on=c.id===TM_SORT;
+    return `<th${cls} scope="col"${on?' aria-sort="descending"':""}><button class="tg-sort" type="button" data-sort="${c.id}"${c.title?` title="${esc(c.title)}"`:""}>${esc(c.label)}${on?" ▾":""}</button></th>`;
+  }).join("")+"</tr>";
+  const tr=rows.map(r=>{
+    const n=r.next;
+    const nextTxt=n
+      ? `v ${esc(n.opp)} (${n.home?"H":"A"})<div class="faint" style="font-size:.72rem">win ${tgPct(n.win)}${n.expCards!=null?" · "+f1(n.expCards)+" cards exp.":""}</div>`
+      : `<span class="faint">–</span>`;
+    const tags=r.tags.map(t=>`<span class="tg-tag" title="${esc(t.why)}">${esc(t.label)}</span>`).join("")||'<span class="faint">–</span>';
+    return `<tr>
+      <td class="tg-l" title="${esc(clubName(r.c))}"><b>${esc(r.c)}</b></td>
+      <td class="tg-l" style="white-space:normal;min-width:10rem">${tags}</td>
+      <td class="mono">${r.played}</td>
+      <td class="mono">${f2(r.cards)}</td><td class="mono">${f2(r.cardsDrawn)}</td>
+      <td class="mono">${f1(r.fouls)}</td><td class="mono">${f1(r.foulsDrawn)}</td>
+      <td class="mono">${f1(r.corners)}</td><td class="mono">${f1(r.cornersAgainst)}</td>
+      <td class="mono">${f2(r.attack)}</td><td class="mono">${f2(r.defence)}</td>
+      <td class="tg-l">${nextTxt}</td></tr>`;
+  }).join("");
+  el.innerHTML=`<table class="tg-table"><caption class="visually-hidden">Premier League clubs by this season's discipline, corners and model ratings</caption><thead>${th}</thead><tbody>${tr}</tbody></table>`;
+}
+(function(){
+  const el=$("tmList"); if(!el) return;
+  el.addEventListener("click",e=>{ const b=e.target.closest(".tg-sort[data-sort]"); if(!b) return; TM_SORT=b.dataset.sort; renderTeams(); });
+})();
 /* WHAT THE FILTERS LEFT. A filter that quietly empties the page reads as
    "there is nothing on this weekend", which is a very different claim from
    "nothing matches what you asked for". Announced politely for a screen

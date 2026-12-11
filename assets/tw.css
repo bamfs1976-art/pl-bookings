@@ -1678,6 +1678,12 @@ tr[data-club]:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
 .bk-block,.bk-club{margin:0 0 1.1rem}
 .bk-h{font-size:14px;margin:.9rem 0 .3rem;display:flex;align-items:center;gap:.4rem}
 .bk-h .faint{font-weight:400;font-size:12.5px}
+/* THE TABLE SCROLLS, NOT THE PAGE. The round-by-round tables carry a cell per
+   round and run 500-740px wide; with nothing to contain them they stretched
+   their card and the whole page past a phone's width, so every section on
+   /booked sat partly off the right edge. Each table now scrolls inside its
+   own box and the page stays at the screen's width. */
+.bk-scroll{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .bk-table{width:100%;max-width:520px;border-collapse:collapse;font-size:13.5px}
 .bk-table th,.bk-table td{padding:.28rem .5rem;border-bottom:1px solid var(--border);
   text-align:left}
@@ -1721,6 +1727,20 @@ tr[data-club]:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
 .bk-club-cell .crest{width:17px;height:17px;font-size:7.5px}
 .bk-club-h .crest{width:22px;height:22px;border-radius:6px;font-size:9px;flex:none}
 .bk-club-h{align-items:center}
+/* ON A PHONE the tables give way before they scroll. A max-width on the <th>
+   is ignored by table layout, so the cap sits on the name span itself; the
+   club keeps its crest and drops the code beside it, and the cells tighten.
+   That fits the season tables on a 390px screen and puts most of the round
+   cells on it too, with the rest one swipe away inside the card. */
+@media (max-width:560px){
+  .bk-table{font-size:13px}
+  .bk-table th,.bk-table td{padding:.28rem .3rem}
+  .bk-rank{width:1.6rem}
+  .bk-in{gap:.3rem}
+  .bk-in>span:last-child{max-width:8.5rem}
+  .bk-club-cell .lg{display:none}
+  .bk-table .bk-cell{width:1.7rem}
+}
 
 /* An official priced off another division's record. The dagger is the same
    mark the fixture line carries (PLDCore.refLabel / refBorrowNote) — one

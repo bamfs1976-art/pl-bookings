@@ -2273,10 +2273,10 @@
         + '<td style="white-space:nowrap">' + esc(streakNext(r) || '—') + '</td>'
         + '<td class="num"><b>' + (r.prob != null ? Math.round(r.prob * 100) + '%' : '—') + '</b></td></tr>';
     }).join('');
-    return '<table class="bk-table"><thead><tr>'
+    return '<div class="bk-scroll"><table class="bk-table"><thead><tr>'
       + '<th scope="col" class="bk-rank">#</th><th scope="col">Player</th><th scope="col">Club</th>'
       + '<th scope="col">Last 5</th><th scope="col" title="The yellows-per-90 rate the desk prices him with">YC/90</th><th scope="col">Next</th>'
-      + '<th scope="col">P(card)</th></tr></thead><tbody>' + body + '</tbody></table>';
+      + '<th scope="col">P(card)</th></tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   /* One ranked list, as a table. Shared by all three sections because they
@@ -2320,13 +2320,13 @@
         + club + cells
         + '<td class="num"><b>' + r.cards + '</b></td></tr>';
     }).join('');
-    return '<table class="bk-table"><thead><tr>'
+    return '<div class="bk-scroll"><table class="bk-table"><thead><tr>'
       + '<th scope="col" class="bk-rank">#</th><th scope="col">Player</th>'
       + (o.club === false ? '' : '<th scope="col">Club</th>')
       + (heads ? heads.map(function (r) {
           return '<th scope="col" class="bk-cell" title="Round ' + r + '">R'
             + r + '</th>'; }).join('') : '')
-      + '<th scope="col">Cards</th></tr></thead><tbody>' + body + '</tbody></table>';
+      + '<th scope="col">Cards</th></tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   function renderBooked() {
