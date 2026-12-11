@@ -172,6 +172,23 @@ if (existsSync(refsPath)) {
     `(${B.avgYpg} yellows a game); ${hit} of ${named.length} appointed officials resolve`;
 }
 
+/* ONE BASIS ACROSS A TIE. The Premier League side reaches europeSide()
+   through plmodel candidates(), which price a full 90; every other desk
+   prices a minute share. The European row must list the PL names at the
+   minute-share figure that feeds its own team total, or City crowd the
+   Barcelona v City board at twice their true chance. */
+{
+  const page = readFileSync(join(root, 'today.html'), 'utf8');
+  const i = page.indexOf('function europeSide(');
+  assert.ok(i >= 0, 'today.html has no europeSide()');
+  const body = page.slice(i, page.indexOf('function uclTitle(', i));
+  assert.ok(/prob:\s*ps\[i\]/.test(body),
+    'europeSide() no longer lists Premier League players at their minute-share ' +
+    'chance (ps[i]): the European board is back to mixing full-90 and minute bases');
+  assert.ok(!/top:\s*cands\.slice\(/.test(body),
+    'europeSide() lists raw candidates() (full-90 chances) as its top picks');
+}
+
 const dated = TIES.filter((t) => t.d).length;
 const pairs = [...new Set(TIES.map((t) => `${t.hl}v${t.al}`))].sort();
 console.log(`check-ucl OK: ${TIES.length} priceable ties (${pairs.join(', ') || 'none'}), ` +

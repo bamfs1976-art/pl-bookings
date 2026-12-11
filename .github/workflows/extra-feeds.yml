@@ -185,6 +185,13 @@ jobs:
             git pull --rebase -X theirs origin "$branch" || exit 1
           done
 
+      # The card-by-card record was just refreshed, hours before the season
+      # summary the price files are built from catches up: top them up now,
+      # so last night's bookings are priced this morning, not tomorrow.
+      - name: Top the price files up to the card-by-card record
+        if: ${{ !inputs.probe }}
+        run: python3 data/topup_cards.py --league EFLC,LL,SA
+
       - name: Commit if anything changed
         if: ${{ !inputs.probe }}
         run: |
@@ -196,6 +203,7 @@ jobs:
               [ -f "data/${f}_${n}.js" ] && git add "data/${f}_${n}.js"
             done
             [ -f "data/${f}_transfers_feed.json" ] && git add -f "data/${f}_transfers_feed.json"
+            [ "$f" != pl ] && [ -f "data/${f}_data.js" ] && git add "data/${f}_data.js"
           done
           if git diff --cached --quiet; then
             echo "No feed changed."

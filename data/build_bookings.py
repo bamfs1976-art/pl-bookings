@@ -224,10 +224,18 @@ def merge(shipped, rows, season):
     # round -> fouls committed in it, per player. None where the ledger was
     # written before fouls were kept; a full re-walk fills those in.
     apps = {}
+    # MINUTES PER APPEARANCE, beside the fouls. data/topup_cards.py adds the
+    # games the feed's season summary has not caught up with to the price
+    # files, and a booking without the minutes it came in would overstate the
+    # player's rate.
+    mins = {}
     for a in shipped.get("apps") or []:
         fl = a.get("f") or [None] * len(a.get("r") or [])
         apps[(a["c"], a["n"])] = {int(x): (None if v is None else int(v))
                                   for x, v in zip(a.get("r") or [], fl)}
+        ml = a.get("m") or [None] * len(a.get("r") or [])
+        mins[(a["c"], a["n"])] = {int(x): (None if v is None else int(v))
+                                  for x, v in zip(a.get("r") or [], ml)}
         if a.get("id") is not None:
             ids.setdefault((a["c"], a["n"]), int(a["id"]))
 
@@ -248,6 +256,7 @@ def merge(shipped, rows, season):
             # API-Football never writes an explicit 0 (see the verdict in
             # data/player_matches_status.txt and build_match_history.py).
             apps.setdefault((r["club"], r["player"]), {})[int(rd)] = int(r.get("fouls") or 0)
+            mins.setdefault((r["club"], r["player"]), {})[int(rd)] = int(r.get("min") or 0)
         n = cards_in(r)
         if not n:
             continue
@@ -294,6 +303,13 @@ def merge(shipped, rows, season):
             if rd not in f or f[rd] is None:
                 f[rd] = v
     apps = fapps
+    fmins = {}
+    for (c, n), rs in mins.items():
+        f = fmins.setdefault((c, canon[(c, n)]), {})
+        for rd, v in rs.items():
+            if v is not None and (rd not in f or f[rd] is None):
+                f[rd] = v
+    mins = fmins
     pid_of = {}
     for (c, n), pid in ids.items():
         if (c, n) in canon:
@@ -316,7 +332,8 @@ def merge(shipped, rows, season):
         # one morning and joined by name the next. Atlético's "M. Llorente"
         # (feed id unlike Marcos Llorente's 753) is the case that showed it.
         "apps": [dict({"c": c, "n": n, "r": sorted(rs)[-APPS_KEEP:],
-                       "f": [rs[k] for k in sorted(rs)[-APPS_KEEP:]]},
+                       "f": [rs[k] for k in sorted(rs)[-APPS_KEEP:]],
+                       "m": [mins.get((c, n), {}).get(k) for k in sorted(rs)[-APPS_KEEP:]]},
                       **({"id": pid_of[(c, n)]} if (c, n) in pid_of else {}))
                  for (c, n), rs in sorted(apps.items()) if rs],
         "apps_fouls": apps_fouls,
@@ -412,6 +429,29 @@ def attach_form(led, league):
     return joined, len(hits)
 
 
+def hyphen_parts(name):
+    """The pieces of a hyphenated LAST word, folded: "Corey Blackett-Taylor"
+    gives {"blackett", "taylor"}. A hyphenated forename is not one ("J.
+    Mateta" is a fair way to write Jean-Philippe Mateta), and "C. Taylor"
+    gives none."""
+    flat = P.fold_letters(leagues.strip_accents(name or "")).lower().split()
+    if not flat or "-" not in flat[-1]:
+        return set()
+    return set(P.name_tokens(flat[-1]))
+
+
+def hyphens_kept(parts, toks):
+    """A HYPHENATED NAME IS NOT HALF A NAME. same_tokens splits on the hyphen,
+    so "C. Taylor" covers "Corey Blackett-Taylor" by dropping "Blackett", and
+    at Derby that gave Corey Blackett-Taylor the photograph of the squad's
+    "C. Taylor", a defender who is Charlie Taylor. For the photograph only:
+    every piece of a hyphenated surname on one side must be written on the other,
+    with or without the hyphen, so "Iling Junior" still finds "S. Iling-Junior"
+    and "Bae Jun-Ho" still finds "Jun-Ho Bae". Pairs with no hyphen are left
+    to same_tokens exactly as before."""
+    return parts <= set(toks)
+
+
 def attach_photos(led, league):
     """Give each booked player his face, from the division's own dataset.
 
@@ -447,13 +487,17 @@ def attach_photos(led, league):
     for s in squad:
         if not s.get("ph"):
             continue
-        by_club.setdefault(s.get("c"), []).append((P.name_tokens(s.get("n")), s["ph"]))
+        by_club.setdefault(s.get("c"), []).append(
+            (P.name_tokens(s.get("n")), s["ph"], hyphen_parts(s.get("n"))))
 
     matched = 0
     for p in led.get("players") or []:
         p.pop("ph", None)
         toks = P.name_tokens(p.get("n"))
-        hits = [ph for t, ph in by_club.get(p.get("c"), []) if P.same_tokens(toks, t)]
+        parts = hyphen_parts(p.get("n"))
+        hits = [ph for t, ph, sp in by_club.get(p.get("c"), [])
+                if P.same_tokens(toks, t)
+                and hyphens_kept(parts, t) and hyphens_kept(sp, toks)]
         # `set` rather than `len(hits) == 1`: one man listed twice in a squad
         # with the same photograph is not an ambiguity, two men are.
         if len(set(hits)) == 1:

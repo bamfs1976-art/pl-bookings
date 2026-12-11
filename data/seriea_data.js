@@ -460,7 +460,7 @@ const SERIEA_PLAYERS = [
   {c:"MON",n:"N. Törnqvist",p:"GK",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"SA",sc:0,sm:630,ph:"https://media.api-sports.io/football/players/193328.png"},
   {c:"MON",n:"O. Forson",p:"FW",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"SB",sc:0,sm:103,ph:"https://media.api-sports.io/football/players/284242.png"},
   {c:"MON",n:"Ricardo Mangas",p:"MF",min:0,yc:null,rc:null,y:null,f:null,fw:null,r:null,ls:true,b:"NEW",sc:1,sm:1161,ph:"https://media.api-sports.io/football/players/41324.png"},
-  {c:"MON",n:"S. Goglichidze",p:"DF",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"SA",sc:1,sm:615,ph:"https://media.api-sports.io/football/players/318053.png"},
+  {c:"MON",n:"S. Goglichidze",p:"DF",min:90,yc:1,rc:0,y:1.0,f:0.0,fw:0.0,r:2.0,ls:true,b:"SA",sc:1,sm:615,ph:"https://media.api-sports.io/football/players/318053.png"},
   {c:"MON",n:"Y. Maye",p:"DF",min:0,yc:null,rc:null,y:null,f:null,fw:null,r:null,ls:true,b:"NEW",sc:0,sm:55,ph:"https://media.api-sports.io/football/players/436239.png"},
   {c:"NAP",n:"Luca Marianucci",p:"DF",min:132,yc:1,rc:1,y:0.682,f:2.045,fw:0.0,r:3.409,ls:true,b:"SA",sc:1,sm:132,ph:"https://media.api-sports.io/football/players/388547.png"},
   {c:"NAP",n:"C. Favasuli",p:"DF",min:143,yc:0,rc:0,y:0.0,f:3.147,fw:0.629,r:3.147,ls:true,b:"SA",sc:0,sm:143,ph:"https://media.api-sports.io/football/players/348532.png"},

@@ -49,6 +49,11 @@
     var SIM = opts.sim || null;
     var REFS = opts.refs || [];
     var PLAYERS = opts.players || [];
+    /* CARD MAGNETS: opts.magnet(oppShort) -> the factor for a player facing
+       that club (PLDCore.magnetFactor). Optional and neutral when absent, so a
+       caller that predates it prices exactly as before; the desk itself and
+       the cross-league home page both pass it (scripts/check-magnet.mjs). */
+    var MAGNET = typeof opts.magnet === 'function' ? opts.magnet : null;
     var CALIB = opts.calib || (C && C.calibrate ? C.calibrate(PLAYERS) : null);
 
     /* Only use the v2 model when BOTH the parameters and the v2 pure
@@ -141,17 +146,18 @@
       return C.chaseFactor(share);
     }
 
-    function fixtureProb(p, ref, derby, isHome, sim) {
+    function fixtureProb(p, ref, derby, isHome, sim, opp) {
       var base = pModelBase(p);
       if (base == null) return null;
       var rf = ref ? refFactor(ref) : 1;
       var df = derby ? 1.08 : 1;
       var vf = (typeof C.venueFactor === 'function') ? C.venueFactor(isHome) : 1;
       var cf = chaseFor(sim, isHome);
+      var mf = (MAGNET && opp) ? MAGNET(opp) : 1;
       if (MODEL_OK && typeof C.contextProb === 'function') {
-        return C.contextProb(base, rf, df, vf, cf);
+        return C.contextProb(base, rf, df, vf, cf, mf);
       }
-      return Math.min(0.95, Math.max(0.005, base * rf * df * vf * (cf == null ? 1 : cf)));
+      return Math.min(0.95, Math.max(0.005, base * rf * df * vf * (cf == null ? 1 : cf) * mf));
     }
 
     /* Every rated, available player on either side, hottest first. The
@@ -165,7 +171,7 @@
             && !p.ls && !(p.live && 'isu'.indexOf(p.live.st) >= 0);
         })
         .map(function (p) {
-          return { p: p, prob: fixtureProb(p, ref, derby, p.c === h, s) };
+          return { p: p, prob: fixtureProb(p, ref, derby, p.c === h, s, p.c === h ? a : h) };
         })
         .filter(function (c) { return c.prob != null; })
         .sort(function (x, y) { return y.prob - x.prob; });

@@ -1,0 +1,25 @@
+# Handover: where things stand (9 December 2026)
+
+For the next session. Branch `claude/scouting-stats-premier-league-zrqp53`; main is live at bookingsdesk.netlify.app.
+
+## On the branch, NOT yet merged (owner says "merge" to ship)
+
+1. **Price top-up** (`data/topup_cards.py`, commit "Price files no longer trail the cards"): price files raised to the card-by-card record; runs in data-refresh (PL before build-model) and extra-feeds (EFLC/LL/SA). Test: `data/test_topup.py`.
+2. **Share strongest games** (home page button, `PLDCore.strongestGames`, `kickoffTbc`, `PLDShare.strongestCard`, `scripts/check-strongest.mjs`); also brings the card-magnet factor to the home page and `assets/plmodel.js`. Service worker v33.
+3. **Corners research** (`research/corners/`): see its README.
+4. `share/strongest-games-5-7-dec.png`: a one-off card image (can be deleted).
+
+Merge routine: merge origin/main into the branch (take theirs on data, re-run `data/build_bookings.py` for all 4 leagues if ledgers conflict), `node scripts/check-all.mjs`, `node tests/test-core.mjs`, the `data/test_*.py` files, then open the PR with `gh api`, wait for checks, squash-merge with the head sha, verify the live site, reset the branch to origin/main.
+
+## Open items, in suggested order
+
+1. **Europe view basis bug**: FIXED on the branch (not yet merged). `europeSide()` in today.html now lists Premier League players at the same minute-share chance that feeds the team total. Guarded in `check-ucl.mjs`.
+2. **Corners sister site**: LIVE at cornersdesk.netlify.app (repo `bamfs1976-art/corners-desk`, branch `main`). First version: this week's matches, club tables, method page, market column from Bzzoiro. Deployed once by hand through the Netlify connector. Owner actions still open: (a) link the Netlify site to the GitHub repo so the twice-daily data commits deploy; (b) add `BZZOIRO_API_KEY` as a secret on the corners-desk repo too (repo secrets are per repo). Until (a), the live data stays at 10 Dec.
+3. **Bzzoiro API probe**: DONE, results in `research/bzzoiro-probe.md`. Key saved (GitHub secret and cloud network secret). Referee history for La Liga and Serie A covers 2024/25 onwards (enough for a one-season test). Corners odds available (consensus, lines 7.5 to 11.5). A suspected gap in our per-match team yellow totals turned out to be manager cards, correctly left out. No fix needed (details in the probe note).
+4. **Derby photo bug**: FIXED on the branch (not yet merged). `attach_photos` now requires every piece of a hyphenated surname on both spellings, so "C. Taylor" no longer gives Charlie Taylor's face to Corey Blackett-Taylor. Side effect: Spurs' L. Williams-Barnett gains his own photo. Tests in `data/test_bookings.py`.
+4b. **New, not fixed: Corey Blackett-Taylor is two rows** in the Championship ledger ("C. Blackett-Taylor" and "Corey Blackett-Taylor"). Cause: `same_tokens`' initial-plus-surname stage compares hyphen-split tokens, so "C. Blackett-Taylor" also matches "Charlie Taylor" and the merge refuses it as ambiguous. Fix: the same hyphenated-surname rule inside `same_tokens` (build_pl_data.py). It feeds every build, so test all four leagues before and after.
+5. Decided and done, for reference: card magnets live (PL/LL/SA, ±10%); referee factor kept by decision with `check-ref-factor.mjs` guarding the published finding (option C).
+
+## Owner preferences (keep)
+
+Plain British English, segmented, short sentences, no em dashes or semicolons; betting answers end with "18+ only. Bet only what you're happy to lose. Help: BeGambleAware." Show the plan before building features; "merge" means ship. Never share the owner's email.
