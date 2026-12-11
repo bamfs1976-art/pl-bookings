@@ -125,6 +125,11 @@ def load_shipped(path):
         sys.exit(f"ERROR: {path.name} will not parse: {e}")
 
 
+def shared_words(ta, tb):
+    """Written-out words (not initials) the two names have in common."""
+    return len({t for t in ta if len(t) > 1} & {t for t in tb if len(t) > 1})
+
+
 def identities(names, ids):
     """Which spellings at a club are one player. Returns {(club, name): canonical name}.
 
@@ -138,8 +143,8 @@ def identities(names, ids):
       1. the feed's own player id, which every harvest from 24 November 2026
          carries (map_fixture_player);
       2. the name, through build_pl_data.same_tokens, and only when the match
-         is MUTUAL AND UNIQUE: each spelling matches the other and nobody else
-         at the club. "J. Smith" beside "James Smith" and "John Smith" joins
+         is MUTUAL AND UNIQUE: each spelling is the other's only best match at
+         the club (best = most written-out words shared; see shared_words). "J. Smith" beside "James Smith" and "John Smith" joins
          neither, and two written-out forenames never join ("Brennan Johnson",
          "Ben Johnson"), so a wrong join costs a merge, never another man's cards.
     Two rows with DIFFERENT ids are never joined by name.
@@ -192,7 +197,16 @@ def identities(names, ids):
     for club, rows in by_club.items():
         hits = {}
         for k, t in rows:
-            hits[k] = [j for j, u in rows if j != k and P.same_tokens(t, u)]
+            found = [(j, shared_words(t, u)) for j, u in rows if j != k and P.same_tokens(t, u)]
+            # THE BEST MATCH, NOT ANY MATCH. "C. Blackett-Taylor" passes
+            # same_tokens against "Corey Blackett-Taylor" (two words shared)
+            # and against "Charlie Taylor" (one), and a rule that wanted a
+            # single match joined neither, so Corey's cards sat on two rows.
+            # Only the candidates sharing the most written-out words count;
+            # a tie at the top is still nobody ("C. Taylor" beside Charlie and
+            # Corey), and the join must still be each side's only best.
+            top = max((n for _, n in found), default=0)
+            hits[k] = [j for j, n in found if n == top]
         for k, t in rows:
             if len(hits[k]) == 1:
                 j = hits[k][0]
