@@ -373,11 +373,6 @@ for lg, (fname, _konst) in B.OUT_FOR.items():
     unfolded = sorted(f"{c} {n} -> {canon[(c, n)]}" for c, n in keys if canon[(c, n)] != n)
     check(f"{fname} holds one row per player", unfolded[:3], [])
 
-if FAIL:
-    print("FAIL")
-    for f in FAIL:
-        print("  -", f)
-    sys.exit(1)
 # ---- one row per player, however the feed spells him ---------------------
 # On 24 November 2026 the ledgers held 286 pairs like "Matt Crooks" and
 # "M. Crooks": one man, two rows, his cards split and his badge refused.
@@ -417,7 +412,27 @@ check("different feed ids never join by name", len(apart["players"]), 2)
 clubs = B.merge(EMPTY, [row(61, 1, "ARS", "Ben White"), row(62, 2, "BHA", "B. White")], "2026-27")
 check("the same name at two clubs stays two rows", len(clubs["players"]), 2)
 
-print(f"bookings ledger OK: {5 + 21 + 33 + 14 + 4 + 4} checks — second yellows counted once, the "
+# THE BEST MATCH WINS, A TIE JOINS NOBODY. Derby, December 2026: "C.
+# Blackett-Taylor" matched Corey Blackett-Taylor (two words shared) and
+# Charlie Taylor (one), so the old any-single-match rule joined neither.
+der = B.merge(EMPTY, [row(71, 2, "DER", "Corey Blackett-Taylor"), row(72, 8, "DER", "C. Blackett-Taylor"),
+                      row(73, 4, "DER", "Charlie Taylor"), row(74, 9, "DER", "C. Taylor")], "2026-27")
+der_rows = {p["n"]: p["rds"] for p in der["players"]}
+check("the two Blackett-Taylor spellings are one row",
+      der_rows.get("Corey Blackett-Taylor"), {"2": 1, "8": 1})
+check("Charlie Taylor keeps his own card", der_rows.get("Charlie Taylor"), {"4": 1})
+check("an initial and a surname shared by two men still joins nobody",
+      der_rows.get("C. Taylor"), {"9": 1})
+check("and nothing is lost", sum(sum(v.values()) for v in der_rows.values()), 4)
+
+# THE VERDICT GOES LAST. It used to sit above the "one row per player"
+# block, so every check below it could fail without failing the run.
+if FAIL:
+    print("FAIL")
+    for f in FAIL:
+        print("  -", f)
+    sys.exit(1)
+print(f"bookings ledger OK: {5 + 21 + 33 + 14 + 4 + 4 + 4} checks — second yellows counted once, the "
       "merge keeps earlier rounds and never doubles a fixture, unbooked players "
       "stay out, the last-five window slices on rounds, a face is attached "
       "only to the man it belongs to, appearances survive a re-walk, the "
