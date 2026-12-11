@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-12",
+  "since": "2026-08-13",
   "moves": [
     {
       "n": "C. Allen",
@@ -3834,96 +3834,6 @@
       "fromCode": null,
       "toCode": "WHU",
       "date": "2026-08-13",
-      "type": "Transfer"
-    },
-    {
-      "n": "Vernon Masara",
-      "from": "Burnley",
-      "to": "Peterborough",
-      "fromCode": "BUR",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "T. Smith",
-      "from": "QPR",
-      "to": "New England Revolution",
-      "fromCode": "QPR",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Bird",
-      "from": "Bristol City",
-      "to": "Birmingham",
-      "fromCode": "BRC",
-      "toCode": "BIR",
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Leroy",
-      "from": "FC Basel 1893",
-      "to": "Preston",
-      "fromCode": null,
-      "toCode": "PRE",
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Pétris",
-      "from": "Watford",
-      "to": "Aris Thessalonikis",
-      "fromCode": "WAT",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "H. Clarke",
-      "from": "Ipswich",
-      "to": "Preston",
-      "fromCode": null,
-      "toCode": "PRE",
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "Felipe Rodriguez-Gentile",
-      "from": "Preston",
-      "to": "Portland Hearts of Pine",
-      "fromCode": "PRE",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Free agent"
-    },
-    {
-      "n": "E. Selvik",
-      "from": "Watford",
-      "to": "Stade Brestois 29",
-      "fromCode": "WAT",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Wilkie",
-      "from": "QPR",
-      "to": "Larne",
-      "fromCode": "QPR",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Mowatt",
-      "from": "West Brom",
-      "to": "Derby",
-      "fromCode": "WBA",
-      "toCode": "DER",
-      "date": "2026-08-12",
       "type": "Transfer"
     }
   ]

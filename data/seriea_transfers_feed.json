@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-12",
+  "since": "2026-08-13",
   "moves": [
     {
       "n": "E. Borsani",
@@ -3475,105 +3475,6 @@
       "toCode": null,
       "date": "2026-08-13",
       "type": "Loan"
-    },
-    {
-      "n": "T. Kristensen",
-      "from": "Udinese",
-      "to": "Atalanta",
-      "fromCode": "UDI",
-      "toCode": "ATA",
-      "date": "2026-08-12",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Fernandes",
-      "from": "Lazio",
-      "to": "Juve Stabia",
-      "fromCode": "LAZ",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Loan"
-    },
-    {
-      "n": "R. Piccoli",
-      "from": "Fiorentina",
-      "to": "Bologna",
-      "fromCode": "FIO",
-      "toCode": "BGN",
-      "date": "2026-08-12",
-      "type": "Loan"
-    },
-    {
-      "n": "Mateo Pellegrino",
-      "from": "Parma",
-      "to": "Fiorentina",
-      "fromCode": "PAR",
-      "toCode": "FIO",
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Pérez",
-      "from": "Lecce",
-      "to": "D. La Serena",
-      "fromCode": "LEC",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Motta",
-      "from": "Inter",
-      "to": "Pescara",
-      "fromCode": "INT",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "K. Meola",
-      "from": "Genoa",
-      "to": "Ternana",
-      "fromCode": "GEN",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Altare",
-      "from": "Venezia",
-      "to": "Pescara",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Terrnava",
-      "from": "Parma",
-      "to": "VPS",
-      "fromCode": "PAR",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Romero",
-      "from": "Tigre",
-      "to": "Parma",
-      "fromCode": null,
-      "toCode": "PAR",
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Terzić",
-      "from": "Red Bull Salzburg",
-      "to": "Frosinone",
-      "fromCode": null,
-      "toCode": "FRO",
-      "date": "2026-08-12",
-      "type": "Transfer"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-12",
+  "since": "2026-08-13",
   "moves": [
     {
       "n": "Diego Méndez",
@@ -2323,87 +2323,6 @@
       "toCode": null,
       "date": "2026-08-13",
       "type": "Free agent"
-    },
-    {
-      "n": "Álvaro García",
-      "from": "Alaves",
-      "to": "Villarreal II",
-      "fromCode": "ALA",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "-"
-    },
-    {
-      "n": "Tiziano Perrota",
-      "from": "Banfield",
-      "to": "Elche",
-      "fromCode": null,
-      "toCode": "ELC",
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Franco",
-      "from": "Racing Santander",
-      "to": "Real Avilés",
-      "fromCode": "RAC",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Free agent"
-    },
-    {
-      "n": "Pablo Busto",
-      "from": "Real Betis",
-      "to": "Ibiza",
-      "fromCode": "BET",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. Mojica",
-      "from": "Mallorca",
-      "to": "Getafe",
-      "fromCode": null,
-      "toCode": "GET",
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "Iker Benito",
-      "from": "Osasuna",
-      "to": "Club Queretaro",
-      "fromCode": "OSA",
-      "toCode": null,
-      "date": "2026-08-12",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Tsitaishvili",
-      "from": "Dynamo Kyiv",
-      "to": "Rayo Vallecano",
-      "fromCode": null,
-      "toCode": "RAY",
-      "date": "2026-08-12",
-      "type": "Free agent"
-    },
-    {
-      "n": "E. Ünal",
-      "from": "Bournemouth",
-      "to": "Getafe",
-      "fromCode": null,
-      "toCode": "GET",
-      "date": "2026-08-12",
-      "type": "Free agent"
-    },
-    {
-      "n": "E. Ponce",
-      "from": "Houston Dynamo",
-      "to": "Elche",
-      "fromCode": null,
-      "toCode": "ELC",
-      "date": "2026-08-12",
-      "type": "Transfer"
     }
   ]
 }
