@@ -141,7 +141,7 @@ const SERIEA_FIXTURES = [
   {id:1550217,d:"2026-12-06T19:45:00+00:00",r:14,h:"ACM",a:"PAR",ref:"Daniele Chiffi",st:"FT"},
   {id:1550226,d:"2026-12-07T17:30:00+00:00",r:14,h:"VEN",a:"SAS",ref:"Daniele Doveri",st:"FT"},
   {id:1550219,d:"2026-12-07T19:45:00+00:00",r:14,h:"FIO",a:"CAG",ref:"Kevin Bonacina",st:"FT"},
-  {id:1550236,d:"2026-12-11T19:45:00+00:00",r:15,h:"UDI",a:"FRO",ref:"Andrea Calzavara",st:"HT"},
+  {id:1550236,d:"2026-12-11T19:45:00+00:00",r:15,h:"UDI",a:"FRO",ref:"Andrea Calzavara",st:"FT"},
   {id:1550228,d:"2026-12-12T14:00:00+00:00",r:15,h:"CAG",a:"VEN",ref:"Ermanno Feliciani",st:"NS"},
   {id:1550233,d:"2026-12-12T17:00:00+00:00",r:15,h:"LEC",a:"SAS",ref:"Maurizio Mariani",st:"NS"},
   {id:1550229,d:"2026-12-12T19:45:00+00:00",r:15,h:"COM",a:"BGN",ref:"Marco Guida",st:"NS"},
