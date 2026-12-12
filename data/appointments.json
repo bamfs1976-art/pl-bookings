@@ -34,6 +34,7 @@
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_15_lunes.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_15_sabado.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_15_viernes.pdf",
+  "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_domingo.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_sabado.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_viernes.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_1_domingo16.pdf",
@@ -3176,6 +3177,50 @@
    "refResolved": "Javier Alberola Rojas",
    "resolvedBy": "run",
    "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_sabado.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-13",
+   "h": "ATM",
+   "a": "VAL",
+   "ko": "14:00",
+   "ref": "Isidro Díaz De Mera",
+   "refResolved": "Isidro Diaz de Mera Escuderos",
+   "resolvedBy": "run",
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_domingo.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-13",
+   "h": "DEP",
+   "a": "ATH",
+   "ko": "16:15",
+   "ref": "Carlos Muñiz",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_domingo.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-13",
+   "h": "RMA",
+   "a": "OSA",
+   "ko": "21:00",
+   "ref": "Alejandro Quintero",
+   "refResolved": "Alejandro Quintero Gonzalez",
+   "resolvedBy": "run",
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_domingo.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-13",
+   "h": "RSO",
+   "a": "GET",
+   "ko": "18:30",
+   "ref": "Luis Bestard",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_domingo.pdf"
   },
   {
    "league": "PL",
