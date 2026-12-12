@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-13",
+  "since": "2026-08-14",
   "moves": [
     {
       "n": "Diego Méndez",
@@ -2251,78 +2251,6 @@
       "toCode": "LEV",
       "date": "2026-08-14",
       "type": "-"
-    },
-    {
-      "n": "V. Drkušić",
-      "from": "Zenit",
-      "to": "Espanyol",
-      "fromCode": null,
-      "toCode": "ESP",
-      "date": "2026-08-13",
-      "type": "Loan"
-    },
-    {
-      "n": "Tiziano Perrota",
-      "from": "Elche",
-      "to": "Defensa Y Justicia",
-      "fromCode": "ELC",
-      "toCode": null,
-      "date": "2026-08-13",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Franco",
-      "from": "Racing Santander",
-      "to": "Real Avilés",
-      "fromCode": "RAC",
-      "toCode": null,
-      "date": "2026-08-13",
-      "type": "Free agent"
-    },
-    {
-      "n": "Iker Benito",
-      "from": "Osasuna",
-      "to": "Club Queretaro",
-      "fromCode": "OSA",
-      "toCode": null,
-      "date": "2026-08-13",
-      "type": "Transfer"
-    },
-    {
-      "n": "Ferran Torres",
-      "from": "Barcelona",
-      "to": "Paris Saint Germain",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-13",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. Ponce",
-      "from": "Houston Dynamo",
-      "to": "Elche",
-      "fromCode": null,
-      "toCode": "ELC",
-      "date": "2026-08-13",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Romero",
-      "from": "Tottenham",
-      "to": "Atletico Madrid",
-      "fromCode": null,
-      "toCode": "ATM",
-      "date": "2026-08-13",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Mutilva",
-      "from": "Athletic Club",
-      "to": "Unionistas de Salamanca",
-      "fromCode": "ATH",
-      "toCode": null,
-      "date": "2026-08-13",
-      "type": "Free agent"
     }
   ]
 }
