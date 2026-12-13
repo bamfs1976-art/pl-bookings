@@ -1450,11 +1450,35 @@ REF_FIELD = {"n": "name", "region": "region", "matches": "matches", "ypg": "ypg"
              "red": "red_pg", "pen": "pen_pg", "fpg": "fouls_pg", "cpf": "cards_per_foul"}
 
 
+def last_season_refs(rows):
+    """LAST SEASON'S VIEW of REFS rows that scripts/ref-season.mjs switched to
+    this season: the l* columns back in the ordinary fields, borrowing
+    restored, officials new this season dropped. Untouched rows come back as
+    they were. The twin of PLDCore.lastSeasonRefs, for every Python reader of
+    a shipped REFS block, so a rebuild never mistakes this season's figures
+    for last season's and writes them back as if they were."""
+    out = []
+    for r in rows or []:
+        if "lmatches" not in r:
+            out.append(r)
+            continue
+        if r.get("lmatches") is None:
+            continue
+        o = {k: v for k, v in r.items()
+             if k not in ("sy", "sl", "lmatches", "lypg", "lred", "lfpg", "lcpf", "lborrowed", "borrowed")}
+        o.update(matches=r["lmatches"], ypg=r.get("lypg"), red=r.get("lred"),
+                 fpg=r.get("lfpg"), cpf=r.get("lcpf"))
+        if r.get("lborrowed"):
+            o["borrowed"] = r["lborrowed"]
+        out.append(o)
+    return out
+
+
 def shipped_refs():
     if not OUT.exists():
         return []
     return [{REF_FIELD[k]: v for k, v in r.items() if k in REF_FIELD}
-            for r in js_array(OUT.read_text(encoding="utf-8"), "REFS")]
+            for r in last_season_refs(js_array(OUT.read_text(encoding="utf-8"), "REFS"))]
 
 
 def build_refs():

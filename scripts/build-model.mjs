@@ -129,7 +129,9 @@ function main() {
 
   // ---- two-stage hazard: cards-per-foul anchored so the average player hits baseRate ----
   const baseHazard = -Math.log(1 - baseRate) / (foulLeague || 1);
-  const refYpg = REFS.map((r) => r.ypg).filter((x) => x != null);
+  // Last season's figure (lypg) once scripts/ref-season.mjs has run, so the baked
+  // pivot does not move every time this season's record is refreshed.
+  const refYpg = REFS.map((r) => ('lypg' in r ? r.lypg : r.ypg)).filter((x) => x != null);
   const refPivotYpg = refYpg.length ? refYpg.reduce((a, b) => a + b, 0) / refYpg.length : 3.7;
 
   let basis = 'season-prior', fitN = 0;

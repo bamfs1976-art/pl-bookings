@@ -212,6 +212,12 @@ jobs:
       # one that can drop the published-appointments overlay, and it is also
       # the one whose output moves the match record, the accas and the matchday
       # rollover. Checked here, before the commit, rather than only afterwards.
+      # THIS SEASON'S REFEREE RECORD on every desk's REFS rows (owner's
+      # decision, 13 December 2026; tested in scripts/check-ref-factor.mjs).
+      # After the harvest above, which brings in results and appointments, and before the guards.
+      - name: This season's referee record
+        run: node scripts/ref-season.mjs
+
       - name: Guard the fixture files
         run: node scripts/check-all.mjs
 
@@ -220,7 +226,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           for f in data/pl_fixtures.js data/eflc_fixtures.js data/laliga_fixtures.js data/seriea_fixtures.js \
-                   data/pl_bookings.js data/eflc_bookings.js data/laliga_bookings.js data/seriea_bookings.js; do
+                   data/pl_bookings.js data/eflc_bookings.js data/laliga_bookings.js data/seriea_bookings.js \
+                   data/pl_data.js data/eflc_data.js data/laliga_data.js data/seriea_data.js; do
             [ -f "$f" ] && git add "$f"
           done
           # appointments.json is hand-ingested, not written here — but staging

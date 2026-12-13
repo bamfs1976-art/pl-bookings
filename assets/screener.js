@@ -290,6 +290,14 @@
         return 'no official appointed yet — priced at the league pivot of '
           + r.pivot + ' yellows a match, so the factor is neutral';
       }
+      if (r.source === 'season') {
+        return r.name + ' shows ' + fmt(r.ypg, 2) + ' yellows a match in ' + r.matches
+          + ' games this season, against the league\'s ' + fmt(r.pivot, 2)
+          + ', pulled towards the league average while his sample is small';
+      }
+      if (r.source === 'pivot' && r.matches === 0) {
+        return r.name + ' has not refereed a league game this season, so the factor is neutral';
+      }
       if (r.source === 'pivot') {
         return r.name + ' has ' + (r.matches == null ? 'no' : r.matches)
           + ' matches on record, under the 10 needed — priced at the league pivot of '

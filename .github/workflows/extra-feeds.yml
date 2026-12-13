@@ -158,6 +158,13 @@ jobs:
       # which meant the probe path put a commit on main without running them —
       # caught by check-ci-wiring.mjs, whose whole job is that a workflow does
       # not push what it has not checked. A recorded payload is still a commit.
+      # THIS SEASON'S REFEREE RECORD on every desk's REFS rows (owner's
+      # decision, 13 December 2026; tested in scripts/check-ref-factor.mjs).
+      # After the fixture stats above, which bring in each finished game's cards, and before the guards.
+      - name: This season's referee record
+        if: ${{ !inputs.probe }}
+        run: node scripts/ref-season.mjs
+
       - name: Every guard, before anything is pushed
         run: node scripts/check-all.mjs
 
@@ -203,7 +210,10 @@ jobs:
               [ -f "data/${f}_${n}.js" ] && git add "data/${f}_${n}.js"
             done
             [ -f "data/${f}_transfers_feed.json" ] && git add -f "data/${f}_transfers_feed.json"
-            [ "$f" != pl ] && [ -f "data/${f}_data.js" ] && git add "data/${f}_data.js"
+            # pl_data.js too: the referee rows carry this season's record
+            # (scripts/ref-season.mjs). Its players are only topped up in the
+            # data refresh, beside the model they are baked into.
+            [ -f "data/${f}_data.js" ] && git add "data/${f}_data.js"
           done
           if git diff --cached --quiet; then
             echo "No feed changed."

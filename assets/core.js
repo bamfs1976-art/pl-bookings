@@ -615,8 +615,8 @@
   }
 
   /* ---- a referee's record THIS season ----
-     The referee tables are last season's: a full sample, but one that cannot
-     show an official who has changed. This counts the finished league games
+     Since 13 December 2026 the referee tables carry this season's record
+     (scripts/ref-season.mjs, by the same count). This counts the finished league games
      he has refereed this season, from the fixture list and the feed's cards
      per fixture, so a card can print the two side by side. The fixture's
      official is joined to the table's spelling through matchRefName, the
@@ -832,9 +832,9 @@
      three highest player prices. Every number is passed in from the page's
      own pricing; this only chooses and orders.
 
-     REFEREE-DRIVEN: scripts/check-ref-factor.mjs found last season's referee
-     figures barely predict bookings once the teams are known, and the desk
-     keeps the factor by decision. So a game whose referee adjustment is
+     REFEREE-DRIVEN: scripts/check-ref-factor.mjs found the referee adds
+     little once the teams are known (this season's record, shrunk, is level
+     with ignoring him). So a game whose referee adjustment is
      STRONGEST_REF_FLAG or more is tagged, and the card says why. */
   const STRONGEST_DAYS = 7, STRONGEST_LIMIT = 6, STRONGEST_REF_FLAG = 1.15;
 
@@ -1555,12 +1555,34 @@
      as a weighted geometric mean (the natural average of ratios, neutral at
      1.0) and clamped. With cpf missing — an official with no fouls data yet —
      it degrades to the shipped ypg-only behaviour, so nothing regresses. */
+  /* THIS SEASON, PULLED TOWARDS THE LEAGUE (owner's decision, 13 December
+     2026). A domestic referee row written by scripts/ref-season.mjs carries
+     this season's record: `matches`, `sy` (yellows in them, both sides) and
+     `sl` (the league's yellows a game this season). Its factor is
+
+         ((sy + K x sl) / (matches + K)) / sl,   K = REF_SEASON_K games,
+
+     clamped like the rest. An official with no games yet is exactly 1, and
+     one with a handful is pulled most of the way to the league. Tested in
+     scripts/check-ref-factor.mjs on seven Premier League seasons: it removes
+     the harm last season's record did (+73 log-likelihood over 2,300
+     matches, +50 on the three latest) and is level with ignoring the
+     referee, where last season's record lost to it every recent season.
+     Rows without `sl` (the European table) keep the formula below. */
+  const REF_SEASON_K = 10;
+
   function refCardFactor(ref, league, opts) {
     const o = opts || {};
     const w = (o.cpfWeight == null) ? 0.5 : o.cpfWeight;
     const lo = (o.lo == null) ? 0.75 : o.lo, hi = (o.hi == null) ? 1.3 : o.hi;
     const L = league || {};
     const pos = (x) => (typeof x === 'number' && isFinite(x) && x > 0);
+    if (ref && pos(ref.sl)) {
+      const n = Math.max(0, Number(ref.matches) || 0);
+      const y = isFinite(Number(ref.sy)) ? Number(ref.sy) : (Number(ref.ypg) || 0) * n;
+      const k = (o.k == null) ? REF_SEASON_K : o.k;
+      return Math.min(hi, Math.max(lo, ((y + k * ref.sl) / (n + k)) / ref.sl));
+    }
     const rY = (ref && pos(ref.ypg) && pos(L.avgYpg)) ? ref.ypg / L.avgYpg : null;
     const rC = (ref && pos(ref.cpf) && pos(L.avgCpf)) ? ref.cpf / L.avgCpf : null;
     let f;
@@ -1814,6 +1836,22 @@
      existed four times — once per desk plus leagueRedRate below — all
      identical, and the exclusion above would have had to be remembered in
      every one of them. Three of the four are now callers. */
+  /* LAST SEASON'S VIEW of a referee table that scripts/ref-season.mjs has
+     switched to this season: the l* columns back in the ordinary fields,
+     borrowing restored, and officials new this season left out. A table it
+     has not touched comes back as it was. For the guards that still check
+     last season's join (a full season covered, borrowed rates scaled). */
+  function lastSeasonRefs(refs) {
+    return (Array.isArray(refs) ? refs : []).filter((r) => r && (!('lmatches' in r) || r.lmatches != null))
+      .map((r) => {
+        if (!('lmatches' in r)) return r;
+        const { sy, sl, lmatches, lypg, lred, lfpg, lcpf, lborrowed, ...rest } = r;
+        const o = Object.assign(rest, { matches: lmatches, ypg: lypg, red: lred, fpg: lfpg, cpf: lcpf });
+        if (lborrowed) o.borrowed = lborrowed;
+        return o;
+      });
+  }
+
   function leagueRates(refs) {
     let yW = 0, ym = 0, cW = 0, cm = 0, rW = 0, rm = 0;
     for (const r of (Array.isArray(refs) ? refs : [])) {
@@ -2913,9 +2951,10 @@
     if (f.key === 'referee') {
       if (!f.name) return 'No referee appointed yet, so the league’s average referee is used: no change.';
       if (!isFinite(v) || v === 1) return 'Referee ' + f.name
-        + ' has no card record that moves the price, so the league average is used: no change.';
-      return 'Referee ' + f.name + ' shows ' + (v > 1 ? 'more' : 'fewer')
-        + ' yellow cards than the league average (' + whyX(v) + ')' + at;
+        + ' has no league games this season to move the price, so the league average is used: no change.';
+      return 'Referee ' + f.name + ' has shown ' + (v > 1 ? 'more' : 'fewer')
+        + ' yellow cards than the league average this season, pulled towards it while his sample is small ('
+        + whyX(v) + ')' + at;
     }
     if (f.key === 'derby') return 'This is a derby, which raises card rates (' + whyX(v) + ')' + at;
     if (f.key === 'venue') return (f.isHome ? 'Playing at home lowers' : 'Playing away raises')
@@ -3120,7 +3159,7 @@
     shrinkRate, logit, invLogit, scaleOdds, contextProb,
     pCardsAtLeast, suspensionCycle, nextSuspension,
     brier, logLoss, reliability, glmProb,
-    gammaln, expectedFouls, nbTailProb, cardProbFromFouls, recencyWeight, refCardFactor,
+    gammaln, expectedFouls, nbTailProb, cardProbFromFouls, recencyWeight, refCardFactor, REF_SEASON_K, lastSeasonRefs,
     leagueRate90, twoStageHazard, leagueHazard, sumNegBin,
     matchLegOptions, simLegOptions, accaAllocate, accaPrice,
     bookedForm, bookedFormHtml, foulForm, FORM_MIN, refSeason,
