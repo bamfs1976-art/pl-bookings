@@ -207,6 +207,22 @@ assert.ok(!/\.addAll\(/.test(sw),
 assert.ok(/\.add\([^)]*\)\.catch/.test(sw),
   'the service worker does not tolerate an individual precache miss');
 
+/* THE FIXTURE GRID MUST BE ABLE TO SHRINK. A plain `1fr` track cannot go
+   below its widest card's content, and in December 2026 one La Liga card's
+   referee dropdown, sized to the longest official's name, pushed every card
+   15px past a 390px phone. Every phone-width rule for .fx-grid uses
+   minmax(0,1fr). */
+{
+  const tw = read('assets/tw.css');
+  const phone = [...tw.matchAll(/@media \(max-width:\s*(\d+)px\)\s*\{\s*\.fx-grid\s*\{([^}]*)\}/g)];
+  assert.ok(phone.length, 'assets/tw.css has no phone-width rule for .fx-grid');
+  for (const m of phone) {
+    assert.ok(/grid-template-columns:\s*minmax\(0,\s*1fr\)/.test(m[2]),
+      `assets/tw.css: the .fx-grid rule under ${m[1]}px uses "${m[2].trim()}". A plain 1fr cannot shrink ` +
+      'below its widest card, which is how a long referee name widened the La Liga page past the phone');
+  }
+}
+
 console.log(
   `check-mobile OK: ${PAGES.length} pages installable and share-sheet capable, ` +
   `no bare download anchors, ${paths.length} shell entries all present`
