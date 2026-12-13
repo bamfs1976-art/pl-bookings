@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-14",
+  "since": "2026-08-15",
   "moves": [
     {
       "n": "C. Allen",
@@ -3574,78 +3574,6 @@
       "toCode": "LIN",
       "date": "2026-08-15",
       "type": "Free agent"
-    },
-    {
-      "n": "T. Seko",
-      "from": "Stoke City",
-      "to": "Urawa",
-      "fromCode": "STK",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "N. Irankunda",
-      "from": "Watford",
-      "to": "Sporting CP",
-      "fromCode": "WAT",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Skinner",
-      "from": "Bristol City",
-      "to": "Carlisle",
-      "fromCode": "BRC",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Loan"
-    },
-    {
-      "n": "J. Roddy",
-      "from": "Charlton",
-      "to": "Dover",
-      "fromCode": "CHA",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Free agent"
-    },
-    {
-      "n": "F. Turley",
-      "from": "Derby",
-      "to": "Dunfermline",
-      "fromCode": "DER",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Loan"
-    },
-    {
-      "n": "C. Scanlon",
-      "from": "Liverpool",
-      "to": "Cardiff",
-      "fromCode": null,
-      "toCode": "CAR",
-      "date": "2026-08-14",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Phillips",
-      "from": "Tottenham",
-      "to": "Middlesbrough",
-      "fromCode": null,
-      "toCode": "MID",
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Engels",
-      "from": "Celtic",
-      "to": "West Ham",
-      "fromCode": null,
-      "toCode": "WHU",
-      "date": "2026-08-14",
-      "type": "Transfer"
     }
   ]
 }

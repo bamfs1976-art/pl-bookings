@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-14",
+  "since": "2026-08-15",
   "moves": [
     {
       "n": "E. Borsani",
@@ -3303,33 +3303,6 @@
       "fromCode": "MON",
       "toCode": null,
       "date": "2026-08-16",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Antiste",
-      "from": "Sassuolo",
-      "to": "Gornik Zabrze",
-      "fromCode": "SAS",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Loan"
-    },
-    {
-      "n": "D. Spence",
-      "from": "Tottenham",
-      "to": "Inter",
-      "fromCode": null,
-      "toCode": "INT",
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Cioffi",
-      "from": "Napoli",
-      "to": "Latina",
-      "fromCode": "NAP",
-      "toCode": null,
-      "date": "2026-08-14",
       "type": "Transfer"
     }
   ]
