@@ -24,6 +24,8 @@ Merge routine: merge origin/main into the branch (take theirs on data, re-run `d
 
 Plain British English, segmented, short sentences, no em dashes or semicolons; betting answers end with "18+ only. Bet only what you're happy to lose. Help: BeGambleAware." Show the plan before building features; "merge" means ship. Never share the owner's email.
 
+**Bookings reads (owner's choice, 14 December 2026).** Premier League reads price on fplcopilot's predicted XIs by default: call the fplcopilot connector's `get_predicted_lineups` for both clubs, match each name to the squad (`PLDCore.matchSquadName`, then surname), and price with `PLDCore.xiWeights` (starters `start`, bench `sub`) through the same `cardLambda`/`pCardFromLambda`/`teamCardMarkets` path as `scripts/accas.mjs` (referee via `refCardFactor`, opponent via `magnetFor`). Report any name that does not match, because a 10-man side prices low. fplcopilot covers only the next fantasy gameweek and the Premier League; for other leagues, or when it has moved on, use the owner's line-up screenshots or usual minutes and say which. Football Charts is for context only (possession, shots, corners); Scoutics adds nothing the desk lacks.
+
 ## Small open issue
 
 - laliga.html was 405px wide on a 390px phone: FIXED on the branch (.fx-grid phone track minmax(0,1fr); guarded in check-mobile.mjs).
