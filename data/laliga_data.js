@@ -476,7 +476,7 @@ const LALIGA_PLAYERS = [
   {c:"RAC",n:"Pablo Ramón",p:"DF",min:1992,yc:7,rc:0,y:0.316,f:0.904,fw:0.858,r:1.536,ls:false,b:"SEG",sc:4,sm:996,ph:"https://media.api-sports.io/football/players/46734.png"},
   {c:"RAC",n:"G. Guliashvili",p:"FW",min:1131,yc:2,rc:0,y:0.159,f:1.034,fw:0.875,r:1.352,ls:false,b:"SEG",sc:1,sm:89,ph:"https://media.api-sports.io/football/players/24567.png"},
   {c:"RAC",n:"Íñigo Sainz-Maza",p:"MF",min:616,yc:1,rc:0,y:0.146,f:1.023,fw:1.607,r:1.315,ls:false,b:"SEG",sc:0,sm:126,ph:"https://media.api-sports.io/football/players/183683.png"},
-  {c:"RAC",n:"Facundo González",p:"DF",min:2017,yc:4,rc:0,y:0.178,f:0.937,fw:0.803,r:1.293,ls:false,b:"SEG",sc:1,sm:254,ph:"https://media.api-sports.io/football/players/286595.png"},
+  {c:"RAC",n:"Facundo González",p:"DF",min:2017,yc:4,rc:0,y:0.178,f:0.937,fw:0.803,r:1.293,ls:false,b:"SEG",sc:2,sm:341,ph:"https://media.api-sports.io/football/players/286595.png"},
   {c:"RAC",n:"Andrés Martín",p:"MF",min:3461,yc:8,rc:0,y:0.208,f:0.754,fw:1.612,r:1.17,ls:false,b:"SEG",sc:0,sm:380,ph:"https://media.api-sports.io/football/players/47209.png"},
   {c:"RAC",n:"Manu Hernando",p:"DF",min:1871,yc:2,rc:0,y:0.096,f:0.529,fw:0.048,r:0.721,ls:false,b:"SEG",sc:1,sm:397,ph:"https://media.api-sports.io/football/players/165713.png"},
   {c:"RAC",n:"A. Laso",p:"FW",min:0,yc:null,rc:null,y:null,f:null,fw:null,r:null,ls:true,b:"NEW",sc:null,sm:null,ph:"https://media.api-sports.io/football/players/584476.png"},
