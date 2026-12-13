@@ -252,7 +252,7 @@ const EFLC_FIXTURES = [
   {id:1563331,d:"2026-12-12T15:00:00+00:00",r:21,h:"SHU",a:"BUR",ref:"Elliot Bell",st:"FT"},
   {id:1563333,d:"2026-12-12T15:00:00+00:00",r:21,h:"WHU",a:"BRC",ref:"Thomas Parsons",st:"FT"},
   {id:1563334,d:"2026-12-12T15:00:00+00:00",r:21,h:"WOL",a:"MIL",ref:"Will Finnie",st:"FT"},
-  {id:1563327,d:"2026-12-13T14:00:00+00:00",r:21,h:"LIN",a:"NOR",ref:"Lewis Smith",st:"NS"},
+  {id:1563327,d:"2026-12-13T14:00:00+00:00",r:21,h:"LIN",a:"NOR",ref:"Lewis Smith",st:"1H"},
   {id:1563345,d:"2026-12-18T20:00:00+00:00",r:22,h:"WBA",a:"SHU",ref:null,st:"NS"},
   {id:1563335,d:"2026-12-19T12:30:00+00:00",r:22,h:"BIR",a:"WHU",ref:null,st:"NS"},
   {id:1563336,d:"2026-12-19T12:30:00+00:00",r:22,h:"BRC",a:"CAR",ref:null,st:"NS"},
