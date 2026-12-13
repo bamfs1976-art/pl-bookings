@@ -26,4 +26,4 @@ Plain British English, segmented, short sentences, no em dashes or semicolons; b
 
 ## Small open issue
 
-- laliga.html is 405px wide on a 390px phone (pre-existing, also on main before the referee change).
+- laliga.html was 405px wide on a 390px phone: FIXED on the branch (.fx-grid phone track minmax(0,1fr); guarded in check-mobile.mjs).

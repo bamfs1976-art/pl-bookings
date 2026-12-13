@@ -524,8 +524,11 @@ html[data-density="expert"] .combined-note{display:none}
    and same minimum column as index.html's .fx-grid, so the three wrap to one
    column at the same width instead of at three arbitrary ones. */
 .fx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
-.fx-grid > .fx{margin-bottom:0}
-@media (max-width:700px){ .fx-grid{grid-template-columns:1fr} }
+.fx-grid > .fx{margin-bottom:0;min-width:0}
+/* minmax(0,1fr), not 1fr: a plain 1fr track cannot shrink below its widest
+   card's content, and one La Liga card with a long official's name pushed
+   every card 15px past a 390px phone. */
+@media (max-width:700px){ .fx-grid{grid-template-columns:minmax(0,1fr)} }
 
 /* ---- The fixture card, shared by all three desks and the combined view ----
    These lived in the two desks' inline <style> blocks. /today needed the same
@@ -1324,7 +1327,7 @@ details.model-detail:not([open]) .fx-simrow{display:none}
    Capped at three, two from ~1100px, one below 768px. */
 @media (min-width:1101px){ .fx-grid{grid-template-columns:repeat(3,minmax(0,1fr))} }
 @media (min-width:768px) and (max-width:1100px){ .fx-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
-@media (max-width:767px){ .fx-grid{grid-template-columns:1fr} }
+@media (max-width:767px){ .fx-grid{grid-template-columns:minmax(0,1fr)} }
 
 /* A reviewed fixture can be put away. */
 .fx-card.collapsed .fx-body,.fx-card.collapsed .mk-strip,

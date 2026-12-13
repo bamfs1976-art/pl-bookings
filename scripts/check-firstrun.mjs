@@ -221,7 +221,7 @@ for (const page of DESKS_WITH_A_TOUR) {
   assert.ok(/@media \(min-width:1101px\)\{ \.fx-grid\{grid-template-columns:repeat\(3,/.test(css),
     'the desktop grid is no longer capped at three columns — auto-fill gave ' +
     'four dense near-identical cards abreast at 1440px');
-  assert.ok(/@media \(max-width:767px\)\{ \.fx-grid\{grid-template-columns:1fr\}/.test(css),
+  assert.ok(/@media \(max-width:767px\)\{ \.fx-grid\{grid-template-columns:(1fr|minmax\(0,1fr\))\}/.test(css),
     'the grid no longer drops to one column on a phone');
 
   /* The collapse needs something to collapse. The first cut targeted .fx-body
