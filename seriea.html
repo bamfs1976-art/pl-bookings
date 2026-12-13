@@ -399,7 +399,7 @@
         ones. Until the season has been harvested every player is on zero and the strip says so,
         forecasting who reaches five first rather than pretending to a live count.</li>
         <li><b>No referee career history.</b> The English desks carry 26 seasons of it from a public
-        dataset. There is no Italian equivalent, so a referee here is described by last season only.</li>
+        dataset. There is no Italian equivalent, so a referee here is described by this season's league games (last season's kept for reference).</li>
         <li><b>The promoted clubs have no club card rate.</b> They were in Serie B last season.</li>
         <li><b>Small samples lie.</b> A player with 200 minutes and one foul reads as a high rate. The
         450-minute filter is on by default for that reason; turn it off knowing what you are seeing.</li>
@@ -932,8 +932,9 @@
     $('#count').textContent = list.length + ' players'
       + (list.length > 400 ? ' (showing 400)' : '');
     $('#refNote').innerHTML = ref
-      ? 'Probabilities scaled to <b>' + esc(ref.n) + '</b> — ' + n2(ref.ypg) + ' yellows a game, '
-        + n2(ref.cpf) + ' cards per foul, <b>×' + n2(refFactor(ref)) + '</b> against the league average.'
+      ? 'Probabilities scaled to <b>' + esc(ref.n) + '</b> — ' + (ref.matches
+          ? n2(ref.ypg) + ' yellows a game in ' + ref.matches + ' league game' + (ref.matches === 1 ? '' : 's') + ' this season'
+          : 'no league games yet this season') + ', <b>×' + n2(refFactor(ref)) + '</b>, pulled towards the league average while his sample is small.'
       : 'No referee assigned, so these are season-long probabilities. Pick an official above and '
         + 'every row rescales to his card rate.';
     $$('.star', tb).forEach(function (btn) {

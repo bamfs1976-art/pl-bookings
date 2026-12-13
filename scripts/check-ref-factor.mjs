@@ -1,35 +1,39 @@
 #!/usr/bin/env node
-/* Does the referee factor earn its place? Measured, shown, and NOT changed.
+/* Does the referee factor earn its place? Measured, and the desks priced on
+ * the answer.
  *
  *     node scripts/check-ref-factor.mjs
  *
  * THE QUESTION. Every desk multiplies a player's booking chance by a referee
- * factor (PLDCore.refCardFactor, x0.75 to x1.30), built from the official's
- * PREVIOUS season: yellows a game and cards per foul against the league. Once
- * you already know the two teams, does that predict this season's yellows?
+ * factor (PLDCore.refCardFactor, x0.75 to x1.30). Once you already know the
+ * two teams, does the referee's record predict this season's yellows?
  *
  * THE TEST. tests/magnet_record.json, the Premier League seasons 2019/20 to
  * 2025/26 (each needs the season before it), about 2,300 matches. La Liga and
  * Serie A carry no referee names in that source, so they cannot be tested.
  * Each match is walked forward a day at a time: the baseline is both sides'
  * yellows a game to date (weighted towards the league) and the home and away
- * shares. Three referee treatments go on top, compared by Poisson likelihood
- * with the scale fitted in closed form so none is credited for recalibrating:
- *   - desk:   last season's figures through refCardFactor, as priced;
+ * shares. Referee treatments go on top, compared by Poisson likelihood with
+ * the scale fitted in closed form so none is credited for recalibrating:
+ *   - last:   last season's figures through refCardFactor (priced until
+ *             13 December 2026);
  *   - none:   no referee factor at all;
- *   - pooled: last season plus this season to date, through refCardFactor.
+ *   - pooled: last season plus this season to date;
+ *   - season: THIS season to date, pulled towards the league, through
+ *             refCardFactor's season rule exactly as the desks now price.
  *
- * THE RESULT when this went in (2 December 2026):
- *   - no factor beat the desk's in all 7 seasons, by about 66 log-likelihood
- *     overall and 52 on the three latest;
- *   - pooling this season in beat the desk (+39) but not "none";
- *   - on 2023/24 to 2025/26 the matches with the referees the desk rates
- *     strictest (about x1.12) drew 0.34 FEWER yellows than the baseline.
+ * THE FINDINGS:
+ *   - 2 December 2026: no factor beat last season's in all 7 seasons (+66
+ *     overall, +52 on the three latest); the strictest-rated third drew FEWER
+ *     yellows than expected. Prices left unchanged (option C).
+ *   - 13 December 2026: this season's record, shrunk with K = 10, beats last
+ *     season's by about 77 overall and 53 on the three latest, and is level
+ *     with no factor. The owner chose it; every desk prices on it
+ *     (scripts/ref-season.mjs writes the record onto the REFS rows).
  *
- * THE DECISION (the owner's, option C): prices are unchanged. The finding is
- * published on the Methodology view, and this guard keeps it true. If a later
- * season makes the desk's factor beat "none", this fails and tells you to
- * revisit the note and the decision, deliberately, in the same commit.
+ * If the season rule stops beating last season's, or falls clearly behind no
+ * factor, this fails: revisit the rule, the Methodology note and this guard
+ * in the same commit.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -80,7 +84,9 @@ for (let si = 1; si < seasons.length; si++) {
         units.push({
           s: seasons[si].season, y: m.hy + m.ay, base, none: 1,
           desk: p ? factor(p.n, p.y, p.f, pY / pN, pY / pF) : 1,
-          pooled: factor(n2, y2, f2, (pY + lY) / (pN + lN), (pY + lY) / (pF + lF))
+          pooled: factor(n2, y2, f2, (pY + lY) / (pN + lN), (pY + lY) / (pF + lF)),
+          // The rule the desks price with, called exactly as they call it.
+          season: C.refCardFactor({ matches: c ? c.n : 0, sy: c ? c.y : 0, sl: lY / lN }, {})
         });
       }
     }
@@ -111,24 +117,48 @@ const bySeason = [...new Set(units.map((v) => v.s))].map((s) => {
 });
 const seasonsNoneWins = bySeason.filter(([, d]) => d > 0).length;
 
-/* The finding the Methodology note states. If it stops being true, the note
-   is wrong, and so may be the decision to keep pricing referees. */
+const seasonVsDesk = ll(units, 'season') - ll(units, 'desk');
+const seasonVsDeskRecent = ll(recent, 'season') - ll(recent, 'desk');
+const seasonVsNone = ll(units, 'season') - ll(units, 'none');
+const seasonVsNoneRecent = ll(recent, 'season') - ll(recent, 'none');
+
+/* The first finding still stands: last season's record does harm. */
 assert.ok(noneVsDesk > 0 && noneVsDeskRecent > 0,
-  `the desk's referee factor now beats no factor (${noneVsDesk.toFixed(1)} overall, ${noneVsDeskRecent.toFixed(1)} `
-  + 'on the three latest seasons). Good news, but the Methodology note says the opposite: update it, and this '
-  + 'guard, in the same commit');
+  `last season's referee factor now beats no factor (${noneVsDesk.toFixed(1)} overall, `
+  + `${noneVsDeskRecent.toFixed(1)} on the three latest). Update the Methodology note and this guard`);
 assert.ok(seasonsNoneWins >= Math.ceil(bySeason.length / 2),
-  `no factor now wins only ${seasonsNoneWins} of ${bySeason.length} seasons; revisit the note`);
+  `no factor now beats last season's in only ${seasonsNoneWins} of ${bySeason.length} seasons; revisit the note`);
+
+/* The rule the desks price with: better than last season's, level with none. */
+assert.ok(seasonVsDesk > 30 && seasonVsDeskRecent > 20,
+  `this season's record no longer clearly beats last season's (${seasonVsDesk.toFixed(1)} overall, `
+  + `${seasonVsDeskRecent.toFixed(1)} on the three latest): the reason for the switch has gone`);
+assert.ok(seasonVsNone > -10 && seasonVsNoneRecent > -10,
+  `this season's record now trails no factor by ${(-seasonVsNone).toFixed(1)} overall `
+  + `(${(-seasonVsNoneRecent).toFixed(1)} on the three latest): the referee may be doing harm again`);
+
+/* The shipped data prices on it: every desk's REFS rows carry this season's record. */
+for (const [file, label] of [['data/pl_data.js', 'PL'], ['data/eflc_data.js', 'EFLC'],
+  ['data/laliga_data.js', 'LL'], ['data/seriea_data.js', 'SA']]) {
+  const refs = new Function(read(file) + ';return typeof REFS!=="undefined"?REFS:[];')();
+  if (!refs.length) continue;
+  const on = refs.filter((r) => r.sl > 0 && r.sy != null && 'lmatches' in r).length;
+  assert.equal(on, refs.length, `${label}: ${refs.length - on} of ${refs.length} referee rows lack this season's `
+    + 'record (run node scripts/ref-season.mjs after build_refs.py and cross_refs.py)');
+  assert.ok(refs.every((r) => !r.borrowed), `${label}: a row is still marked borrowed; it prices from this league's games now`);
+}
 
 /* The note itself, and the decision it records. */
 const pl = read('index.html');
 assert.ok(/<h3>How much the referee really matters<\/h3>/.test(pl), 'the Methodology note on the referee test is missing');
 assert.ok(/scripts\/check-ref-factor\.mjs/.test(pl), 'the Methodology note no longer names the test that backs it');
+assert.ok(/this season/i.test(pl.slice(pl.indexOf('How much the referee really matters'), pl.indexOf('How much the referee really matters') + 3000)),
+  'the Methodology note does not say the desks now use this season\'s record');
 assert.ok(/function refFactor\(ref\)\{[\s\S]{0,200}PLDCore\.refCardFactor/.test(pl),
-  'the Premier League referee factor changed. That is the decision this guard records (prices unchanged); '
-  + 'make it deliberately and update the note and this guard with it');
+  'the Premier League referee factor no longer goes through PLDCore.refCardFactor');
 
 console.log(`check-ref-factor OK: ${units.length} Premier League matches over ${bySeason.length} seasons walked forward; `
-  + `no referee factor beats the desk's by ${noneVsDesk.toFixed(1)} log-likelihood (${noneVsDeskRecent.toFixed(1)} on `
-  + `2023/24-2025/26) and wins ${seasonsNoneWins} of ${bySeason.length} seasons; pooling this season in gains `
-  + `${pooledVsDesk.toFixed(1)} over the desk; prices unchanged by decision and the Methodology note says so`);
+  + `this season's record (shrunk, as priced) beats last season's by ${seasonVsDesk.toFixed(1)} log-likelihood `
+  + `(${seasonVsDeskRecent.toFixed(1)} on 2023/24-2025/26) and sits ${seasonVsNone >= 0 ? '+' : ''}${seasonVsNone.toFixed(1)} `
+  + `against no factor (${seasonVsNoneRecent >= 0 ? '+' : ''}${seasonVsNoneRecent.toFixed(1)} recent); last season's still loses to no factor `
+  + `by ${noneVsDesk.toFixed(1)}; every desk's REFS rows carry this season's record`);

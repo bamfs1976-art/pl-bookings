@@ -898,8 +898,9 @@
     $('#count').textContent = list.length + ' players'
       + (list.length > 400 ? ' (showing 400)' : '');
     $('#refNote').innerHTML = ref
-      ? 'Probabilities scaled to <b>' + esc(ref.n) + '</b> — ' + n2(ref.ypg) + ' yellows a game, '
-        + n2(ref.cpf) + ' cards per foul, <b>×' + n2(refFactor(ref)) + '</b> against the league average.'
+      ? 'Probabilities scaled to <b>' + esc(ref.n) + '</b> — ' + (ref.matches
+          ? n2(ref.ypg) + ' yellows a game in ' + ref.matches + ' league game' + (ref.matches === 1 ? '' : 's') + ' this season'
+          : 'no league games yet this season') + ', <b>×' + n2(refFactor(ref)) + '</b>, pulled towards the league average while his sample is small.'
       : 'No referee assigned, so these are season-long probabilities. Pick an official above and '
         + 'every row rescales to his card rate.';
     $$('.star', tb).forEach(function (btn) {

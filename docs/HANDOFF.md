@@ -18,8 +18,12 @@ Merge routine: merge origin/main into the branch (take theirs on data, re-run `d
 3. **Bzzoiro API probe**: DONE, results in `research/bzzoiro-probe.md`. Key saved (GitHub secret and cloud network secret). Referee history for La Liga and Serie A covers 2024/25 onwards (enough for a one-season test). Corners odds available (consensus, lines 7.5 to 11.5). A suspected gap in our per-match team yellow totals turned out to be manager cards, correctly left out. No fix needed (details in the probe note).
 4. **Derby photo bug**: FIXED on the branch (not yet merged). `attach_photos` now requires every piece of a hyphenated surname on both spellings, so "C. Taylor" no longer gives Charlie Taylor's face to Corey Blackett-Taylor. Side effect: Spurs' L. Williams-Barnett gains his own photo. Tests in `data/test_bookings.py`.
 4b. **Corey Blackett-Taylor two rows**: FIXED on the branch. `identities()` in build_bookings.py now joins two spellings only when each is the other's single BEST match (most written-out words shared), so "C. Blackett-Taylor" joins Corey, and "C. Taylor" (a tie) joins nobody. Also folded Lecce's N'Dri spellings and a Coventry Thomas-Asante appearance row; card totals unchanged in all four ledgers. Found along the way: `data/test_bookings.py` reported failures before its "one row per player" checks, so those could never fail. Moved the verdict to the end.
-5. Decided and done, for reference: card magnets live (PL/LL/SA, ±10%); referee factor kept by decision with `check-ref-factor.mjs` guarding the published finding (option C).
+5. Decided and done, for reference: card magnets live (PL/LL/SA, ±10%); referee factor now priced from THIS season's record, shrunk towards the league (K=10), on every desk since 13 Dec 2026 (owner's decision): `scripts/ref-season.mjs` writes it onto the REFS rows (last season kept in l* columns) in the data refresh, fixtures and extra-feeds workflows; `check-ref-factor.mjs` tests it (+73 over last season's record, level with no factor).
 
 ## Owner preferences (keep)
 
 Plain British English, segmented, short sentences, no em dashes or semicolons; betting answers end with "18+ only. Bet only what you're happy to lose. Help: BeGambleAware." Show the plan before building features; "merge" means ship. Never share the owner's email.
+
+## Small open issue
+
+- laliga.html is 405px wide on a 390px phone (pre-existing, also on main before the referee change).

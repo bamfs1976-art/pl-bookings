@@ -73,8 +73,8 @@ def read_refs(code):
     path = DATA / DATA_FILE[code]
     if not path.exists():
         return None
-    return P.js_array(path.read_text(encoding="utf-8"), "REFS",
-                      label=DATA_FILE[code])
+    return P.last_season_refs(P.js_array(path.read_text(encoding="utf-8"), "REFS",
+                                         label=DATA_FILE[code]))
 
 
 def appointed_names(code):

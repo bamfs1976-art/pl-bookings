@@ -170,25 +170,40 @@ const model = PLCardModel.create({ jStat, players: PL_PLAYERS, clubs: CLUBS, ref
 
 /* ---- the card model ----------------------------------------------------- */
 console.log('\ncard model — the referee leg');
+/* Rows without this season's record (the shape before scripts/ref-season.mjs,
+   and any table it has not touched) keep the 10-match rule. */
+const lastOnly = PLCardModel.create({ jStat, players: PL_PLAYERS, clubs: CLUBS, record: RECORD,
+  refs: [{ n: 'Strict Ten', matches: 20, ypg: 4.6 }, { n: 'Thin Three', matches: 3, ypg: 5.5 }] });
 t('an official with 10+ matches prices off his own rate', () => {
-  const strict = REFS.find((r) => r.matches >= 10 && r.ypg > 4.2);
-  const c = model.refereeContext(strict.n);
+  const c = lastOnly.refereeContext('Strict Ten');
   assert.equal(c.qualified, true);
-  assert.equal(c.ypg, strict.ypg);
+  assert.equal(c.ypg, 4.6);
   assert.equal(c.source, 'referee');
   assert.ok(c.factor > 1, 'a strict official should mark a player up');
 });
 t('an official under 10 matches is priced at the 3.71 pivot, not his own rate', () => {
-  /* This is the guard that matters. A referee with three strict games is not
-     a strict referee, and pricing him as one is a confident number built on
-     nothing — which is indistinguishable, on screen, from a real signal. */
-  const thin = REFS.find((r) => r.matches != null && r.matches < 10);
-  assert.ok(thin, 'the shipped table should contain at least one thin official');
-  const c = model.refereeContext(thin.n);
+  /* A referee with three strict games is not a strict referee, and pricing
+     him as one is a confident number built on nothing. */
+  const c = lastOnly.refereeContext('Thin Three');
   assert.equal(c.qualified, false);
   assert.equal(c.ypg, 3.71);
   assert.equal(c.source, 'pivot');
   assert.equal(c.factor, 1, 'the pivot must be exactly neutral');
+});
+/* The shipped rows carry this season's record: the same rule as PLDCore. */
+const PLD = require('../assets/core.js');
+t('this season\'s record prices exactly as PLDCore.refCardFactor does', () => {
+  const live = REFS.filter((r) => r.sl > 0 && r.matches > 0);
+  assert.ok(live.length >= 10, 'the shipped table should carry this season\'s record');
+  for (const r of live) {
+    const c = model.refereeContext(r.n);
+    assert.equal(c.source, 'season');
+    assert.ok(Math.abs(c.factor - PLD.refCardFactor(r, {})) < 1e-12, `${r.n}: ${c.factor} v ${PLD.refCardFactor(r, {})}`);
+  }
+});
+t('an official with no games this season is exactly neutral', () => {
+  const idle = REFS.find((r) => r.sl > 0 && r.matches === 0);
+  if (idle) { const c = model.refereeContext(idle.n); assert.equal(c.factor, 1); assert.equal(c.source, 'pivot'); }
 });
 t('no appointment is neutral, and says so rather than guessing', () => {
   const c = model.refereeContext(null);

@@ -2435,4 +2435,21 @@ console.log('strongest games (share card selection)');
   });
 }
 
+console.log('referee factor: this season, pulled towards the league');
+{
+  t('no games this season is exactly neutral', () => assert.equal(core.refCardFactor({ matches: 0, sy: 0, sl: 4 }, {}), 1));
+  t('the tested rule: (yellows + K x league) / (games + K) / league', () => {
+    assert.equal(core.REF_SEASON_K, 10);
+    assert.ok(Math.abs(core.refCardFactor({ matches: 9, sy: 43, sl: 4.0694 }, {}) - (43 + 40.694) / 19 / 4.0694) < 1e-12);
+  });
+  t('clamped to 0.75-1.30', () => {
+    assert.equal(core.refCardFactor({ matches: 30, sy: 300, sl: 4 }, {}), 1.3);
+    assert.equal(core.refCardFactor({ matches: 30, sy: 0, sl: 4 }, {}), 0.75);
+  });
+  t('falls back to yellows a game when sy is missing', () =>
+    assert.equal(core.refCardFactor({ matches: 10, ypg: 5, sl: 4 }, {}), core.refCardFactor({ matches: 10, sy: 50, sl: 4 }, {})));
+  t('rows without a season record keep the old rule (the European table)', () =>
+    assert.ok(Math.abs(core.refCardFactor({ ypg: 4.4 }, { avgYpg: 4 }) - 1.1) < 1e-12));
+}
+
 console.log(`\n${passed} tests passed`);

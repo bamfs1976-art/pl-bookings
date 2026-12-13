@@ -107,7 +107,7 @@ for (const [code, file] of LEAGUES) {
   const c = {};
   vm.createContext(c);
   vm.runInContext(read(file), c);
-  tables[code] = vm.runInContext('REFS', c);
+  tables[code] = C.lastSeasonRefs(vm.runInContext('REFS', c));
 }
 assert.ok(Object.keys(tables).length, 'no league dataset could be read');
 

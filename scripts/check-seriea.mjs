@@ -33,8 +33,11 @@ const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(readFileSync(join(root, 'assets', 'core.js'), 'utf8'), ctx);
 vm.runInContext(readFileSync(dataPath, 'utf8'), ctx);
-const { CLUBS, SERIEA_PLAYERS, REFS, PLDCore: C } =
+const { CLUBS, SERIEA_PLAYERS, REFS: REFS_NOW, PLDCore: C } =
   vm.runInContext('({CLUBS, SERIEA_PLAYERS, REFS, PLDCore})', ctx);
+/* The join checks below are about LAST season's table, which the rows keep
+   in their l* columns now that they price from this season's record. */
+const REFS = C.lastSeasonRefs(REFS_NOW);
 
 const CLUB_COUNT = 20;
 const SEASON_MATCHES = 380;

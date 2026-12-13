@@ -50,6 +50,7 @@
   var MIN_REF_MATCHES = 10;
 
   var REF_LO = 0.75, REF_HI = 1.30;
+  var REF_SEASON_K = 10;   // PLDCore.REF_SEASON_K; tests/test-libs.mjs keeps them equal
   var VENUE_LO = 0.80, VENUE_HI = 1.25;
   var OPP_LO = 0.88, OPP_HI = 1.14;
 
@@ -203,6 +204,19 @@
     function refereeContext(refName) {
       var r = refName ? refByName[refName] : null;
       var matches = r ? num(r.matches) : null;
+      /* THIS SEASON'S RECORD, pulled towards the league (scripts/ref-season.mjs
+         writes `sy` and `sl`). The same rule as PLDCore.refCardFactor, checked
+         equal in tests/test-libs.mjs; this file loads without PLDCore. */
+      var sl = r ? num(r.sl) : null;
+      if (r && sl != null && sl > 0) {
+        var sn = matches || 0, sy = num(r.sy) != null ? num(r.sy) : (num(r.ypg) || 0) * sn;
+        return {
+          name: refName || null, matches: matches, qualified: sn > 0,
+          ypg: num(r.ypg), pivot: sl,
+          factor: clamp(((sy + REF_SEASON_K * sl) / (sn + REF_SEASON_K)) / sl, REF_LO, REF_HI),
+          source: sn > 0 ? 'season' : 'pivot'
+        };
+      }
       var qualified = !!(r && matches != null && matches >= MIN_REF_MATCHES && num(r.ypg) != null);
       var ypg = qualified ? num(r.ypg) : PIVOT_YPM;
       return {

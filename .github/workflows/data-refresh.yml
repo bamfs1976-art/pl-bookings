@@ -739,6 +739,13 @@ jobs:
         continue-on-error: true
         run: python3 data/cross_refs.py
 
+      # THIS SEASON'S REFEREE RECORD on every desk's REFS rows (owner's
+      # decision, 13 December 2026; tested in scripts/check-ref-factor.mjs).
+      # After the referee rebuild and the cross-division borrowing above, which
+      # rewrite the rows from last season, and before the guards.
+      - name: This season's referee record
+        run: node scripts/ref-season.mjs
+
       # Re-vendor Plsimulator's match model, which it refits weekly and
       # publishes CORS-open at plsimulation.netlify.app/model.json. Feeds the
       # game-state factor and the fitted closeness signal.
