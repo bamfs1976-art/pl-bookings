@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-15",
+  "since": "2026-08-16",
   "moves": [
     {
       "n": "N. Huggins",
@@ -3222,51 +3222,6 @@
       "fromCode": null,
       "toCode": "NEW",
       "date": "2026-08-16",
-      "type": "Transfer"
-    },
-    {
-      "n": "T. Awoniyi",
-      "from": "Nottingham Forest",
-      "to": "Coventry",
-      "fromCode": "NFO",
-      "toCode": "COV",
-      "date": "2026-08-15",
-      "type": "Transfer"
-    },
-    {
-      "n": "T. Adaramola",
-      "from": "Crystal Palace",
-      "to": "Cercle Brugge",
-      "fromCode": "CRY",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Enciso",
-      "from": "Strasbourg",
-      "to": "Ipswich",
-      "fromCode": null,
-      "toCode": "IPS",
-      "date": "2026-08-15",
-      "type": "Transfer"
-    },
-    {
-      "n": "Darwin Guagua",
-      "from": "Brentford",
-      "to": "Mérida AD",
-      "fromCode": "BRE",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Ouattara",
-      "from": "Strasbourg",
-      "to": "Ipswich",
-      "fromCode": null,
-      "toCode": "IPS",
-      "date": "2026-08-15",
       "type": "Transfer"
     }
   ]

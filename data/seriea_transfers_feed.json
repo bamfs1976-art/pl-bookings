@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-15",
+  "since": "2026-08-16",
   "moves": [
     {
       "n": "E. Borsani",
@@ -2253,6 +2253,15 @@
       "type": "Transfer"
     },
     {
+      "n": "E. Broggian",
+      "from": "Vicenza Virtus",
+      "to": "Como",
+      "fromCode": null,
+      "toCode": "COM",
+      "date": "2026-08-26",
+      "type": "Transfer"
+    },
+    {
       "n": "D. Sia",
       "from": "AC Milan",
       "to": "Dolomiti Bellunesi",
@@ -2368,6 +2377,15 @@
       "toCode": null,
       "date": "2026-08-25",
       "type": "Loan"
+    },
+    {
+      "n": "E. Broggian",
+      "from": "Vicenza Virtus",
+      "to": "Como",
+      "fromCode": null,
+      "toCode": "COM",
+      "date": "2026-08-25",
+      "type": "Transfer"
     },
     {
       "n": "Alessandro Camatta",

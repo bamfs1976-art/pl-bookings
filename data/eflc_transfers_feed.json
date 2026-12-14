@@ -1,7 +1,25 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-15",
+  "since": "2026-08-16",
   "moves": [
+    {
+      "n": "N. Dupont",
+      "from": "Salisbury",
+      "to": "West Brom",
+      "fromCode": null,
+      "toCode": "WBA",
+      "date": "2026-12-06",
+      "type": "Return from loan"
+    },
+    {
+      "n": "Joshua Laqueretabua",
+      "from": "Eastleigh",
+      "to": "Charlton",
+      "fromCode": null,
+      "toCode": "CHA",
+      "date": "2026-12-03",
+      "type": "Return from loan"
+    },
     {
       "n": "C. Allen",
       "from": "FC Halifax Town",
@@ -39,6 +57,15 @@
       "type": "Return from loan"
     },
     {
+      "n": "C. Chibueze",
+      "from": "Stoke City",
+      "to": "Spennymoor Town",
+      "fromCode": "STK",
+      "toCode": null,
+      "date": "2026-11-23",
+      "type": "Loan"
+    },
+    {
       "n": "Finley Woodham",
       "from": "Billericay Town",
       "to": "Charlton",
@@ -46,6 +73,24 @@
       "toCode": "CHA",
       "date": "2026-11-22",
       "type": "Return from loan"
+    },
+    {
+      "n": "C. Chibueze",
+      "from": "South Shields",
+      "to": "Stoke City",
+      "fromCode": null,
+      "toCode": "STK",
+      "date": "2026-11-22",
+      "type": "Return from loan"
+    },
+    {
+      "n": "J. Mullins",
+      "from": "Watford",
+      "to": "Tonbridge Angels",
+      "fromCode": "WAT",
+      "toCode": null,
+      "date": "2026-11-20",
+      "type": "Loan"
     },
     {
       "n": "L. Derrick",
@@ -3520,60 +3565,6 @@
       "toCode": null,
       "date": "2026-08-16",
       "type": "Transfer"
-    },
-    {
-      "n": "W. Gromek",
-      "from": "Stoke City",
-      "to": "Corby Town",
-      "fromCode": "STK",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Free agent"
-    },
-    {
-      "n": "T. Seko",
-      "from": "Stoke City",
-      "to": "Urawa",
-      "fromCode": "STK",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Dieng",
-      "from": "Middlesbrough",
-      "to": "Atromitos",
-      "fromCode": "MID",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Free agent"
-    },
-    {
-      "n": "N. Dlamini",
-      "from": "Blackburn",
-      "to": "Dlamini Nathan",
-      "fromCode": "BLB",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. O'Brien-Whitmarsh",
-      "from": "Southampton",
-      "to": "Northampton",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Coulibaly",
-      "from": "Turku PS",
-      "to": "Lincoln",
-      "fromCode": null,
-      "toCode": "LIN",
-      "date": "2026-08-15",
-      "type": "Free agent"
     }
   ]
 }
