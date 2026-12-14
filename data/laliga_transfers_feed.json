@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-14",
+  "since": "2026-08-15",
   "moves": [
     {
       "n": "Diego Méndez",
@@ -2224,33 +2224,6 @@
       "toCode": null,
       "date": "2026-08-15",
       "type": "Free agent"
-    },
-    {
-      "n": "Ferran Torres",
-      "from": "Barcelona",
-      "to": "Paris Saint Germain",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Romero",
-      "from": "Tottenham",
-      "to": "Atletico Madrid",
-      "fromCode": null,
-      "toCode": "ATM",
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Calatrava",
-      "from": "Levante",
-      "to": "Levante",
-      "fromCode": "LEV",
-      "toCode": "LEV",
-      "date": "2026-08-14",
-      "type": "-"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-14",
+  "since": "2026-08-15",
   "moves": [
     {
       "n": "N. Huggins",
@@ -3268,114 +3268,6 @@
       "toCode": "IPS",
       "date": "2026-08-15",
       "type": "Transfer"
-    },
-    {
-      "n": "S. Benda",
-      "from": "Fulham",
-      "to": "Nottingham Forest",
-      "fromCode": "FUL",
-      "toCode": "NFO",
-      "date": "2026-08-14",
-      "type": "Free agent"
-    },
-    {
-      "n": "O. Grainger",
-      "from": "Nottingham Forest",
-      "to": "Portstewart",
-      "fromCode": "NFO",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Free agent"
-    },
-    {
-      "n": "L. Gourna-Douath",
-      "from": "Red Bull Salzburg",
-      "to": "Hull City",
-      "fromCode": null,
-      "toCode": "HUL",
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Gelhardt",
-      "from": "Leeds",
-      "to": "Hull City",
-      "fromCode": "LEE",
-      "toCode": "HUL",
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "Ismeal Kabia",
-      "from": "Arsenal",
-      "to": "ST Mirren",
-      "fromCode": "ARS",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Loan"
-    },
-    {
-      "n": "Darwin Guagua",
-      "from": "Independiente del Valle",
-      "to": "Brentford",
-      "fromCode": null,
-      "toCode": "BRE",
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Spence",
-      "from": "Tottenham",
-      "to": "Inter",
-      "fromCode": "TOT",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Scanlon",
-      "from": "Liverpool",
-      "to": "Cardiff",
-      "fromCode": "LIV",
-      "toCode": "CAR",
-      "date": "2026-08-14",
-      "type": "Loan"
-    },
-    {
-      "n": "C. Romero",
-      "from": "Tottenham",
-      "to": "Atletico Madrid",
-      "fromCode": "TOT",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Phillips",
-      "from": "Tottenham",
-      "to": "Middlesbrough",
-      "fromCode": "TOT",
-      "toCode": "MID",
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Khalaili",
-      "from": "Union St. Gilloise",
-      "to": "Crystal Palace",
-      "fromCode": null,
-      "toCode": "CRY",
-      "date": "2026-08-14",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Harrison",
-      "from": "Newcastle",
-      "to": "Malvern Town",
-      "fromCode": "NEW",
-      "toCode": null,
-      "date": "2026-08-14",
-      "type": "Loan"
     }
   ]
 }
