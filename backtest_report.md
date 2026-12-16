@@ -4,7 +4,7 @@
      of this file is that every number in it came out of a real run. -->
 
 **Premier League** · 3390 out-of-sample predictions over 15 rounds
-· source `data/match_history.json` · generated 2026-12-16T00:18:02.921Z
+· source `data/match_history.json` · generated 2026-12-16T15:21:38.259Z
 
 ## Headline
 
