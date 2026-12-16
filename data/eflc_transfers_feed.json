@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-16",
+  "since": "2026-08-18",
   "moves": [
     {
       "n": "N. Dupont",
@@ -10,6 +10,15 @@
       "toCode": "WBA",
       "date": "2026-12-06",
       "type": "Return from loan"
+    },
+    {
+      "n": "C. Adjetey-Brew",
+      "from": "QPR",
+      "to": "QPR",
+      "fromCode": "QPR",
+      "toCode": "QPR",
+      "date": "2026-12-06",
+      "type": "-"
     },
     {
       "n": "Joshua Laqueretabua",
@@ -3447,123 +3456,6 @@
       "fromCode": null,
       "toCode": "BUR",
       "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "Y. Konak",
-      "from": "Brentford",
-      "to": "Lincoln",
-      "fromCode": null,
-      "toCode": "LIN",
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "Tom Wooster",
-      "from": "West Ham",
-      "to": "Walsall",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Free agent"
-    },
-    {
-      "n": "N. Füllkrug",
-      "from": "West Ham",
-      "to": "Werder Bremen",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Mellon",
-      "from": "Burnley",
-      "to": "Stevenage",
-      "fromCode": "BUR",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "Isaac Irwin",
-      "from": "Crewe",
-      "to": "Preston",
-      "fromCode": null,
-      "toCode": "PRE",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "George Earthy",
-      "from": "West Ham",
-      "to": "Reading",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Coudert",
-      "from": "Stade Brestois 29",
-      "to": "Burnley",
-      "fromCode": null,
-      "toCode": "BUR",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "B. Bateman",
-      "from": "Birmingham",
-      "to": "Oxford City",
-      "fromCode": "BIR",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "Tom Wooster",
-      "from": "West Ham",
-      "to": "Walsall",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Free agent"
-    },
-    {
-      "n": "S. Dieng",
-      "from": "Middlesbrough",
-      "to": "Atromitos",
-      "fromCode": "MID",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Free agent"
-    },
-    {
-      "n": "M. Mellon",
-      "from": "Burnley",
-      "to": "Stevenage",
-      "fromCode": "BUR",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. McDonald",
-      "from": "West Brom",
-      "to": "Tonbridge Angels",
-      "fromCode": "WBA",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. O'Brien-Whitmarsh",
-      "from": "Southampton",
-      "to": "Northampton",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-08-16",
       "type": "Transfer"
     }
   ]
