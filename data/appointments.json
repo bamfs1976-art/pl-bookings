@@ -65,6 +65,7 @@
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-13a-giornata-28879/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/",
+  "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-4a-giornata-27632/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-5a-giornata-27667/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-6a-giornata-28755/",
@@ -4333,6 +4334,105 @@
    "refResolved": "Matteo Marchetti",
    "resolvedBy": "surname",
    "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-18",
+   "h": "FRO",
+   "a": "LAZ",
+   "ko": "18:30",
+   "ref": "SOZZA",
+   "refResolved": "Simone Sozza",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-18",
+   "h": "LEC",
+   "a": "INT",
+   "ko": "20:45",
+   "ref": "SACCHI J.L.",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-19",
+   "h": "ROM",
+   "a": "JUV",
+   "ko": "20:45",
+   "ref": "COLOMBO",
+   "refResolved": "Andrea Colombo",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-19",
+   "h": "SAS",
+   "a": "PAR",
+   "ko": "15:00",
+   "ref": "ABISSO",
+   "refResolved": "Rosario Abisso",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-20",
+   "h": "ATA",
+   "a": "NAP",
+   "ko": "20:45",
+   "ref": "MARIANI",
+   "refResolved": "Maurizio Mariani",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-20",
+   "h": "FIO",
+   "a": "BGN",
+   "ko": "12:30",
+   "ref": "CHIFFI",
+   "refResolved": "Daniele Chiffi",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-20",
+   "h": "GEN",
+   "a": "UDI",
+   "ko": "18:00",
+   "ref": "DOVERI",
+   "refResolved": "Daniele Doveri",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-20",
+   "h": "TOR",
+   "a": "CAG",
+   "ko": "15:00",
+   "ref": "DI MARCO",
+   "refResolved": "Davide Di Marco",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2026-12-20",
+   "h": "VEN",
+   "a": "MON",
+   "ko": "15:00",
+   "ref": "FABBRI",
+   "refResolved": "Michael Fabbri",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
   }
  ]
 }
