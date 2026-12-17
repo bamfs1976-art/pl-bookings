@@ -152,7 +152,7 @@ const SERIEA_FIXTURES = [
   {id:1550227,d:"2026-12-14T17:30:00+00:00",r:15,h:"ATA",a:"GEN",ref:"Luca J. Pairetto",st:"FT"},
   {id:1550231,d:"2026-12-14T19:45:00+00:00",r:15,h:"JUV",a:"MON",ref:"Matteo Marchetti",st:"FT"},
   {id:1550241,d:"2026-12-18T17:30:00+00:00",r:16,h:"FRO",a:"LAZ",ref:"Simone Sozza",st:"NS"},
-  {id:1550243,d:"2026-12-18T19:45:00+00:00",r:16,h:"LEC",a:"INT",ref:"SACCHI J.L.",st:"NS"},
+  {id:1550243,d:"2026-12-18T19:45:00+00:00",r:16,h:"LEC",a:"INT",ref:"Juan Luca Sacchi",st:"NS"},
   {id:1550244,d:"2026-12-19T14:00:00+00:00",r:16,h:"SAS",a:"PAR",ref:"Rosario Abisso",st:"NS"},
   {id:1550237,d:"2026-12-19T17:00:00+00:00",r:16,h:"ACM",a:"COM",ref:null,st:"NS"},
   {id:1550238,d:"2026-12-19T19:45:00+00:00",r:16,h:"ROM",a:"JUV",ref:"Andrea Colombo",st:"NS"},
