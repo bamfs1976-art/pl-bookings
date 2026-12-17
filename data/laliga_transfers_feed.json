@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-18",
+  "since": "2026-08-19",
   "moves": [
     {
       "n": "A. Minguez",
@@ -9,6 +9,24 @@
       "fromCode": "ELC",
       "toCode": null,
       "date": "2026-12-01",
+      "type": "Free agent"
+    },
+    {
+      "n": "O. Naasei",
+      "from": "Real Madrid",
+      "to": "Naasei Oscar",
+      "fromCode": "RMA",
+      "toCode": null,
+      "date": "2026-11-29",
+      "type": "Free agent"
+    },
+    {
+      "n": "German Mesonero",
+      "from": "Racing Santander",
+      "to": "Mesonero German",
+      "fromCode": "RAC",
+      "toCode": null,
+      "date": "2026-11-29",
       "type": "Free agent"
     },
     {
@@ -63,7 +81,16 @@
       "fromCode": "GET",
       "toCode": "GET",
       "date": "2026-11-15",
-      "type": "-"
+      "type": "Raise"
+    },
+    {
+      "n": "M. Gonzalez",
+      "from": "Celta Vigo",
+      "to": "Gonzalez Marcos",
+      "fromCode": "CEL",
+      "toCode": null,
+      "date": "2026-11-13",
+      "type": "Free agent"
     },
     {
       "n": "L. Perez",
@@ -91,6 +118,24 @@
       "toCode": null,
       "date": "2026-10-30",
       "type": "-"
+    },
+    {
+      "n": "S. Salazar",
+      "from": "Getafe",
+      "to": "Salazar Sebastian",
+      "fromCode": "GET",
+      "toCode": null,
+      "date": "2026-10-29",
+      "type": "Free agent"
+    },
+    {
+      "n": "Jesús",
+      "from": "Getafe",
+      "to": "Martinez Jesus",
+      "fromCode": "GET",
+      "toCode": null,
+      "date": "2026-10-29",
+      "type": "Free agent"
     },
     {
       "n": "H. Mejia",
@@ -156,6 +201,24 @@
       "type": "Free agent"
     },
     {
+      "n": "M. Hamdoune",
+      "from": "Getafe",
+      "to": "Hamdoune Mohamed",
+      "fromCode": "GET",
+      "toCode": null,
+      "date": "2026-09-20",
+      "type": "Free agent"
+    },
+    {
+      "n": "Joselu",
+      "from": "Getafe",
+      "to": "Joselu",
+      "fromCode": "GET",
+      "toCode": null,
+      "date": "2026-09-17",
+      "type": "Free agent"
+    },
+    {
       "n": "Raúl Chasco",
       "from": "Osasuna",
       "to": "Dubočica",
@@ -180,6 +243,15 @@
       "fromCode": "OSA",
       "toCode": null,
       "date": "2026-09-15",
+      "type": "Free agent"
+    },
+    {
+      "n": "Moha Achraf",
+      "from": "Getafe",
+      "to": "Achraf Moha",
+      "fromCode": "GET",
+      "toCode": null,
+      "date": "2026-09-13",
       "type": "Free agent"
     },
     {
@@ -298,6 +370,15 @@
       "toCode": null,
       "date": "2026-09-02",
       "type": "Free agent"
+    },
+    {
+      "n": "C. Sanchez",
+      "from": "Racing Santander",
+      "to": "Al-Khor",
+      "fromCode": "RAC",
+      "toCode": null,
+      "date": "2026-09-02",
+      "type": "-"
     },
     {
       "n": "Alberto Marí",
@@ -1002,6 +1083,15 @@
       "type": "Transfer"
     },
     {
+      "n": "K. Ribes",
+      "from": "Celta Vigo",
+      "to": "Ribes Kike",
+      "fromCode": "CEL",
+      "toCode": null,
+      "date": "2026-08-30",
+      "type": "Free agent"
+    },
+    {
       "n": "Juan Berrocal",
       "from": "Getafe",
       "to": "Malaga",
@@ -1088,6 +1178,15 @@
       "to": "Deportivo La Coruna",
       "fromCode": "RMA",
       "toCode": "DEP",
+      "date": "2026-08-30",
+      "type": "Free agent"
+    },
+    {
+      "n": "F. Fons",
+      "from": "Real Madrid",
+      "to": "Deportivo La Coruña II",
+      "fromCode": "RMA",
+      "toCode": null,
       "date": "2026-08-30",
       "type": "Free agent"
     },
@@ -2043,87 +2142,6 @@
       "fromCode": "BAR",
       "toCode": null,
       "date": "2026-08-19",
-      "type": "Loan"
-    },
-    {
-      "n": "T. Parrott",
-      "from": "AZ Alkmaar",
-      "to": "Real Betis",
-      "fromCode": null,
-      "toCode": "BET",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Ruggeri",
-      "from": "Atletico Madrid",
-      "to": "Aston Villa",
-      "fromCode": "ATM",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Diarra",
-      "from": "Alaves",
-      "to": "Al Wahda FC",
-      "fromCode": "ALA",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "João Cancelo",
-      "from": "Al-Hilal Saudi FC",
-      "to": "Barcelona",
-      "fromCode": null,
-      "toCode": "BAR",
-      "date": "2026-08-18",
-      "type": "Free agent"
-    },
-    {
-      "n": "Josué Dorrio",
-      "from": "Malaga",
-      "to": "Mirandes",
-      "fromCode": "MAL",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Free agent"
-    },
-    {
-      "n": "Iván Martín",
-      "from": "Girona",
-      "to": "Racing Santander",
-      "fromCode": null,
-      "toCode": "RAC",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. Pujol",
-      "from": "Gimnastic",
-      "to": "Villarreal",
-      "fromCode": null,
-      "toCode": "VIL",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "Daniel Budesca",
-      "from": "Villarreal",
-      "to": "Cordoba",
-      "fromCode": "VIL",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "A. de Pablo",
-      "from": "Valladolid",
-      "to": "Real Betis",
-      "fromCode": null,
-      "toCode": "BET",
-      "date": "2026-08-18",
       "type": "Loan"
     }
   ]
