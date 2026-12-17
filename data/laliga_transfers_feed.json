@@ -1,7 +1,34 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-15",
+  "since": "2026-08-18",
   "moves": [
+    {
+      "n": "A. Minguez",
+      "from": "Elche",
+      "to": "Minguez Alejandro",
+      "fromCode": "ELC",
+      "toCode": null,
+      "date": "2026-12-01",
+      "type": "Free agent"
+    },
+    {
+      "n": "D. Narvarte",
+      "from": "Athletic Club",
+      "to": "Basconia",
+      "fromCode": "ATH",
+      "toCode": null,
+      "date": "2026-11-29",
+      "type": "-"
+    },
+    {
+      "n": "Adrian Perez",
+      "from": "Sevilla",
+      "to": "Sevilla",
+      "fromCode": "SEV",
+      "toCode": "SEV",
+      "date": "2026-11-27",
+      "type": "Raise"
+    },
     {
       "n": "Diego Méndez",
       "from": "Rayo Vallecano",
@@ -39,6 +66,15 @@
       "type": "-"
     },
     {
+      "n": "L. Perez",
+      "from": "Levante",
+      "to": "Perez Luismi",
+      "fromCode": "LEV",
+      "toCode": null,
+      "date": "2026-11-12",
+      "type": "Free agent"
+    },
+    {
       "n": "B. Alonso",
       "from": "Real Madrid III",
       "to": "Real Betis",
@@ -66,6 +102,15 @@
       "type": "Free agent"
     },
     {
+      "n": "I. Galdin",
+      "from": "Levante",
+      "to": "Galdin Ihor",
+      "fromCode": "LEV",
+      "toCode": null,
+      "date": "2026-10-16",
+      "type": "Free agent"
+    },
+    {
       "n": "Dani Carvajal",
       "from": "Real Madrid",
       "to": "Getafe",
@@ -90,6 +135,15 @@
       "fromCode": "LEV",
       "toCode": null,
       "date": "2026-10-03",
+      "type": "Free agent"
+    },
+    {
+      "n": "J. Hernandez",
+      "from": "Barcelona",
+      "to": "Hernandez Jonathan",
+      "fromCode": "BAR",
+      "toCode": null,
+      "date": "2026-09-29",
       "type": "Free agent"
     },
     {
@@ -144,6 +198,15 @@
       "fromCode": "RMA",
       "toCode": null,
       "date": "2026-09-07",
+      "type": "Free agent"
+    },
+    {
+      "n": "R. Gamon",
+      "from": "Valencia",
+      "to": "Gamon Rodrigo",
+      "fromCode": "VAL",
+      "toCode": null,
+      "date": "2026-09-06",
       "type": "Free agent"
     },
     {
@@ -957,6 +1020,15 @@
       "type": "Free agent"
     },
     {
+      "n": "Joseph Otunenche",
+      "from": "Malaga",
+      "to": "Otunenche Joseph",
+      "fromCode": "MAL",
+      "toCode": null,
+      "date": "2026-08-30",
+      "type": "Free agent"
+    },
+    {
       "n": "John Nwankwo",
       "from": "Elche",
       "to": "Mallorca",
@@ -1036,6 +1108,15 @@
       "toCode": null,
       "date": "2026-08-30",
       "type": "Transfer"
+    },
+    {
+      "n": "D. Osuchukwu",
+      "from": "Athletic Club",
+      "to": "Osuchukwu Darlington",
+      "fromCode": "ATH",
+      "toCode": null,
+      "date": "2026-08-30",
+      "type": "Free agent"
     },
     {
       "n": "D. Affengruber",
@@ -2044,186 +2125,6 @@
       "toCode": "BET",
       "date": "2026-08-18",
       "type": "Loan"
-    },
-    {
-      "n": "Rodri",
-      "from": "Manchester City",
-      "to": "Barcelona",
-      "fromCode": null,
-      "toCode": "BAR",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Ruggeri",
-      "from": "Atletico Madrid",
-      "to": "Aston Villa",
-      "fromCode": "ATM",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Gibelalde",
-      "from": "Athletic Club",
-      "to": "Grasshoppers",
-      "fromCode": "ATH",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Diarra",
-      "from": "Alaves",
-      "to": "Al Wahda FC",
-      "fromCode": "ALA",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "Josué Dorrio",
-      "from": "Malaga",
-      "to": "Mirandes",
-      "fromCode": "MAL",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Free agent"
-    },
-    {
-      "n": "Francho Serrano",
-      "from": "Zaragoza",
-      "to": "Getafe",
-      "fromCode": null,
-      "toCode": "GET",
-      "date": "2026-08-17",
-      "type": "Free agent"
-    },
-    {
-      "n": "E. Ávila",
-      "from": "Real Betis",
-      "to": "Independiente",
-      "fromCode": "BET",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Free agent"
-    },
-    {
-      "n": "A. Mumin",
-      "from": "Rayo Vallecano",
-      "to": "Girona",
-      "fromCode": "RAY",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Free agent"
-    },
-    {
-      "n": "Rodri",
-      "from": "Manchester City",
-      "to": "Barcelona",
-      "fromCode": null,
-      "toCode": "BAR",
-      "date": "2026-08-16",
-      "type": "Transfer"
-    },
-    {
-      "n": "K. Arriaga",
-      "from": "Levante",
-      "to": "AEK Athens FC",
-      "fromCode": "LEV",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Transfer"
-    },
-    {
-      "n": "Jofre Torrents",
-      "from": "Barcelona",
-      "to": "Ajax",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Free agent"
-    },
-    {
-      "n": "Javi López",
-      "from": "Real Sociedad",
-      "to": "Feyenoord",
-      "fromCode": "RSO",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Loan"
-    },
-    {
-      "n": "Francho Serrano",
-      "from": "Zaragoza",
-      "to": "Getafe",
-      "fromCode": null,
-      "toCode": "GET",
-      "date": "2026-08-16",
-      "type": "Free agent"
-    },
-    {
-      "n": "E. Ávila",
-      "from": "Real Betis",
-      "to": "Independiente",
-      "fromCode": "BET",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Free agent"
-    },
-    {
-      "n": "E. Chukwuma",
-      "from": "Oviedo",
-      "to": "Villarreal",
-      "fromCode": null,
-      "toCode": "VIL",
-      "date": "2026-08-16",
-      "type": "Loan"
-    },
-    {
-      "n": "K. Arriaga",
-      "from": "Levante",
-      "to": "AEK Athens FC",
-      "fromCode": "LEV",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Transfer"
-    },
-    {
-      "n": "Jofre Torrents",
-      "from": "Barcelona",
-      "to": "Ajax",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Free agent"
-    },
-    {
-      "n": "I. Voloshyn",
-      "from": "Real Madrid",
-      "to": "Real Madrid",
-      "fromCode": "RMA",
-      "toCode": "RMA",
-      "date": "2026-08-15",
-      "type": "-"
-    },
-    {
-      "n": "Alan Godoy",
-      "from": "Barcelona",
-      "to": "Godoy Alan",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Free agent"
-    },
-    {
-      "n": "Alan Godoy",
-      "from": "Barcelona",
-      "to": "Lugo",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-15",
-      "type": "Free agent"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-15",
+  "since": "2026-08-18",
   "moves": [
     {
       "n": "E. Borsani",
@@ -2253,6 +2253,15 @@
       "type": "Transfer"
     },
     {
+      "n": "E. Broggian",
+      "from": "Vicenza Virtus",
+      "to": "Como",
+      "fromCode": null,
+      "toCode": "COM",
+      "date": "2026-08-26",
+      "type": "Transfer"
+    },
+    {
       "n": "D. Sia",
       "from": "AC Milan",
       "to": "Dolomiti Bellunesi",
@@ -2368,6 +2377,15 @@
       "toCode": null,
       "date": "2026-08-25",
       "type": "Loan"
+    },
+    {
+      "n": "E. Broggian",
+      "from": "Vicenza Virtus",
+      "to": "Como",
+      "fromCode": null,
+      "toCode": "COM",
+      "date": "2026-08-25",
+      "type": "Transfer"
     },
     {
       "n": "Alessandro Camatta",
@@ -3033,276 +3051,6 @@
       "fromCode": "PAR",
       "toCode": null,
       "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "Z. Suzuki",
-      "from": "Parma",
-      "to": "Aston Villa",
-      "fromCode": "PAR",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "W. Acquah",
-      "from": "Torino",
-      "to": "Modena",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "T. De Martis",
-      "from": "Lanus",
-      "to": "Parma",
-      "fromCode": null,
-      "toCode": "PAR",
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "Rodrigo Mora",
-      "from": "FC Porto",
-      "to": "AS Roma",
-      "fromCode": null,
-      "toCode": "ROM",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "Omar Fayed",
-      "from": "Fenerbahçe",
-      "to": "Frosinone",
-      "fromCode": null,
-      "toCode": "FRO",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "N. Lella",
-      "from": "Venezia",
-      "to": "Hellas Verona",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Bleve",
-      "from": "Carrarese",
-      "to": "Lecce",
-      "fromCode": null,
-      "toCode": "LEC",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "Leonardo Buta",
-      "from": "Udinese",
-      "to": "RED Star FC 93",
-      "fromCode": "UDI",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Montipò",
-      "from": "Hellas Verona",
-      "to": "Venezia",
-      "fromCode": null,
-      "toCode": "VEN",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Mendicino",
-      "from": "Atalanta",
-      "to": "Bari",
-      "fromCode": "ATA",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "-"
-    },
-    {
-      "n": "L. Kusic",
-      "from": "Radomlje",
-      "to": "Bologna",
-      "fromCode": null,
-      "toCode": "BGN",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. D'Andrea",
-      "from": "Sassuolo",
-      "to": "Cesena",
-      "fromCode": "SAS",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "L. Cherubini",
-      "from": "AS Roma",
-      "to": "Benevento",
-      "fromCode": "ROM",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Vicario",
-      "from": "Tottenham",
-      "to": "Juventus",
-      "fromCode": null,
-      "toCode": "JUV",
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "Fabio Rispoli",
-      "from": "Como",
-      "to": "Sudtirol",
-      "fromCode": "COM",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "E. Masciangelo",
-      "from": "Frosinone",
-      "to": "Catania",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Free agent"
-    },
-    {
-      "n": "Diego Moreira",
-      "from": "Strasbourg",
-      "to": "AC Milan",
-      "fromCode": null,
-      "toCode": "ACM",
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Odogu",
-      "from": "AC Milan",
-      "to": "Toulouse",
-      "fromCode": "ACM",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "C. B. Doumbia",
-      "from": "Genoa",
-      "to": "Rapid",
-      "fromCode": "GEN",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "Andrés Cuenca",
-      "from": "Como",
-      "to": "Sporting Gijon",
-      "fromCode": "COM",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Jasim",
-      "from": "Como",
-      "to": "Zakho",
-      "fromCode": "COM",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Circati",
-      "from": "Parma",
-      "to": "Benfica",
-      "fromCode": "PAR",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Brorsson",
-      "from": "Monza",
-      "to": "Raków Częstochowa",
-      "fromCode": "MON",
-      "toCode": null,
-      "date": "2026-08-17",
-      "type": "Transfer"
-    },
-    {
-      "n": "Thomas Berenbruch",
-      "from": "Inter",
-      "to": "Avellino",
-      "fromCode": "INT",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Loan"
-    },
-    {
-      "n": "T. Dallinga",
-      "from": "Bologna",
-      "to": "1. FC Köln",
-      "fromCode": "BGN",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Loan"
-    },
-    {
-      "n": "R. Freuler",
-      "from": "Bologna",
-      "to": "Olympiakos Piraeus",
-      "fromCode": "BGN",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Free agent"
-    },
-    {
-      "n": "N. Lella",
-      "from": "Venezia",
-      "to": "Hellas Verona",
-      "fromCode": "VEN",
-      "toCode": null,
-      "date": "2026-08-16",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Kusic",
-      "from": "Radomlje",
-      "to": "Bologna",
-      "fromCode": null,
-      "toCode": "BGN",
-      "date": "2026-08-16",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Lucumí",
-      "from": "Bologna",
-      "to": "Juventus",
-      "fromCode": "BGN",
-      "toCode": "JUV",
-      "date": "2026-08-16",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Brorsson",
-      "from": "Monza",
-      "to": "Raków Częstochowa",
-      "fromCode": "MON",
-      "toCode": null,
-      "date": "2026-08-16",
       "type": "Transfer"
     }
   ]
