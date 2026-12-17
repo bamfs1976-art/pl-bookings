@@ -1,7 +1,16 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-18",
+  "since": "2026-08-19",
   "moves": [
+    {
+      "n": "G. Pickford",
+      "from": "Everton",
+      "to": "AFC Fylde",
+      "fromCode": "EVE",
+      "toCode": null,
+      "date": "2026-12-02",
+      "type": "Loan"
+    },
     {
       "n": "B. Slade",
       "from": "Fulham",
@@ -10,6 +19,24 @@
       "toCode": null,
       "date": "2026-12-02",
       "type": "Loan"
+    },
+    {
+      "n": "O. Samuels-Smith",
+      "from": "Everton",
+      "to": "Marine",
+      "fromCode": "EVE",
+      "toCode": null,
+      "date": "2026-11-30",
+      "type": "Loan"
+    },
+    {
+      "n": "G. Pickford",
+      "from": "AFC Fylde",
+      "to": "Everton",
+      "fromCode": null,
+      "toCode": "EVE",
+      "date": "2026-11-30",
+      "type": "Return from loan"
     },
     {
       "n": "N. Huggins",
@@ -64,6 +91,15 @@
       "toCode": "BHA",
       "date": "2026-10-24",
       "type": "Return from loan"
+    },
+    {
+      "n": "G. Pickford",
+      "from": "Everton",
+      "to": "AFC Fylde",
+      "fromCode": "EVE",
+      "toCode": null,
+      "date": "2026-10-23",
+      "type": "Loan"
     },
     {
       "n": "B. Williams",
@@ -2907,114 +2943,6 @@
       "fromCode": "LIV",
       "toCode": null,
       "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "Z. Suzuki",
-      "from": "Parma",
-      "to": "Aston Villa",
-      "fromCode": null,
-      "toCode": "AVL",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "T. Reijnders",
-      "from": "Manchester City",
-      "to": "Al-Qadisiyah FC",
-      "fromCode": "MCI",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Cherif",
-      "from": "Fenerbahçe",
-      "to": "Coventry",
-      "fromCode": null,
-      "toCode": "COV",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Bornauw",
-      "from": "Leeds",
-      "to": "Hamburger SV",
-      "fromCode": "LEE",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "R. Walsh",
-      "from": "Chelsea",
-      "to": "Wigan",
-      "fromCode": "CHE",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "N. Elvedi",
-      "from": "Borussia Mönchengladbach",
-      "to": "Leeds",
-      "fromCode": null,
-      "toCode": "LEE",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Ruggeri",
-      "from": "Atletico Madrid",
-      "to": "Aston Villa",
-      "fromCode": null,
-      "toCode": "AVL",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Jemide",
-      "from": "Crystal Palace",
-      "to": "Alverca",
-      "fromCode": "CRY",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "K. Nedeljković",
-      "from": "Aston Villa",
-      "to": "Rangers",
-      "fromCode": "AVL",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "J. Piroe",
-      "from": "Leeds",
-      "to": "West Ham",
-      "fromCode": "LEE",
-      "toCode": "WHU",
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "Harvey Araujo",
-      "from": "Fulham",
-      "to": "Burton Albion",
-      "fromCode": "FUL",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Hirst",
-      "from": "Ipswich",
-      "to": "Stoke City",
-      "fromCode": "IPS",
-      "toCode": "STK",
-      "date": "2026-08-18",
       "type": "Transfer"
     }
   ]

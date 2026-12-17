@@ -1,7 +1,16 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-18",
+  "since": "2026-08-19",
   "moves": [
+    {
+      "n": "C. Allen",
+      "from": "FC Halifax Town",
+      "to": "Derby",
+      "fromCode": null,
+      "toCode": "DER",
+      "date": "2026-12-09",
+      "type": "Return from loan"
+    },
     {
       "n": "N. Dupont",
       "from": "Salisbury",
@@ -163,6 +172,15 @@
       "toCode": "POR",
       "date": "2026-11-07",
       "type": "Return from loan"
+    },
+    {
+      "n": "M. Ani",
+      "from": "Portsmouth",
+      "to": "Havant & Wville",
+      "fromCode": "POR",
+      "toCode": null,
+      "date": "2026-11-06",
+      "type": "Loan"
     },
     {
       "n": "J. Putman",
@@ -3357,105 +3375,6 @@
       "fromCode": null,
       "toCode": "BUR",
       "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "R. Šimić",
-      "from": "Cardiff",
-      "to": "1. FC Magdeburg",
-      "fromCode": "CAR",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "R. Hedges",
-      "from": "Blackburn",
-      "to": "Derby",
-      "fromCode": "BLB",
-      "toCode": "DER",
-      "date": "2026-08-18",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. Piroe",
-      "from": "Leeds",
-      "to": "West Ham",
-      "fromCode": null,
-      "toCode": "WHU",
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "J. James",
-      "from": "Rennes",
-      "to": "Wolves",
-      "fromCode": null,
-      "toCode": "WOL",
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "Isaac Irwin",
-      "from": "Crewe",
-      "to": "Preston",
-      "fromCode": null,
-      "toCode": "PRE",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "George Earthy",
-      "from": "West Ham",
-      "to": "Reading",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Hirst",
-      "from": "Ipswich",
-      "to": "Stoke City",
-      "fromCode": null,
-      "toCode": "STK",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Coudert",
-      "from": "Stade Brestois 29",
-      "to": "Burnley",
-      "fromCode": null,
-      "toCode": "BUR",
-      "date": "2026-08-18",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. Marcondes",
-      "from": "Norwich",
-      "to": "Melbourne City",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-18",
-      "type": "Free agent"
-    },
-    {
-      "n": "A. Musaba",
-      "from": "Fenerbahçe",
-      "to": "Norwich",
-      "fromCode": null,
-      "toCode": "NOR",
-      "date": "2026-08-18",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Ahmedhodžić",
-      "from": "Feyenoord",
-      "to": "Burnley",
-      "fromCode": null,
-      "toCode": "BUR",
-      "date": "2026-08-18",
       "type": "Transfer"
     }
   ]
