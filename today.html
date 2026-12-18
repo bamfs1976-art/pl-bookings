@@ -835,9 +835,9 @@
       var pref = L.refFor(fx.ref);
       var derby = L.pl.isDerby(fx.h, fx.a);
       var b = L.pl.board(fx.h, fx.a, pref, derby, undefined, undefined,
-                         rh ? { home: rh, away: ra } : null);
+                         rh ? { home: rh, away: ra } : null, fx.r);
       if (!b) return null;
-      var cands = L.pl.candidates(fx.h, fx.a, pref, derby);
+      var cands = L.pl.candidates(fx.h, fx.a, pref, derby, undefined, fx.r);
       return {
         L: L, fx: fx, ref: { ref: pref, name: fx.ref || null, appointed: !!fx.ref },
         factor: L.pl.refFactor(pref), derby: derby,
@@ -1463,7 +1463,7 @@
            team sheet when one exists, and a leg that re-priced it off squad
            minutes would contradict the board on the same page. */
         var b = p.L.pl.board(p.fx.h, p.fx.a, p.ref.ref, p.derby, undefined, [2.5],
-                             p.roles);
+                             p.roles, p.fx.r);
         return b && !b.thin ? b.over[2.5] : null;
       }
       /* Same entry point the day board goes through, one line instead of

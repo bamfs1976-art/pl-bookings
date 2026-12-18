@@ -11,6 +11,8 @@ For the next session. Branch `claude/scouting-stats-premier-league-zrqp53`; main
 
 Merge routine: merge origin/main into the branch (take theirs on data, re-run `data/build_bookings.py` for all 4 leagues if ledgers conflict), `node scripts/check-all.mjs`, `node tests/test-core.mjs`, the `data/test_*.py` files, then open the PR with `gh api`, wait for checks, squash-merge with the head sha, verify the live site, reset the branch to origin/main.
 
+5. **One yellow from a ban** (owner's decision, 18 Dec 2026; NOT yet merged): `PLDCore.banRiskFactor` x0.90 for a PL player on exactly 4 league yellows, rounds 1-19 (tested in `research/ban-risk/`). Count = FPL's official `lyc`, written by `scripts/league-yellows.mjs` (data-refresh and fixtures workflows) and the live feed on the desk, never `yc`. Wired into index.html `fixtureProb` (and its Why breakdown, key `ban`), `assets/plmodel.js` (today.html passes `fx.r`), `scripts/accas.mjs`. Service worker v37.
+
 ## Open items, in suggested order
 
 1. **Europe view basis bug**: FIXED on the branch (not yet merged). `europeSide()` in today.html now lists Premier League players at the same minute-share chance that feeds the team total. Guarded in `check-ucl.mjs`.

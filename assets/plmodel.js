@@ -146,7 +146,14 @@
       return C.chaseFactor(share);
     }
 
-    function fixtureProb(p, ref, derby, isHome, sim, opp) {
+    /* One yellow from a ban (research/ban-risk): the baked official league
+       count `lyc`, never `yc`; `gw` is the round being priced. Unknown either
+       way -> 1, so a caller that predates this prices exactly as before. */
+    function banFactor(p, gw) {
+      if (typeof C.banRiskFactor !== 'function' || !p || p.lyc == null) return 1;
+      return C.banRiskFactor(p.lyc, gw, 'PL');
+    }
+    function fixtureProb(p, ref, derby, isHome, sim, opp, gw) {
       var base = pModelBase(p);
       if (base == null) return null;
       var rf = ref ? refFactor(ref) : 1;
@@ -154,16 +161,17 @@
       var vf = (typeof C.venueFactor === 'function') ? C.venueFactor(isHome) : 1;
       var cf = chaseFor(sim, isHome);
       var mf = (MAGNET && opp) ? MAGNET(opp) : 1;
+      var bf = banFactor(p, gw);
       if (MODEL_OK && typeof C.contextProb === 'function') {
-        return C.contextProb(base, rf, df, vf, cf, mf);
+        return C.contextProb(base, rf, df, vf, cf, mf, bf);
       }
-      return Math.min(0.95, Math.max(0.005, base * rf * df * vf * (cf == null ? 1 : cf) * mf));
+      return Math.min(0.95, Math.max(0.005, base * rf * df * vf * (cf == null ? 1 : cf) * mf * bf));
     }
 
     /* Every rated, available player on either side, hottest first. The
        availability filter only bites when a player carries live status; with
        no feed nobody is excluded, which is the desk's own pre-season state. */
-    function candidates(h, a, ref, derby, sim) {
+    function candidates(h, a, ref, derby, sim, gw) {
       var s = sim === undefined ? simFor(h, a) : sim;
       return PLAYERS
         .filter(function (p) {
@@ -171,7 +179,7 @@
             && !p.ls && !(p.live && 'isu'.indexOf(p.live.st) >= 0);
         })
         .map(function (p) {
-          return { p: p, prob: fixtureProb(p, ref, derby, p.c === h, s, p.c === h ? a : h) };
+          return { p: p, prob: fixtureProb(p, ref, derby, p.c === h, s, p.c === h ? a : h, gw) };
         })
         .filter(function (c) { return c.prob != null; })
         .sort(function (x, y) { return y.prob - x.prob; });
@@ -195,8 +203,8 @@
        about an hour before kick-off. BOTH SIDES OR NEITHER: the match total is
        the sum of two halves, and pricing one off a real XI and the other off
        last season's minutes would make them answer different questions. */
-    function board(h, a, ref, derby, sim, lines, roles) {
-      var cands = candidates(h, a, ref, derby, sim);
+    function board(h, a, ref, derby, sim, lines, roles, gw) {
+      var cands = candidates(h, a, ref, derby, sim, gw);
       if (!cands.length) return null;
       var rh = roles && roles.home, ra = roles && roles.away;
       if (!rh || !ra) { rh = null; ra = null; }
@@ -222,7 +230,7 @@
       mpick: mpick, effMin: effMin, effYc: effYc, yEff: yEff, rEff: rEff,
       shrunkY90: shrunkY90, shrunkF90: shrunkF90, pModelBase: pModelBase,
       refFactor: refFactor, isDerby: isDerby, simFor: simFor, chaseFor: chaseFor,
-      fixtureProb: fixtureProb, candidates: candidates, board: board
+      fixtureProb: fixtureProb, candidates: candidates, board: board, banFactor: banFactor
     };
   }
 

@@ -43,6 +43,11 @@ about 15% above it), so the fair comparison is players on 4 against those contro
 
 A real but modest effect: a player one yellow from a ban gets booked roughly 10 to 20%
 less than his record says. It passes the out-of-sample check, but the size is uncertain.
-Not yet added to the desk. Adding it needs each player's LEAGUE yellow count and his club's
-games played, both reliable (the shipped `yc` disagreed with Ben's list for Janelt and
-Barcola on 18 Dec 2026, so check that first).
+
+ADDED 18 December 2026 (owner's decision): `PLDCore.banRiskFactor`, x0.90 for a Premier
+League player on exactly 4 league yellows when the match priced is in rounds 1-19. Only
+the tested rule; the other divisions and the 10-in-32 rule are neutral. The count is FPL's
+official league figure (`lyc`, from `scripts/league-yellows.mjs`, and the live feed on the
+desk), not the form feed's `yc`, which said 5 for Janelt and Barcola (FPL: 4) and 4 for
+João Gomes (FPL: 3; he also has a red, most likely a second yellow, whose yellows do not
+count towards the ban).

@@ -722,7 +722,7 @@ const tfn = (name) => {
 
 {
   const body = tfn('over25');
-  assert.ok(/p\.L\.pl\.board\([\s\S]{0,200}\[2\.5\],[\s\S]{0,40}p\.roles\)/.test(body),
+  assert.ok(/p\.L\.pl\.board\([\s\S]{0,200}\[2\.5\],[\s\S]{0,40}p\.roles(, p\.fx\.r)?\)/.test(body),
     'the Premier League 2.5 line no longer comes from that desk\'s own board with ' +
     'the fixture\'s own roles — dropping p.roles re-prices the leg off squad minutes ' +
     'while the day board beside it prices off the team sheet, so the page would ' +
@@ -747,7 +747,9 @@ const tfn = (name) => {
     'today.html\'s shared board no longer prices exactly the three lines it did — ' +
     'the day acca picks its leg from every line on that board, so this would move it');
   const pm = readFileSync(join(root, 'assets', 'plmodel.js'), 'utf8');
-  assert.ok(/function board\(h, a, ref, derby, sim, lines, roles\)/.test(pm),
+  /* `gw` (the round, for the ban factor) is appended AFTER roles, so lines and
+     roles keep their positions. */
+  assert.ok(/function board\(h, a, ref, derby, sim, lines, roles(, gw)?\)/.test(pm),
     'plmodel board no longer takes lines and roles as its trailing parameters — ' +
     'both are optional by design and both must stay positionally where they are, ' +
     'since today.html passes `undefined` for sim to reach them');
