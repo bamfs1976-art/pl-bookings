@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-19",
+  "since": "2026-08-20",
   "moves": [
     {
       "n": "C. Allen",
@@ -3277,105 +3277,6 @@
       "toCode": null,
       "date": "2026-08-20",
       "type": "Loan"
-    },
-    {
-      "n": "Z. Betteka",
-      "from": "Birmingham",
-      "to": "Spalding United",
-      "fromCode": "BIR",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Free agent"
-    },
-    {
-      "n": "S. Hansen",
-      "from": "Middlesbrough",
-      "to": "Gaziantep FK",
-      "fromCode": "MID",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Loan"
-    },
-    {
-      "n": "R. Hedges",
-      "from": "Blackburn",
-      "to": "Derby",
-      "fromCode": "BLB",
-      "toCode": "DER",
-      "date": "2026-08-19",
-      "type": "Free agent"
-    },
-    {
-      "n": "R. Barnett",
-      "from": "Wrexham",
-      "to": "Milton Keynes Dons",
-      "fromCode": "WRE",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Hirst",
-      "from": "Ipswich",
-      "to": "Stoke City",
-      "fromCode": null,
-      "toCode": "STK",
-      "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. Marcondes",
-      "from": "Norwich",
-      "to": "Melbourne City",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Bentley",
-      "from": "Wolves",
-      "to": "Coventry",
-      "fromCode": "WOL",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Free agent"
-    },
-    {
-      "n": "B. Wales",
-      "from": "Swansea",
-      "to": "Dundee",
-      "fromCode": "SWA",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Loan"
-    },
-    {
-      "n": "Ajay Thomas Weston",
-      "from": "Bolton",
-      "to": "Leamington",
-      "fromCode": "BOL",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Okonkwo",
-      "from": "Wrexham",
-      "to": "Charlton",
-      "fromCode": "WRE",
-      "toCode": "CHA",
-      "date": "2026-08-19",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Ahmedhodžić",
-      "from": "Feyenoord",
-      "to": "Burnley",
-      "fromCode": null,
-      "toCode": "BUR",
-      "date": "2026-08-19",
-      "type": "Transfer"
     }
   ]
 }
