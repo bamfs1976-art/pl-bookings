@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-19",
+  "since": "2026-08-20",
   "moves": [
     {
       "n": "A. Minguez",
@@ -187,6 +187,24 @@
       "from": "Barcelona",
       "to": "Hernandez Jonathan",
       "fromCode": "BAR",
+      "toCode": null,
+      "date": "2026-09-29",
+      "type": "Free agent"
+    },
+    {
+      "n": "E. Pujol",
+      "from": "Villarreal",
+      "to": "Pujol Enric",
+      "fromCode": "VIL",
+      "toCode": null,
+      "date": "2026-09-29",
+      "type": "Free agent"
+    },
+    {
+      "n": "A. Kaares",
+      "from": "Villarreal",
+      "to": "Kaares Andero",
+      "fromCode": "VIL",
       "toCode": null,
       "date": "2026-09-29",
       "type": "Free agent"
@@ -2053,96 +2071,6 @@
       "toCode": "RMA",
       "date": "2026-08-20",
       "type": "Transfer"
-    },
-    {
-      "n": "Tomás Marqués",
-      "from": "Barcelona",
-      "to": "SC Braga",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "T. Parrott",
-      "from": "AZ Alkmaar",
-      "to": "Real Betis",
-      "fromCode": null,
-      "toCode": "BET",
-      "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "Pablo Maffeo",
-      "from": "Olympiakos Piraeus",
-      "to": "Valencia",
-      "fromCode": null,
-      "toCode": "VAL",
-      "date": "2026-08-19",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Aleksandrov",
-      "from": "Getafe",
-      "to": "Veres Rivne",
-      "fromCode": "GET",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Free agent"
-    },
-    {
-      "n": "João Cancelo",
-      "from": "Al-Hilal Saudi FC",
-      "to": "Barcelona",
-      "fromCode": null,
-      "toCode": "BAR",
-      "date": "2026-08-19",
-      "type": "Free agent"
-    },
-    {
-      "n": "Jon Balda",
-      "from": "Real Sociedad",
-      "to": "Balda Jon",
-      "fromCode": "RSO",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Free agent"
-    },
-    {
-      "n": "Iván Martín",
-      "from": "Girona",
-      "to": "Racing Santander",
-      "fromCode": null,
-      "toCode": "RAC",
-      "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Kochorashvili",
-      "from": "Sporting CP",
-      "to": "Sevilla",
-      "fromCode": null,
-      "toCode": "SEV",
-      "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. Pujol",
-      "from": "Gimnastic",
-      "to": "Villarreal",
-      "fromCode": null,
-      "toCode": "VIL",
-      "date": "2026-08-19",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Yaakobishvili",
-      "from": "Barcelona",
-      "to": "Almeria",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-08-19",
-      "type": "Loan"
     }
   ]
 }
