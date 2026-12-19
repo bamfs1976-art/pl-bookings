@@ -475,7 +475,7 @@ const PL_PLAYERS = [
   {c:"LIV",n:"L. Koumas",p:"FW",min:637,yc:0,rc:0,y:0.0,f:1.978,fw:0.706,r:1.978,ls:false,b:"EFL",ph:"https://media.api-sports.io/football/players/328107.png",lyc:0},
   {c:"LIV",n:"C. Gakpo",p:"MF",min:694,yc:0,rc:0,y:0.0,f:1.686,fw:1.556,r:1.686,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/247.png",lyc:0},
   {c:"LIV",n:"D. Szoboszlai",p:"MF",min:1023,yc:1,rc:0,y:0.088,f:1.496,fw:0.792,r:1.672,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/1096.png",lyc:1},
-  {c:"LIV",n:"R. Araújo",p:"DF",min:1024,yc:4,rc:0,y:0.352,f:0.967,fw:0.264,r:1.671,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/101814.png",lyc:4},
+  {c:"LIV",n:"R. Araújo",p:"DF",min:1024,yc:4,rc:0,y:0.352,f:0.967,fw:0.264,r:1.671,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/101814.png",lyc:5},
   {c:"LIV",n:"J. Jacquet",p:"DF",min:1315,yc:2,rc:0,y:0.137,f:0.89,fw:0.753,r:1.164,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/367636.png",lyc:3},
   {c:"LIV",n:"R. Ngumoha",p:"MF",min:443,yc:0,rc:0,y:0.0,f:1.016,fw:1.625,r:1.016,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/452685.png",lyc:0},
   {c:"LIV",n:"V. van Dijk",p:"DF",min:1260,yc:3,rc:0,y:0.214,f:0.571,fw:0.357,r:0.999,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/290.png",lyc:3},
