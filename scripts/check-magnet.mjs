@@ -194,7 +194,7 @@ for (const [page, fx] of [['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SE
 {
   const pl = read('index.html');
   assert.ok(/PLDCore\.drawTable\(PL_FIXTURES,PL_FXSTATS\)/.test(pl), 'the Premier League desk builds no cards-drawn table');
-  assert.ok(/fixtureProb\(p,ref,derby,p\.c===h,s,p\.c===h\?a:h\)/.test(pl),
+  assert.ok(/fixtureProb\(p,ref,derby,p\.c===h,s,p\.c===h\?a:h(,gw)?\)/.test(pl),
     'the Premier League board prices a side against the wrong opponent');
 }
 {
@@ -208,7 +208,7 @@ for (const [page, fx] of [['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SE
     'the home page prices a side against the wrong opponent, or not at all');
   assert.ok(/magnet: function \(opp\)/.test(today), 'the home page builds the Premier League model without the magnet');
   const plm = read('assets/plmodel.js');
-  assert.ok(/C\.contextProb\(base, rf, df, vf, cf, mf\)/.test(plm) && /p\.c === h \? a : h/.test(plm),
+  assert.ok(/C\.contextProb\(base, rf, df, vf, cf, mf(, bf)?\)/.test(plm) && /p\.c === h \? a : h/.test(plm),
     'assets/plmodel.js drops the opponent factor');
 }
 {

@@ -815,14 +815,48 @@
      optional and defaults to neutral, so a caller that predates the
      simulator wiring — or a service worker serving a stale index.html —
      gets exactly the old three-factor answer. */
-  function contextProb(baseP, refFactor, derbyFactor, venueFactorV, chaseFactorV, magnetFactorV) {
+  function contextProb(baseP, refFactor, derbyFactor, venueFactorV, chaseFactorV, magnetFactorV, banFactorV) {
     if (baseP == null) return null;
     let p = scaleOdds(baseP, refFactor == null ? 1 : refFactor);
     p = scaleOdds(p, derbyFactor == null ? 1 : derbyFactor);
     p = scaleOdds(p, venueFactorV == null ? 1 : venueFactorV);
     p = scaleOdds(p, chaseFactorV == null ? 1 : chaseFactorV);
     p = scaleOdds(p, magnetFactorV == null ? 1 : magnetFactorV);
+    p = scaleOdds(p, banFactorV == null ? 1 : banFactorV);
     return Math.min(0.95, Math.max(0.005, p));
+  }
+
+  /* ---- one yellow from a ban ----
+   *
+   * THE TEST (research/ban-risk, 18 December 2026; the owner asked for it the
+   * same day). Ten Premier League seasons of per-match cards: a player on 4
+   * league yellows before his club's 19th game, one booking from a one-match
+   * ban, was booked about 10-20% less than his own record says, against
+   * players on 2 or 3 yellows and against players on 4 once the cut-off had
+   * passed. Fitted on 2016-21, it improved the forecasts for 2021-26. No sign
+   * of players taking a card on purpose to serve the ban at a convenient time,
+   * and their minutes do not drop.
+   *
+   * THE FACTOR is the gentle end of that range, 0.90, and ONLY the case that
+   * was tested: the Premier League's 5-in-19 rule. The 10-in-32 rule pointed
+   * the same way on far too few games to trust, and the other three divisions
+   * run different rules (La Liga and Serie A ban at every fifth yellow, all
+   * season) that were not tested, so they return 1.
+   *
+   * `yellows` is the player's LEAGUE yellow count this season from the
+   * official source (FPL), NOT the desk's `yc`: on 18 December 2026 that
+   * disagreed with FPL for Janelt and Barcola, and a count one too high is
+   * exactly the error that switches this on or off. Unknown -> 1.
+   * `matchNo` is the number of the match being priced in the club's league
+   * season (the gameweek, the same reading the desk's ban strip uses). */
+  const BAN_RISK_FACTOR = 0.90;
+  const BAN_RISK_RULES = { PL: [{ n: 5, upTo: 19 }] };
+  function banRiskFactor(yellows, matchNo, league) {
+    const rules = BAN_RISK_RULES[league || 'PL'];
+    const y = Number(yellows), m = Number(matchNo);
+    if (!rules || yellows == null || matchNo == null || !Number.isInteger(y) || !(m > 0)) return 1;
+    for (const r of rules) if (y === r.n - 1 && m <= r.upTo) return BAN_RISK_FACTOR;
+    return 1;
   }
 
   /* ---- the strongest games: the share card's selection ----
@@ -1309,7 +1343,7 @@
     const y = Number(y90), m = Number(expMin);
     if (!isFinite(y) || y < 0 || !isFinite(m) || m <= 0) return null;
     const f = factors || {};
-    const mul = [f.ref, f.venue, f.derby, f.opponent, f.chase]
+    const mul = [f.ref, f.venue, f.derby, f.opponent, f.chase, f.ban]
       .reduce((acc, v) => acc * (isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 1), 1);
     return y * (m / 90) * mul;
   }
@@ -2939,10 +2973,10 @@
    * spec: { engine, rate: {yc, minutes, prior, priorLabel, strength} | null,
    *         base (odds: the desk's starting chance), expMin (lambda, null =
    *         full match), minutesSource ('sheet' | 'share'),
-   *         factors: [{ key: 'referee'|'derby'|'venue'|'gameState'|'opponent', value,
+   *         factors: [{ key: 'referee'|'derby'|'venue'|'gameState'|'opponent'|'ban', value,
    *                     name, appointed, isHome }],
    *         price (what the desk printed), leagueRate (league yellows per 90) } */
-  const WHY_KEYS = ['base', 'shrink', 'minutes', 'referee', 'derby', 'venue', 'gameState', 'opponent'];
+  const WHY_KEYS = ['base', 'shrink', 'minutes', 'referee', 'derby', 'venue', 'gameState', 'opponent', 'ban'];
   function whyPct(v) { return v == null ? '—' : (v * 100).toFixed(1) + '%'; }
   function whyX(v) { return '×' + Number(v).toFixed(2); }
 
@@ -2969,6 +3003,11 @@
           + Number(f.league).toFixed(2) + ')' : '';
       return 'Faces ' + who + rates + ', which ' + (v > 1 ? 'raises' : 'lowers')
         + ' card rates (' + whyX(v) + ')' + at;
+    }
+    if (f.key === 'ban') {
+      const count = f.yellows != null ? ' (' + f.yellows + ' league yellow cards, banned at ' + (f.at || 5) + ')' : '';
+      return 'One booking from a ban' + count + '. Players in this spot are booked less often than their record says ('
+        + whyX(v) + ')' + at;
     }
     return f.key + ' (' + whyX(v) + ')' + at;
   }
@@ -3026,7 +3065,7 @@
       for (const f of factors) val[f.key] = f.value;
       const ctx = (upto) => {
         const on = (k) => (factors.findIndex((f) => f.key === k) <= upto && val[k] != null ? val[k] : 1);
-        return contextProb(base, on('referee'), on('derby'), on('venue'), on('gameState'), on('opponent'));
+        return contextProb(base, on('referee'), on('derby'), on('venue'), on('gameState'), on('opponent'), on('ban'));
       };
       factors.forEach((f, i) => {
         const v = Number(f.value);
@@ -3036,7 +3075,7 @@
       });
       final = contextProb(base, val.referee == null ? 1 : val.referee, val.derby == null ? 1 : val.derby,
         val.venue == null ? 1 : val.venue, val.gameState == null ? 1 : val.gameState,
-        val.opponent == null ? 1 : val.opponent);
+        val.opponent == null ? 1 : val.opponent, val.ban == null ? 1 : val.ban);
       note = 'On this desk each adjustment scales the odds of a booking rather than the chance itself, '
         + 'and a price stays between 0.5% and 95%.';
     }
@@ -3150,7 +3189,7 @@
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
     minuteWeights, matchLambdas, lambdasFromWeights,
-    venueFactor, chaseFactor, cardLambda, drawTable, magnetFactor, strongestGames, kickoffTbc,
+    venueFactor, chaseFactor, cardLambda, banRiskFactor, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason,
     HOME_FACTOR, AWAY_FACTOR,

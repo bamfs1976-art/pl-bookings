@@ -185,7 +185,10 @@ function magnetFor(L, fixtures, fx, opp) {
   return C.magnetFactor(DRAW_TABLES.get(key), opp);
 }
 
-function sideTop(players, short, refFactor, opponent) {
+/* `code` and `round` switch on the ban factor (PLDCore.banRiskFactor): a
+   Premier League player one league yellow from a ban, by the baked official
+   count `lyc`. Left out, or any other division, prices exactly as before. */
+function sideTop(players, short, refFactor, opponent, code, round) {
   const squad = players.filter((p) => p.c === short && p._y90 != null);
   if (!squad.length) return [];
   const rf = refFactor == null ? 1 : refFactor;
@@ -194,7 +197,8 @@ function sideTop(players, short, refFactor, opponent) {
   return squad
     .map((p, i) => ({
       p,
-      prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: rf, opponent: om })) || 0
+      prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90,
+        { ref: rf, opponent: om, ban: C.banRiskFactor(p.lyc, round, code) })) || 0
     }))
     .sort((a, b) => b.prob - a.prob);
 }
@@ -248,8 +252,8 @@ function candidatesFor(league) {
        to be able to tell them apart later. */
     const ref = fx.ref ? refByName(fx.ref) : null;
     const rf = ref ? C.refCardFactor(ref, avgs, {}) : 1;
-    const home = sideTop(players, fx.h, rf, magnetFor(league, fixtures, fx, fx.a).value),
-      away = sideTop(players, fx.a, rf, magnetFor(league, fixtures, fx, fx.h).value);
+    const home = sideTop(players, fx.h, rf, magnetFor(league, fixtures, fx, fx.a).value, league.code, fx.r),
+      away = sideTop(players, fx.a, rf, magnetFor(league, fixtures, fx, fx.h).value, league.code, fx.r);
     /* THE CALIBRATION POOL. Eight a side is what the fixture card ranks, and
        it is the set the desk actually shows — so grading it grades what a
        reader saw, not a private shortlist. The acca takes the single best of
@@ -342,8 +346,8 @@ function matchesFor(league) {
     const rf = ref ? C.refCardFactor(ref, avgs, {}) : 1;
     const derby = derbies.has([fx.h, fx.a].sort().join('|'));
     const factor = rf * (derby ? boost : 1);
-    const home = sideTop(players, fx.h, factor, magnetFor(league, fixtures, fx, fx.a).value).map((c) => c.prob);
-    const away = sideTop(players, fx.a, factor, magnetFor(league, fixtures, fx, fx.h).value).map((c) => c.prob);
+    const home = sideTop(players, fx.h, factor, magnetFor(league, fixtures, fx, fx.a).value, league.code, fx.r).map((c) => c.prob);
+    const away = sideTop(players, fx.a, factor, magnetFor(league, fixtures, fx, fx.h).value, league.code, fx.r).map((c) => c.prob);
     if (!home.length && !away.length) continue;          // no rated squad either side
 
     /* The desk's own two calls, with the desk's own lines (eflc.html:1096-1103).

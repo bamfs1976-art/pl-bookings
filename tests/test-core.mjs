@@ -2452,4 +2452,38 @@ console.log('referee factor: this season, pulled towards the league');
     assert.ok(Math.abs(core.refCardFactor({ ypg: 4.4 }, { avgYpg: 4 }) - 1.1) < 1e-12));
 }
 
+console.log('one yellow from a ban (research/ban-risk)');
+{
+  t('the tested case: 4 league yellows up to the 19th game', () => {
+    assert.equal(core.BAN_RISK_FACTOR, 0.9);
+    assert.equal(core.banRiskFactor(4, 16, 'PL'), 0.9);
+    assert.equal(core.banRiskFactor(4, 19, 'PL'), 0.9);
+  });
+  t('neutral after the cut-off, on any other count, or unknown', () => {
+    assert.equal(core.banRiskFactor(4, 20, 'PL'), 1);
+    for (const y of [0, 3, 5, 9]) assert.equal(core.banRiskFactor(y, 10, 'PL'), 1);
+    assert.equal(core.banRiskFactor(null, 10, 'PL'), 1);
+    assert.equal(core.banRiskFactor(4, null, 'PL'), 1);
+    assert.equal(core.banRiskFactor('4.5', 10, 'PL'), 1);
+  });
+  t('untested divisions are untouched', () => {
+    for (const L of ['EFLC', 'LL', 'SA']) assert.equal(core.banRiskFactor(4, 10, L), 1);
+  });
+  t('cardLambda takes it as one more rate factor', () =>
+    assert.ok(Math.abs(core.cardLambda(0.3, 90, { ref: 1.1, ban: 0.9 }) - 0.3 * 1.1 * 0.9) < 1e-12));
+  t('contextProb scales the odds by it, and a missing one is neutral', () => {
+    assert.equal(core.contextProb(0.3, 1.1, 1, 1, 1, 1.05), core.contextProb(0.3, 1.1, 1, 1, 1, 1.05, 1));
+    assert.ok(Math.abs(core.contextProb(0.3, 1, 1, 1, 1, 1, 0.9) - core.scaleOdds(0.3, 0.9)) < 1e-12);
+  });
+  t('the price breakdown explains it and lands on the price', () => {
+    const price = core.contextProb(0.3, 1.1, 1, 1, 1, 1, 0.9);
+    const r = core.priceSteps({ engine: 'odds', rate: null, base: 0.3, price,
+      factors: [{ key: 'referee', value: 1.1, name: 'A Ref' }, { key: 'ban', value: 0.9, yellows: 4, at: 5 }] });
+    assert.ok(r.ok, 'the breakdown must reach the printed price');
+    const last = r.steps[r.steps.length - 1];
+    assert.equal(last.key, 'ban');
+    assert.match(last.sentence, /One booking from a ban \(4 league yellow cards, banned at 5\)/);
+  });
+}
+
 console.log(`\n${passed} tests passed`);

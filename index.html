@@ -4477,14 +4477,38 @@ function plMagnet(opp){
   if(!PL_DRAW) PL_DRAW=PLDCore.drawTable(PL_FIXTURES,PL_FXSTATS);
   return PLDCore.magnetFactor(PL_DRAW,opp);
 }
-function fixtureProb(p,ref,derby,isHome,sim,opp){
+/* ONE YELLOW FROM A BAN (research/ban-risk). The league count is the live
+   FPL one the ban strip shows, when the feed is up and the count is plausible
+   for this season; otherwise the baked FPL count `lyc` from
+   scripts/league-yellows.mjs. NEVER `yc`, which comes with the form feed and
+   was one too high for Janelt and Barcola on 18 Dec 2026. `gw` is the round
+   being priced; omitted, the current one. */
+function banYellows(p){
+  if(p&&p.live&&banWatchActive()&&p.live.yc!=null&&p.live.yc<=2*playedGW()) return p.live.yc;
+  return p&&p.lyc!=null?p.lyc:null;
+}
+/* Without the live feed the round is the club's next unplayed fixture in the
+   committed list, the same reading Targets uses offline. */
+let BAN_NEXT=null;
+function bakedRoundFor(c){
+  if(typeof PL_FIXTURES==="undefined"||!window.PLDTargets) return null;
+  if(!BAN_NEXT) BAN_NEXT=PLDTargets.nextFixtures(PL_FIXTURES);
+  const n=BAN_NEXT[c]; return n&&n.fx&&n.fx.r!=null?n.fx.r:null;
+}
+function banFactorFor(p,gw){
+  if(typeof PLDCore.banRiskFactor!=="function"||!p) return 1;
+  const g=gw!=null?gw:(LIVE?LIVE.currentGW:bakedRoundFor(p.c));
+  return PLDCore.banRiskFactor(banYellows(p),g,"PL");
+}
+function fixtureProb(p,ref,derby,isHome,sim,opp,gw){
   const base=pImp(p); if(base==null) return null;
   const rf=ref?refFactor(ref):1, df=derby?1.08:1;
   const vf=(typeof PLDCore.venueFactor==="function")?PLDCore.venueFactor(isHome):1;
   const cf=chaseFor(sim,isHome);
   const mf=opp?plMagnet(opp).value:1;
-  if(MODEL_OK&&typeof PLDCore.contextProb==="function") return PLDCore.contextProb(base,rf,df,vf,cf,mf);
-  return Math.min(0.95,Math.max(0.005,base*rf*df*vf*(cf==null?1:cf)*mf)); // legacy fallback if core.js is stale
+  const bf=banFactorFor(p,gw);
+  if(MODEL_OK&&typeof PLDCore.contextProb==="function") return PLDCore.contextProb(base,rf,df,vf,cf,mf,bf);
+  return Math.min(0.95,Math.max(0.005,base*rf*df*vf*(cf==null?1:cf)*mf*bf)); // legacy fallback if core.js is stale
 }
 // One-booking-from-a-ban / banned flag, from the live feed.
 function suspFlagInline(p){
@@ -4494,11 +4518,11 @@ function suspFlagInline(p){
   if(t) return ` <span title="One booking from a ban (${p.live.yc}/${t.n} yellows this season)" style="color:var(--warn);font-weight:800;font-size:.66rem">⚠${p.live.yc}YC</span>`;
   return "";
 }
-function gwCandidates(h,a,ref,derby,sim){
+function gwCandidates(h,a,ref,derby,sim,gw){
   const s=sim===undefined?simFor(h,a):sim;
   return PL_PLAYERS
     .filter(p=>(p.c===h||p.c===a)&&rEff(p)!=null&&pImp(p)!=null&&!p.ls&&!(p.live&&"isu".includes(p.live.st)))
-    .map(p=>({p,prob:fixtureProb(p,ref,derby,p.c===h,s,p.c===h?a:h)}))
+    .map(p=>({p,prob:fixtureProb(p,ref,derby,p.c===h,s,p.c===h?a:h,gw)}))
     .filter(c=>c.prob!=null)
     .sort((x,y)=>y.prob-x.prob);
 }
@@ -5296,7 +5320,8 @@ function plWhyFor(key){
     const p=playerByKey(parts.slice(2).join("|")); if(!p) return null;
     const isHome=p.c===M.h;
     const opp=isHome?M.a:M.h, mg=plMagnet(opp);
-    const price=fixtureProb(p,M.ref,M.derby,isHome,M.sim,opp); if(price==null) return null;
+    const price=fixtureProb(p,M.ref,M.derby,isHome,M.sim,opp,f.event); if(price==null) return null;
+    const bf=banFactorFor(p,f.event);
     return {
       player:`${p.n} (${p.c})`,
       context:`${M.h} v ${M.a} · price for this match, assuming a full match`,
@@ -5305,7 +5330,8 @@ function plWhyFor(key){
         {key:"derby",value:M.derby?1.08:1},
         {key:"venue",value:PLDCore.venueFactor(isHome),isHome},
         {key:"gameState",value:chaseFor(M.sim,isHome)},
-        {key:"opponent",value:mg.value,name:(CLUBMAP[opp]&&CLUBMAP[opp].name)||opp,rate:mg.rate,league:mg.league}]}
+        {key:"opponent",value:mg.value,name:(CLUBMAP[opp]&&CLUBMAP[opp].name)||opp,rate:mg.rate,league:mg.league},
+        {key:"ban",value:bf,yellows:banYellows(p),at:5}]}
     };
   }
   if(parts[0]==="pl"){
@@ -5642,7 +5668,7 @@ function renderWatchDash(){
     let opp="—", ha="", gw="", prob=pImp(p), ref=null;
     if(LIVE){
       const f=nextFixtureFor(p.c);
-      if(f){ const H=LIVE.teamMap[f.team_h], A=LIVE.teamMap[f.team_a]; const home=(H===p.c); ref=refFor(f.id); prob=fixtureProb(p,ref,isDerby(H,A),home,simFor(H,A),home?A:H); opp=home?A:H; ha=home?"H":"A"; gw=f.event?("GW"+f.event):""; }
+      if(f){ const H=LIVE.teamMap[f.team_h], A=LIVE.teamMap[f.team_a]; const home=(H===p.c); ref=refFor(f.id); prob=fixtureProb(p,ref,isDerby(H,A),home,simFor(H,A),home?A:H,f.event); opp=home?A:H; ha=home?"H":"A"; gw=f.event?("GW"+f.event):""; }
     }
     return {p,opp,ha,gw,ref,prob:prob==null?-1:prob};
   }).sort((x,y)=>y.prob-x.prob);
@@ -5872,7 +5898,7 @@ function tgRound(){
   const rows=PL_FIXTURES.filter(f=>f.r===r).map(f=>{
     const ref=refByName(f.ref), derby=isDerby(f.h,f.a);
     return {key:"c"+f.id,h:f.h,a:f.a,ref,board:teamCardBoard(f.h,f.a,ref,derby,f.id),sim:simFor(f.h,f.a),
-      ko:f.d,cands:gwCandidates(f.h,f.a,ref,derby),done:f.st==="FT"};
+      ko:f.d,cands:gwCandidates(f.h,f.a,ref,derby,undefined,f.r),done:f.st==="FT"};
   });
   return {label:"Round "+r,rows};
 }

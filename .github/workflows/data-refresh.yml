@@ -746,6 +746,16 @@ jobs:
       - name: This season's referee record
         run: node scripts/ref-season.mjs
 
+      # OFFICIAL LEAGUE YELLOWS on every Premier League player row (`lyc`), for
+      # the ban factor (owner's decision, 18 December 2026; research/ban-risk).
+      # From FPL, the feed the desk's ban strip reads; `yc` comes with the form
+      # feed and was one too high for two players. After every step that
+      # rewrites pl_data.js. An unreachable FPL writes nothing and the last
+      # count stays, so this cannot fail the run.
+      - name: Official league yellows for the ban factor
+        continue-on-error: true
+        run: node scripts/league-yellows.mjs
+
       # Re-vendor Plsimulator's match model, which it refits weekly and
       # publishes CORS-open at plsimulation.netlify.app/model.json. Feeds the
       # game-state factor and the fitted closeness signal.

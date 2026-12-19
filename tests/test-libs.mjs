@@ -578,4 +578,33 @@ t('too few rounds writes a dated report saying so, and exits clean', () => {
   assert.match(bare.stderr, /Not enough rounds/);
 });
 
+/* scripts/league-yellows.mjs: the official league count the ban factor reads. */
+const { applyLeagueYellows } = await import('../scripts/league-yellows.mjs');
+{
+  const teams = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, short_name: i === 0 ? 'BRE' : i === 1 ? 'AVL' : 'C' + String.fromCharCode(65 + i) }));
+  const codes = new Set(teams.map((x) => x.short_name));
+  const boot = { teams, elements: [
+    { team: 1, first_name: 'Vitaly', second_name: 'Janelt', web_name: 'Janelt', yellow_cards: 4 },
+    { team: 2, first_name: 'Moisés', second_name: 'Caicedo Corozo', web_name: 'Caicedo', yellow_cards: 3 },
+    ...teams.slice(2).map((x) => ({ team: x.id, first_name: 'Fill', second_name: 'In' + x.id, web_name: 'In' + x.id, yellow_cards: 0 })) ] };
+  const text = 'const X = 1;\nconst PL_PLAYERS = [\n  {c:"BRE",n:"V. Janelt",p:"MF",min:1242,yc:5,rc:0},\n  {c:"AVL",n:"M. Caicedo",p:"MF",min:800,yc:3,rc:0,lyc:2},\n  {c:"AVL",n:"Nobody Here",p:"DF",min:10,yc:0,rc:0}\n];\nconst CLUBS = [\n  {c:"BRE",n:"Brentford",yc:30}\n];';
+  t('league-yellows: official count written beside yc, never over it', () => {
+    const r = applyLeagueYellows(text, boot, codes);
+    assert.ok(r.ok);
+    assert.match(r.text, /n:"V\. Janelt",p:"MF",min:1242,yc:5,rc:0,lyc:4\}/);
+    assert.match(r.text, /n:"M\. Caicedo",p:"MF",min:800,yc:3,rc:0,lyc:3\}/, 'surname fallback, and an old lyc replaced');
+    assert.match(r.text, /n:"Nobody Here".*,lyc:null\}/);
+    assert.match(r.text, /\{c:"BRE",n:"Brentford",yc:30\}/, 'rows outside PL_PLAYERS untouched');
+    assert.equal(r.matched, 2); assert.equal(r.missed, 1);
+  });
+  t('league-yellows: idempotent', () => {
+    const once = applyLeagueYellows(text, boot, codes).text;
+    assert.equal(applyLeagueYellows(once, boot, codes).text, once);
+  });
+  t('league-yellows: a feed that is not the Premier League writes nothing', () => {
+    const r = applyLeagueYellows(text, { teams: teams.slice(0, 5), elements: boot.elements }, codes);
+    assert.equal(r.ok, false); assert.equal(r.text, text);
+  });
+}
+
 console.log(`\n${passed} tests passed`);

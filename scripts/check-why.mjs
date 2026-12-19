@@ -85,12 +85,13 @@ for (const L of A.LEAGUES) {
   /* 3. The odds-scale chain the Premier League desk uses. */
   for (const p of rated.slice(0, 60)) {
     const base = C.pCardSeason(p._y90);
-    for (const [rf, df, vf, cf, mf] of [[1, 1, 0.95, null, 1], [1.15, 1.08, 1.08, 1.05, 1.1], [0.9, 1, 0.95, 0.96, 0.93]]) {
-      const price = C.contextProb(base, rf, df, vf, cf, mf);
+    for (const [rf, df, vf, cf, mf, bf] of [[1, 1, 0.95, null, 1, 1], [1.15, 1.08, 1.08, 1.05, 1.1, 1], [0.9, 1, 0.95, 0.96, 0.93, C.BAN_RISK_FACTOR]]) {
+      const price = C.contextProb(base, rf, df, vf, cf, mf, bf);
       const r = C.priceSteps({ engine: 'odds', rate: rateOf(p), base, price, leagueRate: pr._league,
         factors: [{ key: 'referee', value: rf, name: 'R' }, { key: 'derby', value: df },
           { key: 'venue', value: vf, isHome: vf < 1 }, { key: 'gameState', value: cf },
-          { key: 'opponent', value: mf, name: 'O', rate: 2.4, league: 2.0 }] });
+          { key: 'opponent', value: mf, name: 'O', rate: 2.4, league: 2.0 },
+          { key: 'ban', value: bf, yellows: 4, at: 5 }] });
       assert.ok(r.ok, `${L.code} ${p.n}: odds chain ${price} rebuilt as ${r.final}`);
       odds++;
       if (odds % 41 === 0) allText.push(...r.steps.map((s) => s.sentence), r.note || '');
@@ -123,11 +124,16 @@ const pl = read('index.html');
 assert.ok(pl.includes('<script src="assets/why.js"></script>') && /PLDWhy\.setResolver\(plWhyFor\)/.test(pl),
   'the Premier League desk does not wire the sheet');
 assert.ok(/data-why="fx\|/.test(pl) && /data-why="pl\|/.test(pl), 'the Premier League desk does not mark its prices');
-assert.ok(/const price=fixtureProb\(p,M\.ref,M\.derby,isHome,M\.sim,opp\)/.test(pl),
+assert.ok(/const price=fixtureProb\(p,M\.ref,M\.derby,isHome,M\.sim,opp,f\.event\)/.test(pl),
   'the Premier League breakdown is not checked against fixtureProb, the function the desk prints');
-assert.ok(/function fixtureProb\(p,ref,derby,isHome,sim,opp\)\{[\s\S]{0,500}contextProb\(base,rf,df,vf,cf,mf\)/.test(pl),
+assert.ok(/function fixtureProb\(p,ref,derby,isHome,sim,opp,gw\)\{[\s\S]{0,500}contextProb\(base,rf,df,vf,cf,mf,bf\)/.test(pl),
   'fixtureProb no longer chains referee, derby, venue, game state and opponent; update the breakdown to match');
 assert.ok(/\{key:"opponent",value:mg\.value/.test(pl), 'the Premier League breakdown leaves out the card-magnet step');
+/* The ban step (research/ban-risk): the breakdown must carry the same factor
+   fixtureProb priced with, for the same round, or a player one yellow from a
+   ban would show a breakdown that does not reach his price. */
+assert.ok(/const bf=banFactorFor\(p,f\.event\);/.test(pl) && /\{key:"ban",value:bf/.test(pl),
+  'the Premier League breakdown leaves out the one-from-a-ban step');
 assert.ok(/data-why=/.test(read('assets/profile.js')), 'the shared player record lost its Why this price button');
 const sheet = read('assets/why.js');
 assert.ok(/Research, not advice/.test(sheet) && /18\+ only/.test(sheet) && /BeGambleAware/.test(sheet),
