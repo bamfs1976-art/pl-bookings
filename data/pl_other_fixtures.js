@@ -11,7 +11,7 @@
 //   comp  UCL, UEL, UECL, FAC (FA Cup), LCUP (League Cup)
 //   v     H or A — the away leg is what the 72-hour European flag needs
 //
-// FAC 44, LCUP 97, UCL 40, UECL 8, UEL 24
+// FAC 44, LCUP 105, UCL 40, UECL 8, UEL 24
 const PL_OTHER_FIXTURES = [
   {c:"BRC",d:"2026-08-06T18:45:00+00:00",comp:"LCUP",v:"H"},
   {c:"WOL",d:"2026-08-07T18:45:00+00:00",comp:"LCUP",v:"H"},
@@ -210,6 +210,10 @@ const PL_OTHER_FIXTURES = [
   {c:"MUN",d:"2027-01-10T16:30:00+00:00",comp:"FAC",v:"A"},
   {c:"BLB",d:"2027-01-11T19:30:00+00:00",comp:"FAC",v:"H"},
   {c:"NEW",d:"2027-01-11T19:30:00+00:00",comp:"FAC",v:"A"},
+  {c:"CRY",d:"2027-01-12T19:45:00+00:00",comp:"LCUP",v:"A"},
+  {c:"EVE",d:"2027-01-12T19:45:00+00:00",comp:"LCUP",v:"H"},
+  {c:"LIV",d:"2027-01-12T19:45:00+00:00",comp:"LCUP",v:"H"},
+  {c:"MCI",d:"2027-01-12T19:45:00+00:00",comp:"LCUP",v:"A"},
   {c:"AVL",d:"2027-01-19T20:00:00+00:00",comp:"UCL",v:"H"},
   {c:"LIV",d:"2027-01-19T20:00:00+00:00",comp:"UCL",v:"A"},
   {c:"ARS",d:"2027-01-20T20:00:00+00:00",comp:"UCL",v:"A"},
@@ -226,6 +230,10 @@ const PL_OTHER_FIXTURES = [
   {c:"BOU",d:"2027-01-28T20:00:00+00:00",comp:"UEL",v:"H"},
   {c:"CRY",d:"2027-01-28T20:00:00+00:00",comp:"UEL",v:"A"},
   {c:"SUN",d:"2027-01-28T20:00:00+00:00",comp:"UEL",v:"H"},
+  {c:"CRY",d:"2027-02-02T19:45:00+00:00",comp:"LCUP",v:"H"},
+  {c:"EVE",d:"2027-02-02T19:45:00+00:00",comp:"LCUP",v:"A"},
+  {c:"LIV",d:"2027-02-02T19:45:00+00:00",comp:"LCUP",v:"A"},
+  {c:"MCI",d:"2027-02-02T19:45:00+00:00",comp:"LCUP",v:"H"},
 ];
 
 const PL_OTHER_FIXTURES_CLUBS = {"Arsenal": "ARS", "Aston Villa": "AVL", "Brighton & Hove Albion": "BHA", "Birmingham City": "BIR", "Blackburn Rovers": "BLB", "Bolton Wanderers": "BOL", "AFC Bournemouth": "BOU", "Bristol City": "BRC", "Brentford": "BRE", "Burnley": "BUR", "Cardiff City": "CAR", "Charlton Athletic": "CHA", "Chelsea": "CHE", "Coventry City": "COV", "Crystal Palace": "CRY", "Derby County": "DER", "Everton": "EVE", "Fulham": "FUL", "Hull City": "HUL", "Ipswich Town": "IPS", "Leeds United": "LEE", "Lincoln City": "LIN", "Liverpool": "LIV", "Manchester City": "MCI", "Middlesbrough": "MID", "Millwall": "MIL", "Manchester United": "MUN", "Newcastle United": "NEW", "Nottingham Forest": "NFO", "Norwich City": "NOR", "Portsmouth": "POR", "Preston North End": "PRE", "Queens Park Rangers": "QPR", "Sheffield United": "SHU", "Southampton": "SOU", "Stoke City": "STK", "Sunderland": "SUN", "Swansea City": "SWA", "Tottenham Hotspur": "TOT", "Watford": "WAT", "West Bromwich Albion": "WBA", "West Ham United": "WHU", "Wolverhampton Wanderers": "WOL", "Wrexham": "WRE"};

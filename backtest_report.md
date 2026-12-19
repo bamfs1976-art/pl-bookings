@@ -4,7 +4,7 @@
      of this file is that every number in it came out of a real run. -->
 
 **Premier League** · 3390 out-of-sample predictions over 15 rounds
-· source `data/match_history.json` · generated 2026-12-18T10:30:53.890Z
+· source `data/match_history.json` · generated 2026-12-19T10:00:47.045Z
 
 ## Headline
 
@@ -39,11 +39,11 @@ score suggests.
 
 | predicted band | n | mean predicted | actual | gap |
 |---|---:|---:|---:|---:|
-| 0–10% | 433 | 6.2% | 6.9% | +0.7pp |
-| 10–20% | 2932 | 13.6% | 14.1% | +0.5pp |
+| 0–10% | 435 | 6.2% | 6.9% | +0.7pp |
+| 10–20% | 2930 | 13.6% | 14.1% | +0.5pp |
 | 20–30% | 21 | 23.1% | 28.6% | +5.4pp |
-| 30–40% | 3 | 32.0% | 33.3% | +1.3pp |
-| 40–50% | 1 | 42.3% | 0.0% | -42.3pp |
+| 30–40% | 3 | 32.1% | 33.3% | +1.2pp |
+| 40–50% | 1 | 42.4% | 0.0% | -42.4pp |
 | 50–60% | 0 | — | — | — |
 | 60–70% | 0 | — | — | — |
 | 70–80% | 0 | — | — | — |
