@@ -39,6 +39,7 @@
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_lunes.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_sabado.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_16_viernes.pdf",
+  "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_17_domingo.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_17_sabado.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_1_domingo16.pdf",
   "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_1_lunes17.pdf",
@@ -3412,6 +3413,61 @@
    "refResolved": "Ricardo De Burgos Bengoetxea",
    "resolvedBy": "run",
    "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_17_sabado.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-20",
+   "h": "ALA",
+   "a": "ELC",
+   "ko": "18:30",
+   "ref": "José María Sánchez",
+   "refResolved": "José María Sánchez Martínez",
+   "resolvedBy": "run",
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_17_domingo.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-20",
+   "h": "CEL",
+   "a": "ATM",
+   "ko": "16:15",
+   "ref": "Juan Martínez",
+   "refResolved": "Juan Martinez Munuera",
+   "resolvedBy": "run",
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_17_domingo.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-20",
+   "h": "DEP",
+   "a": "RMA",
+   "ko": "21:00",
+   "ref": "Javier Alberola",
+   "refResolved": "Javier Alberola Rojas",
+   "resolvedBy": "run",
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_17_domingo.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-20",
+   "h": "GET",
+   "a": "LEV",
+   "ko": "18:30",
+   "ref": "José Luis Munuera",
+   "refResolved": "José Luis Munuera Montero",
+   "resolvedBy": "run",
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_17_domingo.pdf"
+  },
+  {
+   "league": "LL",
+   "date": "2026-12-20",
+   "h": "RAY",
+   "a": "MAL",
+   "ko": "14:00",
+   "ref": "Adrián Cordero",
+   "refResolved": "Adrian Cordero Vega",
+   "resolvedBy": "run",
+   "source": "https://rfef.es/sites/default/files/designaciones_1a_division_masculina_-_temp_2026-27_-_jornada_17_domingo.pdf"
   },
   {
    "league": "PL",

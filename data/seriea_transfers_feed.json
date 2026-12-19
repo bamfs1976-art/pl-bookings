@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-20",
+  "since": "2026-08-21",
   "moves": [
     {
       "n": "E. Borsani",
@@ -2655,123 +2655,6 @@
       "fromCode": "UDI",
       "toCode": null,
       "date": "2026-08-21",
-      "type": "Loan"
-    },
-    {
-      "n": "V. Vlahović",
-      "from": "Atalanta",
-      "to": "Mantova",
-      "fromCode": "ATA",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "Toci Matteo",
-      "from": "Frosinone",
-      "to": "Scandicci",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Free agent"
-    },
-    {
-      "n": "S. Kalaj",
-      "from": "Frosinone",
-      "to": "Spezia",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "N. Tondi",
-      "from": "Lecco",
-      "to": "Genoa",
-      "fromCode": null,
-      "toCode": "GEN",
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "N. Fortini",
-      "from": "Fiorentina",
-      "to": "Torino",
-      "fromCode": "FIO",
-      "toCode": "TOR",
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "L. Moro",
-      "from": "Sassuolo",
-      "to": "Padova",
-      "fromCode": "SAS",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "I. Touré",
-      "from": "Pisa",
-      "to": "Monza",
-      "fromCode": null,
-      "toCode": "MON",
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "F. Leysen",
-      "from": "Union St. Gilloise",
-      "to": "Sassuolo",
-      "fromCode": null,
-      "toCode": "SAS",
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "C. Jones",
-      "from": "Liverpool",
-      "to": "Inter",
-      "fromCode": null,
-      "toCode": "INT",
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Zouin",
-      "from": "Parma",
-      "to": "Casa Pia",
-      "fromCode": "PAR",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Joujou",
-      "from": "Parma",
-      "to": "Nantes",
-      "fromCode": "PAR",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Fadera",
-      "from": "Como",
-      "to": "Cagliari",
-      "fromCode": "COM",
-      "toCode": "CAG",
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Ciammaglichella",
-      "from": "Torino",
-      "to": "PRO Vercelli",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-08-20",
       "type": "Loan"
     }
   ]

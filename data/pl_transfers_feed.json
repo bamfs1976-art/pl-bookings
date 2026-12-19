@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-20",
+  "since": "2026-08-21",
   "moves": [
     {
       "n": "G. Pickford",
@@ -2763,114 +2763,6 @@
       "fromCode": "CHE",
       "toCode": null,
       "date": "2026-08-21",
-      "type": "Loan"
-    },
-    {
-      "n": "O. Richards",
-      "from": "Nottingham Forest",
-      "to": "Aris Thessalonikis",
-      "fromCode": "NFO",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "L. Harris",
-      "from": "Fulham",
-      "to": "Wigan",
-      "fromCode": "FUL",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "Kane Taylor",
-      "from": "Aston Villa",
-      "to": "Rochdale",
-      "fromCode": "AVL",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "J. Stephenson",
-      "from": "Brentford",
-      "to": "Crewe",
-      "fromCode": "BRE",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "E. Konsa",
-      "from": "Aston Villa",
-      "to": "Arsenal",
-      "fromCode": "AVL",
-      "toCode": "ARS",
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. I. Oyindamola Adebayo A.",
-      "from": "Ipswich",
-      "to": "Braintree",
-      "fromCode": "IPS",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Mukasa",
-      "from": "Manchester City",
-      "to": "West Ham",
-      "fromCode": "MCI",
-      "toCode": "WHU",
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "D. Methalie",
-      "from": "Toulouse",
-      "to": "Sunderland",
-      "fromCode": null,
-      "toCode": "SUN",
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Bentley",
-      "from": "Wolves",
-      "to": "Coventry",
-      "fromCode": "WOL",
-      "toCode": "COV",
-      "date": "2026-08-20",
-      "type": "Free agent"
-    },
-    {
-      "n": "C. Jones",
-      "from": "Liverpool",
-      "to": "Inter",
-      "fromCode": "LIV",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Transfer"
-    },
-    {
-      "n": "B. Johnson",
-      "from": "Ipswich",
-      "to": "Stoke City",
-      "fromCode": "IPS",
-      "toCode": "STK",
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Wan-Bissaka",
-      "from": "West Ham",
-      "to": "Aston Villa",
-      "fromCode": "WHU",
-      "toCode": "AVL",
-      "date": "2026-08-20",
       "type": "Loan"
     }
   ]

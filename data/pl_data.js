@@ -570,7 +570,7 @@ const PL_PLAYERS = [
   {c:"MUN",n:"Tyler Fredricson",p:"DF",min:0,yc:null,rc:null,y:null,f:null,fw:null,r:null,ls:true,b:"NEW",lyc:0},
   {c:"NEW",n:"F. Schär",p:"DF",min:218,yc:3,rc:0,y:1.239,f:2.064,fw:0.826,r:4.542,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/2806.png",lyc:3},
   {c:"NEW",n:"J. Ramsey",p:"MF",min:467,yc:4,rc:0,y:0.771,f:2.12,fw:1.542,r:3.662,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/19192.png",lyc:3},
-  {c:"NEW",n:"Joelinton",p:"MF",min:368,yc:2,rc:0,y:0.489,f:2.446,fw:0.978,r:3.424,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/723.png",lyc:2},
+  {c:"NEW",n:"Joelinton",p:"MF",min:368,yc:2,rc:0,y:0.489,f:2.446,fw:0.978,r:3.424,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/723.png",lyc:3},
   {c:"NEW",n:"Nico González",p:"MF",min:687,yc:3,rc:0,y:0.393,f:2.358,fw:0.786,r:3.144,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/161933.png",lyc:3},
   {c:"NEW",n:"Y. Wissa",p:"MF",min:775,yc:4,rc:0,y:0.465,f:1.974,fw:1.51,r:2.904,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/20649.png",lyc:4},
   {c:"NEW",n:"D. Burn",p:"DF",min:720,yc:4,rc:0,y:0.5,f:1.625,fw:0.625,r:2.625,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/18961.png",lyc:4},
