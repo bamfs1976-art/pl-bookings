@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-20",
+  "since": "2026-08-21",
   "moves": [
     {
       "n": "C. Allen",
@@ -3187,96 +3187,6 @@
       "toCode": null,
       "date": "2026-08-21",
       "type": "Free agent"
-    },
-    {
-      "n": "U. Djedje",
-      "from": "Norwich",
-      "to": "Djedje Uriah",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Free agent"
-    },
-    {
-      "n": "O. Pimlott",
-      "from": "Burnley",
-      "to": "Harrogate Town",
-      "fromCode": "BUR",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "N. Jojić",
-      "from": "Stoke City",
-      "to": "Start",
-      "fromCode": "STK",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Free agent"
-    },
-    {
-      "n": "M. Sesay",
-      "from": "Southampton",
-      "to": "Colchester",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "J. Osei-Tutu",
-      "from": "Bolton",
-      "to": "Millwall",
-      "fromCode": "BOL",
-      "toCode": "MIL",
-      "date": "2026-08-20",
-      "type": "Free agent"
-    },
-    {
-      "n": "D. Mukasa",
-      "from": "Manchester City",
-      "to": "West Ham",
-      "fromCode": null,
-      "toCode": "WHU",
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "D. Bentley",
-      "from": "Wolves",
-      "to": "Coventry",
-      "fromCode": "WOL",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Free agent"
-    },
-    {
-      "n": "B. Johnson",
-      "from": "Ipswich",
-      "to": "Stoke City",
-      "fromCode": null,
-      "toCode": "STK",
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Wan-Bissaka",
-      "from": "West Ham",
-      "to": "Aston Villa",
-      "fromCode": "WHU",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Murphy",
-      "from": "Bristol City",
-      "to": "Fleetwood Town",
-      "fromCode": "BRC",
-      "toCode": null,
-      "date": "2026-08-20",
-      "type": "Loan"
     }
   ]
 }
