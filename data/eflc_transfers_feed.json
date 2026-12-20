@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-21",
+  "since": "2026-08-22",
   "moves": [
     {
       "n": "C. Allen",
@@ -3169,24 +3169,6 @@
       "toCode": null,
       "date": "2026-08-22",
       "type": "Transfer"
-    },
-    {
-      "n": "U. Djedje",
-      "from": "Norwich",
-      "to": "Hampton & Richmond",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-08-21",
-      "type": "Loan"
-    },
-    {
-      "n": "N. Jojić",
-      "from": "Stoke City",
-      "to": "Start",
-      "fromCode": "STK",
-      "toCode": null,
-      "date": "2026-08-21",
-      "type": "Free agent"
     }
   ]
 }
