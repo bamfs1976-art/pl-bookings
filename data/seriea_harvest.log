@@ -1,4 +1,4 @@
-Serie A harvest, run 273
+Serie A harvest, run 274
 == discover ==
 Serie A: API-Football league 135, season 2026
 
@@ -24,7 +24,7 @@ seriea_clubs.json written (20 clubs)
     UDI  Udinese
     VEN  Venezia
 
-API-Football: 1 call(s) this run; 382 of 7500 used today (5%), 7118 left
+API-Football: 1 call(s) this run; 161 of 7500 used today (2%), 7339 left
 == squads ==
 Serie A: API-Football league 135, season 2026
   fetching 20 squads
@@ -37,21 +37,21 @@ Serie A: API-Football league 135, season 2026
     Fiorentina                  36 players
     Frosinone                   28 players
     Genoa                       35 players
-    Inter                       32 players
+    Inter                       34 players
     Juventus                    38 players
     Lazio                       33 players
     Lecce                       30 players
     Monza                       34 players
     Napoli                      33 players
-    Parma                       33 players
+    Parma                       34 players
     Sassuolo                    37 players
     Torino                      35 players
     Udinese                     32 players
     Venezia                     35 players
 
-seriea_players.json written (683 players from 20 clubs, API-Football, SA season 2026)
+seriea_players.json written (686 players from 20 clubs, API-Football, SA season 2026)
 
-API-Football: 41 call(s) this run; 423 of 7500 used today (6%), 7077 left
+API-Football: 41 call(s) this run; 202 of 7500 used today (3%), 7298 left
 == rosters ==
 Serie A: API-Football league 135, season 2026
     AC Milan                    35 players
@@ -77,7 +77,7 @@ Serie A: API-Football league 135, season 2026
 
 sa_squads.json written (648 players from 20 clubs, API-Football current rosters)
 
-API-Football: 21 call(s) this run; 204 of 7500 used today (3%), 7296 left
+API-Football: 21 call(s) this run; 223 of 7500 used today (3%), 7277 left
 == season-cards ==
 Serie A: API-Football league 135, season 2026
   fetching 20 squads
@@ -90,21 +90,21 @@ Serie A: API-Football league 135, season 2026
     Fiorentina                  36 players
     Frosinone                   28 players
     Genoa                       35 players
-    Inter                       32 players
+    Inter                       34 players
     Juventus                    38 players
     Lazio                       33 players
     Lecce                       30 players
     Monza                       34 players
     Napoli                      33 players
-    Parma                       33 players
+    Parma                       34 players
     Sassuolo                    37 players
     Torino                      35 players
     Udinese                     32 players
     Venezia                     35 players
 
-seriea_season_cards.json written (683 players from 20 clubs, API-Football, SA season 2026)
+seriea_season_cards.json written (686 players from 20 clubs, API-Football, SA season 2026)
 
-API-Football: 41 call(s) this run; 245 of 7500 used today (3%), 7255 left
+API-Football: 41 call(s) this run; 471 of 7500 used today (6%), 7029 left
 == serie-b ==
 Serie B: API-Football league 136, season 2025
   not in this desk's club list (17): Avellino, Bari, Carrarese, Catanzaro, Cesena, Empoli, Juve Stabia, Mantova, Modena, Padova, Palermo, Pescara, Reggiana, Sampdoria, Spezia, Sudtirol, Virtus Entella
@@ -115,13 +115,13 @@ Serie B: API-Football league 136, season 2025
 
 serieb_players.json written (116 players from 3 clubs, API-Football, SERB season 2025)
 
-API-Football: 8 call(s) this run; 253 of 7500 used today (3%), 7247 left
+API-Football: 8 call(s) this run; 479 of 7500 used today (6%), 7021 left
 == ref-fixtures ==
 Serie A: API-Football league 135, season 2025
 
 seriea_ref_fixtures.js written (380 matches over 20 clubs, 380 with an official named)
 
-API-Football: 1 call(s) this run; 254 of 7500 used today (3%), 7246 left
+API-Football: 1 call(s) this run; 480 of 7500 used today (6%), 7020 left
 == fixtures ==
 Serie A: API-Football league 135, season 2026
   SA appointments overlay: 0 applied, 84 already harvested
@@ -155,17 +155,17 @@ Serie A: API-Football league 135, season 2026
 
 seriea_fixtures.js written (380 fixtures over 38 matchdays, 160 with a referee appointed)
 
-API-Football: 1 call(s) this run; 255 of 7500 used today (3%), 7245 left
+API-Football: 1 call(s) this run; 481 of 7500 used today (6%), 7019 left
 == build ==
 Division: 17 clubs were in it last season, 3 came up
   promoted: Frosinone, Monza, Venezia
-  SA    586 players from the Serie A feed, 2026-27 form
+  SA    589 players from the Serie A feed, 2026-27 form
   SB    116 players from the Serie B feed, 2025-26 form
-  NEW    74 players from the squad fill feed
+  NEW    80 players from the squad fill feed
 Reusing the previous build for sources that did not harvest:
-  - seriea_squads.json (74 players kept from the previous build)
+  - seriea_squads.json (80 players kept from the previous build)
     15 duplicate row(s) collapsed after the moves, keeping the row with a rate on it
-Squads reconciled against the FPL feed: 17 moved, 6 joined, 112 left the division, 10 left alone as ambiguous (767 rows in, 646 out).
+Squads reconciled against the FPL feed: 17 moved, 22 joined, 113 left the division, 10 left alone as ambiguous (752 rows in, 646 out).
     A. Dembélé TOR -> LEC
     A. Guðmundsson FIO -> LAZ
     A. Njie TOR -> FIO
@@ -193,14 +193,14 @@ Squads reconciled against the FPL feed: 17 moved, 6 joined, 112 left the divisio
     AMBIGUOUS, left at NAP: Amir Rrahmani
     AMBIGUOUS, left at MON: M. Pessina
     AMBIGUOUS, left at MON: L. Colombo
-Photographs: filled 6 from sa_squads.json; 646 of 646 rows carry a face.
+Photographs: filled 22 from sa_squads.json; 646 of 646 rows carry a face.
 
 club rates from mirror (380 matches)
-players: 646  by basis: NEW=80, SA=521, SB=45
+players: 646  by basis: NEW=95, SA=506, SB=45
 form: SA=2026-27, SB=2025-26
 clubs with players: 20 of 20
 club rates from match records: 17 of 20
-season cautions (2026-27): 607 players
+season cautions (2026-27): 592 players
 referees: 41
 RESULT: WRITTEN seriea_data.js
 == referee-join ==
