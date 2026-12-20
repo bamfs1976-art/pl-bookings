@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-21",
+  "since": "2026-08-22",
   "moves": [
     {
       "n": "G. Pickford",
@@ -2727,42 +2727,6 @@
       "fromCode": "MUN",
       "toCode": null,
       "date": "2026-08-22",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Underwood",
-      "from": "Fulham",
-      "to": "Hampton & Richmond",
-      "fromCode": "FUL",
-      "toCode": null,
-      "date": "2026-08-21",
-      "type": "Loan"
-    },
-    {
-      "n": "Ifeanyi Ndukwe",
-      "from": "Liverpool",
-      "to": "Levante",
-      "fromCode": "LIV",
-      "toCode": null,
-      "date": "2026-08-21",
-      "type": "Loan"
-    },
-    {
-      "n": "E. I. Oyindamola Adebayo A.",
-      "from": "Ipswich",
-      "to": "Braintree",
-      "fromCode": "IPS",
-      "toCode": null,
-      "date": "2026-08-21",
-      "type": "Free agent"
-    },
-    {
-      "n": "B. Badiashile",
-      "from": "Chelsea",
-      "to": "Napoli",
-      "fromCode": "CHE",
-      "toCode": null,
-      "date": "2026-08-21",
       "type": "Loan"
     }
   ]
