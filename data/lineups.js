@@ -5,7 +5,7 @@
 // through PLDCore.matchSquadName. A fixture absent from here prices off
 // squad minute-weights exactly as it always has — that is the normal
 // state until about an hour before kick-off, not a failure.
-// Fetched 2026-12-18T20:11Z.
+// Fetched 2026-12-19T19:07Z.
 //
 // THE GLOBAL IS NOT CALLED `LINEUPS`, and that is deliberate. index.html
 // already declares a top-level `const LINEUPS` for assets/lineup.js (the
@@ -14,8 +14,8 @@
 // a parse error, not a shadow: the whole inline script fails and the desk
 // renders blank. Read `window.LINEUP_SHEETS`.
 var __LINEUP_SHEETS = {
-  "1550243":{"INT":{start:["I. Provedel", "B. Pavard", "M. Akanji", "Y. Bisseck", "D. Spence", "N. Barella", "A. Stanković", "H. Mkhitaryan", "F. Dimarco", "F. Esposito", "Lautaro Martínez"],sub:["M. Thuram", "P. Sučić", "J. Stones", "Josep Martínez", "M. Marello", "Luis Henrique", "C. Jones", "R. Di Gennaro", "Leonardo Bovo", "L. Bovio", "A. Bonny", "A. Bastoni"]},"LEC":{start:["W. Falcone", "A. Dembélé", "Danilo Veiga", "Kialonda Gaspar", "J. Siebert", "A. Gallo", "L. Coulibaly", "O. Ngom", "Y. Maleh", "W. Geubbels", "A. Ahmed Fatah"],sub:["Tiago Gabriel", "A. Borbei", "M. Bleve", "Paco Esteban", "S. Fofana", "Olaf Gorter", "G. Jean", "M. Kaba", "Joël Monteiro", "C. Ndaba", "K. N’Dri", "E. Scott", "N. Štulić"]}},
-  "1563345":{"SHU":{start:["M. Cooper", "H. Choudhury", "L. Kitching", "J. Tanganga", "R. Norrington-Davies", "H. Burrows", "Sydie Peck", "K. Phillips", "J. Riedewald", "B. Brereton", "J. Ayew"],sub:["T. Campbell", "T. Cannon", "A. Davies", "R. Donovan", "S. McCallum", "M. McGuinness", "J. Rothwell", "J. Baptiste", "P. Bamford"]},"WBA":{start:["M. O’Leary", "N. Phillips", "C. Mepham", "G. Campbell", "C. Styles", "Harry Whitwell", "J. Molumby", "F. Myhre", "R. Nzingoula", "T. Bany", "J. Morgan"],sub:["A. Heggebø", "M. Ingram", "M. Johnston", "C. Pinnington", "B. Stewart", "K. Tunde", "R. Parmar", "A. Maughan", "M. Crowther"]}},
+  "1557523":{"LIV":{start:["Alisson Becker", "D. Szoboszlai", "R. Araújo", "J. Jacquet", "M. Kerkez", "A. Mac Allister", "T. Nyoni", "B. Barcola", "F. Wirtz", "C. Gakpo", "A. Isak"],sub:["L. Koumas", "J. McConnell", "G. Mamardashvili", "K. Tsimikas", "R. Ngumoha", "Víctor Muñoz", "F. Chiesa", "J. Frimpong", "J. Gomez"]},"TOT":{start:["A. Kinský", "Pedro Porro", "J. van Hecke", "M. van de Ven", "A. Robertson", "S. Tonali", "Mateus Fernandes", "M. Kudus", "J. Maddison", "M. Tel", "D. Solanke"],sub:["L. Bergvall", "C. Gallagher", "A. Gray", "Luca Gunter", "D. Kulusevski", "Omar Marmoush", "M. Senesi", "R. Bentancur", "D. Udogie"]}},
+  "1570499":{"OSA":{start:["Sergio Herrera", "V. Rosier", "Catena", "F. Boyomo", "Diego Rico", "Moncayola", "Moi Gómez", "Rubén García", "Aimar Oroz", "Raul Moro", "A. Budimir"],sub:["Kike Barja", "R. Yeboah", "Abel Bretones", "Jonathan Dubasin", "Mauro Echegoyen", "Raúl García", "Jorge Herrando", "Iker Muñoz", "Asier Osambela", "Rafa Fernández", "Lucas Torró", "Íñigo Arguibide"]},"VIL":{start:["Luíz Júnior", "A. Freeman", "S. Mouriño", "Logan Costa", "Sergi Cardona", "N. Pépé", "P. Gueye", "Santi Comesaña", "Carlos Romero", "Alberto Moleiro", "G. Mikautadze"],sub:["Gerard Moreno", "Pau Navarro", "C. Macia", "P. Gulácsi", "T. Oluwaseyi", "Rubén Gómez", "N. El Jmili", "Ayoze Pérez", "J. Foyth", "C. Tidiane Thiam"]}},
 };
 if (typeof module !== "undefined" && module.exports) module.exports = __LINEUP_SHEETS;
 if (typeof window !== "undefined") window.LINEUP_SHEETS = __LINEUP_SHEETS;
