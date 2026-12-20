@@ -153,7 +153,11 @@ def every_club(boot):
         name = (el.get("first_name", "") + " " + el.get("second_name", "")).strip() \
             or el.get("web_name")
         if short and name:
-            rows.append({"c": short, "n": name,
+            # `w` is the shirt name. Some players go by a name their full
+            # name does not contain ("Costinha" is João Pedro Loureiro da
+            # Costa), and without it the reconcile cannot see them and retires
+            # their row as having left the division.
+            rows.append({"c": short, "n": name, "w": el.get("web_name"),
                          "pos": POS_BY_TYPE.get(el.get("element_type"))})
     return rows
 

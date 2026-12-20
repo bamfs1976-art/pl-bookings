@@ -108,6 +108,21 @@ ok(not [r for r in out if r["n"] == "Departed Man"],
    "a row for somebody no longer in the division must go, or the desk offers "
    "prices on a player who cannot be booked in this league")
 
+print("reconcile: a player known by his shirt name stays")
+fpl = league(extra=[{"c": "BHA", "n": "João Pedro Loureiro da Costa", "w": "Costinha", "pos": "Defender"}])
+out = b.reconcile_squads([shipped("Costinha", "BHA")], fpl)
+kept_rows = [r for r in out if r["n"] == "Costinha"]
+ok(len(kept_rows) == 1 and kept_rows[0]["yc"] == 4,
+   "a player FPL names in full but whose shirt reads 'Costinha' must keep his row "
+   f"and his rate, not be retired as having left; got {kept_rows}")
+ok(not [r for r in out if r["n"] == "João Pedro Loureiro da Costa"],
+   "and the same man must not ALSO arrive as a blank row under his full name")
+two = league(extra=[{"c": "BHA", "n": "João Pedro Loureiro da Costa", "w": "Costinha", "pos": "Defender"},
+                    {"c": "LEE", "n": "Rúben Pedro Fonseca", "w": "Costinha", "pos": "Midfielder"}])
+out = b.reconcile_squads([shipped("Costinha", "BHA")], two)
+ok(not [r for r in out if r["n"] == "Costinha" and r.get("yc") == 4],
+   "a shirt name two players share joins neither: no guessing which one")
+
 print("reconcile: a player with no row arrives, with no rate")
 out = b.reconcile_squads([], league())
 new = [r for r in out if r["n"] == "FirstnameARS Surnamea"]
