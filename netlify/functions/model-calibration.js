@@ -74,6 +74,8 @@ function score(rows) {
   };
 }
 
+const { fetchAllRows } = require('../lib/rest.js');
+
 exports.handler = async (event) => {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) return json({ configured: false, n: 0 }, 60);
@@ -88,10 +90,11 @@ exports.handler = async (event) => {
 
   let all;
   try {
-    const r = await fetch(`${rest}?carded=not.is.null` +
+    /* Every row, a page at a time: PostgREST caps one response at 1,000 rows
+       whatever `limit` says, and this record read exactly 1,000 for months. */
+    all = await fetchAllRows(`${rest}?carded=not.is.null` +
       '&select=season,league,md,prob,carded,model_version,logged_at' +
-      '&order=logged_at.desc&limit=50000', { headers: H });
-    all = r.ok ? await r.json() : [];
+      '&order=logged_at.desc,fixture_id.desc,player.asc', H);
   } catch (_) { return json({ n: 0 }, 300); }
   if (!all || !all.length) return json({ configured: true, n: 0 }, 300);
 

@@ -74,7 +74,7 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
     const fx = D._fixtures(code);
     for (const p of r.picks) {
       const f = fx.find((x) => x.id === p.fixture_id);
-      assert.ok(f && (!f.st || f.st === 'NS'), `${p.player} is in a started fixture`);
+      assert.ok(f && D._openFx(f), `${p.player} is in a started fixture`);
       assert.ok(r.rounds_included.includes(f.r) && f.r <= r.matchday);
     }
   });
@@ -82,7 +82,7 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
 await t('desk: roundPicks probs equal sideTop for the same inputs', () => {
   const r = D.roundPicks('LL', { limit: 3 });
   const p = r.picks[0];
-  const again = D._sidePrice('LL', p.fixture_id, p.club);
+  const again = D._sidePrice('LL', p.fixture_id, p.club).rows;
   const hit = again.find((c) => c.p.n === p.player);
   assert.ok(hit, 'player not in sideTop');
   assert.equal(Math.round(hit.prob * 1e4) / 1e4, p.prob);
@@ -101,7 +101,7 @@ await t('desk: playerCheck on a common name returns a list to choose from', () =
   assert.ok(Array.isArray(r.matches) && r.matches.length > 1);
 });
 await t('desk: playerCheck uses his next game even when it is a straggler', () => {
-  const open = D._fixtures('PL').filter((f) => !f.st || f.st === 'NS').sort((a, b) => String(a.d).localeCompare(String(b.d)));
+  const open = D._fixtures('PL').filter((f) => D._openFx(f)).sort((a, b) => String(a.d).localeCompare(String(b.d)));
   const fx = open.find((f) => f.r < D.pickRound(D._fixtures('PL')));
   if (!fx) { console.log('    (no straggler in today\'s data; skipped)'); return; }
   const names = D._players('PL').filter((p) => p.c === fx.h && p.min > 0).map((p) => p.n);
@@ -222,6 +222,65 @@ await t('function: PUT is 405', async () => {
   assert.equal((await H({ httpMethod: 'PUT' })).statusCode, 405);
 });
 
+/* ---- the Premier League prices like the Premier League page ---- */
+console.log('pl page parity');
+globalThis.PLDCore = globalThis.PLDCore || require('../assets/core.js');
+require('../assets/plmodel.js');
+const PLD = A.loadConsts('data/pl_data.js', ['PL_PLAYERS', 'REFS']);
+const PLM = globalThis.PLModel.create({
+  model: A.loadConsts('data/model.js', ['CARD_MODEL']).CARD_MODEL,
+  sim: A.loadConsts('data/sim_model.js', ['SIM_MODEL']).SIM_MODEL,
+  refs: PLD.REFS, players: PLD.PL_PLAYERS,
+  magnet: (() => {
+    const fx = A.loadConsts('data/pl_fixtures.js', ['PL_FIXTURES']).PL_FIXTURES;
+    const st = A.loadConsts('data/pl_fxstats.js', ['PL_FXSTATS']).PL_FXSTATS;
+    const tbl = globalThis.PLDCore.drawTable(fx, st);
+    return (opp) => globalThis.PLDCore.magnetFactor(tbl, opp).value;
+  })(),
+});
+const plRef = (name) => {
+  if (!name) return null;
+  const hit = globalThis.PLDCore.matchRefName(name, PLD.REFS.map((r) => r.n));
+  return hit ? PLD.REFS.find((r) => r.n === hit) : null;
+};
+await t('pl: a player\'s price is the PL page\'s price (plmodel.candidates)', () => {
+  const r = D.playerCheck('Maguire', 'PL');
+  const fx = D._fixtures('PL').find((f) => f.id === r.fixture_id);
+  const c = PLM.candidates(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, fx.r).find((x) => x.p.n === r.player);
+  assert.equal(r.prob, Math.round(c.prob * 1e4) / 1e4);
+});
+await t('pl: the fixture board is the PL page\'s board (plmodel.board)', () => {
+  const r = D.fixtureBoard('MUN', 'PL');
+  const fx = D._fixtures('PL').find((f) => f.id === r.fixture_id);
+  const b = PLM.board(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, undefined, null, fx.r);
+  assert.equal(r.p_over_3_5, Math.round(b.over[3.5] * 1e4) / 1e4);
+  assert.equal(r.p_both_carded, Math.round(b.bothCarded * 1e4) / 1e4);
+});
+await t('pl: round picks are plmodel prices', () => {
+  const r = D.roundPicks('PL', { limit: 1 });
+  const p = r.picks[0];
+  const fx = D._fixtures('PL').find((f) => f.id === p.fixture_id);
+  const c = PLM.candidates(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, fx.r).find((x) => x.p.n === p.player);
+  assert.equal(p.prob, Math.round(c.prob * 1e4) / 1e4);
+});
+
+/* ---- a confirmed team sheet reprices, as the pages do ---- */
+console.log('team sheets');
+await t('xi: a resolving sheet reprices a side off the named XI', () => {
+  const fx = D._fixtures('LL').find((f) => f.id === 1570493);
+  if (!fx) { console.log('    (no LL sheet in today\'s data; skipped)'); return; }
+  const withXi = D._sidePrice('LL', fx.id, fx.h, true);
+  const without = D._sidePrice('LL', fx.id, fx.h, false);
+  assert.ok(withXi.xi, 'sheet did not resolve');
+  const differs = withXi.rows.some((r) => {
+    const o = without.rows.find((x) => x.p === r.p);
+    return o && Math.abs(o.prob - r.prob) > 1e-6;
+  });
+  assert.ok(differs, 'the XI changed nothing');
+  const bench = withXi.rows.find((r) => r.role === null);
+  if (bench) assert.equal(bench.prob, 0);
+});
+
 /* ---- final-review findings ---- */
 console.log('review fixes');
 await t('fix: full names resolve to the desk\'s initial-and-surname spelling', () => {
@@ -235,7 +294,7 @@ await t('fix: a surname prefers whole-word hits over substrings', () => {
   assert.equal(r.player, 'D. Rice');
 });
 await t('fix: an unrated player says so rather than reading as 0%', () => {
-  const g = D._players('PL').find((p) => !(Number(p.min) > 0) && D._fixtures('PL').some((f) => (!f.st || f.st === 'NS') && (f.h === p.c || f.a === p.c)));
+  const g = D._players('PL').find((p) => !(Number(p.min) > 0) && D._fixtures('PL').some((f) => D._openFx(f) && (f.h === p.c || f.a === p.c)));
   const r = D.playerCheck(g.n, 'PL');
   if (Array.isArray(r.matches)) return;
   assert.equal(r.prob, null);
