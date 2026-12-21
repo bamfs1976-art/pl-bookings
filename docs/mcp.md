@@ -35,4 +35,4 @@ model is not yet backtested, no bet before the lineup is confirmed.
 `netlify/functions/mcp.mjs` (tools and HTTP), `netlify/lib/mcp.js` (protocol,
 shared with Gameweek Edge), `netlify/lib/desk.mjs` (pricing),
 `netlify/lib/record.mjs` (record and accas), `tests/test-mcp.mjs`.
-The function uses the `nft` bundler so relative paths to the data survive.
+The function uses Netlify Functions API v2 (a default export, routed by its own `config.path`), because the v1 `handler` form is transpiled to CommonJS and cannot carry the top-level await in `scripts/accas.mjs`. The bundler inlines `accas.mjs` into the function file, so `accas.mjs` finds the repository root by looking for `assets/core.js` rather than assuming `..`.

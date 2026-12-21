@@ -44,6 +44,13 @@ console.log('desk');
 const D = await import('../netlify/lib/desk.mjs');
 const A = await import('../scripts/accas.mjs');
 
+await t('accas: finds the repository root from a nested folder (bundled into a function)', () => {
+  const { join, dirname } = require('node:path');
+  const here = dirname(new URL(import.meta.url).pathname);
+  const root = join(here, '..');
+  assert.equal(A.findRoot(join(root, 'netlify', 'functions')), root);
+  assert.equal(A.findRoot(join(root, 'scripts')), root);
+});
 await t('desk: leagueCode maps "la liga" to LL and "xyz" to null', () => {
   assert.equal(D.leagueCode('la liga'), 'LL');
   assert.equal(D.leagueCode('Premier League'), 'PL');
@@ -153,24 +160,41 @@ await t('record: unknown league is refused before any fetch', async () => {
   assert.equal(called, false);
 });
 
-/* ---- the function ---- */
+/* ---- the function ----
+   Netlify Functions API v2 (a default export taking a Web Request). A v1
+   `handler` export makes Netlify transpile the file to CommonJS, which cannot
+   carry scripts/accas.mjs's top-level await: the first deploy failed exactly
+   that way. */
 console.log('function');
 const F = await import('../netlify/functions/mcp.mjs');
+const send = async (method, body) => {
+  const res = await F.default(new Request('https://bookingsdesk.netlify.app/api/mcp',
+    { method, body: body === undefined ? undefined : body }));
+  const text = await res.text();
+  return { statusCode: res.status, body: text, headers: res.headers };
+};
+const H = async (ev) => send(ev.httpMethod, ev.body);
+await t('function: v2 default export, no v1 handler, routed at /api/mcp', async () => {
+  const mod = await import('../netlify/functions/mcp.mjs');
+  assert.equal(typeof mod.default, 'function');
+  assert.equal('handler' in mod, false);
+  assert.equal(mod.config.path, '/api/mcp');
+});
 const post = async (msg) => {
-  const r = await F.handler({ httpMethod: 'POST', body: JSON.stringify(msg) });
+  const r = await H({ httpMethod: 'POST', body: JSON.stringify(msg) });
   return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null };
 };
 const NAMES = ['bookings_round_picks', 'bookings_player', 'bookings_fixture', 'bookings_referee', 'bookings_accas', 'bookings_record'];
 
 await t('function: GET lists six tools and how to add it', async () => {
-  const r = await F.handler({ httpMethod: 'GET' });
+  const r = await H({ httpMethod: 'GET' });
   assert.equal(r.statusCode, 200);
   const b = JSON.parse(r.body);
   assert.deepEqual(b.tools.map((x) => x.name), NAMES);
   assert.match(b.add_to_claude, /https:\/\/bookingsdesk\.netlify\.app\/api\/mcp/);
 });
 await t('function: OPTIONS is 204', async () => {
-  assert.equal((await F.handler({ httpMethod: 'OPTIONS' })).statusCode, 204);
+  assert.equal((await H({ httpMethod: 'OPTIONS' })).statusCode, 204);
 });
 await t('function: tools/list matches GET', async () => {
   const r = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
@@ -195,7 +219,7 @@ await t('function: unknown tool is a protocol error, not a 500', async () => {
   assert.ok(r.body.error);
 });
 await t('function: PUT is 405', async () => {
-  assert.equal((await F.handler({ httpMethod: 'PUT' })).statusCode, 405);
+  assert.equal((await H({ httpMethod: 'PUT' })).statusCode, 405);
 });
 
 /* ---- final-review findings ---- */

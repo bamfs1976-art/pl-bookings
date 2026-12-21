@@ -93,7 +93,7 @@ const SERVER = {
     + 'estimates, not certainties.',
 };
 
-export const handler = async (event) => {
+async function respond(event) {
   const method = event && event.httpMethod;
   if (method === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
   if (method === 'GET') {
@@ -114,6 +114,21 @@ export const handler = async (event) => {
   }
   const { status, body } = await handleBody(event.body || '', SERVER, TOOLS);
   return { statusCode: status, headers: CORS, body: body == null ? '' : JSON.stringify(body) };
+}
+
+/* Netlify Functions API v2: a Web Request in, a Response out. NOT the v1
+   `handler` export: with that, Netlify transpiles this file to CommonJS, and
+   CommonJS cannot carry the top-level await in scripts/accas.mjs (the first
+   deploy failed on exactly that). v2 runs as native ESM. */
+export default async (req) => {
+  const body = req.method === 'POST' ? await req.text() : '';
+  const r = await respond({ httpMethod: req.method, body });
+  return new Response(r.statusCode === 204 ? null : r.body, { status: r.statusCode, headers: r.headers });
 };
+
+/* The route lives here rather than in _redirects: a v2 function with a path
+   is not served at /.netlify/functions/mcp, and it runs ahead of the site's
+   catch-all rewrite. */
+export const config = { path: '/api/mcp' };
 
 export { TOOLS, SERVER };
