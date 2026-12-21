@@ -52,6 +52,7 @@ jobs:
           node --check netlify/lib/mcp.js
           node --check netlify/lib/desk.mjs
           node --check netlify/lib/record.mjs
+          node --check netlify/lib/rest.js
           node --check data/pl_data.js
           node --check data/model.js
           node --check data/sim_model.js
@@ -618,3 +619,6 @@ jobs:
 
       - name: MCP connector (protocol, pricing adapter, record, function)
         run: node tests/test-mcp.mjs
+
+      - name: The graded record reads every row (PostgREST caps a response at 1,000)
+        run: node tests/test-record-paging.mjs

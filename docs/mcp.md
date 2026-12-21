@@ -21,12 +21,18 @@ model is not yet backtested, no bet before the lineup is confirmed.
 ## How it stays honest
 
 - No maths in the connector. `netlify/lib/desk.mjs` calls only what
-  `scripts/accas.mjs` and `assets/core.js` export.
+  `scripts/accas.mjs`, `assets/core.js` and `assets/plmodel.js` export.
+- The Premier League is priced through `assets/plmodel.js`, the model the
+  Premier League page and `/today` use, so a PL number matches the page. The
+  other three divisions use the shrink-then-hazard path their desks use.
+  (The acca logger prices the PL with the hazard path; that is the record's
+  own documented model and is unchanged.)
 - Two deliberate differences from the acca logger: the default round is the
   earliest with at least half its fixtures unstarted (a lone straggler is not
   "this round"), and player prices include the derby boost as the pages do.
-- Prices are not re-run off confirmed team sheets; each pick says whether a
-  sheet is in and whether the player starts.
+- A confirmed team sheet reprices a fixture the way the pages do: both
+  sheets must resolve against the squads (`PLDCore.lineupRoles`), and then
+  the named XI's minutes replace last season's.
 - The record tool needs `SUPABASE_SERVICE_ROLE_KEY` (already set for
   `/api/model-calibration`). The accas tool reads with the public key.
 

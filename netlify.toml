@@ -34,7 +34,7 @@
 # relative path would point at nothing. See docs/mcp.md.
 [functions."mcp"]
   node_bundler = "nft"
-  included_files = ["scripts/accas.mjs", "assets/core.js", "data/*.js", "data/*.json",
+  included_files = ["scripts/accas.mjs", "assets/core.js", "assets/plmodel.js", "data/*.js", "data/*.json",
                     "netlify/lib/**", "netlify/functions/model-calibration.js",
                     "netlify/functions/match-record.js"]
 
