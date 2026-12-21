@@ -1,0 +1,73 @@
+/* Bookings Desk — the graded record and the logged accas, for the MCP connector.
+
+   THE RECORD is whatever /api/model-calibration (players) and
+   /api/match-record (matches) serve: their handlers are called in-process, so
+   the connector and the Guide can never report different numbers. Both need
+   the service-role key; without it this says so rather than answering with
+   an empty record that reads like a perfect one.
+
+   THE ACCAS are read the way /today reads them, with the public publishable
+   key: plb_accas and plb_acca_legs are public-read under RLS, so this needs
+   no secret. */
+import { createRequire } from 'node:module';
+import { leagueCode } from './desk.mjs';
+
+const require = createRequire(import.meta.url);
+const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://knodunjnsxelmpziupwk.supabase.co').replace(/\/+$/, '');
+/* Public by design: the same key today.html ships to every browser. */
+const PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_xCECe0czArDwwIBtR8Mzxg_tuhyGYu-';
+
+export async function accasFor(code, fetchImpl = fetch) {
+  const lc = code ? leagueCode(code) : null;
+  if (code && !lc && String(code).toUpperCase() !== 'ALL') {
+    throw new Error(`Unknown league "${code}". Use Premier League, Championship, La Liga, Serie A or all.`);
+  }
+  const h = { apikey: PUBLISHABLE_KEY, Authorization: 'Bearer ' + PUBLISHABLE_KEY };
+  const filter = lc ? `&league=eq.${lc}` : String(code || '').toUpperCase() === 'ALL' ? '&league=eq.ALL' : '';
+  const res = await fetchImpl(`${SUPABASE_URL}/rest/v1/plb_accas?select=*${filter}&order=kickoff_first.desc&limit=10`, { headers: h });
+  if (!res || !res.ok) throw new Error('The acca record could not be read just now. Try again shortly.');
+  const accas = await res.json();
+  if (!accas.length) return { accas: [] };
+  const ids = accas.map((a) => `"${a.id}"`).join(',');
+  const lr = await fetchImpl(`${SUPABASE_URL}/rest/v1/plb_acca_legs?select=*&order=leg.asc&acca_id=in.(${encodeURIComponent(ids)})`, { headers: h });
+  const legs = lr && lr.ok ? await lr.json() : [];
+  const by = {};
+  for (const l of legs) (by[l.acca_id] = by[l.acca_id] || []).push(l);
+  return {
+    stake_note: 'Each acca is logged before kick-off at a 50p stake and never revised; priced odds include an assumed 6% card-market margin.',
+    accas: accas.map((a) => ({
+      id: a.id, league: a.league, matchday: a.matchday, kickoff_first: a.kickoff_first,
+      status: a.status, stake: a.stake, fair_odds: a.fair_odds, priced_odds: a.priced_odds,
+      returns: a.returns ?? null, profit: a.pl ?? null,
+      legs: (by[a.id] || []).map((l) => ({
+        leg: l.leg, player: l.player, club: l.club, league: l.league, prob: l.prob,
+        fair_odds: l.fair_odds, priced_odds: l.priced_odds, referee: l.referee ?? null,
+        booked: l.carded ?? null,
+      })),
+    })),
+  };
+}
+
+async function body(handler, event) {
+  const r = await handler(event);
+  return r && r.statusCode === 200 ? JSON.parse(r.body) : null;
+}
+
+export async function record({ league } = {}) {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('The graded record is not configured on this server (no Supabase service key). '
+      + 'It is published at https://bookingsdesk.netlify.app/record.');
+  }
+  const lc = league ? leagueCode(league) : null;
+  const ev = { queryStringParameters: lc ? { league: lc } : {} };
+  const [players, matches] = await Promise.all([
+    body(require('../functions/model-calibration.js').handler, ev),
+    body(require('../functions/match-record.js').handler, ev),
+  ]);
+  return {
+    what: 'players: every logged player forecast graded against real team sheets (Brier against a base-rate '
+      + 'baseline, reliability, top-pick hit rate). matches: every fixture forecast logged before kick-off, '
+      + 'graded against the real card count.',
+    players, matches, page: 'https://bookingsdesk.netlify.app/record',
+  };
+}

@@ -119,4 +119,37 @@ await t('desk: refereeCheck on a known official returns his record', () => {
   assert.ok(r.factor > 0);
 });
 
+/* ---- record and accas ---- */
+console.log('record');
+const R = await import('../netlify/lib/record.mjs');
+
+await t('record: no service key gives a clear failure message', async () => {
+  const saved = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    await assert.rejects(() => R.record({}), /not configured/i);
+  } finally { if (saved !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = saved; }
+});
+await t('record: accas filtered by league, legs attached, newest first', async () => {
+  const seen = [];
+  const stub = async (url) => {
+    seen.push(String(url));
+    const body = String(url).includes('plb_acca_legs')
+      ? [{ acca_id: 'LL:1', leg: 1, player: 'A', club: 'RAC', prob: 0.3, fair_odds: 3.33, priced_odds: 3.13, carded: true }]
+      : [{ id: 'LL:1', league: 'LL', matchday: 17, kickoff_first: '2026-12-21', legs: 3, stake: 0.5, fair_odds: 29.45, priced_odds: 24.46, status: 'open', returns: null }];
+    return { ok: true, json: async () => body };
+  };
+  const r = await R.accasFor('LL', stub);
+  assert.equal(r.accas.length, 1);
+  assert.equal(r.accas[0].legs.length, 1);
+  assert.equal(r.accas[0].legs[0].booked, true);
+  assert.ok(seen[0].includes('league=eq.LL'));
+  assert.ok(seen[0].includes('order=kickoff_first.desc'));
+});
+await t('record: unknown league is refused before any fetch', async () => {
+  let called = false;
+  await assert.rejects(() => R.accasFor('Bundesliga', async () => { called = true; }), /Unknown league/);
+  assert.equal(called, false);
+});
+
 console.log(`\n${passed} tests passed`);
