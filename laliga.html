@@ -573,7 +573,7 @@
      Priors are per POSITION because a centre-back and a winger are not the
      same prior, and minutes-weighted so a full season counts for more than a
      cameo. */
-  var SHRINK_MATCHES = 6;   /* the prior is worth six matches of evidence */
+  var SHRINK_MATCHES = 20;  /* the prior is worth twenty matches of evidence (PLDCore.SHRINK_MATCHES; scripts/check-shrink.mjs) */
 
   var PRIOR = (function () {
     var acc = {};
@@ -630,7 +630,8 @@
   function refFactor(ref) { return ref ? C.refCardFactor(ref, LEAGUE, {}) : 1; }
 
   /* A HAZARD model, not the risk score put through a curve.
-     P(booked) = 1 - exp(-y90 * minutes/90 * referee factor).
+     P(booked) = 1 - (1 - y90 * referee factor)^(minutes/90): the rate is the
+     full-match chance, spread over his minutes (PLDCore.cardLambda).
 
      The risk score is deliberately foul-heavy — that is what makes it a good
      RANKING of who is asking for trouble. It is a poor thing to price from.

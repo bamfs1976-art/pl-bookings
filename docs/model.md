@@ -27,6 +27,54 @@ Each fixture card also shows **tight** — the fitted `P(margin ≤ 1)`. Cards f
 - Club team rates are shown for Premier League clubs only. Championship data mixes cup minutes, so the promoted clubs' team rate is not comparable and is omitted, though their players still appear with per-90 rates.
 - Referee figures are computed from the full 2025-26 match records (all 380 games) in the free football-data.co.uk mirror at [datasets/football-datasets](https://github.com/datasets/football-datasets) — yellows and reds per game for every official with 3+ matches. Penalty rates carry over from earlier public data where available (not in this source).
 
+### The full-match conversion and stronger smoothing (21 December 2026)
+
+**What changed.** A player's shrunk yellows per 90 is now read as his *chance of
+a booking in a full match*, not as a Poisson mean. A player is booked at most
+once a match (a second yellow is a red), so the rate already is the chance; the
+old `1 − exp(−rate)` read a 0.30 rate as 26%. Minutes still enter as a constant
+hazard: `P = 1 − (1 − rate × factors)^(minutes/90)`, capped at 90% for a full
+match (`PLDCore.cardLambda`, `CARD_CONVERSION = 'full90'`). The smoothing
+towards the position average went from 6 matches of evidence to **20**
+(`PLDCore.SHRINK_MATCHES`, one value everywhere, `scripts/check-shrink.mjs`).
+The record's model version is now `desk-full90/k20`, so nothing pools with
+`desk-hazard/k6`. Results are graded on **players' cards only**: cards shown to
+managers and staff no longer count, as in bookmakers' card markets.
+
+**Why.** The logged match record had the desks at 3.59 cards a match against
+4.24 actual, under in every division and every heat band. Rebuilding the
+season's finished fixtures, the conversion alone closed nearly all of it:
+
+| | old model | full-match conversion | actual, all cards | actual, players only |
+|---|---:|---:|---:|---:|
+| Premier League | 3.79 | 4.30 | 4.52 | 4.35 |
+| Championship | 3.65 | 4.11 | 4.15 | 4.01 |
+| La Liga | 4.30 | 4.94 | 4.95 | 4.71 |
+| Serie A | 3.15 | 3.50 | 3.72 | 3.51 |
+
+(In sample: player rates include the fixtures being tested. The new record
+version is the out-of-sample test.)
+
+The conversion alone made individual prices *worse*: it lifts everyone, most of
+all the few-minutes, many-yellows players the old smoothing let run (Matt Crooks
+at 64%, Fábio Carvalho at 51% on two yellows in 44 minutes). Tested out of
+sample on the Premier League, gameweeks 6–16 of 2026/27 (3,088 appearances, each
+predicted only from earlier gameweeks, official FPL minutes and yellows), Brier
+skill over the base rate:
+
+| smoothing | old conversion | full-match conversion |
+|---:|---:|---:|
+| 6 matches | 1.24% | 0.52% |
+| 10 | 1.74% | 1.46% |
+| 20 | 1.99% | **1.99%** |
+| 30 | 1.99% | 2.05% |
+| 50 | 1.93% | 2.00% |
+
+Players were booked in 13.5% of appearances; the old model averaged 11.6%, the
+new 12.9%. From 20 matches up the scores are level within noise; 20 keeps the
+most of each player's own record. The section below is kept as history: its
+claim that `1 − exp(−0.174)` reproduces a division's rate was the error.
+
 ### The models are converged
 
 The three desks used to price a booking two different ways: the Premier League

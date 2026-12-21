@@ -791,9 +791,15 @@
      exposure in matches (mins/90): rate = (events + mean·k) / (matches + k).
      k is the prior strength in matches — larger k pulls harder. As matches
      grow the estimate approaches the raw rate. */
+  /* How many matches of evidence the position average is worth. ONE value
+     for every desk, the PL model builder and the acca engine;
+     scripts/check-shrink.mjs holds them to it. 20, not 6, since 21 December
+     2026: tested out of sample on 3,088 Premier League appearances, see
+     that guard and docs/model.md. */
+  const SHRINK_MATCHES = 20;
   function shrinkRate(events, mins, priorMean90, strengthMatches) {
     const ex = (Number(mins) || 0) / 90;
-    const k = strengthMatches > 0 ? strengthMatches : 6;
+    const k = strengthMatches > 0 ? strengthMatches : SHRINK_MATCHES;
     const m = priorMean90 == null ? 0 : priorMean90;
     if (!(ex > 0)) return m;
     return ((Number(events) || 0) + m * k) / (ex + k);
@@ -1327,30 +1333,37 @@
   }
 
   /* ---- hazard form of the card forecast ----
-     lambda = yellows/90 x (expected minutes / 90) x every match factor,
-     P(card) = 1 - exp(-lambda).
+     P(booked in a full match) = yellows/90 x every match factor, capped at
+     CARD_CHANCE_CAP; spread over the minutes he plays as a constant hazard,
+     lambda = -ln(1 - P) x (expected minutes / 90), P(card) = 1 - exp(-lambda).
 
-     This is the forecast branch's structure and it is the more defensible
-     one: minutes enter explicitly rather than being buried in a season
-     average, the factors compose multiplicatively on the rate rather than
-     on an already-squashed probability, and the exponential cannot leave
-     [0,1) however large lambda gets.
+     WHY THE RATE IS THE CHANCE (changed 21 December 2026). This used to be
+     lambda = yellows/90 x minutes/90, which treats the rate as a Poisson mean
+     and reads 0.30 a match as a 26% chance. But a player is booked at most
+     once a match (a second yellow is a red), so his yellows per 90 already IS
+     his chance of a booking in a full 90. The old form under-priced every
+     player, by y^2/2 roughly, and summed over a squad it cost every match
+     about half a card: the logged record had the desks at 3.59 cards a match
+     against 4.24 actual, and rebuilding the season with this form closed
+     nearly all of it in all four divisions. docs/model.md has the test.
 
-     It runs alongside the shipped logistic mapping rather than replacing
-     it — swapping the number every row displays is a decision for a
-     backtest, not a refactor. Surfaced as a cross-check today. */
+     Minutes still enter through the hazard, so half a match at 30% is
+     1 - 0.7^0.5 (16.3%), and two halves compose back into exactly 30%. */
+  const CARD_CHANCE_CAP = 0.9;
+  const CARD_CONVERSION = 'full90';
   function cardLambda(y90, expMin, factors) {
     const y = Number(y90), m = Number(expMin);
     if (!isFinite(y) || y < 0 || !isFinite(m) || m <= 0) return null;
     const f = factors || {};
     const mul = [f.ref, f.venue, f.derby, f.opponent, f.chase, f.ban]
       .reduce((acc, v) => acc * (isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 1), 1);
-    return y * (m / 90) * mul;
+    const p = Math.min(CARD_CHANCE_CAP, y * mul);
+    return p > 0 ? -Math.log(1 - p) * (m / 90) : 0;
   }
   /* THE season base probability, for every desk.
    *
-   * P(booked at least once in a full match) from a per-90 yellow rate, via
-   * the Poisson hazard: 1 - exp(-y90). One definition, because until this
+   * P(booked in a full match) from a per-90 yellow rate: the rate itself,
+   * times any factors, capped (see cardLambda). One definition, because until this
    * existed the three desks had two, and the difference was visible the
    * moment they appeared on one page together.
    *
@@ -1360,8 +1373,9 @@
    * observed 17.4% cards per 90, with a top end of 62%; the hazard gives
    * 16.0% and 40%. Those are not close calls:
    *
-   *   - 1 - exp(-0.174) IS 16.0%. The hazard reproduces the league's own
-   *     rate by construction; the GLM is four points over.
+   *   - A 0.174 rate is a 17.4% full-match chance. (This note once said
+   *     the hazard's 16.0% reproduced the league's rate; it did not, and the
+   *     1.4 points per player is the half-card a match the record missed.)
    *   - The most-carded player in a division picks up about twelve yellows
    *     in thirty-eight matches. That is ~32%, not 62%.
    *   - The GLM's foul term (weight 1.1 per foul/90) dominates its top end,
@@ -3191,7 +3205,7 @@
     minuteWeights, matchLambdas, lambdasFromWeights,
     venueFactor, chaseFactor, cardLambda, banRiskFactor, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
-    MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason,
+    MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,
     HOME_FACTOR, AWAY_FACTOR,
     simLambdas, simPoissonPmf, simScoreGrid, simOutcomes, simFixture, simResultShare,
     SIM_MAX_GOALS, SIM_GOAL_LINES,

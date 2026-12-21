@@ -8,7 +8,7 @@ const CARD_MODEL = {
   "baseRate": 0.1911,
   "recencyDecay": 0.97,
   "shrink": {
-    "strengthMatches": 6,
+    "strengthMatches": 20,
     "ycMean": {
       "GK": 0.046,
       "DF": 0.2014,

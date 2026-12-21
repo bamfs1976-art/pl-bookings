@@ -79,4 +79,23 @@ await t('the match record counts every graded fixture', async () => {
   } finally { globalThis.fetch = real; }
 });
 
+await t('the match record never pools two models', async () => {
+  const mk = (i, v, cards) => ({ season: '2026-27', league: 'PL', matchday: 1, kickoff: `2026-12-${String(30 - (i % 20)).padStart(2, '0')}T15:00:00Z`,
+    home: 'A', away: 'B', exp_cards: 4, p_over_3_5: 0.5, p_over_4_5: 0.3, exp_points: 45, points_total: 40,
+    cards_total: cards, referee: null, ref_carded: true, ref_factor: 1, derby: false, model_version: v });
+  const rows = [mk(0, 'desk-full90/k20', 5), mk(1, 'desk-full90/k20', 5),
+    ...Array.from({ length: 30 }, (_, i) => mk(i + 2, 'desk-hazard/k6', 3))];
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => rows });
+  try {
+    delete require.cache[require.resolve('../netlify/functions/match-record.js')];
+    const mod = require('../netlify/functions/match-record.js');
+    const d = JSON.parse((await mod.handler({ queryStringParameters: {} })).body);
+    assert.equal(d.modelVersion, 'desk-full90/k20');
+    assert.equal(d.overall.n, 2);
+    assert.equal(d.overall.actual, 5);
+    assert.equal(d.superseded['desk-hazard/k6'], 30);
+  } finally { globalThis.fetch = real; }
+});
+
 console.log(`\n${passed} tests passed`);

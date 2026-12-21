@@ -133,11 +133,14 @@ for (const d of DESKS) {
     yc += p.yc || 0;
     mins += p.min || 0;
   }
-  /* What the division ACTUALLY produced, as a probability: cards per 90 is a
-     rate, and P(at least one) is 1 - exp(-rate). Comparing a mean probability
-     to a mean rate is the mistake that makes a calibrated model look 8% low. */
+  /* What the division ACTUALLY produced, as a full-match chance. A player is
+     booked at most once a match (a second yellow is a red), so yellows per 90
+     IS the chance of a booking in a full 90. This guard used to compare
+     against 1 - exp(-rate), the Poisson reading, and so held every desk to a
+     target about 8% too low: the half-card a match the logged record missed
+     (core.js cardLambda, 21 December 2026). */
   const rate = yc / (mins / 90);
-  const observed = 1 - Math.exp(-rate);
+  const observed = rate;
   const got_ = mean(probs);
 
   /* Within a tenth of the league's own observed rate. Loose enough for

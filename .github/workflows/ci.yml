@@ -330,6 +330,9 @@ jobs:
       - name: Model convergence across the desks
         run: node scripts/check-models.mjs
 
+      - name: One smoothing strength across every desk, the PL model and the acca engine
+        run: node scripts/check-shrink.mjs
+
       # Can you actually get there? The Championship and La Liga desks were
       # built, guarded, deployed and live while being unreachable from the home
       # page — every page passed its own checks and no check asked whether
@@ -622,3 +625,6 @@ jobs:
 
       - name: The graded record reads every row (PostgREST caps a response at 1,000)
         run: node tests/test-record-paging.mjs
+
+      - name: Results graded on players' cards only
+        run: node tests/test-grading.mjs

@@ -75,7 +75,7 @@ const C = require(join(root, 'assets', 'core.js'));
 const SEASON = '2026-27';
 const STAKE = 0.50;
 const LEGS = 3;
-const SHRINK_MATCHES = 6;          // matches the desks' own constant
+const SHRINK_MATCHES = C.SHRINK_MATCHES;   // the desks' own constant (scripts/check-shrink.mjs)
 
 /* WHICH MODEL MADE THE FORECAST, stamped on every row this file writes.
  *
@@ -92,7 +92,7 @@ const SHRINK_MATCHES = 6;          // matches the desks' own constant
  * This desk prices from PLDCore's hazard directly and does NOT read
  * data/model.js (which is Premier-League-only), so the version names what this
  * file actually does rather than borrowing a model it never loads. */
-const MODEL_VERSION = `desk-hazard/k${SHRINK_MATCHES}`;
+const MODEL_VERSION = `desk-${C.CARD_CONVERSION}/k${SHRINK_MATCHES}`;
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://knodunjnsxelmpziupwk.supabase.co').replace(/\/+$/, '');
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const AF_KEY = process.env.API_FOOTBALL_KEY || '';
@@ -414,17 +414,36 @@ async function afCards(fixtureId) {
   if (errs && (Array.isArray(errs) ? errs.length : Object.keys(errs).length)) {
     throw new Error(`API-Football refused: ${JSON.stringify(errs)}`);
   }
-  const fx = (j.response || [])[0];
+  return cardCountsFromFixture((j.response || [])[0]);
+}
+
+/* Card counts per side from one API-Football fixture, or null while it is
+ * still being played. PLAYERS' CARDS ONLY (21 December 2026): bookmakers
+ * settle card markets on players, and the feed also carries cards shown to
+ * managers and staff, about 0.15 to 0.25 a match by this season's events.
+ * A card counts when its player is on that fixture's team sheet (starting XI
+ * or substitutes). Without sheets, a card with no player id is staff. The
+ * staff count is returned for the log, not stored. */
+function cardCountsFromFixture(fx) {
   if (!fx) return null;
   const st = ((fx.fixture || {}).status || {}).short;
   if (!['FT', 'AET', 'PEN'].includes(st)) return null;
   const homeId = ((fx.teams || {}).home || {}).id;
+  const onSheet = new Set();
+  for (const l of fx.lineups || []) {
+    for (const x of [...(l.startXI || []), ...(l.substitutes || [])]) {
+      const id = x && x.player && x.player.id;
+      if (id != null) onSheet.add(id);
+    }
+  }
   const out = {
     yellows_home: 0, yellows_away: 0, reds_home: 0, reds_away: 0,
-    second_yellows_home: 0, second_yellows_away: 0
+    second_yellows_home: 0, second_yellows_away: 0, staff_cards: 0
   };
   for (const e of fx.events || []) {
     if (e.type !== 'Card') continue;
+    const pid = e.player && e.player.id;
+    if (pid == null || (onSheet.size && !onSheet.has(pid))) { out.staff_cards++; continue; }
     const detail = String(e.detail || '');
     const side = ((e.team || {}).id === homeId) ? 'home' : 'away';
     if (/second\s*yellow/i.test(detail)) out['second_yellows_' + side]++;
@@ -855,16 +874,18 @@ async function cmdMatchGrade() {
     try { counts = await afCards(r.fixture_id); }
     catch (e) { console.log(`  fixture ${r.fixture_id}: ${e.message} — left open`); continue; }
     if (!counts) { pending++; continue; }                    // not finished yet
-    const totals = outcomeTotals(counts);
+    const { staff_cards: staff, ...stored } = counts;
+    const totals = outcomeTotals(stored);
     const key = `season=eq.${encodeURIComponent(r.season)}&league=eq.${encodeURIComponent(r.league)}`
       + `&fixture_id=eq.${r.fixture_id}`;
     const res = await fetch(`${rest('plb_match_predictions')}?${key}`, {
       method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' },
-      body: JSON.stringify({ ...counts, ...totals, settled_at: new Date().toISOString() })
+      body: JSON.stringify({ ...stored, ...totals, settled_at: new Date().toISOString() })
     });
     if (res.ok) {
       graded++;
-      console.log(`  ${r.home} v ${r.away}: ${totals.cards_total} cards, ${totals.points_total} points`);
+      console.log(`  ${r.home} v ${r.away}: ${totals.cards_total} cards, ${totals.points_total} points`
+        + (staff ? ` (${staff} to staff, not counted)` : ''));
     }
   }
   console.log(`\nGraded ${graded} match(es)${pending ? `, ${pending} not finished` : ''}.`);
@@ -894,7 +915,7 @@ const pctStr = (p) => (p * 100).toFixed(0).padStart(3) + '%';
    text; executing the real function is the only way that cannot happen. */
 export {
   candidatesFor, collect, buildAcca, wasBooked, LEAGUES, MODEL_VERSION, SHRINK_MATCHES,
-  matchesFor, outcomeTotals, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts, findRoot
+  matchesFor, outcomeTotals, cardCountsFromFixture, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts, findRoot
 };
 /* Exported as a lookup rather than the object, so a guard has to ask about a
    league that exists instead of reading `undefined` off a typo and passing. */

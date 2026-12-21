@@ -390,10 +390,10 @@ const accas = readFileSync(join(root, 'scripts', 'accas.mjs'), 'utf8');
      forgetting silently re-creates the bug this column exists to prevent.
      This one has to read the source: a value check cannot tell a derived
      'k6' from a hard-coded one while k is still 6. */
-  assert.ok(/MODEL_VERSION = `desk-hazard\/k\$\{SHRINK_MATCHES\}`/.test(accas),
-    'MODEL_VERSION is hard-coded rather than derived from SHRINK_MATCHES, so ' +
-    'retuning the shrinkage would not bump it and the two models would pool');
-  assert.equal(A.MODEL_VERSION, `desk-hazard/k${A.SHRINK_MATCHES}`);
+  assert.ok(/MODEL_VERSION = `desk-\$\{C\.CARD_CONVERSION\}\/k\$\{SHRINK_MATCHES\}`/.test(accas),
+    'MODEL_VERSION is hard-coded rather than derived from the card conversion and ' +
+    'SHRINK_MATCHES, so retuning either would not bump it and the two models would pool');
+  assert.equal(A.MODEL_VERSION, `desk-full90/k${A.SHRINK_MATCHES}`);
 }
 
 for (const cmd of ['predict', 'grade']) {

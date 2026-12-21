@@ -19,7 +19,7 @@ import vm from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SLOPE = 1.1;             // logistic slope, kept from the shipped model
-const SHRINK_K = 6;            // empirical-Bayes prior strength, in matches
+const SHRINK_K = 20;           // empirical-Bayes prior strength, in matches (PLDCore.SHRINK_MATCHES)
 const NB_DISPERSION = 6;       // NegBin size for match fouls (prior; refined on fit)
 const RECENCY_DECAY = 0.97;    // per-gameweek weight decay for the match fit (recent form counts more)
 const POS = ['GK', 'DF', 'MF', 'FW'];

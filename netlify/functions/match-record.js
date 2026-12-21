@@ -104,9 +104,20 @@ exports.handler = async (event) => {
 
   /* Never mix seasons — matchday numbers repeat every year. */
   const season = all.reduce((m, r) => (r.season > m ? r.season : m), all[0].season || '');
-  const inSeason = all.filter((r) => (r.season || '') === season);
+  /* NEVER MIX MODELS either, the rule /api/model-calibration already keeps.
+     The newest graded row names the model in force; every other version is
+     counted under `superseded` as history, not folded in. desk-hazard/k6 and
+     desk-full90/k20 differ by half a card a match and were graded on
+     different counts (all cards, then players' cards only). */
+  const modelVersion = all[0].model_version || null;
+  const superseded = {};
+  for (const r of all) {
+    const v = r.model_version || 'unversioned';
+    if ((r.model_version || null) !== modelVersion) superseded[v] = (superseded[v] || 0) + 1;
+  }
+  const inSeason = all.filter((r) => (r.season || '') === season && (r.model_version || null) === modelVersion);
   const rows = league ? inSeason.filter((r) => r.league === league) : inSeason;
-  if (!rows.length) return json({ configured: true, n: 0, season }, 300);
+  if (!rows.length) return json({ configured: true, n: 0, season, modelVersion, superseded }, 300);
 
   const bands = {};
   for (const b of ['hot', 'warm', 'cool']) {
@@ -120,7 +131,7 @@ exports.handler = async (event) => {
   }
 
   return json({
-    configured: true, season, league: league || 'ALL',
+    configured: true, season, league: league || 'ALL', modelVersion, superseded,
     cuts: { hot: HOT, warm: WARM },
     overall: score(rows),
     /* The split that explains most of the early record. */
