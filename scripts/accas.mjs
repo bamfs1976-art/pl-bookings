@@ -55,7 +55,21 @@ import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+/* The repository root is the nearest folder above this file that holds
+   assets/core.js. Not simply "..": the MCP connector's function bundler inlines
+   this file into netlify/functions/mcp.mjs, where ".." is netlify/ and every
+   data path would point at nothing. From scripts/ it is the same answer. */
+function findRoot(start) {
+  let d = start;
+  for (let i = 0; i < 6; i++) {
+    if (existsSync(join(d, 'assets', 'core.js'))) return d;
+    const up = dirname(d);
+    if (up === d) break;
+    d = up;
+  }
+  return join(start, '..');
+}
+const root = findRoot(dirname(fileURLToPath(import.meta.url)));
 const C = require(join(root, 'assets', 'core.js'));
 
 const SEASON = '2026-27';
@@ -880,7 +894,7 @@ const pctStr = (p) => (p * 100).toFixed(0).padStart(3) + '%';
    text; executing the real function is the only way that cannot happen. */
 export {
   candidatesFor, collect, buildAcca, wasBooked, LEAGUES, MODEL_VERSION, SHRINK_MATCHES,
-  matchesFor, outcomeTotals, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts
+  matchesFor, outcomeTotals, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts, findRoot
 };
 /* Exported as a lookup rather than the object, so a guard has to ask about a
    league that exists instead of reading `undefined` off a typo and passing. */
