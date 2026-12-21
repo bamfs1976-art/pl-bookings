@@ -1,0 +1,270 @@
+// Tests for the MCP connector (netlify/lib/mcp.js, netlify/lib/desk.mjs,
+// netlify/lib/record.mjs, netlify/functions/mcp.mjs) — run with:
+//   node tests/test-mcp.mjs
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
+let passed = 0;
+async function t(name, fn) {
+  await fn();
+  passed++;
+  console.log('  ok - ' + name);
+}
+
+/* ---- protocol ---- */
+console.log('protocol');
+const P = require('../netlify/lib/mcp.js');
+const SERVER = { name: 'test', title: 'Test', version: '0', instructions: 'x' };
+const TOOLS = [{ name: 'echo', description: 'e', inputSchema: { type: 'object' }, run: (a) => ({ a }) }];
+const call = (msg) => P.handleBody(JSON.stringify(msg), SERVER, TOOLS);
+
+await t('protocol: initialize echoes a supported version', async () => {
+  const r = await call({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.result.protocolVersion, '2025-03-26');
+});
+await t('protocol: unknown method is -32601', async () => {
+  const r = await call({ jsonrpc: '2.0', id: 2, method: 'nope' });
+  assert.equal(r.body.error.code, -32601);
+});
+await t('protocol: invalid JSON is -32700, never 500', async () => {
+  const r = await P.handleBody('{not json', SERVER, TOOLS);
+  assert.ok(r.status === 200 || r.status === 400);
+  assert.equal(r.body.error.code, -32700);
+});
+await t('protocol: tools/list returns the tools passed in', async () => {
+  const r = await call({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+  assert.deepEqual(r.body.result.tools.map((x) => x.name), ['echo']);
+});
+
+/* ---- pricing adapter ---- */
+console.log('desk');
+const D = await import('../netlify/lib/desk.mjs');
+const A = await import('../scripts/accas.mjs');
+
+await t('desk: leagueCode maps "la liga" to LL and "xyz" to null', () => {
+  assert.equal(D.leagueCode('la liga'), 'LL');
+  assert.equal(D.leagueCode('Premier League'), 'PL');
+  assert.equal(D.leagueCode('SA'), 'SA');
+  assert.equal(D.leagueCode('xyz'), null);
+});
+await t('desk: pickRound skips a straggler round', () => {
+  const fx = [];
+  for (let i = 0; i < 9; i++) fx.push({ r: 16, st: 'FT' });
+  fx.push({ r: 16, st: 'NS' });
+  for (let i = 0; i < 10; i++) fx.push({ r: 17, st: 'NS' });
+  assert.equal(D.pickRound(fx), 17);
+  assert.equal(D.pickRound([{ r: 3, st: 'NS' }, { r: 3 }]), 3);
+  assert.equal(D.pickRound([{ r: 3, st: 'FT' }]), null);
+});
+for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
+  await t(`desk: roundPicks ${code} never returns a finished fixture`, () => {
+    const r = D.roundPicks(code);
+    if (r.matchday == null) { console.log(`    (${code} has no unplayed round; skipped)`); return; }
+    assert.ok(r.picks.length > 0, 'no picks');
+    const fx = D._fixtures(code);
+    for (const p of r.picks) {
+      const f = fx.find((x) => x.id === p.fixture_id);
+      assert.ok(f && (!f.st || f.st === 'NS'), `${p.player} is in a started fixture`);
+      assert.ok(r.rounds_included.includes(f.r) && f.r <= r.matchday);
+    }
+  });
+}
+await t('desk: roundPicks probs equal sideTop for the same inputs', () => {
+  const r = D.roundPicks('LL', { limit: 3 });
+  const p = r.picks[0];
+  const again = D._sidePrice('LL', p.fixture_id, p.club);
+  const hit = again.find((c) => c.p.n === p.player);
+  assert.ok(hit, 'player not in sideTop');
+  assert.equal(Math.round(hit.prob * 1e4) / 1e4, p.prob);
+});
+await t('desk: priced_odds < fair_odds for every pick', () => {
+  for (const p of D.roundPicks('PL').picks) assert.ok(p.priced_odds < p.fair_odds);
+});
+await t('desk: playerCheck finds an accented name without accents', () => {
+  const r = D.playerCheck('alvaro mantilla');
+  assert.equal(r.player, 'Álvaro Mantilla');
+  assert.ok(r.prob > 0 && r.prob < 1);
+  assert.ok('ref_factor' in r.inputs && 'y90_shrunk' in r.inputs);
+});
+await t('desk: playerCheck on a common name returns a list to choose from', () => {
+  const r = D.playerCheck('Silva');
+  assert.ok(Array.isArray(r.matches) && r.matches.length > 1);
+});
+await t('desk: playerCheck uses his next game even when it is a straggler', () => {
+  const open = D._fixtures('PL').filter((f) => !f.st || f.st === 'NS').sort((a, b) => String(a.d).localeCompare(String(b.d)));
+  const fx = open.find((f) => f.r < D.pickRound(D._fixtures('PL')));
+  if (!fx) { console.log('    (no straggler in today\'s data; skipped)'); return; }
+  const names = D._players('PL').filter((p) => p.c === fx.h && p.min > 0).map((p) => p.n);
+  const name = names.find((n) => !Array.isArray(D.playerCheck(n, 'PL').matches));
+  const r = D.playerCheck(name, 'PL');
+  assert.equal(r.fixture_id, fx.id);
+});
+await t('desk: fixtureBoard accepts a club name', () => {
+  const r = D.fixtureBoard('Man Utd');
+  assert.ok(r.home === 'MUN' || r.away === 'MUN');
+  assert.ok(r.p_over_3_5 > 0 && r.p_over_3_5 < 1);
+  assert.equal(r.top_home.length, 3);
+});
+await t('desk: refereeCheck on an unknown official is factor 1, not carded', () => {
+  const r = D.refereeCheck('Nobody Atall', 'PL');
+  assert.equal(r.ref_carded, false);
+  assert.equal(r.factor, 1);
+});
+await t('desk: refereeCheck on a known official returns his record', () => {
+  const r = D.refereeCheck('Attwell');
+  assert.equal(r.referee, 'Stuart Attwell');
+  assert.equal(r.ref_carded, true);
+  assert.ok(r.factor > 0);
+});
+
+/* ---- record and accas ---- */
+console.log('record');
+const R = await import('../netlify/lib/record.mjs');
+
+await t('record: no service key gives a clear failure message', async () => {
+  const saved = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    await assert.rejects(() => R.record({}), /not configured/i);
+  } finally { if (saved !== undefined) process.env.SUPABASE_SERVICE_ROLE_KEY = saved; }
+});
+await t('record: accas filtered by league, legs attached, newest first', async () => {
+  const seen = [];
+  const stub = async (url) => {
+    seen.push(String(url));
+    const body = String(url).includes('plb_acca_legs')
+      ? [{ acca_id: 'LL:1', leg: 1, player: 'A', club: 'RAC', prob: 0.3, fair_odds: 3.33, priced_odds: 3.13, carded: true }]
+      : [{ id: 'LL:1', league: 'LL', matchday: 17, kickoff_first: '2026-12-21', legs: 3, stake: 0.5, fair_odds: 29.45, priced_odds: 24.46, status: 'open', returns: null }];
+    return { ok: true, json: async () => body };
+  };
+  const r = await R.accasFor('LL', stub);
+  assert.equal(r.accas.length, 1);
+  assert.equal(r.accas[0].legs.length, 1);
+  assert.equal(r.accas[0].legs[0].booked, true);
+  assert.ok(seen[0].includes('league=eq.LL'));
+  assert.ok(seen[0].includes('order=kickoff_first.desc'));
+});
+await t('record: unknown league is refused before any fetch', async () => {
+  let called = false;
+  await assert.rejects(() => R.accasFor('Bundesliga', async () => { called = true; }), /Unknown league/);
+  assert.equal(called, false);
+});
+
+/* ---- the function ---- */
+console.log('function');
+const F = await import('../netlify/functions/mcp.mjs');
+const post = async (msg) => {
+  const r = await F.handler({ httpMethod: 'POST', body: JSON.stringify(msg) });
+  return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null };
+};
+const NAMES = ['bookings_round_picks', 'bookings_player', 'bookings_fixture', 'bookings_referee', 'bookings_accas', 'bookings_record'];
+
+await t('function: GET lists six tools and how to add it', async () => {
+  const r = await F.handler({ httpMethod: 'GET' });
+  assert.equal(r.statusCode, 200);
+  const b = JSON.parse(r.body);
+  assert.deepEqual(b.tools.map((x) => x.name), NAMES);
+  assert.match(b.add_to_claude, /https:\/\/bookingsdesk\.netlify\.app\/api\/mcp/);
+});
+await t('function: OPTIONS is 204', async () => {
+  assert.equal((await F.handler({ httpMethod: 'OPTIONS' })).statusCode, 204);
+});
+await t('function: tools/list matches GET', async () => {
+  const r = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  assert.deepEqual(r.body.result.tools.map((x) => x.name), NAMES);
+  for (const x of r.body.result.tools) assert.equal(x.annotations.readOnlyHint, true);
+});
+await t('function: round picks returns picks and the caveat', async () => {
+  const r = await post({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'bookings_round_picks', arguments: { league: 'la liga', limit: 5 } } });
+  const out = r.body.result.structuredContent;
+  assert.ok(out.picks.length > 0 && out.picks.length <= 5);
+  assert.match(out.caveat, /18\+/);
+  assert.match(out.caveat, /not yet backtested/);
+});
+await t('function: a bad league is a tool failure, not a crash', async () => {
+  const r = await post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'bookings_round_picks', arguments: { league: 'Bundesliga' } } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.result.isError, true);
+});
+await t('function: unknown tool is a protocol error, not a 500', async () => {
+  const r = await post({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'nope' } });
+  assert.equal(r.status, 200);
+  assert.ok(r.body.error);
+});
+await t('function: PUT is 405', async () => {
+  assert.equal((await F.handler({ httpMethod: 'PUT' })).statusCode, 405);
+});
+
+/* ---- final-review findings ---- */
+console.log('review fixes');
+await t('fix: full names resolve to the desk\'s initial-and-surname spelling', () => {
+  for (const [q, want] of [['Declan Rice', 'D. Rice'], ['Harry Maguire', 'H. Maguire'], ['H. Maguire', 'H. Maguire']]) {
+    const r = D.playerCheck(q, 'PL');
+    assert.equal(r.player, want, q);
+  }
+});
+await t('fix: a surname prefers whole-word hits over substrings', () => {
+  const r = D.playerCheck('Rice', 'PL');
+  assert.equal(r.player, 'D. Rice');
+});
+await t('fix: an unrated player says so rather than reading as 0%', () => {
+  const g = D._players('PL').find((p) => !(Number(p.min) > 0) && D._fixtures('PL').some((f) => (!f.st || f.st === 'NS') && (f.h === p.c || f.a === p.c)));
+  const r = D.playerCheck(g.n, 'PL');
+  if (Array.isArray(r.matches)) return;
+  assert.equal(r.prob, null);
+  assert.match(r.note, /not rated/i);
+});
+await t('fix: a two-word partial referee name finds his record', () => {
+  const r = D.refereeCheck('Gil Manzano', 'LL');
+  assert.equal(r.ref_carded, true);
+  assert.notEqual(r.factor, 1);
+});
+await t('fix: an appointed official with no record still gets his next appointment', () => {
+  const g = (code) => D._fixtures(code).filter((f) => f.ref && D._openFx(f));
+  let found = null;
+  for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
+    for (const f of g(code)) {
+      const r = D.refereeCheck(f.ref, code);
+      if (!r.ref_carded) { found = r; break; }
+    }
+    if (found) break;
+  }
+  if (!found) { console.log('    (every appointed official has a record today; skipped)'); return; }
+  assert.ok(found.next_appointment, 'next_appointment missing');
+  assert.equal(found.factor, 1);
+});
+await t('fix: an ambiguous club name returns a list, not a guess', () => {
+  const r = D.fixtureBoard('City');
+  assert.ok(Array.isArray(r.matches) && r.matches.length > 1);
+});
+await t('fix: Inter and Athletic Bilbao resolve', () => {
+  assert.ok([D.fixtureBoard('Inter').home, D.fixtureBoard('Inter').away].includes('INT') || /INT|INTER/.test(JSON.stringify(D.fixtureBoard('Inter'))));
+  const a = D.fixtureBoard('Athletic Bilbao');
+  assert.ok(a.home === 'ATH' || a.away === 'ATH');
+});
+await t('fix: a fixture past its kick-off is not open, whatever its status says', () => {
+  const past = { st: 'NS', d: '2000-01-01T00:00:00+00:00' };
+  const future = { st: 'NS', d: '2999-01-01T00:00:00+00:00' };
+  assert.equal(D._openFx(past), false);
+  assert.equal(D._openFx(future), true);
+  assert.equal(D._openFx({ st: 'FT', d: '2999-01-01T00:00:00+00:00' }), false);
+});
+await t('fix: round picks include unplayed stragglers from earlier rounds and say so', () => {
+  const fx = D._fixtures('PL');
+  const md = D.pickRound(fx);
+  const strag = fx.filter((f) => f.r < md && D._openFx(f));
+  const r = D.roundPicks('PL', { limit: 50 });
+  assert.ok(r.round_rule && /straggler|earlier/i.test(r.round_rule));
+  if (!strag.length) return;
+  assert.ok(r.rounds_included.includes(strag[0].r));
+  assert.ok(r.fixtures.some((f) => f.fixture_id === strag[0].id));
+});
+await t('fix: record rejects an unknown league', async () => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'x';
+  await assert.rejects(() => R.record({ league: 'xyz' }), /Unknown league/);
+});
+
+console.log(`\n${passed} tests passed`);

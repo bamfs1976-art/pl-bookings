@@ -48,6 +48,10 @@ jobs:
           node --check netlify/functions/push-subscribe.js
           node --check netlify/functions/push-unsubscribe.js
           node --check netlify/functions/push-cron.js
+          node --check netlify/functions/mcp.mjs
+          node --check netlify/lib/mcp.js
+          node --check netlify/lib/desk.mjs
+          node --check netlify/lib/record.mjs
           node --check data/pl_data.js
           node --check data/model.js
           node --check data/sim_model.js
@@ -611,3 +615,6 @@ jobs:
 
       - name: Unit tests (PLDCore)
         run: node tests/test-core.mjs
+
+      - name: MCP connector (protocol, pricing adapter, record, function)
+        run: node tests/test-mcp.mjs

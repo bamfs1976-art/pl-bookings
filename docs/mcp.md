@@ -1,0 +1,38 @@
+# The MCP connector
+
+`https://bookingsdesk.netlify.app/api/mcp` lets Claude (or any assistant that
+speaks MCP) answer card questions from this desk's own model. Add it once:
+Claude, Settings, Connectors, Add custom connector, paste the address.
+
+## Tools
+
+| Tool | Answers |
+|---|---|
+| `bookings_round_picks` | The likeliest bookings in a league's next round, with fair and priced odds, referee, derby and lineup status. |
+| `bookings_player` | One player's chance in his next fixture and every input behind it. |
+| `bookings_fixture` | A fixture's card board: expected cards, over lines, both teams carded, booking points, top risks each side. |
+| `bookings_referee` | An official's card record, the factor applied for him and his next appointment. |
+| `bookings_accas` | The logged trebles and how each leg went. |
+| `bookings_record` | The graded player and match record, the same numbers `/record` shows. |
+
+Every answer carries the caveat: research not advice, 18+, the per-player
+model is not yet backtested, no bet before the lineup is confirmed.
+
+## How it stays honest
+
+- No maths in the connector. `netlify/lib/desk.mjs` calls only what
+  `scripts/accas.mjs` and `assets/core.js` export.
+- Two deliberate differences from the acca logger: the default round is the
+  earliest with at least half its fixtures unstarted (a lone straggler is not
+  "this round"), and player prices include the derby boost as the pages do.
+- Prices are not re-run off confirmed team sheets; each pick says whether a
+  sheet is in and whether the player starts.
+- The record tool needs `SUPABASE_SERVICE_ROLE_KEY` (already set for
+  `/api/model-calibration`). The accas tool reads with the public key.
+
+## Files
+
+`netlify/functions/mcp.mjs` (tools and HTTP), `netlify/lib/mcp.js` (protocol,
+shared with Gameweek Edge), `netlify/lib/desk.mjs` (pricing),
+`netlify/lib/record.mjs` (record and accas), `tests/test-mcp.mjs`.
+The function uses the `nft` bundler so relative paths to the data survive.
