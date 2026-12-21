@@ -72,7 +72,7 @@ assert.equal(dupes.size, 0, `duplicate rows: ${[...dupes].slice(0, 5).join(', ')
 /* Mirrors eflc.html: shrink the yellow rate toward a positional prior, then
    a hazard model over a full match. If these drift apart the page is lying,
    so the duplication here is deliberate and its whole purpose. */
-const SHRINK_MATCHES = 6;
+const SHRINK_MATCHES = 20;
 const acc = {};
 for (const p of EFLC_PLAYERS) {
   const m = Number(p.min) || 0;

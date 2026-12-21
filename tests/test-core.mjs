@@ -410,19 +410,36 @@ t('chase factor lifts underdogs, damps favourites, clamps hard', () => {
   assert.equal(core.chaseFactor(''), 1);
   assert.equal(core.chaseFactor(false), 1);
 });
-t('card lambda scales with rate, minutes and every factor', () => {
-  const base = core.cardLambda(0.3, 90);
-  assert.ok(Math.abs(base - 0.3) < 1e-12, `full 90 at 0.3/90 is 0.3, got ${base}`);
-  assert.ok(Math.abs(core.cardLambda(0.3, 45) - 0.15) < 1e-12, 'half the minutes, half the risk');
-  const withRef = core.cardLambda(0.3, 90, { ref: 1.2 });
-  assert.ok(Math.abs(withRef - 0.36) < 1e-12, `got ${withRef}`);
-  // factors compose multiplicatively
-  const all = core.cardLambda(0.3, 90, { ref: 1.2, venue: 1.08, derby: 1.15 });
+t('a full match at a per-90 rate y is a y chance of a booking, not 1 - e^-y', () => {
+  /* A player is booked at most once a match (a second yellow is a red), so
+     his yellows per 90 IS his chance of a booking in a full 90. The old
+     hazard read 0.3 as 26%, and summed over a squad that cost every match
+     about half a card against what actually happened. */
+  assert.ok(Math.abs(core.pCardSeason(0.3) - 0.3) < 1e-12, `got ${core.pCardSeason(0.3)}`);
+  assert.ok(Math.abs(core.pCardFromLambda(core.cardLambda(0.3, 90)) - 0.3) < 1e-12);
+  assert.ok(Math.abs(core.pCardSeason(0.174) - 0.174) < 1e-12);
+});
+t('card hazard spreads the full-match chance over the minutes played', () => {
+  /* Half a match at a 30% full-match chance: 1 - 0.7^0.5, not 15%. */
+  const half = core.pCardFromLambda(core.cardLambda(0.3, 45));
+  assert.ok(Math.abs(half - (1 - Math.sqrt(0.7))) < 1e-12, `got ${half}`);
+  // two halves compose back into the whole match
+  const l45 = core.cardLambda(0.3, 45);
+  assert.ok(Math.abs(core.pCardFromLambda(2 * l45) - 0.3) < 1e-12);
+});
+t('factors multiply the full-match chance, capped short of certainty', () => {
+  assert.ok(Math.abs(core.pCardSeason(0.3, { ref: 1.2 }) - 0.36) < 1e-12);
+  const all = core.pCardSeason(0.3, { ref: 1.2, venue: 1.08, derby: 1.15 });
   assert.ok(Math.abs(all - 0.3 * 1.2 * 1.08 * 1.15) < 1e-12, `got ${all}`);
+  assert.ok(core.pCardSeason(0.6, { ref: 2 }) <= core.CARD_CHANCE_CAP + 1e-12);
   // missing/degenerate factors are ignored, not treated as zero
-  assert.equal(core.cardLambda(0.3, 90, { ref: null, venue: 0 }), 0.3);
+  assert.ok(Math.abs(core.pCardSeason(0.3, { ref: null, venue: 0 }) - 0.3) < 1e-12);
   assert.equal(core.cardLambda(-1, 90), null);
   assert.equal(core.cardLambda(0.3, 0), null);
+  assert.equal(core.cardLambda(0, 90), 0);
+});
+t('the conversion is named, so the record can tell old forecasts from new', () => {
+  assert.equal(core.CARD_CONVERSION, 'full90');
 });
 t('p(card) from lambda stays in [0,1) and is monotonic', () => {
   assert.equal(core.pCardFromLambda(0), 0);
@@ -2469,8 +2486,8 @@ console.log('one yellow from a ban (research/ban-risk)');
   t('untested divisions are untouched', () => {
     for (const L of ['EFLC', 'LL', 'SA']) assert.equal(core.banRiskFactor(4, 10, L), 1);
   });
-  t('cardLambda takes it as one more rate factor', () =>
-    assert.ok(Math.abs(core.cardLambda(0.3, 90, { ref: 1.1, ban: 0.9 }) - 0.3 * 1.1 * 0.9) < 1e-12));
+  t('cardLambda takes it as one more factor on the full-match chance', () =>
+    assert.ok(Math.abs(core.pCardSeason(0.3, { ref: 1.1, ban: 0.9 }) - 0.3 * 1.1 * 0.9) < 1e-12));
   t('contextProb scales the odds by it, and a missing one is neutral', () => {
     assert.equal(core.contextProb(0.3, 1.1, 1, 1, 1, 1.05), core.contextProb(0.3, 1.1, 1, 1, 1, 1.05, 1));
     assert.ok(Math.abs(core.contextProb(0.3, 1, 1, 1, 1, 1, 0.9) - core.scaleOdds(0.3, 0.9)) < 1e-12);
