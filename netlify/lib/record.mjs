@@ -61,10 +61,17 @@ export async function record({ league } = {}) {
   const lc = league ? leagueCode(league) : null;
   if (league && !lc) throw new Error(`Unknown league "${league}". Use Premier League, Championship, La Liga or Serie A.`);
   const ev = { queryStringParameters: lc ? { league: lc } : {} };
-  const [players, matches] = await Promise.all([
+  let [players, matches] = await Promise.all([
     body(require('../functions/model-calibration.js').handler, ev),
     body(require('../functions/match-record.js').handler, ev),
   ]);
+  /* The match record lists every graded fixture, hundreds by midseason and far
+     too much for a chat. The connector keeps the summaries and the ten most
+     recent; the full list stays on /record. */
+  if (matches && Array.isArray(matches.matches)) {
+    const { matches: list, ...summary } = matches;
+    matches = { ...summary, recent: list.slice(0, 10), listed_on_page: list.length };
+  }
   if (!players && !matches) throw new Error('The graded record could not be read just now. It is published at https://bookingsdesk.netlify.app/record.');
   return {
     what: 'players: every logged player forecast graded against real team sheets (Brier against a base-rate '

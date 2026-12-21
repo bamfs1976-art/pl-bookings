@@ -345,6 +345,26 @@ await t('fix: round picks include unplayed stragglers from earlier rounds and sa
   assert.ok(r.rounds_included.includes(strag[0].r));
   assert.ok(r.fixtures.some((f) => f.fixture_id === strag[0].id));
 });
+await t('fix: the record answer is chat-sized (recent fixtures only)', async () => {
+  const real = globalThis.fetch;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'x';
+  globalThis.fetch = async (url, opts = {}) => {
+    const m = /^(\d+)-(\d+)$/.exec((opts.headers || {}).Range || '0-999');
+    const from = +m[1], to = Math.min(+m[2], 699);
+    const rows = [];
+    for (let i = from; i <= to; i++) rows.push(String(url).includes('match_predictions')
+      ? { season: '2026-27', league: 'PL', matchday: 1, kickoff: '2026-12-01', home: 'A', away: 'B', exp_cards: 4, p_over_3_5: 0.5, p_over_4_5: 0.3, exp_points: 45, points_total: 40, cards_total: 4, referee: null, ref_carded: true, ref_factor: 1, derby: false, model_version: 'm' }
+      : { season: '2026-27', league: 'PL', md: 1, prob: 0.2, carded: i % 5 === 0, model_version: 'k6', logged_at: '2026-12-01' });
+    return { ok: true, json: async () => rows };
+  };
+  try {
+    const r = await R.record({});
+    assert.ok(r.matches.recent.length <= 10);
+    assert.equal(r.matches.matches, undefined);
+    assert.equal(r.matches.overall.n, 700);
+    assert.ok(JSON.stringify(r).length < 20000, `record is ${JSON.stringify(r).length} characters`);
+  } finally { globalThis.fetch = real; }
+});
 await t('fix: record rejects an unknown league', async () => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'x';
   await assert.rejects(() => R.record({ league: 'xyz' }), /Unknown league/);
