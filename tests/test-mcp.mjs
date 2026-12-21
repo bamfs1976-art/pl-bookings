@@ -68,7 +68,7 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
     for (const p of r.picks) {
       const f = fx.find((x) => x.id === p.fixture_id);
       assert.ok(f && (!f.st || f.st === 'NS'), `${p.player} is in a started fixture`);
-      assert.equal(f.r, r.matchday);
+      assert.ok(r.rounds_included.includes(f.r) && f.r <= r.matchday);
     }
   });
 }
@@ -196,6 +196,75 @@ await t('function: unknown tool is a protocol error, not a 500', async () => {
 });
 await t('function: PUT is 405', async () => {
   assert.equal((await F.handler({ httpMethod: 'PUT' })).statusCode, 405);
+});
+
+/* ---- final-review findings ---- */
+console.log('review fixes');
+await t('fix: full names resolve to the desk\'s initial-and-surname spelling', () => {
+  for (const [q, want] of [['Declan Rice', 'D. Rice'], ['Harry Maguire', 'H. Maguire'], ['H. Maguire', 'H. Maguire']]) {
+    const r = D.playerCheck(q, 'PL');
+    assert.equal(r.player, want, q);
+  }
+});
+await t('fix: a surname prefers whole-word hits over substrings', () => {
+  const r = D.playerCheck('Rice', 'PL');
+  assert.equal(r.player, 'D. Rice');
+});
+await t('fix: an unrated player says so rather than reading as 0%', () => {
+  const g = D._players('PL').find((p) => !(Number(p.min) > 0) && D._fixtures('PL').some((f) => (!f.st || f.st === 'NS') && (f.h === p.c || f.a === p.c)));
+  const r = D.playerCheck(g.n, 'PL');
+  if (Array.isArray(r.matches)) return;
+  assert.equal(r.prob, null);
+  assert.match(r.note, /not rated/i);
+});
+await t('fix: a two-word partial referee name finds his record', () => {
+  const r = D.refereeCheck('Gil Manzano', 'LL');
+  assert.equal(r.ref_carded, true);
+  assert.notEqual(r.factor, 1);
+});
+await t('fix: an appointed official with no record still gets his next appointment', () => {
+  const g = (code) => D._fixtures(code).filter((f) => f.ref && D._openFx(f));
+  let found = null;
+  for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
+    for (const f of g(code)) {
+      const r = D.refereeCheck(f.ref, code);
+      if (!r.ref_carded) { found = r; break; }
+    }
+    if (found) break;
+  }
+  if (!found) { console.log('    (every appointed official has a record today; skipped)'); return; }
+  assert.ok(found.next_appointment, 'next_appointment missing');
+  assert.equal(found.factor, 1);
+});
+await t('fix: an ambiguous club name returns a list, not a guess', () => {
+  const r = D.fixtureBoard('City');
+  assert.ok(Array.isArray(r.matches) && r.matches.length > 1);
+});
+await t('fix: Inter and Athletic Bilbao resolve', () => {
+  assert.ok([D.fixtureBoard('Inter').home, D.fixtureBoard('Inter').away].includes('INT') || /INT|INTER/.test(JSON.stringify(D.fixtureBoard('Inter'))));
+  const a = D.fixtureBoard('Athletic Bilbao');
+  assert.ok(a.home === 'ATH' || a.away === 'ATH');
+});
+await t('fix: a fixture past its kick-off is not open, whatever its status says', () => {
+  const past = { st: 'NS', d: '2000-01-01T00:00:00+00:00' };
+  const future = { st: 'NS', d: '2999-01-01T00:00:00+00:00' };
+  assert.equal(D._openFx(past), false);
+  assert.equal(D._openFx(future), true);
+  assert.equal(D._openFx({ st: 'FT', d: '2999-01-01T00:00:00+00:00' }), false);
+});
+await t('fix: round picks include unplayed stragglers from earlier rounds and say so', () => {
+  const fx = D._fixtures('PL');
+  const md = D.pickRound(fx);
+  const strag = fx.filter((f) => f.r < md && D._openFx(f));
+  const r = D.roundPicks('PL', { limit: 50 });
+  assert.ok(r.round_rule && /straggler|earlier/i.test(r.round_rule));
+  if (!strag.length) return;
+  assert.ok(r.rounds_included.includes(strag[0].r));
+  assert.ok(r.fixtures.some((f) => f.fixture_id === strag[0].id));
+});
+await t('fix: record rejects an unknown league', async () => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'x';
+  await assert.rejects(() => R.record({ league: 'xyz' }), /Unknown league/);
 });
 
 console.log(`\n${passed} tests passed`);

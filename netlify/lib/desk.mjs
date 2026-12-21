@@ -29,7 +29,10 @@ const ALIASES = {
   ll: 'LL', laliga: 'LL', 'la liga': 'LL', spain: 'LL', primera: 'LL',
   sa: 'SA', seriea: 'SA', 'serie a': 'SA', italy: 'SA',
 };
-const WORD_ALIASES = { utd: 'united', spurs: 'tottenham', wolves: 'wolverhampton', forest: 'nottingham', atleti: 'atletico', barca: 'barcelona', inter: 'internazionale' };
+/* Words people use for clubs that the data spells otherwise. An empty string
+   drops the word. Whole phrases the data spells differently are mapped first. */
+const WORD_ALIASES = { utd: 'united', spurs: 'tottenham', wolves: 'wolverhampton', forest: 'nottingham', atleti: 'atletico', barca: 'barcelona', fc: '', afc: '' };
+const PHRASE_ALIASES = { 'athletic bilbao': 'athletic club', bilbao: 'athletic club', 'man city': 'manchester city', 'man utd': 'manchester united', 'man united': 'manchester united' };
 
 const fold = (s) => C.normName(C.foldLetters(String(s || '').toLowerCase()));
 const r4 = (v) => Math.round(Number(v) * 10000) / 10000;
@@ -51,7 +54,7 @@ export function pickRound(fixtures) {
   for (const f of fixtures || []) {
     if (f.r == null) continue;
     const b = by.get(f.r) || { n: 0, open: 0 };
-    b.n++; if (!f.st || f.st === 'NS') b.open++;
+    b.n++; if (openFx(f)) b.open++;
     by.set(f.r, b);
   }
   for (const r of [...by.keys()].sort((a, b) => a - b)) {
@@ -121,7 +124,16 @@ function lineup(g, fx, club, name) {
   return { lineup_confirmed: true, starting: starts, on_bench: bench };
 }
 
-const openFx = (f) => !f.st || f.st === 'NS';
+/* Open = not played AND not yet kicked off. The status alone is not enough:
+   the bundled data is only as fresh as the last deploy (data-only commits
+   deploy at most every six hours), so a fixture can still read NS after it
+   has been played. The clock is the check that cannot go stale. */
+function openFx(f) {
+  if (!f || C.isPlayed(f) || (f.st && f.st !== 'NS')) return false;
+  const t = f.d ? Date.parse(f.d) : NaN;
+  return !isFinite(t) || t > Date.now();
+}
+export const _openFx = openFx;
 /* A club's next unplayed fixture by kick-off, whatever round it belongs to:
    a straggler tonight is still his next game. */
 function nextFor(g, clubs) {
@@ -132,10 +144,16 @@ function fixtureLabel(f) { return `${f.h} v ${f.a}`; }
 
 export function roundPicks(code, { matchday, limit = 10 } = {}) {
   const g = league(code);
-  const md = matchday != null ? Number(matchday) : pickRound(g.fixtures);
-  if (md == null) return { league: code, matchday: null, picks: [], note: 'No unplayed round in the dataset.' };
+  const asked = matchday != null && matchday !== '';
+  const md = asked ? Number(matchday) : pickRound(g.fixtures);
+  if (md == null || !Number.isFinite(md)) return { league: code, matchday: null, picks: [], note: 'No unplayed round in the dataset.' };
+  /* Unless a matchday was asked for, unplayed fixtures left over from earlier
+     rounds (a postponed game, or tonight's Monday match) are included: a
+     reader asking who might be booked next means them too. */
+  const fxs = g.fixtures.filter((f) => openFx(f) && (f.r === md || (!asked && f.r < md)));
+  const rounds = [...new Set(fxs.map((f) => f.r))].sort((a, b) => a - b);
   const picks = [];
-  for (const fx of g.fixtures.filter((f) => f.r === md && openFx(f))) {
+  for (const fx of fxs) {
     for (const club of [fx.h, fx.a]) {
       const { ctx, rows } = sidePrice(g, fx, club);
       for (const c of rows.slice(0, 8)) {
@@ -150,7 +168,17 @@ export function roundPicks(code, { matchday, limit = 10 } = {}) {
     }
   }
   picks.sort((a, b) => b.prob - a.prob);
-  return { league: code, matchday: md, picks: picks.slice(0, Math.max(1, Math.min(50, Number(limit) || 10))) };
+  const n = Number.isFinite(Number(limit)) && limit !== null && limit !== '' ? Number(limit) : 10;
+  const out = {
+    league: code, matchday: md, rounds_included: rounds,
+    round_rule: asked ? `Matchday ${md} as asked; only fixtures not yet kicked off.`
+      : `The next round is the earliest with at least half its fixtures unplayed (matchday ${md}); `
+        + 'unplayed stragglers from earlier rounds are included. Fixtures already kicked off are left out.',
+    fixtures: fxs.map((f) => ({ fixture_id: f.id, fixture: fixtureLabel(f), kickoff: f.d, matchday: f.r, referee: f.ref || null })),
+    picks: picks.slice(0, Math.max(1, Math.min(50, n))),
+  };
+  if (!picks.length) out.note = asked ? `No unplayed fixtures in matchday ${md}.` : 'No unplayed fixtures found.';
+  return out;
 }
 
 function codesFor(code) {
@@ -162,20 +190,31 @@ function codesFor(code) {
 export function playerCheck(name, code) {
   const q = fold(name);
   if (!q) throw new Error('Give a player name.');
-  const hits = [];
-  for (const lc of codesFor(code)) {
-    const g = league(lc);
-    for (const p of g.players) {
-      const n = fold(p.n);
-      if (n === q || n.includes(q) || q.split(' ').every((w) => n.split(' ').includes(w))) hits.push({ lc, p, exact: n === q });
+  /* Tiers, strictest first; the first tier with any hit decides. The desk
+     stores most players as initial plus surname, so a full name has to meet
+     it through PLDCore.playerKeys, the key every other join uses. */
+  const qk = C.playerKeys(name);
+  const qw = q.split(' ');
+  const tiers = [
+    (n, k) => n === q,
+    (n, k) => !!(qk && k && qw.length > 1 && (k.full === qk.full || k.initial === qk.initial)),
+    (n, k) => qw.every((w) => n.split(' ').includes(w)),
+    (n, k) => q.length >= 3 && n.includes(q),
+  ];
+  let hits = [];
+  for (const test of tiers) {
+    for (const lc of codesFor(code)) {
+      for (const p of league(lc).players) {
+        if (test(fold(p.n), C.playerKeys(p.n))) hits.push({ lc, p });
+      }
     }
+    if (hits.length) break;
   }
-  const exact = hits.filter((h) => h.exact);
-  const pick = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : null;
+  const pick = hits.length === 1 ? hits[0] : null;
   if (!pick) {
     if (!hits.length) throw new Error(`No player matching "${name}". Try the surname as the desk spells it.`);
     return { matches: hits.slice(0, 15).map((h) => ({ player: h.p.n, club: h.p.c, league: h.lc })),
-      note: 'Several players match. Ask again with the full name or the league.' };
+      note: 'Several players match. Ask again with the full name, the league or the club.' };
   }
   const g = league(pick.lc);
   const p = pick.p;
@@ -186,10 +225,12 @@ export function playerCheck(name, code) {
   const squad = g.players.filter((x) => x.c === p.c && x._y90 != null);
   const w = C.minuteWeights(squad.map((x) => x.min), 11);
   const prob = row ? row.prob : 0;
+  const rated = p._y90 != null && !!row;
   return {
+    ...(rated ? {} : { note: 'Not rated: no league minutes this season, so the desk gives him no booking chance. That is a gap in the data, not a 0% chance.' }),
     player: p.n, club: p.c, league: pick.lc, position: p.p || null,
     fixture: fixtureLabel(fx), fixture_id: fx.id, kickoff: fx.d, matchday: fx.r,
-    prob: r4(prob), fair_odds: prob > 0 ? fair(prob) : null, priced_odds: prob > 0 ? priced(prob) : null,
+    prob: rated ? r4(prob) : null, fair_odds: rated && prob > 0 ? fair(prob) : null, priced_odds: rated && prob > 0 ? priced(prob) : null,
     inputs: {
       minutes: p.min, yellows: p.yc, y90_shrunk: p._y90 == null ? null : r4(p._y90),
       minutes_weight: row ? r4(w[squad.indexOf(p)]) : null,
@@ -201,23 +242,31 @@ export function playerCheck(name, code) {
   };
 }
 
-function clubMatch(g, q) {
-  const qs = fold(q).split(' ').filter(Boolean).map((w) => WORD_ALIASES[w] || w);
+function clubMatch(g, raw) {
+  const q = PHRASE_ALIASES[fold(raw)] || String(raw || '');
+  const qs = fold(q).split(' ').filter(Boolean).map((w) => (w in WORD_ALIASES ? WORD_ALIASES[w] : w)).filter(Boolean);
   if (!qs.length) return [];
   const up = String(q).trim().toUpperCase();
+  const code = g.clubs.filter((c) => c.short === up);
+  if (code.length) return code;
+  const exact = g.clubs.filter((c) => fold(c.name) === fold(q));
+  if (exact.length) return exact;
   return g.clubs.filter((c) => {
-    if (c.short === up) return true;
     const words = fold(c.name).split(' ');
     return qs.every((w) => words.some((x) => x.startsWith(w)));
-  }).map((c) => c.short);
+  });
 }
 
 export function fixtureBoard(query, code) {
-  for (const lc of codesFor(code)) {
+  const found = [];
+  for (const lc of codesFor(code)) for (const c of clubMatch(league(lc), query)) found.push({ lc, c });
+  if (found.length > 1) {
+    return { matches: found.map((x) => ({ club: x.c.name, code: x.c.short, league: x.lc })),
+      note: 'Several clubs match. Ask again with the full club name or its three-letter code.' };
+  }
+  for (const { lc, c } of found) {
     const g = league(lc);
-    const clubs = clubMatch(g, query);
-    if (!clubs.length) continue;
-    const fx = nextFor(g, clubs);
+    const fx = nextFor(g, [c.short]);
     if (!fx) continue;
     const ctx = context(g, fx);
     const home = sidePrice(g, fx, fx.h).rows, away = sidePrice(g, fx, fx.a).rows;
@@ -240,10 +289,12 @@ export function fixtureBoard(query, code) {
 }
 
 export function refereeCheck(name, code) {
-  if (!name) throw new Error('Give a referee name.');
+  if (!name || typeof name !== 'string' || fold(name).length < 3) throw new Error('Give a referee name.');
+  const qw = fold(name).split(' ');
+  const wordsMatch = (n) => { const w = fold(n).split(' '); return qw.every((x) => w.includes(x)); };
   for (const lc of codesFor(code)) {
     const g = league(lc);
-    const ref = refFor(g, name) || g.refs.find((r) => fold(r.n).split(' ').includes(fold(name)));
+    const ref = refFor(g, name) || g.refs.find((r) => wordsMatch(r.n));
     if (!ref) continue;
     const next = g.fixtures.find((f) => openFx(f) && f.ref && refFor(g, f.ref) === ref);
     return {
@@ -253,6 +304,18 @@ export function refereeCheck(name, code) {
       last_season: { matches: ref.lmatches ?? null, yellows_per_game: ref.lypg ?? null },
       next_appointment: next ? { fixture: fixtureLabel(next), kickoff: next.d } : null,
     };
+  }
+  /* No card record. If he is appointed somewhere, say where: an official
+     the desk knows nothing about is still the man in the middle. */
+  for (const lc of codesFor(code)) {
+    const g = league(lc);
+    const next = g.fixtures.filter((f) => openFx(f) && f.ref && (wordsMatch(f.ref) || C.matchRefName(name, [f.ref])))
+      .sort((a, b) => String(a.d).localeCompare(String(b.d)))[0];
+    if (next) {
+      return { referee: next.ref, league: lc, ref_carded: false, factor: 1,
+        next_appointment: { fixture: fixtureLabel(next), kickoff: next.d },
+        note: 'Appointed, but the desk holds no card record for him, so his games are priced as a neutral referee (factor 1).' };
+    }
   }
   return { referee: name, ref_carded: false, factor: 1,
     note: 'No card record for this official in the desk, so the desk prices his games as a neutral referee (factor 1).' };

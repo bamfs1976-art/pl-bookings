@@ -24,12 +24,12 @@ export async function accasFor(code, fetchImpl = fetch) {
   }
   const h = { apikey: PUBLISHABLE_KEY, Authorization: 'Bearer ' + PUBLISHABLE_KEY };
   const filter = lc ? `&league=eq.${lc}` : String(code || '').toUpperCase() === 'ALL' ? '&league=eq.ALL' : '';
-  const res = await fetchImpl(`${SUPABASE_URL}/rest/v1/plb_accas?select=*${filter}&order=kickoff_first.desc&limit=10`, { headers: h });
+  const res = await fetchImpl(`${SUPABASE_URL}/rest/v1/plb_accas?select=*${filter}&order=kickoff_first.desc&limit=10`, { headers: h, signal: AbortSignal.timeout(5000) });
   if (!res || !res.ok) throw new Error('The acca record could not be read just now. Try again shortly.');
   const accas = await res.json();
   if (!accas.length) return { accas: [] };
   const ids = accas.map((a) => `"${a.id}"`).join(',');
-  const lr = await fetchImpl(`${SUPABASE_URL}/rest/v1/plb_acca_legs?select=*&order=leg.asc&acca_id=in.(${encodeURIComponent(ids)})`, { headers: h });
+  const lr = await fetchImpl(`${SUPABASE_URL}/rest/v1/plb_acca_legs?select=*&order=leg.asc&acca_id=in.(${encodeURIComponent(ids)})`, { headers: h, signal: AbortSignal.timeout(5000) });
   const legs = lr && lr.ok ? await lr.json() : [];
   const by = {};
   for (const l of legs) (by[l.acca_id] = by[l.acca_id] || []).push(l);
@@ -59,11 +59,13 @@ export async function record({ league } = {}) {
       + 'It is published at https://bookingsdesk.netlify.app/record.');
   }
   const lc = league ? leagueCode(league) : null;
+  if (league && !lc) throw new Error(`Unknown league "${league}". Use Premier League, Championship, La Liga or Serie A.`);
   const ev = { queryStringParameters: lc ? { league: lc } : {} };
   const [players, matches] = await Promise.all([
     body(require('../functions/model-calibration.js').handler, ev),
     body(require('../functions/match-record.js').handler, ev),
   ]);
+  if (!players && !matches) throw new Error('The graded record could not be read just now. It is published at https://bookingsdesk.netlify.app/record.');
   return {
     what: 'players: every logged player forecast graded against real team sheets (Brier against a base-rate '
       + 'baseline, reliability, top-pick hit rate). matches: every fixture forecast logged before kick-off, '
