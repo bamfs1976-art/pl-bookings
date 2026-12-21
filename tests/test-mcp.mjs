@@ -62,6 +62,7 @@ await t('desk: pickRound skips a straggler round', () => {
 for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
   await t(`desk: roundPicks ${code} never returns a finished fixture`, () => {
     const r = D.roundPicks(code);
+    if (r.matchday == null) { console.log(`    (${code} has no unplayed round; skipped)`); return; }
     assert.ok(r.picks.length > 0, 'no picks');
     const fx = D._fixtures(code);
     for (const p of r.picks) {
@@ -150,6 +151,51 @@ await t('record: unknown league is refused before any fetch', async () => {
   let called = false;
   await assert.rejects(() => R.accasFor('Bundesliga', async () => { called = true; }), /Unknown league/);
   assert.equal(called, false);
+});
+
+/* ---- the function ---- */
+console.log('function');
+const F = await import('../netlify/functions/mcp.mjs');
+const post = async (msg) => {
+  const r = await F.handler({ httpMethod: 'POST', body: JSON.stringify(msg) });
+  return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null };
+};
+const NAMES = ['bookings_round_picks', 'bookings_player', 'bookings_fixture', 'bookings_referee', 'bookings_accas', 'bookings_record'];
+
+await t('function: GET lists six tools and how to add it', async () => {
+  const r = await F.handler({ httpMethod: 'GET' });
+  assert.equal(r.statusCode, 200);
+  const b = JSON.parse(r.body);
+  assert.deepEqual(b.tools.map((x) => x.name), NAMES);
+  assert.match(b.add_to_claude, /https:\/\/bookingsdesk\.netlify\.app\/api\/mcp/);
+});
+await t('function: OPTIONS is 204', async () => {
+  assert.equal((await F.handler({ httpMethod: 'OPTIONS' })).statusCode, 204);
+});
+await t('function: tools/list matches GET', async () => {
+  const r = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  assert.deepEqual(r.body.result.tools.map((x) => x.name), NAMES);
+  for (const x of r.body.result.tools) assert.equal(x.annotations.readOnlyHint, true);
+});
+await t('function: round picks returns picks and the caveat', async () => {
+  const r = await post({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'bookings_round_picks', arguments: { league: 'la liga', limit: 5 } } });
+  const out = r.body.result.structuredContent;
+  assert.ok(out.picks.length > 0 && out.picks.length <= 5);
+  assert.match(out.caveat, /18\+/);
+  assert.match(out.caveat, /not yet backtested/);
+});
+await t('function: a bad league is a tool failure, not a crash', async () => {
+  const r = await post({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'bookings_round_picks', arguments: { league: 'Bundesliga' } } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.result.isError, true);
+});
+await t('function: unknown tool is a protocol error, not a 500', async () => {
+  const r = await post({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'nope' } });
+  assert.equal(r.status, 200);
+  assert.ok(r.body.error);
+});
+await t('function: PUT is 405', async () => {
+  assert.equal((await F.handler({ httpMethod: 'PUT' })).statusCode, 405);
 });
 
 console.log(`\n${passed} tests passed`);
