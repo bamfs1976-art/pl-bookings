@@ -1,4 +1,4 @@
-Serie A harvest, run 276
+Serie A harvest, run 277
 == discover ==
 Serie A: API-Football league 135, season 2026
 
@@ -24,7 +24,7 @@ seriea_clubs.json written (20 clubs)
     UDI  Udinese
     VEN  Venezia
 
-API-Football: 1 call(s) this run; 195 of 7500 used today (3%), 7305 left
+API-Football: 1 call(s) this run; 664 of 7500 used today (9%), 6836 left
 == squads ==
 Serie A: API-Football league 135, season 2026
   fetching 20 squads
@@ -51,7 +51,7 @@ Serie A: API-Football league 135, season 2026
 
 seriea_players.json written (687 players from 20 clubs, API-Football, SA season 2026)
 
-API-Football: 41 call(s) this run; 236 of 7500 used today (3%), 7264 left
+API-Football: 41 call(s) this run; 705 of 7500 used today (9%), 6795 left
 == rosters ==
 Serie A: API-Football league 135, season 2026
     AC Milan                    35 players
@@ -77,7 +77,7 @@ Serie A: API-Football league 135, season 2026
 
 sa_squads.json written (648 players from 20 clubs, API-Football current rosters)
 
-API-Football: 21 call(s) this run; 257 of 7500 used today (3%), 7243 left
+API-Football: 21 call(s) this run; 726 of 7500 used today (10%), 6774 left
 == season-cards ==
 Serie A: API-Football league 135, season 2026
   fetching 20 squads
@@ -104,7 +104,7 @@ Serie A: API-Football league 135, season 2026
 
 seriea_season_cards.json written (687 players from 20 clubs, API-Football, SA season 2026)
 
-API-Football: 41 call(s) this run; 298 of 7500 used today (4%), 7202 left
+API-Football: 41 call(s) this run; 767 of 7500 used today (10%), 6733 left
 == serie-b ==
 Serie B: API-Football league 136, season 2025
   not in this desk's club list (17): Avellino, Bari, Carrarese, Catanzaro, Cesena, Empoli, Juve Stabia, Mantova, Modena, Padova, Palermo, Pescara, Reggiana, Sampdoria, Spezia, Sudtirol, Virtus Entella
@@ -115,13 +115,13 @@ Serie B: API-Football league 136, season 2025
 
 serieb_players.json written (116 players from 3 clubs, API-Football, SERB season 2025)
 
-API-Football: 8 call(s) this run; 306 of 7500 used today (4%), 7194 left
+API-Football: 8 call(s) this run; 775 of 7500 used today (10%), 6725 left
 == ref-fixtures ==
 Serie A: API-Football league 135, season 2025
 
 seriea_ref_fixtures.js written (380 matches over 20 clubs, 380 with an official named)
 
-API-Football: 1 call(s) this run; 307 of 7500 used today (4%), 7193 left
+API-Football: 1 call(s) this run; 776 of 7500 used today (10%), 6724 left
 == fixtures ==
 Serie A: API-Football league 135, season 2026
   SA appointments overlay: 0 applied, 84 already harvested
@@ -155,15 +155,15 @@ Serie A: API-Football league 135, season 2026
 
 seriea_fixtures.js written (380 fixtures over 38 matchdays, 160 with a referee appointed)
 
-API-Football: 1 call(s) this run; 308 of 7500 used today (4%), 7192 left
+API-Football: 1 call(s) this run; 777 of 7500 used today (10%), 6723 left
 == build ==
 Division: 17 clubs were in it last season, 3 came up
   promoted: Frosinone, Monza, Venezia
   SA    590 players from the Serie A feed, 2026-27 form
   SB    116 players from the Serie B feed, 2025-26 form
-  NEW    95 players from the squad fill feed
+  NEW    73 players from the squad fill feed
 Reusing the previous build for sources that did not harvest:
-  - seriea_squads.json (95 players kept from the previous build)
+  - seriea_squads.json (73 players kept from the previous build)
     15 duplicate row(s) collapsed after the moves, keeping the row with a rate on it
 Squads reconciled against the FPL feed: 17 moved, 0 joined, 116 left the division, 10 left alone as ambiguous (777 rows in, 646 out).
     A. Dembélé TOR -> LEC
@@ -201,7 +201,7 @@ form: SA=2026-27, SB=2025-26
 clubs with players: 20 of 20
 club rates from match records: 17 of 20
 season cautions (2026-27): 614 players
-referees: 41
+referees: 40
 RESULT: WRITTEN seriea_data.js
 == referee-join ==
   merged 34 abbreviated referee names into their full spelling:

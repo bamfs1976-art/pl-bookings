@@ -18,8 +18,8 @@ const CARD_MODEL = {
     "foulMean": {
       "GK": 0.0125,
       "DF": 0.9633,
-      "MF": 1.2628,
-      "FW": 1.3816
+      "MF": 1.2627,
+      "FW": 1.3815
     },
     "ycLeague": 0.1896,
     "foulLeague": 1.0728
