@@ -35,8 +35,14 @@ for (const L of A.LEAGUES) {
   const pr = A.priors(players);
   for (const p of players) p._y90 = A.shrunk(p, pr);
   const avgs = A.leagueAverages(refs);
-  const rateOf = (p) => ({ yc: p.yc, minutes: p.min,
-    prior: !p.p || pr[p.p] == null ? pr._league : pr[p.p], priorLabel: 'midfielder', strength: A.SHRINK_MATCHES });
+  /* A Premier League row carries pm: its rate covers this season and the two
+     before (PLDCore.historyRate), so the breakdown must too. */
+  const rateOf = (p) => (p.pm !== undefined
+    ? { yc: p.yc + (Number(p.py) || 0), minutes: p.min + (Number(p.pm) || 0),
+      prior: !p.p || pr[p.p] == null ? pr._league : pr[p.p], priorLabel: 'midfielder',
+      strength: C.HISTORY_K, span: 'This season and the two before' }
+    : { yc: p.yc, minutes: p.min,
+      prior: !p.p || pr[p.p] == null ? pr._league : pr[p.p], priorLabel: 'midfielder', strength: A.SHRINK_MATCHES });
   const rated = players.filter((p) => p._y90 != null && Number(p.min) > 0);
   const refFactors = [1, ...refs.slice(0, 8).map((r) => C.refCardFactor(r, avgs, {}))];
 
@@ -129,6 +135,12 @@ assert.ok(/const price=fixtureProb\(p,M\.ref,M\.derby,isHome,M\.sim,opp,f\.event
 assert.ok(/function fixtureProb\(p,ref,derby,isHome,sim,opp,gw\)\{[\s\S]{0,500}contextProb\(base,rf,df,vf,cf,mf,bf\)/.test(pl),
   'fixtureProb no longer chains referee, derby, venue, game state and opponent; update the breakdown to match');
 assert.ok(/\{key:"opponent",value:mg\.value/.test(pl), 'the Premier League breakdown leaves out the card-magnet step');
+/* The history rate (research/form-history): the desk prices this season plus
+   the two before, so its breakdown must add py/pm and use HISTORY_K. */
+assert.ok(/PLDCore\.historyRate\(effYc\(p\),effMin\(p\),p\.py,p\.pm,prior\)/.test(pl)
+  && /yc:effYc\(p\)\+\(Number\(p\.py\)\|\|0\),minutes:effMin\(p\)\+\(Number\(p\.pm\)\|\|0\)/.test(pl)
+  && /strength:PLDCore\.HISTORY_K/.test(pl),
+  'the Premier League breakdown does not cover the same seasons as the price');
 /* The ban step (research/ban-risk): the breakdown must carry the same factor
    fixtureProb priced with, for the same round, or a player one yellow from a
    ban would show a breakdown that does not reach his price. */

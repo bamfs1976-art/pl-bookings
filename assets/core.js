@@ -837,6 +837,29 @@
     return ((Number(events) || 0) + m * k) / (ex + k);
   }
 
+  /* ---- a player's rate over this season AND the two before it ----
+   *
+   * THE DECISION (owner, 22 December 2026; research/form-history). The
+   * Premier League desk used to price a player on this season alone, pulled
+   * to his position's average with 6 games. On ten seasons of match data:
+   *   - 6 games trusted an early-season record far too much (this season
+   *     alone with 35 games beat it by about +300 log-likelihood), and
+   *   - his previous seasons add on top: this season plus the two before,
+   *     pulled with HISTORY_K = 25 games, beat the best this-season-only
+   *     setting in every unseen season, 2021-22 to 2025-26 (+172 in total).
+   * Bookmakers lean on long records the same way; Florentino (0 yellows this
+   * season, 6 in the two before) was 8% here and 35% at bet365.
+   *
+   * `py`/`pm` are the two previous seasons' LEAGUE yellows and minutes
+   * (scripts/build-pl-history.py, joined by scripts/league-yellows.mjs).
+   * A player with no past league minutes prices on this season with the
+   * same K, which is what the test did. Fouls are not touched. */
+  const HISTORY_K = 25;
+  function historyRate(yc, mins, py, pm, prior) {
+    return shrinkRate((Number(yc) || 0) + (Number(py) || 0),
+      (Number(mins) || 0) + (Number(pm) || 0), prior, HISTORY_K);
+  }
+
   /* ---- Tier 1b: log-odds context ----
      A referee's card rate (or a derby) should multiply the ODDS, not the
      probability. prob×1.3 sends a 72% pick to 94%; odds×1.3 sends it to 77%.
@@ -3067,7 +3090,7 @@
     if (r && Number(r.minutes) > 0 && r.yc != null) {
       const mins = Number(r.minutes), yc = Number(r.yc);
       const raw = yc / (mins / 90);
-      push('base', 'Season rate', pCardSeason(raw), 'This season: ' + yc + ' yellow card' + (yc === 1 ? '' : 's')
+      push('base', 'Season rate', pCardSeason(raw), (r.span || 'This season') + ': ' + yc + ' yellow card' + (yc === 1 ? '' : 's')
         + ' in ' + Math.round(mins) + ' minutes, ' + raw.toFixed(2) + ' per 90 minutes. Over a full match that is '
         + whyPct(pCardSeason(raw)) + '.');
       y90 = shrinkRate(yc, mins, r.prior, r.strength);
@@ -3235,7 +3258,7 @@
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
     minuteWeights, matchLambdas, lambdasFromWeights,
-    venueFactor, chaseFactor, cardLambda, banRiskFactor, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, kickoffTbc,
+    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,
     HOME_FACTOR, AWAY_FACTOR,

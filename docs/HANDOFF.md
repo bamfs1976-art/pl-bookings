@@ -13,6 +13,8 @@ Merge routine: merge origin/main into the branch (take theirs on data, re-run `d
 
 5. **One yellow from a ban** (owner's decision, 18 Dec 2026; NOT yet merged): `PLDCore.banRiskFactor` x0.90 for a PL player on exactly 4 league yellows, rounds 1-19 (tested in `research/ban-risk/`). Count = FPL's official `lyc`, written by `scripts/league-yellows.mjs` (data-refresh and fixtures workflows) and the live feed on the desk, never `yc`. Wired into index.html `fixtureProb` (and its Why breakdown, key `ban`), `assets/plmodel.js` (today.html passes `fx.r`), `scripts/accas.mjs`. Service worker v37.
 
+6. **History rate** (owner's decision, 22 Dec 2026; NOT yet merged when written): Premier League players are priced on this season plus the two before (`PLDCore.historyRate`, HISTORY_K = 25; research/form-history). `data/pl_history.json` holds 2024-25 and 2025-26 league yellows and minutes by FPL code: REBUILD EACH SUMMER with `python3 -I scripts/build-pl-history.py <new season>`, or `check-pl-history.mjs` fails the build. `league-yellows.mjs` writes `py`/`pm` on each row. Other divisions unchanged. Service worker v39.
+
 ## Open items, in suggested order
 
 1. **Europe view basis bug**: FIXED on the branch (not yet merged). `europeSide()` in today.html now lists Premier League players at the same minute-share chance that feeds the team total. Guarded in `check-ucl.mjs`.

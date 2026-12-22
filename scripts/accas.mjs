@@ -150,6 +150,10 @@ function shrunk(p, pr) {
   const m = Number(p.min) || 0;
   if (!(m > 0) || p.yc == null) return null;
   const prior = !p.p || pr[p.p] == null ? pr._league : pr[p.p];   // blank position: league, as the desks
+  /* A Premier League row carries pm (its two previous seasons' league
+     minutes, scripts/league-yellows.mjs): priced over this season and those,
+     exactly as the desk (PLDCore.historyRate). Other divisions unchanged. */
+  if (p.pm !== undefined) return C.historyRate(p.yc, m, p.py, p.pm, prior);
   return C.shrinkRate(p.yc, m, prior, SHRINK_MATCHES);
 }
 

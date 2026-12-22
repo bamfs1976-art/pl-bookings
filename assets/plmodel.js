@@ -83,8 +83,10 @@
     function shrunkY90(p) {
       if (!MODEL_OK) return yEff(p);
       var S = MODEL.shrink;
-      return C.shrinkRate(effYc(p), effMin(p), mpick(S.ycMean, p.p, S.ycLeague),
-                          S.strengthMatches);
+      var prior = mpick(S.ycMean, p.p, S.ycLeague);
+      /* This season and the two before (py/pm), as index.html: one rate. */
+      if (typeof C.historyRate === 'function') return C.historyRate(effYc(p), effMin(p), p.py, p.pm, prior);
+      return C.shrinkRate(effYc(p), effMin(p), prior, S.strengthMatches);
     }
     function shrunkF90(p) {
       if (p.f == null) return null;

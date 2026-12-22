@@ -17,6 +17,8 @@
  * match, by club and PLDCore.matchSquadName (unique or nothing); `lyc:null` on
  * a row it cannot. A failed fetch or a feed that does not look like a Premier
  * League writes nothing at all, so a stale count is never replaced by a blank.
+ * Also py/pm, the two previous seasons' league yellows and minutes from
+ * data/pl_history.json (scripts/build-pl-history.py), for PLDCore.historyRate.
  * One object per line, as build_pl_data writes it; idempotent.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -41,7 +43,8 @@ async function bootstrap() {
 
 /* Pure, so tests/test-libs.mjs can run it on a fixture. Returns the new file
    text and a report; never throws on a name it cannot place. */
-export function applyLeagueYellows(text, boot, clubCodes) {
+export function applyLeagueYellows(text, boot, clubCodes, history) {
+  const past = history && history.players ? history.players : null;
   const teams = new Map((boot.teams || []).map((t) => [t.id, t.short_name]));
   const byClub = new Map();
   for (const el of boot.elements || []) {
@@ -49,7 +52,7 @@ export function applyLeagueYellows(text, boot, clubCodes) {
     if (!c) continue;
     const full = ((el.first_name || '') + ' ' + (el.second_name || '')).trim();
     if (!byClub.has(c)) byClub.set(c, []);
-    byClub.get(c).push({ full, web: el.web_name, yc: el.yellow_cards });
+    byClub.get(c).push({ full, web: el.web_name, yc: el.yellow_cards, code: el.code });
   }
   const unknown = [...byClub.keys()].filter((c) => !clubCodes.has(c));
   if (byClub.size < 20 || unknown.length) {
@@ -60,7 +63,7 @@ export function applyLeagueYellows(text, boot, clubCodes) {
   const lines = text.split('\n').map((line) => {
     if (/^const /.test(line)) inPlayers = /^const PL_PLAYERS\b/.test(line);
     if (!inPlayers) return line;
-    const m = /^(\s*\{c:"([A-Z]+)",n:"((?:[^"\\]|\\.)*)",.*?)(,lyc:(?:null|\d+))?(\},?\s*)$/.exec(line);
+    const m = /^(\s*\{c:"([A-Z]+)",n:"((?:[^"\\]|\\.)*)",.*?)(,lyc:(?:null|\d+))?(,py:(?:null|\d+),pm:(?:null|\d+))?(\},?\s*)$/.exec(line);
     if (!m || !/\byc:/.test(line)) return line;
     const squad = byClub.get(m[2]) || [];
     const name = JSON.parse('"' + m[3] + '"');
@@ -80,7 +83,16 @@ export function applyLeagueYellows(text, boot, clubCodes) {
       if (hits.length === 1) row = hits[0];
     }
     if (row && Number.isInteger(row.yc)) matched++; else missed++;
-    return m[1] + ',lyc:' + (row && Number.isInteger(row.yc) ? row.yc : 'null') + m[5];
+    /* py/pm: his league yellows and minutes over the two seasons before this
+       one (data/pl_history.json, by FPL code), for PLDCore.historyRate. A row
+       matched to FPL with no past minutes gets 0/0 (no history, which is a
+       fact); an unmatched row gets null. Written only when a history is given. */
+    let hist = '';
+    if (past) {
+      const h = row && row.code != null ? past[String(row.code)] : null;
+      hist = row ? ',py:' + (h ? h[0] : 0) + ',pm:' + (h ? h[1] : 0) : ',py:null,pm:null';
+    } else if (m[5]) hist = m[5];
+    return m[1] + ',lyc:' + (row && Number.isInteger(row.yc) ? row.yc : 'null') + hist + m[6];
   });
   return { text: lines.join('\n'), ok: true, matched, missed };
 }
@@ -91,7 +103,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const codes = new Set([...text.slice(start).matchAll(/\{c:"([A-Z]+)"/g)].map((x) => x[1]));
   let boot;
   try { boot = await bootstrap(); } catch (e) { console.log('FPL unreachable, nothing written: ' + e.message); process.exit(0); }
-  const r = applyLeagueYellows(text, boot, codes);
+  let history = null;
+  try { history = JSON.parse(readFileSync(join(root, 'data/pl_history.json'), 'utf8')); } catch (e) { history = null; }
+  const r = applyLeagueYellows(text, boot, codes, history);
   if (!r.ok) { console.log('Not a Premier League feed (' + r.why + '), nothing written.'); process.exit(0); }
   console.log(`league yellows: ${r.matched} rows matched, ${r.missed} not`);
   if (!CHECK && r.text !== text) writeFileSync(FILE, r.text);

@@ -2032,7 +2032,13 @@ function effYc(p){ return (p.liveRate&&p.live)?p.live.yc:(p.yc||0); }
    produced it always travel together. */
 function effFMin(p){ return (p.liveFouls&&p.fMinLive!=null)?p.fMinLive:(p.min||0); }
 // Shrunk per-90 rates: pull low-exposure rates toward the position mean.
-function shrunkY90(p){ if(!MODEL_OK) return yEff(p); const S=MODEL.shrink; return PLDCore.shrinkRate(effYc(p),effMin(p),mpick(S.ycMean,p.p,S.ycLeague),S.strengthMatches); }
+/* THIS SEASON AND THE TWO BEFORE (owner's decision, 22 Dec 2026;
+   research/form-history): the two previous seasons' league yellows and
+   minutes (py/pm) join this season's, pulled to the position average with
+   PLDCore.HISTORY_K games. Fouls (shrunkF90) are unchanged. */
+function shrunkY90(p){ if(!MODEL_OK) return yEff(p); const S=MODEL.shrink, prior=mpick(S.ycMean,p.p,S.ycLeague);
+  if(typeof PLDCore.historyRate==="function") return PLDCore.historyRate(effYc(p),effMin(p),p.py,p.pm,prior);
+  return PLDCore.shrinkRate(effYc(p),effMin(p),prior,S.strengthMatches); }
 function shrunkF90(p){ const f=fEff(p); if(f==null) return null; if(!MODEL_OK) return f; const S=MODEL.shrink; const m=effFMin(p); return PLDCore.shrinkRate(f*(m/90),m,mpick(S.foulMean,p.p,S.foulLeague),S.strengthMatches); }
 // Season base booking probability: PLDCore.pCardSeason, the SAME function the
 // Championship and La Liga desks price through. It used to be a logistic over
@@ -5308,8 +5314,10 @@ function plPosWord(pos){
 function plWhyRate(p){
   if(!MODEL_OK) return null;
   const S=MODEL.shrink, own=S.ycMean&&S.ycMean[p.p]!=null;
-  return {yc:effYc(p),minutes:effMin(p),prior:mpick(S.ycMean,p.p,S.ycLeague),
-    priorLabel:own?plPosWord(p.p):"league",strength:S.strengthMatches};
+  const past=(Number(p.pm)||0)>0;
+  return {yc:effYc(p)+(Number(p.py)||0),minutes:effMin(p)+(Number(p.pm)||0),prior:mpick(S.ycMean,p.p,S.ycLeague),
+    priorLabel:own?plPosWord(p.p):"league",strength:PLDCore.HISTORY_K||S.strengthMatches,
+    span:past?"This season and the two before":"This season"};
 }
 function plWhyFor(key){
   const parts=String(key||"").split("|");
