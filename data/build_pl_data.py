@@ -552,7 +552,8 @@ def _reconcile_against_feed(rows, squads=None, *,
         short = s.get("c") or short_of(s.get("team"))
         toks = name_tokens(s.get("n"))
         if short and toks:
-            feed.append({"c": short, "n": s.get("n"), "pos": s.get("pos"), "toks": toks})
+            feed.append({"c": short, "n": s.get("n"), "pos": s.get("pos"), "toks": toks,
+                         "wtoks": tuple(name_tokens(s.get("w"))) if s.get("w") else None})
 
     # THE FLOOR IS THE CALLER'S, because 18 was a Premier League number. The
     # Championship has 24 clubs, so a fixed 18 would accept a roster missing
@@ -571,6 +572,18 @@ def _reconcile_against_feed(rows, squads=None, *,
     for f in feed:
         for t in set(f["toks"]):
             buckets.setdefault(t, []).append(f)
+    # THE SHIRT NAME, as a last resort. FPL names a player in full and also by
+    # the name on his shirt; a player known by a nickname his full name does
+    # not contain ("Costinha" is João Pedro Loureiro da Costa) matched nothing
+    # and was retired as having left the division, with three yellows and a
+    # red on his record (owner's report, 20 December 2026). Used only when the
+    # full name finds nobody, and only when the shirt name is EXACTLY the
+    # row's name and belongs to ONE player in the whole feed, so a shirt name
+    # like "Gabriel" or "Danilo" can never join the wrong man.
+    shirts = {}
+    for f in feed:
+        if f.get("wtoks"):
+            shirts.setdefault(f["wtoks"], []).append(f)
 
     moved, kept, retired, ambiguous = [], set(), [], []
     for r in rows:
@@ -583,6 +596,10 @@ def _reconcile_against_feed(rows, squads=None, *,
                 seen_ids.add(id(f))
                 if same_tokens(toks, f["toks"]):
                     hits.append(f)
+        if not hits:
+            by_shirt = shirts.get(tuple(toks), [])
+            if len(by_shirt) == 1:
+                hits = by_shirt
         if not hits:
             retired.append(r)
             continue

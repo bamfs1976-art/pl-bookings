@@ -19,7 +19,7 @@ function resolve(club){const squad=players.filter(p=>p.c===club).map(p=>p.n);con
   return {roles,miss};}
 function side(club,fac,opp,roles){const squad=players.filter(p=>p.c===club&&p._y90!=null);
   const w=roles?C.xiWeights(squad.map(p=>roles[p.n]||null)):C.minuteWeights(squad.map(p=>p.min),11);
-  return squad.map((p,i)=>({p,prob:C.pCardFromLambda(C.cardLambda(p._y90,Math.max(0,w[i])*90,{ref:fac,opponent:opp}))||0})).sort((a,b)=>b.prob-a.prob);}
+  return squad.map((p,i)=>({p,prob:C.pCardFromLambda(C.cardLambda(p._y90,Math.max(0,w[i])*90,{ref:fac,opponent:opp,ban:C.banRiskFactor(p.lyc,ROUND,'PL')}))||0})).sort((a,b)=>b.prob-a.prob);}
 const out=[];
 const REFOVR={'CHE|AVL':'John Brooks','LEE|FUL':'Peter Bankes','LIV|TOT':'Chris Kavanagh','BRE|NEW':'Thomas Bramall','BOU|COV':'Craig Pawson','MCI|HUL':'Simon Hooper'};for(const fx0 of fixtures.filter(x=>x.r===ROUND&&x.st!=='FT')){const fx=Object.assign({},fx0,{ref:fx0.ref||REFOVR[fx0.h+'|'+fx0.a]||null});
   const hit=fx.ref?C.matchRefName(fx.ref,refs.map(r=>r.n)):null;const ref=hit?refs.find(r=>r.n===hit):null;

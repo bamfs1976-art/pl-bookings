@@ -255,7 +255,29 @@ def canonical_referees(names, dates=None):
         # José María Sánchez MARTINEZ also contains the token, so a flat
         # anywhere-test sees two candidates and gives up on both.
         lead = [fn for fn, fsurs in cands if fsurs[:len(surs)] == surs]
-        return lead or [fn for fn, fsurs in cands if run_in(surs, fsurs)]
+        hits = lead or [fn for fn, fsurs in cands if run_in(surs, fsurs)]
+        if hits:
+            return hits
+        # MIDDLE INITIALS, as PLDCore.matchRefName: "J. A. Gonzalez Esteban"
+        # is Jon Ander González Esteban. Set the one-letter middle tokens
+        # aside, match the rest as a run, and require given names starting
+        # with those letters, in order, before it (22 December 2026).
+        k = 0
+        while k < len(surs) - 1 and len(surs[k]) == 1:
+            k += 1
+        mids, core = surs[:k], surs[k:]
+        if not mids:
+            return []
+        out = []
+        for fn, fsurs in cands:
+            for i in range(len(fsurs) - len(core) + 1):
+                if fsurs[i:i + len(core)] != core:
+                    continue
+                before = fsurs[:i]
+                if len(before) >= len(mids) and all(before[j][:1] == m for j, m in enumerate(mids)):
+                    out.append(fn)
+                    break
+        return out
 
     # PASS 1: everything the spelling alone settles.
     pending = []

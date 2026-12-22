@@ -2503,4 +2503,19 @@ console.log('one yellow from a ban (research/ban-risk)');
   });
 }
 
+console.log('referee names: a middle initial is a given name');
+{
+  const T = ['J. A. Gonzalez Esteban', 'Alejandro Quintero Gonzalez', 'Jose Luis Munuera Montero', 'Juan Martinez Munuera'];
+  t('Jon Ander Gonzalez Esteban is J. A. Gonzalez Esteban, with or without accents', () => {
+    assert.equal(core.matchRefName('Jon Ander Gonzalez Esteban', T), 'J. A. Gonzalez Esteban');
+    assert.equal(core.matchRefName('Jon Ander González Esteban', T), 'J. A. Gonzalez Esteban');
+    assert.equal(core.matchRefName('J. A. Gonzalez Esteban', ['Jon Ander Gonzalez Esteban']), 'Jon Ander Gonzalez Esteban');
+  });
+  t('a wrong middle initial, or two candidates, joins nobody', () => {
+    assert.equal(core.matchRefName('J. B. Gonzalez Esteban', ['Jon Ander Gonzalez Esteban']), null);
+    assert.equal(core.matchRefName('J. A. Gonzalez Esteban', ['Jon Ander Gonzalez Esteban', 'Juan Antonio Gonzalez Esteban']), null);
+  });
+  t('J. Munuera stays ambiguous', () => assert.equal(core.matchRefName('J. Munuera', T), null));
+}
+
 console.log(`\n${passed} tests passed`);

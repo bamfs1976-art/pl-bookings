@@ -611,7 +611,39 @@
       if (!has || has.initial !== want.initial || !has.surnames.length) return false;
       return runIn(want.surnames, has.surnames) || runIn(has.surnames, want.surnames);
     });
-    return hits.length === 1 ? hits[0] : null;
+    if (hits.length) return hits.length === 1 ? hits[0] : null;
+
+    /* MIDDLE INITIALS. "J. A. Gonzalez Esteban" is Jon Ander González
+       Esteban, but read as initial J plus surnames [a, gonzalez, esteban] the
+       "a" is no run of [ander, gonzalez, esteban], so the two spellings never
+       met and scripts/ref-season.mjs gave him a second row (fixtures job, 21-22
+       December 2026, stopped by check-referees). Last tier: set the abbreviated
+       name's one-letter middle tokens aside, match its surnames as a run, and
+       require the fuller name to carry given names starting with those
+       letters, in order, before the run. Still unique or nothing. */
+    const initials = (p) => {
+      let k = 0;
+      while (k < p.surnames.length - 1 && p.surnames[k].length === 1) k++;
+      return { mids: p.surnames.slice(0, k), core: p.surnames.slice(k) };
+    };
+    const coversInitials = (ab, full) => {
+      const a = initials(ab);
+      if (!a.mids.length || ab.initial !== full.initial) return false;
+      const f = full.surnames;
+      for (let i = 0; i + a.core.length <= f.length; i++) {
+        if (f.slice(i, i + a.core.length).join(' ') !== a.core.join(' ')) continue;
+        const before = f.slice(0, i);
+        if (before.length < a.mids.length) continue;
+        if (a.mids.every((m, j) => before[j] && before[j][0] === m)) return true;
+      }
+      return false;
+    };
+    const mid = names.filter((n) => {
+      const has = refNameParts(n);
+      if (!has || !has.surnames.length) return false;
+      return coversInitials(want, has) || coversInitials(has, want);
+    });
+    return mid.length === 1 ? mid[0] : null;
   }
 
   /* ---- a referee's record THIS season ----
