@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-23",
+  "since": "2026-08-24",
   "moves": [
     {
       "n": "E. Borsani",
@@ -2520,51 +2520,6 @@
       "fromCode": null,
       "toCode": "LEC",
       "date": "2026-08-24",
-      "type": "Transfer"
-    },
-    {
-      "n": "Tommaso Fumagalli",
-      "from": "Como",
-      "to": "Inter U23",
-      "fromCode": "COM",
-      "toCode": null,
-      "date": "2026-08-23",
-      "type": "-"
-    },
-    {
-      "n": "M. Osmajić",
-      "from": "Preston",
-      "to": "Genoa",
-      "fromCode": null,
-      "toCode": "GEN",
-      "date": "2026-08-23",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. Tchato",
-      "from": "Montpellier",
-      "to": "Frosinone",
-      "fromCode": null,
-      "toCode": "FRO",
-      "date": "2026-08-23",
-      "type": "Transfer"
-    },
-    {
-      "n": "Alberto Moreno",
-      "from": "Como",
-      "to": "Mallorca",
-      "fromCode": "COM",
-      "toCode": null,
-      "date": "2026-08-23",
-      "type": "Free agent"
-    },
-    {
-      "n": "A. Ahmed Fatah",
-      "from": "Estac Troyes",
-      "to": "Lecce",
-      "fromCode": null,
-      "toCode": "LEC",
-      "date": "2026-08-23",
       "type": "Transfer"
     }
   ]
