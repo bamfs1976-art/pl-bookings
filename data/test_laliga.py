@@ -665,4 +665,21 @@ t("RFEF legal club names map, and only where the strip cannot",
   _rfef_legal_names_map_to_the_registry)
 
 
+def _middle_initials_are_the_same_official():
+    # Fixtures job, 21-22 December 2026: the feed wrote "Jon Ander Gonzalez
+    # Esteban" beside the table's "J. A. Gonzalez Esteban" and the referee got
+    # two rows. A middle initial stands for a given name, never a surname.
+    mapping, merges, ambiguous = R.canonical_referees(
+        ["J. A. Gonzalez Esteban", "Jon Ander Gonzalez Esteban", "Alejandro Quintero Gonzalez"])
+    assert mapping["J. A. Gonzalez Esteban"] == "Jon Ander Gonzalez Esteban", mapping
+    mapping, _, _ = R.canonical_referees(["J. B. Gonzalez Esteban", "Jon Ander Gonzalez Esteban"])
+    assert mapping["J. B. Gonzalez Esteban"] == "J. B. Gonzalez Esteban", "a wrong middle initial joins nobody"
+    mapping, _, _ = R.canonical_referees(
+        ["J. A. Gonzalez Esteban", "Jon Ander Gonzalez Esteban", "Juan Antonio Gonzalez Esteban"])
+    assert mapping["J. A. Gonzalez Esteban"] == "J. A. Gonzalez Esteban", "two candidates: unique or nothing"
+
+
+t("a middle initial is a given name: J. A. is Jon Ander", _middle_initials_are_the_same_official)
+
+
 print(f"\n{passed} tests passed")
