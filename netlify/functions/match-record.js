@@ -78,6 +78,8 @@ function score(rows) {
   };
 }
 
+const { fetchAllRows } = require('../lib/rest.js');
+
 exports.handler = async (event) => {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) return json({ configured: false, n: 0 }, 60);
@@ -92,19 +94,30 @@ exports.handler = async (event) => {
 
   let all;
   try {
-    const r = await fetch(`${rest}?settled_at=not.is.null&cards_total=not.is.null` +
+    /* Every row, a page at a time (PostgREST caps a response at 1,000). */
+    all = await fetchAllRows(`${rest}?settled_at=not.is.null&cards_total=not.is.null` +
       '&select=season,league,matchday,kickoff,home,away,exp_cards,p_over_3_5,p_over_4_5,' +
       'exp_points,points_total,cards_total,referee,ref_carded,ref_factor,derby,model_version' +
-      '&order=kickoff.desc&limit=5000', { headers: H });
-    all = r.ok ? await r.json() : [];
+      '&order=kickoff.desc,fixture_id.desc', H);
   } catch (_) { return json({ configured: true, n: 0 }, 300); }
   if (!all || !all.length) return json({ configured: true, n: 0 }, 300);
 
   /* Never mix seasons — matchday numbers repeat every year. */
   const season = all.reduce((m, r) => (r.season > m ? r.season : m), all[0].season || '');
-  const inSeason = all.filter((r) => (r.season || '') === season);
+  /* NEVER MIX MODELS either, the rule /api/model-calibration already keeps.
+     The newest graded row names the model in force; every other version is
+     counted under `superseded` as history, not folded in. desk-hazard/k6 and
+     desk-full90/k20 differ by half a card a match and were graded on
+     different counts (all cards, then players' cards only). */
+  const modelVersion = all[0].model_version || null;
+  const superseded = {};
+  for (const r of all) {
+    const v = r.model_version || 'unversioned';
+    if ((r.model_version || null) !== modelVersion) superseded[v] = (superseded[v] || 0) + 1;
+  }
+  const inSeason = all.filter((r) => (r.season || '') === season && (r.model_version || null) === modelVersion);
   const rows = league ? inSeason.filter((r) => r.league === league) : inSeason;
-  if (!rows.length) return json({ configured: true, n: 0, season }, 300);
+  if (!rows.length) return json({ configured: true, n: 0, season, modelVersion, superseded }, 300);
 
   const bands = {};
   for (const b of ['hot', 'warm', 'cool']) {
@@ -118,7 +131,7 @@ exports.handler = async (event) => {
   }
 
   return json({
-    configured: true, season, league: league || 'ALL',
+    configured: true, season, league: league || 'ALL', modelVersion, superseded,
     cuts: { hot: HOT, warm: WARM },
     overall: score(rows),
     /* The split that explains most of the early record. */

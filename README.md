@@ -199,6 +199,7 @@ Moved from the old README, unchanged, one file per subject:
 - [docs/tests-and-ci.md](docs/tests-and-ci.md): the front door, the guards, CI.
 - [docs/sources.md](docs/sources.md): data sources and licences.
 - [docs/push.md](docs/push.md): the two watchlist alerts.
+- [docs/mcp.md](docs/mcp.md): the MCP connector, so Claude can answer from the desk.
 
 Written for a subject rather than moved:
 

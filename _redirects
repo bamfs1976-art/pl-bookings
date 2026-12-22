@@ -6,6 +6,7 @@
 /api/push-key /.netlify/functions/push-key 200
 /api/push-subscribe /.netlify/functions/push-subscribe 200
 /api/push-unsubscribe /.netlify/functions/push-unsubscribe 200
+# /api/mcp is the MCP connector, routed by its own config (netlify/functions/mcp.mjs).
 # The Championship desk. Must come BEFORE the catch-all, which would
 # otherwise serve the Premier League app for every path.
 /eflc         /eflc.html    200

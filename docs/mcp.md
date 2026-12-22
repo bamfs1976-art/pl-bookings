@@ -1,0 +1,44 @@
+# The MCP connector
+
+`https://bookingsdesk.netlify.app/api/mcp` lets Claude (or any assistant that
+speaks MCP) answer card questions from this desk's own model. Add it once:
+Claude, Settings, Connectors, Add custom connector, paste the address.
+
+## Tools
+
+| Tool | Answers |
+|---|---|
+| `bookings_round_picks` | The likeliest bookings in a league's next round, with fair and priced odds, referee, derby and lineup status. |
+| `bookings_player` | One player's chance in his next fixture and every input behind it. |
+| `bookings_fixture` | A fixture's card board: expected cards, over lines, both teams carded, booking points, top risks each side. |
+| `bookings_referee` | An official's card record, the factor applied for him and his next appointment. |
+| `bookings_accas` | The logged trebles and how each leg went. |
+| `bookings_record` | The graded player and match record, the same numbers `/record` shows. |
+
+Every answer carries the caveat: research not advice, 18+, the per-player
+model is not yet backtested, no bet before the lineup is confirmed.
+
+## How it stays honest
+
+- No maths in the connector. `netlify/lib/desk.mjs` calls only what
+  `scripts/accas.mjs`, `assets/core.js` and `assets/plmodel.js` export.
+- The Premier League is priced through `assets/plmodel.js`, the model the
+  Premier League page and `/today` use, so a PL number matches the page. The
+  other three divisions use the shrink-then-hazard path their desks use.
+  (The acca logger prices the PL with the hazard path; that is the record's
+  own documented model and is unchanged.)
+- Two deliberate differences from the acca logger: the default round is the
+  earliest with at least half its fixtures unstarted (a lone straggler is not
+  "this round"), and player prices include the derby boost as the pages do.
+- A confirmed team sheet reprices a fixture the way the pages do: both
+  sheets must resolve against the squads (`PLDCore.lineupRoles`), and then
+  the named XI's minutes replace last season's.
+- The record tool needs `SUPABASE_SERVICE_ROLE_KEY` (already set for
+  `/api/model-calibration`). The accas tool reads with the public key.
+
+## Files
+
+`netlify/functions/mcp.mjs` (tools and HTTP), `netlify/lib/mcp.js` (protocol,
+shared with Gameweek Edge), `netlify/lib/desk.mjs` (pricing),
+`netlify/lib/record.mjs` (record and accas), `tests/test-mcp.mjs`.
+The function uses Netlify Functions API v2 (a default export, routed by its own `config.path`), because the v1 `handler` form is transpiled to CommonJS and cannot carry the top-level await in `scripts/accas.mjs`. The bundler inlines `accas.mjs` into the function file, so `accas.mjs` finds the repository root by looking for `assets/core.js` rather than assuming `..`.
