@@ -133,17 +133,6 @@
    "cards_per_foul": 0.162
   },
   {
-   "name": "J. L. Sacchi",
-   "region": "",
-   "matches": 6,
-   "yellows": 23,
-   "ypg": 3.83,
-   "red_pg": 0.0,
-   "pen_pg": null,
-   "fouls_pg": 24.5,
-   "cards_per_foul": 0.1565
-  },
-  {
    "name": "Simone Sozza",
    "region": "",
    "matches": 17,
@@ -210,6 +199,17 @@
    "cards_per_foul": 0.1484
   },
   {
+   "name": "Juan Luca Sacchi",
+   "region": "",
+   "matches": 11,
+   "yellows": 38,
+   "ypg": 3.45,
+   "red_pg": 0.0,
+   "pen_pg": null,
+   "fouls_pg": 27.09,
+   "cards_per_foul": 0.1275
+  },
+  {
    "name": "Alberto Ruben Arena",
    "region": "",
    "matches": 11,
@@ -263,17 +263,6 @@
    "pen_pg": null,
    "fouls_pg": 25.55,
    "cards_per_foul": 0.121
-  },
-  {
-   "name": "Juan Luca Sacchi",
-   "region": "",
-   "matches": 5,
-   "yellows": 15,
-   "ypg": 3.0,
-   "red_pg": 0.0,
-   "pen_pg": null,
-   "fouls_pg": 30.2,
-   "cards_per_foul": 0.0993
   },
   {
    "name": "Andrea Calzavara",
