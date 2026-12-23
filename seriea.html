@@ -233,6 +233,8 @@
           <option value="time">By kick-off</option>
         </select>
         <button class="btn" id="fxShareBtn" type="button" title="Download a shareable card of this matchday ranked by booking heat">⬇ Share matchday</button>
+        <button class="btn" id="fxBoardBtn" type="button" title="Download a shareable card of this matchday's most likely bookings, ranked across every fixture">⬇ Booking Board</button>
+        <button class="btn" id="fxRefsBtn" type="button" title="Download a shareable card of this matchday's appointed referees, ranked by season card record">⬇ Refs to Watch</button>
         <button class="btn" id="fxPackBtn" type="button" title="Stats pack for this matchday: image cards plus text for Reddit and Discord">Stats pack</button>
         <span class="spacer"></span>
         <span class="faint" id="fxCount" style="font-size:12.5px"></span>
@@ -1904,6 +1906,38 @@
       .then(function () { shareBusy(btn, false); });
   }
 
+  /* The booking board and the refs card share the same selected round as the
+     matchday card above. The refs card is GATED on real appointments: with no
+     referee appointed to this round's fixtures yet, deskRefsSpec returns no
+     rows and we say so rather than hand over a blank ranking. */
+  function shareBoard(round, btn) {
+    var list = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    if (!list.length) return;
+    var ctx = Object.assign({}, SHARE_CTX, { round: round });
+    var spec = S.deskBoardSpec(list, ctx);
+    shareBusy(btn, true);
+    S.bookingBoardCard(spec)
+      .then(function (b) { S.download(b, spec.filename); })
+      .catch(function (e) { console.error(e); })
+      .then(function () { shareBusy(btn, false); });
+  }
+
+  function shareRefs(round, btn) {
+    var list = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    if (!list.length) return;
+    var ctx = Object.assign({}, SHARE_CTX, { round: round });
+    var spec = S.deskRefsSpec(list, ctx);
+    if (!spec.rows.length) {
+      toastLite('Referee appointments for this round aren\u2019t published yet.');
+      return;
+    }
+    shareBusy(btn, true);
+    S.refsToWatchCard(spec)
+      .then(function (b) { S.download(b, spec.filename); })
+      .catch(function (e) { console.error(e); })
+      .then(function () { shareBusy(btn, false); });
+  }
+
   /* THE WEEKLY STATS PACK. Built from the same priced rows the matchday card
      uses, so every price in it is this page's own; PLDCore.statPack adds the
      season's per-game averages from the feed's per-fixture counts. */
@@ -1946,6 +1980,8 @@
      than one that was never drawn — the page still works without cards. */
   if (!S) {
     $('#fxShareBtn').hidden = true;
+    if ($('#fxBoardBtn')) $('#fxBoardBtn').hidden = true;
+    if ($('#fxRefsBtn')) $('#fxRefsBtn').hidden = true;
     document.documentElement.classList.add('no-share');
   } else {
     wireShareGrid('#fxList');
@@ -1958,6 +1994,10 @@
        round is the one SELECTED here, read at click time because
        #mdShareBtn shares a different one. */
     rb.addEventListener('click', function () { shareRound(Number($('#fxRound').value), rb); });
+    var bb = $('#fxBoardBtn');
+    if (bb) { bb.dataset.label = bb.textContent; bb.addEventListener('click', function () { shareBoard(Number($('#fxRound').value), bb); }); }
+    var rfb = $('#fxRefsBtn');
+    if (rfb) { rfb.dataset.label = rfb.textContent; rfb.addEventListener('click', function () { shareRefs(Number($('#fxRound').value), rfb); }); }
     var pb = $('#fxPackBtn');
     if (pb) pb.addEventListener('click', function () { openPack(Number($('#fxRound').value)); });
   }
