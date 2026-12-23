@@ -4033,7 +4033,7 @@ async function loadLive(){
     if(!isNaN(prevGw)&&prevGw!==LIVE.currentGW) flashEl(gwEl,LIVE.currentGW-prevGw);  // roll to a new gameweek pulses the strip
     $("gwSideDeadline").innerHTML=curEv&&curEv.deadline_time?("Deadline <b>"+fmtKO(curEv.deadline_time)+"</b>"):"Schedule live";
     // Each renderer isolated so one failing view can't blank the others or the live pill.
-    [renderPlayers,renderClubs,renderSuspWatch,initFixturesUI,updateAccuracy,renderGameweek,fillApClubFilter,renderAllPlayers,renderTargets,renderTeams].forEach(fn=>{
+    [renderPlayers,renderClubs,renderSuspWatch,initFixturesUI,updateAccuracy,renderGameweek,refreshGwRefsBtn,fillApClubFilter,renderAllPlayers,renderTargets,renderTeams].forEach(fn=>{
       try{ fn(); }catch(e){ console.error("[Bookings Desk] render "+fn.name+":",e); }
     });
   }catch(e){
@@ -6400,6 +6400,25 @@ $("gwPosSeg").addEventListener("click",e=>{
 $("gwShareBtn").addEventListener("click",()=>{ if(LIVE) exportGameweekPNG(LIVE.currentGW); });
 $("gwBoardBtn").addEventListener("click",()=>{ if(LIVE) exportBookingBoardPNG(); });
 $("gwRefsBtn").addEventListener("click",()=>{ if(LIVE) exportRefsToWatchPNG(); });
+/* DIM, DON'T DISABLE — as on the league desks. The refs card needs a referee
+   with a record appointed to this gameweek; until the feed carries one, the
+   button is dimmed with a not-allowed cursor and a tooltip, refreshed whenever
+   LIVE reloads (through the gameweek render list). The click still toasts. */
+function gwRefsAvailable(){
+  if(!LIVE) return false;
+  const gw=LIVE.currentGW;
+  return (LIVE.fixtures||[]).filter(f=>f.event===gw).some(f=>{ const M=fixtureMeta(f); return M&&M.ref&&M.ref.n&&M.ref.ypg!=null; });
+}
+function refreshGwRefsBtn(){
+  const b=$("gwRefsBtn"); if(!b) return;
+  const ok=gwRefsAvailable();
+  b.style.opacity=ok?"":"0.5";
+  b.style.cursor=ok?"":"not-allowed";
+  b.title=ok
+    ? "Download Refs to Watch — the round's referees by card record"
+    : "Referee appointments for this round aren't published yet";
+}
+refreshGwRefsBtn();
 $("fxShareBtn").addEventListener("click",()=>{ const gw=Number($("gwSelect").value); if(LIVE&&gw) exportGameweekPNG(gw); });
 $("gwPackBtn").addEventListener("click",()=>{ if(LIVE) openStatPack(LIVE.currentGW); });
 $("gwLineBtn").addEventListener("click",()=>{ if(window.PLDLineLog) window.PLDLineLog.open(); });
