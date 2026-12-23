@@ -1949,7 +1949,28 @@
     var bb = $('#fxBoardBtn');
     if (bb) { bb.dataset.label = bb.textContent; bb.addEventListener('click', function () { shareBoard(Number($('#fxRound').value), bb); }); }
     var rfb = $('#fxRefsBtn');
-    if (rfb) { rfb.dataset.label = rfb.textContent; rfb.addEventListener('click', function () { shareRefs(Number($('#fxRound').value), rfb); }); }
+    if (rfb) {
+      rfb.dataset.label = rfb.textContent;
+      rfb.addEventListener('click', function () { shareRefs(Number($('#fxRound').value), rfb); });
+      /* DIM, DON'T DISABLE. The refs card only has something to draw once a
+         referee with a record is appointed to this round. A disabled button
+         wears the share-in-progress cursor here, so the unavailable state is
+         shown as a dimmed button with a not-allowed cursor and a tooltip that
+         says why — refreshed as the matchday dropdown changes. The click still
+         toasts, as a fallback for anyone who reaches it. */
+      var refreshRefsBtn = function () {
+        var round = Number($('#fxRound').value);
+        var ok = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture)
+          .some(function (p) { var r = p.ref || {}; return r.appointed && r.ref && r.ref.n && r.ref.ypg != null; });
+        rfb.style.opacity = ok ? '' : '0.5';
+        rfb.style.cursor = ok ? '' : 'not-allowed';
+        rfb.title = ok
+          ? 'Download a shareable card of this matchday\u2019s appointed referees, ranked by season card record'
+          : 'Referee appointments for this matchday aren\u2019t published yet';
+      };
+      refreshRefsBtn();
+      $('#fxRound').addEventListener('change', refreshRefsBtn);
+    }
     var pb = $('#fxPackBtn');
     if (pb) pb.addEventListener('click', function () { openPack(Number($('#fxRound').value)); });
   }
