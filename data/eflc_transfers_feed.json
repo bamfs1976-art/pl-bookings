@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-24",
+  "since": "2026-08-25",
   "moves": [
     {
       "n": "C. Allen",
@@ -3015,51 +3015,6 @@
       "fromCode": "WHU",
       "toCode": null,
       "date": "2026-08-25",
-      "type": "Free agent"
-    },
-    {
-      "n": "K. Hoever",
-      "from": "Wolves",
-      "to": "Sparta Praha",
-      "fromCode": "WOL",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Transfer"
-    },
-    {
-      "n": "K. Bielik",
-      "from": "West Brom",
-      "to": "Cardiff",
-      "fromCode": "WBA",
-      "toCode": "CAR",
-      "date": "2026-08-24",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Nelson",
-      "from": "Austin",
-      "to": "Bolton",
-      "fromCode": null,
-      "toCode": "BOL",
-      "date": "2026-08-24",
-      "type": "Transfer"
-    },
-    {
-      "n": "H. Cornick",
-      "from": "Bristol City",
-      "to": "AFC Wimbledon",
-      "fromCode": "BRC",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Free agent"
-    },
-    {
-      "n": "E. Adebayo",
-      "from": "Luton",
-      "to": "Bristol City",
-      "fromCode": null,
-      "toCode": "BRC",
-      "date": "2026-08-24",
       "type": "Free agent"
     }
   ]

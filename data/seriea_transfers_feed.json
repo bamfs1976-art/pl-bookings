@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-24",
+  "since": "2026-08-25",
   "moves": [
     {
       "n": "E. Borsani",
@@ -2422,105 +2422,6 @@
       "toCode": null,
       "date": "2026-08-25",
       "type": "Loan"
-    },
-    {
-      "n": "Tommaso Fumagalli",
-      "from": "Como",
-      "to": "Inter U23",
-      "fromCode": "COM",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "-"
-    },
-    {
-      "n": "N. Obaretin",
-      "from": "Napoli",
-      "to": "Lorient",
-      "fromCode": "NAP",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Perin",
-      "from": "Juventus",
-      "to": "Palermo",
-      "fromCode": "JUV",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Di Gregorio",
-      "from": "Juventus",
-      "to": "Bournemouth",
-      "fromCode": "JUV",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Dalla Vecchia",
-      "from": "Torino",
-      "to": "Cesena",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Loan"
-    },
-    {
-      "n": "K. Grabara",
-      "from": "VfL Wolfsburg",
-      "to": "Juventus",
-      "fromCode": null,
-      "toCode": "JUV",
-      "date": "2026-08-24",
-      "type": "Loan"
-    },
-    {
-      "n": "J. Oyono",
-      "from": "Frosinone",
-      "to": "Spezia",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Loan"
-    },
-    {
-      "n": "E. Tchato",
-      "from": "Montpellier",
-      "to": "Frosinone",
-      "fromCode": null,
-      "toCode": "FRO",
-      "date": "2026-08-24",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Nkunku",
-      "from": "AC Milan",
-      "to": "RB Leipzig",
-      "fromCode": "ACM",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Matturro",
-      "from": "Genoa",
-      "to": "Shakhtar Donetsk",
-      "fromCode": "GEN",
-      "toCode": null,
-      "date": "2026-08-24",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Ahmed Fatah",
-      "from": "Estac Troyes",
-      "to": "Lecce",
-      "fromCode": null,
-      "toCode": "LEC",
-      "date": "2026-08-24",
-      "type": "Transfer"
     }
   ]
 }
