@@ -958,6 +958,8 @@
       <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.55rem;flex-wrap:wrap">
         <div class="gw-seclabel">Top probabilities <span style="color:var(--text-3);text-transform:none;letter-spacing:0">· hottest first</span></div>
         <button class="btn btn-primary" id="gwShareBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download a shareable card of this gameweek's fixtures by booking heat">⬇ Share gameweek</button>
+        <button class="btn" id="gwBoardBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download the Booking Board — the round's most likely bookings with fair odds">⬇ Booking Board</button>
+        <button class="btn" id="gwRefsBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download Refs to Watch — the round's referees by card record, once appointments are published">⬇ Refs to Watch</button>
         <button class="btn" id="gwLineBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Your logged bookmaker prices against the model, settled after each match">Model v line</button>
         <button class="btn" id="gwPackBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Stats pack for this gameweek: image cards plus text for Reddit and Discord">Stats pack</button>
       </div>
@@ -2874,6 +2876,87 @@ async function exportGameweekPNG(gw){
   });
   shareFooter(x,W,P,H,body,disp,"Cross-match combos assume independent bookings · research, not a guarantee");
   c.toBlob(blob=>dlBlob(blob,`pl-bookings-gw${gw}.png`),"image/png");
+}
+// Booking Board: the round's most likely bookings across every fixture, ranked,
+// with fair odds. A round-level sibling of the per-fixture "most likely booked"
+// list in exportFixturePNG; reuses the same inline helpers and card chrome.
+async function exportBookingBoardPNG(){
+  if(!LIVE){ toast("Live data needed to build the Booking Board"); return; }
+  const gw=LIVE.currentGW;
+  const rows=[];
+  LIVE.fixtures.filter(f=>f.event===gw).forEach(f=>{
+    const M=fixtureMeta(f); if(!M) return;
+    gwCandidates(M.h,M.a,M.ref,M.derby).forEach(cd=>{ rows.push({p:cd.p,prob:cd.prob,fx:M.h+" v "+M.a}); });
+  });
+  rows.sort((p,q)=>q.prob-p.prob);
+  const list=rows.slice(0,10);
+  if(!list.length){ toast("No rated players for this round yet"); return; }
+  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
+  const W=1080,H=1350,P=64, c=document.createElement("canvas"); c.width=W;c.height=H;
+  const x=c.getContext("2d");
+  const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
+  x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
+  const ev=LIVE.bootstrap.events.find(e=>e.id===gw)||{};
+  shareBrandBand(x,W,P,body,disp,"Booking Board",`${ev.name||("GW"+gw)} · most likely booked, with fair odds`);
+  const top=300;
+  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`; x.fillText("MOST LIKELY BOOKED",P,top-16);
+  x.textAlign="right"; x.fillText("CHANCE · FAIR",W-P,top-16); x.textAlign="left";
+  const rh=Math.min(92,(1200-top)/Math.max(1,list.length));
+  list.forEach((r,i)=>{
+    const p=r.p, prob=r.prob, y=top+i*rh, mid=y+rh/2;
+    if(i%2===0){ x.fillStyle="#f4f6fa"; roundRect(x,P-16,y+6,W-2*(P-16),rh-10,14); x.fill(); }
+    x.fillStyle=i<3?"#3d195b":"#c2c8d4"; x.font=`800 26px ${disp}`; x.textAlign="center"; x.fillText(String(i+1),P+14,mid+8); x.textAlign="left";
+    const col=clubColour(p.c); x.fillStyle=col; roundRect(x,P+36,mid-20,52,40,9); x.fill();
+    x.fillStyle=textOn(col); x.font=`800 17px ${body}`; x.textAlign="center"; x.fillText(p.c,P+62,mid+6); x.textAlign="left";
+    x.fillStyle="#0c1322"; x.font=`700 30px ${disp}`;
+    let nm=p.n; while(x.measureText(nm).width>W-P-470&&nm.length>3) nm=nm.slice(0,-1);
+    x.fillText(nm+(nm!==p.n?"…":""),P+108,mid-2);
+    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText(r.fx,P+108,mid+24);
+    const pc=probHex(prob);
+    x.fillStyle=pc; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText((prob*100).toFixed(0)+"%",W-P,mid-4);
+    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("~"+(1/prob).toFixed(1)+" fair",W-P,mid+24); x.textAlign="left";
+  });
+  shareFooter(x,W,P,H,body,disp,"Model estimates — player model not yet backtested · lineups not yet confirmed");
+  c.toBlob(blob=>dlBlob(blob,`pl-booking-board-gw${gw}.png`),"image/png");
+}
+// Refs to Watch: the round's referees ranked by card record. Gated — only
+// builds once real appointments map to the round's fixtures, never fabricated.
+async function exportRefsToWatchPNG(){
+  if(!LIVE){ toast("Live data needed to build Refs to Watch"); return; }
+  const gw=LIVE.currentGW, seen={}, refs=[];
+  LIVE.fixtures.filter(f=>f.event===gw).forEach(f=>{
+    const M=fixtureMeta(f); if(!M||!M.ref||!M.ref.n||M.ref.ypg==null) return;
+    if(seen[M.ref.n]) return; seen[M.ref.n]=1;
+    refs.push({n:M.ref.n,ypg:M.ref.ypg,rf:M.rf,fx:M.h+" v "+M.a});
+  });
+  if(!refs.length){ toast("Referee appointments for this round aren't published yet"); return; }
+  refs.sort((p,q)=>q.ypg-p.ypg);
+  const list=refs.slice(0,10);
+  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
+  const W=1080,H=1350,P=64, c=document.createElement("canvas"); c.width=W;c.height=H;
+  const x=c.getContext("2d");
+  const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
+  x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
+  const ev=LIVE.bootstrap.events.find(e=>e.id===gw)||{};
+  shareBrandBand(x,W,P,body,disp,"Refs to Watch",`${ev.name||("GW"+gw)} · the round's referees by card record`);
+  const top=300;
+  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`; x.fillText("REFEREE · FIXTURE",P,top-16);
+  x.textAlign="right"; x.fillText("YEL/GAME · FACTOR",W-P,top-16); x.textAlign="left";
+  const rh=Math.min(92,(1200-top)/Math.max(1,list.length));
+  list.forEach((r,i)=>{
+    const y=top+i*rh, mid=y+rh/2;
+    if(i%2===0){ x.fillStyle="#f4f6fa"; roundRect(x,P-16,y+6,W-2*(P-16),rh-10,14); x.fill(); }
+    x.fillStyle=i<3?"#3d195b":"#c2c8d4"; x.font=`800 26px ${disp}`; x.textAlign="center"; x.fillText(String(i+1),P+14,mid+8); x.textAlign="left";
+    x.fillStyle="#0c1322"; x.font=`700 30px ${disp}`;
+    let nm=r.n; while(x.measureText(nm).width>W-P-470&&nm.length>3) nm=nm.slice(0,-1);
+    x.fillText(nm+(nm!==r.n?"…":""),P+36,mid-2);
+    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText(r.fx,P+36,mid+24);
+    const col=r.ypg>=4.5?"#dc2626":r.ypg>=4.0?"#d97706":"#64748b";
+    x.fillStyle=col; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText(r.ypg.toFixed(2),W-P,mid-4);
+    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("×"+(r.rf||1).toFixed(2),W-P,mid+24); x.textAlign="left";
+  });
+  shareFooter(x,W,P,H,body,disp,"Season card record · a second yellow counts once · appointments as published");
+  c.toBlob(blob=>dlBlob(blob,`pl-refs-to-watch-gw${gw}.png`),"image/png");
 }
 
 // ---- navigation (shell ported from Gameweek Edge) ----
@@ -6028,6 +6111,8 @@ $("gwPosSeg").addEventListener("click",e=>{
 });
 // Gameweek share cards: the current GW from the landing view, the selected GW from the Fixtures tab.
 $("gwShareBtn").addEventListener("click",()=>{ if(LIVE) exportGameweekPNG(LIVE.currentGW); });
+$("gwBoardBtn").addEventListener("click",()=>{ if(LIVE) exportBookingBoardPNG(); });
+$("gwRefsBtn").addEventListener("click",()=>{ if(LIVE) exportRefsToWatchPNG(); });
 $("fxShareBtn").addEventListener("click",()=>{ const gw=Number($("gwSelect").value); if(LIVE&&gw) exportGameweekPNG(gw); });
 $("gwPackBtn").addEventListener("click",()=>{ if(LIVE) openStatPack(LIVE.currentGW); });
 $("gwLineBtn").addEventListener("click",()=>{ if(window.PLDLineLog) window.PLDLineLog.open(); });
