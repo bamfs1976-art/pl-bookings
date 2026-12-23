@@ -8,7 +8,7 @@
 const SUSPENSION = {"kind": "ladder", "cumulative": true, "review": 20, "rungs": [{"at": 5, "ban": 1, "by": 19}, {"at": 10, "ban": 2, "by": 37}, {"at": 15, "ban": 3, "by": null}]};
 const CLUBS = [
   {short:"DER",name:"Derby County",img:"https://media.api-sports.io/football/teams/69.png",basis:"EFLC",ca:2.43,caH:2.17,caA:2.7,fm:5.5,squad:35},
-  {short:"BLB",name:"Blackburn Rovers",img:"https://media.api-sports.io/football/teams/67.png",basis:"EFLC",ca:2.15,caH:2.0,caA:2.3,fm:5.4,squad:36},
+  {short:"BLB",name:"Blackburn Rovers",img:"https://media.api-sports.io/football/teams/67.png",basis:"EFLC",ca:2.15,caH:2.0,caA:2.3,fm:5.4,squad:37},
   {short:"WAT",name:"Watford",img:"https://media.api-sports.io/football/teams/38.png",basis:"EFLC",ca:2.15,caH:1.87,caA:2.43,fm:5.8,squad:31},
   {short:"CHA",name:"Charlton Athletic",img:"https://media.api-sports.io/football/teams/1335.png",basis:"EFLC",ca:2.11,caH:2.17,caA:2.04,fm:6.1,squad:33},
   {short:"PRE",name:"Preston North End",img:"https://media.api-sports.io/football/teams/59.png",basis:"EFLC",ca:2.09,caH:2.13,caA:2.04,fm:5.9,squad:29},
@@ -86,6 +86,7 @@ const EFLC_PLAYERS = [
   {c:"BLB",n:"L. Houghton",p:"DF",min:1,yc:0,rc:0,y:0.0,f:0.0,fw:0.0,r:0.0,ls:true,b:"EFLC",sc:0,sm:1,ph:"https://media.api-sports.io/football/players/400735.png"},
   {c:"BLB",n:"M. Jørgensen",p:"FW",min:59,yc:0,rc:0,y:0.0,f:0.0,fw:0.0,r:0.0,ls:true,b:"EFLC",sc:0,sm:59,ph:"https://media.api-sports.io/football/players/50968.png"},
   {c:"BLB",n:"M. Litherland",p:"DF",min:141,yc:0,rc:0,y:0.0,f:0.0,fw:0.0,r:0.0,ls:true,b:"EFLC",sc:0,sm:141,ph:"https://media.api-sports.io/football/players/313248.png"},
+  {c:"BLB",n:"A. Rice",p:"DF",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"EFLC",sc:0,sm:0,ph:"https://media.api-sports.io/football/players/676945.png"},
   {c:"BLB",n:"F. Vare",p:"MF",min:2,yc:0,rc:0,y:0.0,f:null,fw:null,r:null,ls:true,b:"EFLC",sc:0,sm:2,ph:"https://media.api-sports.io/football/players/401103.png"},
   {c:"BLB",n:"Felix Goddard",p:"GK",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"EFLC",sc:0,sm:0,ph:"https://media.api-sports.io/football/players/284364.png"},
   {c:"BLB",n:"H. Lister",p:"MF",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"EFLC",sc:0,sm:0,ph:"https://media.api-sports.io/football/players/546570.png"},
