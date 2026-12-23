@@ -633,6 +633,57 @@ assert.ok(/18\+/.test(text2) && /begambleaware/.test(text2),
   'the round card went out without the 18+ / BeGambleAware line');
 assert.ok(text2.includes('CHA') && text2.includes('DER'), 'the round card lost its clubs');
 
+/* ---- the booking board -------------------------------------------------- */
+/* Player-first: every candidate across the round, flattened and ranked, with
+   the implied fair price beside each chance. */
+const board = S.deskBoardSpec([priced], { ...ctx, round: 1 });
+assert.ok(board.title.includes('Booking Board'), board.title);
+assert.equal(board.rows.length, 2, JSON.stringify(board.rows));
+assert.equal(board.rows[0].name, 'A One', 'the board is not ranked by probability');
+assert.ok(board.filename.startsWith('eflc-bookings-') && /board/.test(board.filename),
+  board.filename);
+drawn.length = 0;
+const bBlob = await S.bookingBoardCard(board);
+assert.ok(bBlob && bBlob.__blob, 'bookingBoardCard did not produce a blob');
+const textB = drawn.join('\n');
+assert.ok(/18\+/.test(textB) && /begambleaware/.test(textB),
+  'the booking board went out without the 18+ / BeGambleAware line');
+assert.ok(textB.includes('A One') && textB.includes('33%'),
+  'the board drew neither its top name nor its top chance');
+assert.ok(/~3\.0 fair/.test(textB), 'the board never drew the implied fair price (1/0.33)');
+/* The board must NOT silently assert the player model is proven. */
+assert.ok(/not yet backtested/.test(textB),
+  'the booking board dropped the "not yet backtested" caveat');
+
+/* ---- refs to watch ------------------------------------------------------ */
+/* The APPOINTED referees for the round, ranked by card record, gated on real
+   appointments. */
+const refs = S.deskRefsSpec([priced], { ...ctx, round: 1 });
+assert.equal(refs.rows.length, 1, JSON.stringify(refs.rows));
+assert.equal(refs.rows[0].name, 'A Referee');
+assert.equal(refs.rows[0].ypg, 4.86);
+assert.ok(refs.filename.startsWith('eflc-bookings-') && /refs/.test(refs.filename),
+  refs.filename);
+/* GATING: a round whose fixtures have no appointed referee with a record
+   yields no rows — the page refuses to invent a list. */
+const refsNone = S.deskRefsSpec(
+  [{ ...priced, ref: { ref: null, name: null, appointed: false } }], { ...ctx, round: 1 });
+assert.equal(refsNone.rows.length, 0,
+  'refs to watch invented a row for a round with no appointments');
+drawn.length = 0;
+const rBlob = await S.refsToWatchCard(refs);
+assert.ok(rBlob && rBlob.__blob, 'refsToWatchCard did not produce a blob');
+const textR = drawn.join('\n');
+assert.ok(/18\+/.test(textR) && /begambleaware/.test(textR),
+  'the refs card went out without the 18+ / BeGambleAware line');
+assert.ok(textR.includes('A Referee') && textR.includes('4.86'),
+  'the refs card drew neither its referee nor the card record');
+/* The empty card SAYS it is empty rather than drawing a blank ranking. */
+drawn.length = 0;
+await S.refsToWatchCard(refsNone);
+assert.ok(/no referee appointments/i.test(drawn.join('\n')),
+  'the empty refs card did not say appointments are unpublished');
+
 /* A combined card must label each row's league — without the tag a reader
    cannot tell which competition a fixture belongs to. */
 drawn.length = 0;

@@ -1775,6 +1775,173 @@
     };
   }
 
+  /* ---- the booking board ------------------------------------------------ */
+  /*
+   * A sibling of the round card, but player-first. The round card ranks the
+   * round's FIXTURES by heat and names the top risk in each; this flattens
+   * every candidate across the round into one ranking, so the ten most likely
+   * bookings in the matchday stand together regardless of which match they
+   * are in. It carries fair odds (1/p) next to each chance, because the number
+   * people hold a card probability up against is a price — a probability read
+   * beside its implied price is harder to over-read.
+   *
+   * spec = { league, title, subtitle, palette,
+   *          rows: [{ name, club, fixture, prob, sub }], note }
+   */
+  function deskBoardSpec(list, ctx) {
+    var rows = [];
+    (list || []).forEach(function (p) {
+      var fixture = p.fx.h + ' v ' + p.fx.a;
+      candidatesOf(p, ctx.clubBy, ctx.formOf).forEach(function (c) {
+        if (c.prob > 0) rows.push({
+          name: c.name, club: c.club, prob: c.prob, fixture: fixture, sub: c.sub
+        });
+      });
+    });
+    rows.sort(function (a, b) { return b.prob - a.prob; });
+    rows = rows.slice(0, 10);
+    return {
+      league: ctx.league,
+      title: ((ctx.roundWord || 'Matchday') + ' ' + ctx.round) + ' · Booking Board',
+      subtitle: [ctx.seasonLabel, 'Most likely booked'].filter(Boolean).join(' · '),
+      rows: rows, palette: ctx.palette,
+      note: 'Player booking model — not yet backtested · lineups may change',
+      filename: theme(ctx.league).slug + '-'
+        + slug((ctx.roundWord || 'matchday') + '-' + ctx.round + '-board') + '.png'
+    };
+  }
+
+  function bookingBoardCard(spec) {
+    return ready().then(function () {
+      var th = theme(spec.league), k = canvas(), x = k.x;
+      brandBand(x, th, spec.title, spec.subtitle);
+
+      var top = 272, rows = (spec.rows || []).slice(0, 10);
+      x.fillStyle = '#8b94a5'; x.font = '700 16px ' + BODY;
+      x.fillText('PLAYER', P + 92, top - 16);
+      x.textAlign = 'right'; x.fillText('CARD CHANCE', W - P, top - 16); x.textAlign = 'left';
+
+      if (!rows.length) {
+        x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
+        x.fillText('No candidates to show.', P, top + 40);
+      }
+      var rh = Math.min(88, (1000 - top) / Math.max(1, rows.length));
+      rows.forEach(function (r, i) {
+        var y = top + i * rh, mid = y + rh / 2;
+        if (i % 2 === 0) {
+          x.fillStyle = '#f4f6fa';
+          roundRect(x, P - 16, y + 6, W - 2 * (P - 16), rh - 10, 14); x.fill();
+        }
+        /* rank — the top three in the desk accent, the rest in grey */
+        x.fillStyle = i < 3 ? th.ink : '#c2c8d4'; x.font = '800 28px ' + DISP;
+        x.textAlign = 'right'; x.fillText(String(i + 1), P + 14, mid + 9); x.textAlign = 'left';
+        badge(x, P + 30, mid, r.club, spec.palette, th);
+        x.fillStyle = '#0c1322'; x.font = '700 26px ' + DISP;
+        x.fillText(fit(x, r.name, 440), P + 92, mid - 4);
+        x.fillStyle = '#8b94a5'; x.font = '600 17px ' + BODY;
+        x.fillText(fit(x, r.fixture, 440), P + 92, mid + 22);
+        /* the chance pill, with the implied fair price to its left */
+        var pc = probHex(r.prob), pct = (r.prob * 100).toFixed(0) + '%';
+        x.font = '800 22px ' + DISP;
+        var pw = x.measureText(pct).width + 34;
+        x.fillStyle = pc; roundRect(x, W - P - pw, mid - 20, pw, 40, 20); x.fill();
+        x.fillStyle = '#ffffff'; x.textAlign = 'center';
+        x.fillText(pct, W - P - pw / 2, mid + 7); x.textAlign = 'left';
+        x.fillStyle = '#8b94a5'; x.font = '600 15px ' + BODY; x.textAlign = 'right';
+        x.fillText('~' + (1 / r.prob).toFixed(1) + ' fair', W - P - pw - 12, mid + 6);
+        x.textAlign = 'left';
+      });
+
+      footer(x, th, spec.note ||
+        'Player booking model — not yet backtested · lineups may change');
+      return toBlob(k.c);
+    });
+  }
+
+  /* ---- refs to watch ---------------------------------------------------- */
+  /*
+   * The referees actually APPOINTED to this round's fixtures, ranked by their
+   * season card record. Not the whole official list, and not a projection —
+   * it is gated on real appointments. A round with none appointed yet returns
+   * no rows, and the page declines to draw rather than inventing a list. The
+   * cards-per-game figure is coloured by the ref's strictness ×factor, the
+   * same tiers the page's own referee table uses (≥1.08 strict, ≤0.94
+   * lenient), so the colour means the same thing on the card as on the page.
+   *
+   * spec = { league, title, subtitle, palette,
+   *          rows: [{ name, fixture, ypg, matches, factor }], note }
+   */
+  function deskRefsSpec(list, ctx) {
+    var seen = {}, rows = [];
+    (list || []).forEach(function (p) {
+      var r = p.ref || {};
+      if (!(r.appointed && r.ref && r.ref.n && r.ref.ypg != null)) return;
+      var name = r.ref.n;
+      if (seen[name]) return;
+      seen[name] = 1;
+      rows.push({
+        name: refDisplay(name, ctx.league),
+        fixture: p.fx.h + ' v ' + p.fx.a,
+        ypg: r.ref.ypg, matches: r.ref.matches || 0, factor: p.factor
+      });
+    });
+    rows.sort(function (a, b) { return b.ypg - a.ypg; });
+    rows = rows.slice(0, 10);
+    return {
+      league: ctx.league,
+      title: ((ctx.roundWord || 'Matchday') + ' ' + ctx.round) + ' · Refs to Watch',
+      subtitle: [ctx.seasonLabel, 'Appointed referees by card record'].filter(Boolean).join(' · '),
+      rows: rows, palette: ctx.palette,
+      note: 'Season card record · a second yellow to one player counts once · appointments as published',
+      filename: theme(ctx.league).slug + '-'
+        + slug((ctx.roundWord || 'matchday') + '-' + ctx.round + '-refs') + '.png'
+    };
+  }
+
+  function refsToWatchCard(spec) {
+    return ready().then(function () {
+      var th = theme(spec.league), k = canvas(), x = k.x;
+      brandBand(x, th, spec.title, spec.subtitle);
+
+      var top = 272, rows = (spec.rows || []).slice(0, 10);
+      x.fillStyle = '#8b94a5'; x.font = '700 16px ' + BODY;
+      x.fillText('REFEREE', P + 54, top - 16);
+      x.textAlign = 'right';
+      x.fillText('×FACTOR', W - P, top - 16);
+      x.fillText('CARDS/GAME', W - P - 150, top - 16);
+      x.textAlign = 'left';
+
+      if (!rows.length) {
+        x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
+        x.fillText('No referee appointments published for this round yet.', P, top + 40);
+      }
+      var rh = Math.min(88, (1000 - top) / Math.max(1, rows.length));
+      rows.forEach(function (r, i) {
+        var y = top + i * rh, mid = y + rh / 2;
+        if (i % 2 === 0) {
+          x.fillStyle = '#f4f6fa';
+          roundRect(x, P - 16, y + 6, W - 2 * (P - 16), rh - 10, 14); x.fill();
+        }
+        x.fillStyle = i < 3 ? th.ink : '#c2c8d4'; x.font = '800 28px ' + DISP;
+        x.textAlign = 'right'; x.fillText(String(i + 1), P + 36, mid + 9); x.textAlign = 'left';
+        x.fillStyle = '#0c1322'; x.font = '700 26px ' + DISP;
+        x.fillText(fit(x, r.name, 420), P + 54, mid - 4);
+        x.fillStyle = '#8b94a5'; x.font = '600 17px ' + BODY;
+        x.fillText(fit(x, r.fixture + (r.matches ? ' · ' + r.matches + ' games' : ''), 420),
+                   P + 54, mid + 22);
+        var fc = r.factor >= 1.08 ? '#dc2626' : r.factor <= 0.94 ? '#64748b' : '#d97706';
+        x.fillStyle = fc; x.font = '800 32px ' + DISP; x.textAlign = 'right';
+        x.fillText(r.ypg.toFixed(2), W - P - 150, mid + 8);
+        x.fillStyle = '#586275'; x.font = '800 22px ' + DISP;
+        x.fillText('×' + r.factor.toFixed(2), W - P, mid + 6);
+        x.textAlign = 'left';
+      });
+
+      footer(x, th, spec.note || 'Season card record · appointments as published');
+      return toBlob(k.c);
+    });
+  }
+
   /* ---- download --------------------------------------------------------- */
   /* Delegates to assets/save.js, which routes a phone to the native share
      sheet — iOS Safari ignores `download` on a blob: URL, so the anchor below
@@ -2318,6 +2485,8 @@
     accaCard: accaCard, accaRowSpec: accaRowSpec, nineFoldSpec: nineFoldSpec,
     deskMatchSpec: deskMatchSpec, uclMatchSpec: uclMatchSpec,
     deskRoundSpec: deskRoundSpec,
+    bookingBoardCard: bookingBoardCard, deskBoardSpec: deskBoardSpec,
+    refsToWatchCard: refsToWatchCard, deskRefsSpec: deskRefsSpec,
     statPackCard: statPackCard, statPackSpecs: statPackSpecs,
     deskStatSheetSpec: deskStatSheetSpec,
     refDisplay: refDisplay,
