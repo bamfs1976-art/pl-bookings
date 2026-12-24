@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-25",
+  "since": "2026-08-26",
   "moves": [
     {
       "n": "E. Borsani",
@@ -2305,123 +2305,6 @@
       "toCode": null,
       "date": "2026-08-26",
       "type": "Transfer"
-    },
-    {
-      "n": "Willy Kambwala Ndengushi",
-      "from": "Villarreal",
-      "to": "Como",
-      "fromCode": null,
-      "toCode": "COM",
-      "date": "2026-08-25",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Di Paolo",
-      "from": "Cagliari",
-      "to": "Avellino",
-      "fromCode": "CAG",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Loan"
-    },
-    {
-      "n": "N. Corrado",
-      "from": "Frosinone",
-      "to": "Empoli",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Zanchetta",
-      "from": "Inter",
-      "to": "Giana Erminio",
-      "fromCode": "INT",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Prati",
-      "from": "Cagliari",
-      "to": "Racing Santander",
-      "fromCode": "CAG",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Loan"
-    },
-    {
-      "n": "M. Perin",
-      "from": "Juventus",
-      "to": "Palermo",
-      "fromCode": "JUV",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Transfer"
-    },
-    {
-      "n": "G. Artistico",
-      "from": "Lazio",
-      "to": "Padova",
-      "fromCode": "LAZ",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Transfer"
-    },
-    {
-      "n": "Filippo Grosso",
-      "from": "Frosinone",
-      "to": "Crotone",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Loan"
-    },
-    {
-      "n": "E. Broggian",
-      "from": "Vicenza Virtus",
-      "to": "Como",
-      "fromCode": null,
-      "toCode": "COM",
-      "date": "2026-08-25",
-      "type": "Transfer"
-    },
-    {
-      "n": "Alessandro Camatta",
-      "from": "Torino",
-      "to": "Camatta Alessandro",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Free agent"
-    },
-    {
-      "n": "A. Pinamonti",
-      "from": "Sassuolo",
-      "to": "Lazio",
-      "fromCode": "SAS",
-      "toCode": "LAZ",
-      "date": "2026-08-25",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Matturro",
-      "from": "Genoa",
-      "to": "Shakhtar Donetsk",
-      "fromCode": "GEN",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Berretta",
-      "from": "Monza",
-      "to": "Pergolettese",
-      "fromCode": "MON",
-      "toCode": null,
-      "date": "2026-08-25",
-      "type": "Loan"
     }
   ]
 }
