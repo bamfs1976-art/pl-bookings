@@ -2518,4 +2518,26 @@ console.log('referee names: a middle initial is a given name');
   t('J. Munuera stays ambiguous', () => assert.equal(core.matchRefName('J. Munuera', T), null));
 }
 
+console.log('history rate: this season and the two before (research/form-history)');
+{
+  t('the tested rule: (yellows + K x prior) / (games + K), K = 25, past seasons added', () => {
+    assert.equal(core.HISTORY_K, 25);
+    const r = core.historyRate(0, 723, 6, 2100, 0.17);
+    assert.ok(Math.abs(r - (0 + 6 + 25 * 0.17) / ((723 + 2100) / 90 + 25)) < 1e-12);
+  });
+  t('no past minutes prices on this season with the same K', () =>
+    assert.equal(core.historyRate(3, 900, null, undefined, 0.2), core.shrinkRate(3, 900, 0.2, 25)));
+  t('a quiet season on a long record is no longer priced as a clean one', () => {
+    const quiet = core.historyRate(0, 723, 6, 2100, 0.17), seasonOnly = core.shrinkRate(0, 723, 0.17, 6);
+    assert.ok(quiet > seasonOnly);
+  });
+  t('the breakdown names the seasons it covers', () => {
+    const y = core.historyRate(2, 900, 5, 3000, 0.2);
+    const r = core.priceSteps({ engine: 'odds', base: core.pCardSeason(y), price: core.pCardSeason(y),
+      rate: { yc: 7, minutes: 3900, prior: 0.2, priorLabel: 'defender', strength: 25, span: 'This season and the two before' }, factors: [] });
+    assert.ok(r.ok);
+    assert.match(r.steps[0].sentence, /^This season and the two before: 7 yellow cards in 3900 minutes/);
+  });
+}
+
 console.log(`\n${passed} tests passed`);

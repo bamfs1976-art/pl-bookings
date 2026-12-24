@@ -37,7 +37,21 @@ log-likelihood. Settings chosen on 2017-18 to 2020-21, judged unchanged on 2021-
 - C's forecasts still run a little wide at the extremes (lowest fifth 0.018 a game
   against 0.046 actual, highest 0.237 against 0.215), mostly short substitute cameos.
 
-## Verdict
+## The shipped version (22 December 2026)
+
+The last-76-appearances window needs each player's appearances this season,
+one FPL request per player per refresh. Season totals do not, so the same
+script tested the shape the desk can ship: this season plus the previous two
+full seasons' totals, pulled to the position mean. Best on the fit seasons:
+K = 25. On the unseen seasons it beats the best this-season-only setting by
++172.5 (ahead in all five: +21, +37, +37, +47, +31) and the 76-appearance
+window by +22. That is what was built: PLDCore.historyRate, HISTORY_K = 25,
+past seasons from data/pl_history.json (scripts/build-pl-history.py, once a
+season), joined to the rows as py/pm by scripts/league-yellows.mjs, guarded by
+scripts/check-pl-history.mjs. Calibration after the change: Premier League
+prices average 19.0% against 18.9% observed (scripts/check-models.mjs).
+
+## Original verdict
 
 Passes. Not yet in the desk: it needs each player's last 76 league appearances
 (yellows and minutes), which the FPL per-match history (`data/harvest_history.py`)

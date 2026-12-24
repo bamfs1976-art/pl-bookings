@@ -127,8 +127,9 @@ for (const d of DESKS) {
   for (const p of rows) {
     const y = prior
       ? C.shrinkRate(p.yc || 0, p.min || 0, prior.of(p.p), prior.matches)
-      : C.shrinkRate(p.yc || 0, p.min || 0,
-        mpick(S.ycMean, p.p, S.ycLeague), S.strengthMatches);
+      /* The Premier League desk prices this season and the two before
+         (PLDCore.historyRate, research/form-history), so measure that. */
+      : C.historyRate(p.yc || 0, p.min || 0, p.py, p.pm, mpick(S.ycMean, p.p, S.ycLeague));
     probs.push(C.pCardSeason(y));
     yc += p.yc || 0;
     mins += p.min || 0;

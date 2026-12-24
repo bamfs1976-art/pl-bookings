@@ -597,6 +597,16 @@ const { applyLeagueYellows } = await import('../scripts/league-yellows.mjs');
     assert.match(r.text, /\{c:"BRE",n:"Brentford",yc:30\}/, 'rows outside PL_PLAYERS untouched');
     assert.equal(r.matched, 2); assert.equal(r.missed, 1);
   });
+  t('league-yellows: the two previous seasons ride along by FPL code', () => {
+    const b2 = JSON.parse(JSON.stringify(boot));
+    b2.elements[0].code = 111; b2.elements[1].code = 222;
+    const r = applyLeagueYellows(text, b2, codes, { players: { 111: [6, 2100] } });
+    assert.match(r.text, /n:"V\. Janelt",.*,lyc:4,py:6,pm:2100\}/);
+    assert.match(r.text, /n:"M\. Caicedo",.*,lyc:3,py:0,pm:0\}/, 'matched with no past minutes: 0, a fact');
+    assert.match(r.text, /n:"Nobody Here".*,lyc:null,py:null,pm:null\}/);
+    assert.equal(applyLeagueYellows(r.text, b2, codes, { players: { 111: [6, 2100] } }).text, r.text, 'idempotent');
+    assert.match(applyLeagueYellows(r.text, b2, codes).text, /lyc:4,py:6,pm:2100\}/, 'no history file: the last one stays');
+  });
   t('league-yellows: idempotent', () => {
     const once = applyLeagueYellows(text, boot, codes).text;
     assert.equal(applyLeagueYellows(once, boot, codes).text, once);

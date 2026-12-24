@@ -317,6 +317,12 @@ jobs:
       - name: Referee factor test
         run: node scripts/check-ref-factor.mjs
 
+      # The history rate (research/form-history): the two previous seasons'
+      # league yellows are the right seasons for the fixtures being played and
+      # still reach the player rows.
+      - name: Player card history
+        run: node scripts/check-pl-history.mjs
+
       # Referee alerts: all four leagues' files load, every named referee makes
       # a clean alert with the league figure, and four desks' stars survive
       # each other's re-syncs on one browser.

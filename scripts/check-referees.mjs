@@ -312,7 +312,7 @@ const accas = readFileSync(join(root, 'scripts', 'accas.mjs'), 'utf8');
   for (const L of A.LEAGUES) {
     const { pool } = A.candidatesFor(L);
     for (const row of pool || []) {
-      assert.equal(row.model_version, A.MODEL_VERSION,
+      assert.equal(row.model_version, A.modelVersion(L.code),
         `a ${L.code} forecast is written without the model that made it — the ` +
         'first refit would pool two models with nothing to separate them');
       checked++;
@@ -379,7 +379,7 @@ const accas = readFileSync(join(root, 'scripts', 'accas.mjs'), 'utf8');
   /* And the acca legs, which are the record of what was advised. */
   for (const b of A.collect()) {
     for (const leg of b.legs) {
-      assert.equal(leg.model_version, A.MODEL_VERSION,
+      assert.equal(leg.model_version, A.modelVersion(leg.league),
         'an acca leg is logged without the model that priced it');
     }
   }
@@ -394,6 +394,12 @@ const accas = readFileSync(join(root, 'scripts', 'accas.mjs'), 'utf8');
     'MODEL_VERSION is hard-coded rather than derived from the card conversion and ' +
     'SHRINK_MATCHES, so retuning either would not bump it and the two models would pool');
   assert.equal(A.MODEL_VERSION, `desk-full90/k${A.SHRINK_MATCHES}`);
+  /* The Premier League's history rate carries its own stamp, derived from
+     HISTORY_K, so its record cannot pool with the forecasts made before it. */
+  assert.ok(/code === 'PL' \? `\$\{MODEL_VERSION\}\/hist\$\{C\.HISTORY_K\}`/.test(accas),
+    'the Premier League history rate is not stamped on its forecasts');
+  assert.equal(A.modelVersion('PL'), `desk-full90/k${A.SHRINK_MATCHES}/hist25`);
+  assert.equal(A.modelVersion('LL'), A.MODEL_VERSION);
 }
 
 for (const cmd of ['predict', 'grade']) {

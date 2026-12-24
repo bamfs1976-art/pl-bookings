@@ -113,3 +113,36 @@ print("unseen seasons, gain over THAT (history's own contribution):")
 for s in test:
     print(f"  {seasons[s]}: B {llB2['B'][s]-base['A'][s]:+7.1f}   C {llC2['C'][s]-base['A'][s]:+7.1f}")
 print(f"  total: B {tot(llB2,'B',test)-tot(base,'A',test):+7.1f}   C {tot(llC2,'C',test)-tot(base,'A',test):+7.1f}")
+
+# BUILDABLE VARIANT (22 Dec 2026). The last-N-appearances window needs each
+# player's appearances this season, one FPL request per player per refresh.
+# Season TOTALS are what FPL and the archive publish, so test the shape the
+# desk can actually ship: this season so far plus the previous S full seasons'
+# totals, pulled to the position mean with K.
+def run_seasons(S=1, K=15.0):
+    ll = collections.defaultdict(float)
+    tot_s = {}      # (season, code) -> [y, mins] full-season totals
+    for si, ko, code, pos, m, y in apps:
+        t = tot_s.setdefault((si, code), [0.0, 0.0]); t[0] += y; t[1] += m
+    cur = {}; pos_tot = collections.defaultdict(lambda: [0.0, 0.0]); si_prev = -1
+    for si, ko, code, pos, m, y in apps:
+        if si != si_prev: cur = {}; si_prev = si
+        pt = pos_tot[pos]; pm = pt[0] / (pt[1] / 90) if pt[1] > 900 else 0.17
+        c = cur.get(code, [0.0, 0.0]); hy, hm = c[0], c[1]
+        for back in range(1, S + 1):
+            t = tot_s.get((si - back, code))
+            if t: hy += t[0]; hm += t[1]
+        r = (hy + K * pm) / (hm / 90 + K)
+        if si >= 1:
+            mu = max(r, 1e-6) * m / 90
+            ll[si] += y * math.log(mu) - mu
+        cur.setdefault(code, [0.0, 0.0]); cur[code][0] += y; cur[code][1] += m
+        pt[0] += y; pt[1] += m
+    return ll
+print("buildable: this season + previous S full seasons' totals")
+for S in (1, 2):
+    best = max((sum(run_seasons(S, k)[s] for s in fit), k) for k in (6, 10, 15, 25))
+    ll = run_seasons(S, best[1])
+    per = ' '.join(f"{ll[s]-base['A'][s]:+.0f}" for s in test)
+    print(f"  S={S} K={best[1]}: v best this-season-only {sum(ll[s] for s in test)-tot(base,'A',test):+.1f}  (by season {per});"
+          f"  v C {sum(ll[s] for s in test)-tot(llC2,'C',test):+.1f}")
