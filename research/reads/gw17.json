@@ -1,0 +1,402 @@
+{
+ "ARS": {
+  "xi": [
+   "Raya",
+   "Gabriel Magalhães",
+   "Konsa",
+   "Hincapié",
+   "White",
+   "Rice",
+   "Bruno Guimarães",
+   "Ødegaard",
+   "Tzolis",
+   "Madueke",
+   "Havertz"
+  ],
+  "bench": [
+   "Calafiori",
+   "J. Timber",
+   "Eze"
+  ]
+ },
+ "AVL": {
+  "xi": [
+   "Suzuki",
+   "Maatsen",
+   "Pau",
+   "Harwood-Bellis",
+   "Cash",
+   "Kamara",
+   "McGinn",
+   "Manzambi",
+   "Alysson",
+   "Mbaye",
+   "Jackson"
+  ],
+  "bench": [
+   "Buendía",
+   "Mings",
+   "Barkley"
+  ]
+ },
+ "BOU": {
+  "xi": [
+   "Petrović",
+   "Hill",
+   "A. Silva",
+   "Truffert",
+   "Smith",
+   "Adams",
+   "Tavernier",
+   "Kluivert",
+   "Scott",
+   "Rayan",
+   "Evanilson"
+  ],
+  "bench": [
+   "Adli",
+   "Kroupi",
+   "Cook"
+  ]
+ },
+ "BRE": {
+  "xi": [
+   "Valdimarsson",
+   "Van den Berg",
+   "Ajer",
+   "Kayode",
+   "Janelt",
+   "Anthony",
+   "Damsgaard",
+   "Ouattara",
+   "Lewis-Potter",
+   "Sangaré",
+   "Thiago"
+  ],
+  "bench": [
+   "Schade",
+   "Yarmoliuk",
+   "Diouf"
+  ]
+ },
+ "BHA": {
+  "xi": [
+   "Verbruggen",
+   "De Cuyper",
+   "Vušković",
+   "Struijk",
+   "Boscagli",
+   "F. Kadıoğlu",
+   "Groß",
+   "José María Andrés Baixauli",
+   "Gómez",
+   "Hinshelwood",
+   "Kostoulas"
+  ],
+  "bench": [
+   "Ayari",
+   "Costinha",
+   "Wieffer"
+  ]
+ },
+ "CHE": {
+  "xi": [
+   "Martínez",
+   "Acheampong",
+   "Chavarría",
+   "Gusto",
+   "Rogers",
+   "Caicedo",
+   "Pedro Neto",
+   "Palmer",
+   "Lavia",
+   "João Pedro",
+   "Welbeck"
+  ],
+  "bench": [
+   "Estêvão",
+   "Palestra",
+   "Henderson"
+  ]
+ },
+ "COV": {
+  "xi": [
+   "Rushworth",
+   "Pinnock",
+   "Thomas",
+   "Van Ewijk",
+   "Mfuni",
+   "Amenda",
+   "Hamer",
+   "Rudoni",
+   "Torp",
+   "Yirenkyi",
+   "Thomas-Asante"
+  ],
+  "bench": [
+   "Sakamoto",
+   "Dasilva",
+   "Cherif"
+  ]
+ },
+ "CRY": {
+  "xi": [
+   "Henderson",
+   "Richards",
+   "Disasi",
+   "Mingueza",
+   "Canvot",
+   "Wharton",
+   "Kamada",
+   "Yéremy",
+   "Lerma",
+   "McNeil",
+   "Strand Larsen"
+  ],
+  "bench": [
+   "Khalaili",
+   "Osorio",
+   "Tomiyasu"
+  ]
+ },
+ "EVE": {
+  "xi": [
+   "J. Pickford",
+   "Tarkowski",
+   "Branthwaite",
+   "Mykolenko",
+   "Dewsbury-Hall",
+   "Armstrong",
+   "George",
+   "Röhl",
+   "Grealish",
+   "Hackney",
+   "Barry"
+  ],
+  "bench": [
+   "Dibling",
+   "O'Brien",
+   "Johnson"
+  ]
+ },
+ "FUL": {
+  "xi": [
+   "Leno",
+   "Bassey",
+   "Affengruber",
+   "Tete",
+   "Castagne",
+   "Andersen",
+   "Berge",
+   "Iwobi",
+   "Cairney",
+   "Larsson",
+   "Muniz"
+  ],
+  "bench": [
+   "Gonzalo",
+   "Cuenca",
+   "Palacios"
+  ]
+ },
+ "HUL": {
+  "xi": [
+   "Tzolakis",
+   "Ajayi",
+   "Mendy",
+   "Egan",
+   "Norton-Cuffy",
+   "Herrington",
+   "Slater",
+   "Belloumi",
+   "Gourna-Douath",
+   "Thomas",
+   "Crooks"
+  ],
+  "bench": [
+   "Ansah",
+   "Cho",
+   "Giles"
+  ]
+ },
+ "IPS": {
+  "xi": [
+   "Walton",
+   "O'Shea",
+   "Ouattara",
+   "Diop",
+   "Greaves",
+   "Davis",
+   "Enciso",
+   "Florentino",
+   "Fatawu",
+   "Matusiwa",
+   "Flemming"
+  ],
+  "bench": [
+   "Lukić",
+   "Maeda",
+   "Emersonn"
+  ]
+ },
+ "LEE": {
+  "xi": [
+   "Trafford",
+   "Muharemović",
+   "Bogle",
+   "Elvedi",
+   "Justin",
+   "Gudmundsson",
+   "Longstaff",
+   "Tanaka",
+   "Wilson",
+   "Gruev",
+   "Calvert-Lewin"
+  ],
+  "bench": [
+   "James",
+   "Bard",
+   "Stach"
+  ]
+ },
+ "LIV": {
+  "xi": [
+   "Alisson",
+   "Kerkez",
+   "Jacquet",
+   "Frimpong",
+   "Wirtz",
+   "Mac Allister",
+   "Szoboszlai",
+   "Gakpo",
+   "Barcola",
+   "Nyoni",
+   "Isak"
+  ],
+  "bench": [
+   "Van Dijk",
+   "Muñoz",
+   "Gomez"
+  ]
+ },
+ "MCI": {
+  "xi": [
+   "Donnarumma",
+   "Guéhi",
+   "Gvardiol",
+   "Rúben Dias",
+   "Khusanov",
+   "Anderson",
+   "Doku",
+   "Enzo Fernández",
+   "Ndiaye",
+   "Cherki",
+   "Haaland"
+  ],
+  "bench": [
+   "Semenyo",
+   "Matheus Nunes",
+   "Bouaddi"
+  ]
+ },
+ "MUN": {
+  "xi": [
+   "Lammens",
+   "Maguire",
+   "Shaw",
+   "Dalot",
+   "Mazraoui",
+   "B. Fernandes",
+   "Mainoo",
+   "Mbeumo",
+   "Rashford",
+   "Tielemans",
+   "M. Cunha"
+  ],
+  "bench": [
+   "Andrey Santos",
+   "Dorgu",
+   "Mount"
+  ]
+ },
+ "NEW": {
+  "xi": [
+   "Horníček",
+   "Hall",
+   "Thiaw",
+   "Botman",
+   "Barnes",
+   "Miley",
+   "Ramsey",
+   "Joelinton",
+   "Nico González",
+   "J. Murphy",
+   "Fernández-Pardo"
+  ],
+  "bench": [
+   "Willock",
+   "Osula",
+   "Elanga"
+  ]
+ },
+ "NFO": {
+  "xi": [
+   "Sels",
+   "Murillo",
+   "Jair",
+   "Muñoz",
+   "Diomande",
+   "Williams",
+   "Gibbs-White",
+   "Schlager",
+   "Ndoye",
+   "I. Sangaré",
+   "Delap"
+  ],
+  "bench": [
+   "Milenković",
+   "Igor Jesus",
+   "Netz"
+  ]
+ },
+ "TOT": {
+  "xi": [
+   "Kinsky",
+   "Van Hecke",
+   "Van de Ven",
+   "Pedro Porro",
+   "Robertson",
+   "Tonali",
+   "Kudus",
+   "Maddison",
+   "Fernandes",
+   "Tel",
+   "Solanke"
+  ],
+  "bench": [
+   "Marmoush",
+   "Bentancur",
+   "Gray"
+  ]
+ },
+ "SUN": {
+  "xi": [
+   "Roefs",
+   "Reinildo",
+   "Mukiele",
+   "Meunier",
+   "Hume",
+   "O'Nien",
+   "Danso",
+   "N. Angulo",
+   "Sadiki",
+   "Ahoka",
+   "Diarra"
+  ],
+  "bench": [
+   "Isidor",
+   "Jocelin",
+   "Tutierov"
+  ]
+ }
+}
