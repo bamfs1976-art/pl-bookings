@@ -93,6 +93,14 @@ const SHRINK_MATCHES = C.SHRINK_MATCHES;   // the desks' own constant (scripts/c
  * data/model.js (which is Premier-League-only), so the version names what this
  * file actually does rather than borrowing a model it never loads. */
 const MODEL_VERSION = `desk-${C.CARD_CONVERSION}/k${SHRINK_MATCHES}`;
+/* THE PREMIER LEAGUE'S OWN STAMP since 24 December 2026: its players are
+   priced on this season and the two before (PLDCore.historyRate,
+   research/form-history), so its forecasts must not pool with the ones made
+   before. Derived from HISTORY_K, so retuning it bumps the stamp by itself.
+   The other three divisions price as before and keep MODEL_VERSION. */
+function modelVersion(code) {
+  return code === 'PL' ? `${MODEL_VERSION}/hist${C.HISTORY_K}` : MODEL_VERSION;
+}
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://knodunjnsxelmpziupwk.supabase.co').replace(/\/+$/, '');
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const AF_KEY = process.env.API_FOOTBALL_KEY || '';
@@ -284,7 +292,7 @@ function candidatesFor(league) {
         player: c.p.n, club: c.p.c,
         prob: Math.round(c.prob * 10000) / 10000,
         referee: fx.ref || null, ref_factor: Math.round(rf * 10000) / 10000,
-        model_version: MODEL_VERSION
+        model_version: modelVersion(league.code)
       });
     }
     const best = [...home, ...away].sort((a, b) => b.prob - a.prob)[0];
@@ -389,7 +397,7 @@ function matchesFor(league) {
       p_points_over_55_5: r4(bp.over[55.5]),
       referee: fx.ref || null, ref_factor: r4(rf), ref_carded: !!ref, derby,
       rated_home: home.length, rated_away: away.length,
-      model_version: MODEL_VERSION
+      model_version: modelVersion(league.code)
     });
   }
   return { round, rows };
@@ -498,7 +506,7 @@ function buildAcca(id, code, round, cands) {
          produced. Without these a settled loss cannot be read: a leg priced
          with no official and one priced under the league's strictest referee
          are the same row afterwards. */
-      referee: l.referee, ref_factor: l.ref_factor, model_version: MODEL_VERSION,
+      referee: l.referee, ref_factor: l.ref_factor, model_version: modelVersion(l.league),
       prob: Math.round(l.prob * 10000) / 10000,
       fair_odds: r2(fair(l.prob)), priced_odds: r2(priced(l.prob))
     }))
@@ -918,7 +926,7 @@ const pctStr = (p) => (p * 100).toFixed(0).padStart(3) + '%';
    assertions in scripts/check-referees.mjs have been satisfied by the wrong
    text; executing the real function is the only way that cannot happen. */
 export {
-  candidatesFor, collect, buildAcca, wasBooked, LEAGUES, MODEL_VERSION, SHRINK_MATCHES,
+  candidatesFor, collect, buildAcca, wasBooked, LEAGUES, MODEL_VERSION, modelVersion, SHRINK_MATCHES,
   matchesFor, outcomeTotals, cardCountsFromFixture, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts, findRoot
 };
 /* Exported as a lookup rather than the object, so a guard has to ask about a
