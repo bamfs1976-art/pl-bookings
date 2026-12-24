@@ -21,7 +21,9 @@ function side(club,fac,opp,roles){const squad=players.filter(p=>p.c===club&&p._y
   const w=roles?C.xiWeights(squad.map(p=>roles[p.n]||null)):C.minuteWeights(squad.map(p=>p.min),11);
   return squad.map((p,i)=>({p,prob:C.pCardFromLambda(C.cardLambda(p._y90,Math.max(0,w[i])*90,{ref:fac,opponent:opp,ban:C.banRiskFactor(p.lyc,ROUND,'PL')}))||0})).sort((a,b)=>b.prob-a.prob);}
 const out=[];
-const REFOVR={'CHE|AVL':'John Brooks','LEE|FUL':'Peter Bankes','LIV|TOT':'Chris Kavanagh','BRE|NEW':'Thomas Bramall','BOU|COV':'Craig Pawson','MCI|HUL':'Simon Hooper'};for(const fx0 of fixtures.filter(x=>x.r===ROUND&&x.st!=='FT')){const fx=Object.assign({},fx0,{ref:fx0.ref||REFOVR[fx0.h+'|'+fx0.a]||null});
+const REFOVR={'CHE|AVL':'John Brooks','LEE|FUL':'Peter Bankes','LIV|TOT':'Chris Kavanagh','BRE|NEW':'Thomas Bramall','BOU|COV':'Craig Pawson','MCI|HUL':'Simon Hooper',
+  /* round 17, from the owner's screenshots of Statz and The Card Bettors posts, 25 Dec (not an official list) */
+  'NEW|MCI':'Stuart Attwell','FUL|BHA':'Thomas Kirk','EVE|SUN':'Tony Harrington','COV|CHE':'Farai Hallam','MUN|NFO':'Andy Madley','CRY|ARS':'Paul Tierney','HUL|LIV':'Darren England','IPS|BRE':'Craig Pawson','TOT|BOU':'Samuel Barrott','AVL|LEE':'Robert Jones'};for(const fx0 of fixtures.filter(x=>x.r===ROUND&&x.st!=='FT')){const fx=Object.assign({},fx0,{ref:fx0.ref||REFOVR[fx0.h+'|'+fx0.a]||null});
   const hit=fx.ref?C.matchRefName(fx.ref,refs.map(r=>r.n)):null;const ref=hit?refs.find(r=>r.n===hit):null;
   const rf=ref?C.refCardFactor(ref,avgs,{}):1;const dy=der.has([fx.h,fx.a].sort().join('|'));const fac=rf*(dy?A.DERBY_BOOST_FOR('PL'):1);
   const mh=A.magnetFor(L,fixtures,fx,fx.a).value,ma=A.magnetFor(L,fixtures,fx,fx.h).value;
