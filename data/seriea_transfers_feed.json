@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-26",
+  "since": "2026-08-27",
   "moves": [
     {
       "n": "E. Borsani",
@@ -2196,114 +2196,6 @@
       "fromCode": null,
       "toCode": "UDI",
       "date": "2026-08-27",
-      "type": "Transfer"
-    },
-    {
-      "n": "W. Cheddira",
-      "from": "Napoli",
-      "to": "Avellino",
-      "fromCode": "NAP",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "T. Bobček",
-      "from": "Lechia Gdansk",
-      "to": "Frosinone",
-      "fromCode": null,
-      "toCode": "FRO",
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "Muhammed Colley",
-      "from": "Frosinone",
-      "to": "Casertana",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Loan"
-    },
-    {
-      "n": "L. Topalović",
-      "from": "Inter",
-      "to": "Carrarese",
-      "fromCode": "INT",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Loan"
-    },
-    {
-      "n": "I. Ilić",
-      "from": "Torino",
-      "to": "Lecce",
-      "fromCode": "TOR",
-      "toCode": "LEC",
-      "date": "2026-08-26",
-      "type": "Loan"
-    },
-    {
-      "n": "G. Artistico",
-      "from": "Lazio",
-      "to": "Padova",
-      "fromCode": "LAZ",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. Broggian",
-      "from": "Vicenza Virtus",
-      "to": "Como",
-      "fromCode": null,
-      "toCode": "COM",
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Sia",
-      "from": "AC Milan",
-      "to": "Dolomiti Bellunesi",
-      "fromCode": "ACM",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Bîrligea",
-      "from": "FCSB",
-      "to": "Frosinone",
-      "fromCode": null,
-      "toCode": "FRO",
-      "date": "2026-08-26",
-      "type": "Loan"
-    },
-    {
-      "n": "B. Mrozek",
-      "from": "Lech Poznan",
-      "to": "Udinese",
-      "fromCode": null,
-      "toCode": "UDI",
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Pinamonti",
-      "from": "Sassuolo",
-      "to": "Lazio",
-      "fromCode": "SAS",
-      "toCode": "LAZ",
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Capac",
-      "from": "Atalanta",
-      "to": "ASA Targu Mures",
-      "fromCode": "ATA",
-      "toCode": null,
-      "date": "2026-08-26",
       "type": "Transfer"
     }
   ]
