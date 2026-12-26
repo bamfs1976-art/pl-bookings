@@ -511,7 +511,7 @@ const PL_PLAYERS = [
   {c:"MCI",n:"E. Anderson",p:"MF",min:1306,yc:3,rc:0,y:0.207,f:1.447,fw:2.894,r:1.861,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/138908.png",lyc:3,py:18,pm:6058},
   {c:"MCI",n:"Rúben Dias",p:"DF",min:1253,yc:2,rc:0,y:0.144,f:1.437,fw:0.287,r:1.725,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/567.png",lyc:2,py:7,pm:4408},
   {c:"MCI",n:"A. Semenyo",p:"MF",min:704,yc:0,rc:0,y:0.0,f:1.662,fw:1.151,r:1.662,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/19281.png",lyc:0,py:16,pm:6402},
-  {c:"MCI",n:"R. Cherki",p:"MF",min:690,yc:2,rc:0,y:0.261,f:1.043,fw:0.913,r:1.565,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/156477.png",lyc:2,py:1,pm:1772},
+  {c:"MCI",n:"R. Cherki",p:"MF",min:690,yc:2,rc:0,y:0.261,f:1.043,fw:0.913,r:1.565,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/156477.png",lyc:3,py:1,pm:1772},
   {c:"MCI",n:"A. Khusanov",p:"DF",min:1003,yc:1,rc:0,y:0.09,f:0.987,fw:0.538,r:1.167,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/360114.png",lyc:1,py:3,pm:1930},
   {c:"MCI",n:"A. Bouaddi",p:"MF",min:573,yc:1,rc:0,y:0.157,f:0.785,fw:1.571,r:1.099,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/438688.png",lyc:1,py:0,pm:0},
   {c:"MCI",n:"M. Guéhi",p:"MF",min:1260,yc:2,rc:0,y:0.143,f:0.786,fw:1.143,r:1.072,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/67971.png",lyc:2,py:13,pm:6209},
