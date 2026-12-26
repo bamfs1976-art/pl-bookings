@@ -106,6 +106,7 @@ function league(code) {
 }
 export const _fixtures = (code) => league(code).fixtures;
 export const _players = (code) => league(code).players;
+export const _sheets = (code) => league(code).sheets;
 
 function refFor(g, name) {
   if (!name) return null;

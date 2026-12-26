@@ -266,19 +266,35 @@ await t('pl: round picks are plmodel prices', () => {
 
 /* ---- a confirmed team sheet reprices, as the pages do ---- */
 console.log('team sheets');
+/* THE SHEET IS MADE HERE, NOT READ FROM data/lineups.js. That file holds only
+   the current matchday, so a test pinned to one real fixture in it goes red as
+   soon as the sheet rolls off, with nothing wrong in the code. */
 await t('xi: a resolving sheet reprices a side off the named XI', () => {
-  const fx = D._fixtures('LL').find((f) => f.id === 1570493);
-  if (!fx) { console.log('    (no LL sheet in today\'s data; skipped)'); return; }
-  const withXi = D._sidePrice('LL', fx.id, fx.h, true);
-  const without = D._sidePrice('LL', fx.id, fx.h, false);
-  assert.ok(withXi.xi, 'sheet did not resolve');
-  const differs = withXi.rows.some((r) => {
-    const o = without.rows.find((x) => x.p === r.p);
-    return o && Math.abs(o.prob - r.prob) > 1e-6;
-  });
-  assert.ok(differs, 'the XI changed nothing');
-  const bench = withXi.rows.find((r) => r.role === null);
-  if (bench) assert.equal(bench.prob, 0);
+  const fx = D._fixtures('LL')[0];
+  const sheetFor = (club) => {
+    const names = D._players('LL').filter((p) => p.c === club).map((p) => p.n);
+    const own = names.filter((n) => globalThis.PLDCore.matchSquadName(n, names) === n);
+    assert.ok(own.length > 11, `${club}: squad too small to name an XI`);
+    return { start: own.slice(0, 11), sub: own.slice(11, 20) };
+  };
+  const sheets = D._sheets('LL');
+  const key = String(fx.id);
+  const had = sheets[key];
+  sheets[key] = { [fx.h]: sheetFor(fx.h), [fx.a]: sheetFor(fx.a) };
+  try {
+    const withXi = D._sidePrice('LL', fx.id, fx.h, true);
+    const without = D._sidePrice('LL', fx.id, fx.h, false);
+    assert.ok(withXi.xi, 'sheet did not resolve');
+    const differs = withXi.rows.some((r) => {
+      const o = without.rows.find((x) => x.p === r.p);
+      return o && Math.abs(o.prob - r.prob) > 1e-6;
+    });
+    assert.ok(differs, 'the XI changed nothing');
+    const bench = withXi.rows.find((r) => r.role === null);
+    if (bench) assert.equal(bench.prob, 0);
+  } finally {
+    if (had) sheets[key] = had; else delete sheets[key];
+  }
 });
 
 /* ---- final-review findings ---- */
