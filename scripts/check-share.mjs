@@ -684,6 +684,47 @@ await S.refsToWatchCard(refsNone);
 assert.ok(/no referee appointments/i.test(drawn.join('\n')),
   'the empty refs card did not say appointments are unpublished');
 
+/* ---- ban watch ---------------------------------------------------------- */
+/* One booking from a ban, ranked by card chance — NOT by how close they are,
+   since every player on the card is equally close. Rows are filtered to the
+   exact brink count, so a player who has already served or is serving a ban
+   (at or past the threshold) and one nowhere near it are both excluded. */
+const banRows = [
+  { name: 'A One',  club: 'CHA', prob: 0.33, fixture: 'CHA v DER · A Referee', yc: 4 },
+  { name: 'B Two',  club: 'DER', prob: 0.21, fixture: 'CHA v DER · A Referee', yc: 4 },
+  { name: 'Safe',   club: 'CHA', prob: 0.40, fixture: 'CHA v DER · A Referee', yc: 2 },
+  { name: 'Served', club: 'DER', prob: 0.50, fixture: 'CHA v DER · A Referee', yc: 5 },
+];
+const ban = S.deskBanSpec(banRows, { ...ctx, round: 1, brink: 4 });
+assert.ok(ban.title.includes('Ban Watch'), ban.title);
+assert.equal(ban.rows.length, 2, JSON.stringify(ban.rows));
+assert.equal(ban.total, 2, 'ban watch miscounted the players on the brink');
+assert.equal(ban.rows[0].name, 'A One', 'ban watch is not ranked by card chance');
+assert.ok(ban.rows.every((r) => r.yc === 4),
+  'ban watch kept a player who is not one booking from a ban');
+assert.ok(ban.filename.startsWith('eflc-bookings-') && /ban-watch/.test(ban.filename),
+  ban.filename);
+drawn.length = 0;
+const banBlob = await S.banWatchCard(ban);
+assert.ok(banBlob && banBlob.__blob, 'banWatchCard did not produce a blob');
+const textBan = drawn.join('\n');
+assert.ok(/18\+/.test(textBan) && /begambleaware/.test(textBan),
+  'the ban watch card went out without the 18+ / BeGambleAware line');
+assert.ok(textBan.includes('A One') && textBan.includes('33%'),
+  'the ban watch card drew neither its top name nor its top chance');
+assert.ok(/not yet backtested/.test(textBan),
+  'the ban watch card dropped the "not yet backtested" caveat');
+assert.ok(!/\bServed\b/.test(textBan) && !/\bSafe\b/.test(textBan),
+  'the ban watch card drew a player who is not one booking from a ban');
+/* The brink tracks the season threshold: ask for 9 and nobody here qualifies,
+   so the card says it is empty rather than drawing a blank ranking. */
+const banNine = S.deskBanSpec(banRows, { ...ctx, round: 1, brink: 9 });
+assert.equal(banNine.rows.length, 0, 'ban watch ignored the brink threshold');
+drawn.length = 0;
+await S.banWatchCard(banNine);
+assert.ok(/one booking from a ban/i.test(drawn.join('\n')),
+  'the empty ban watch card did not say nobody is on the brink');
+
 /* A combined card must label each row's league — without the tag a reader
    cannot tell which competition a fixture belongs to. */
 drawn.length = 0;

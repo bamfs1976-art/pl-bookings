@@ -1942,6 +1942,122 @@
     });
   }
 
+  /* ---- ban watch -------------------------------------------------------- */
+  /*
+   * The players who go into this round ONE booking from a suspension, ranked
+   * not by how close they are — they are all equally close, on the brink —
+   * but by how likely the desk's model thinks they are to actually pick the
+   * card up, given the referee, the venue and the opponent. That ordering is
+   * the whole point: "28 players could be banned today" is a list anyone can
+   * copy off the league site; "these are the ones most likely to bring it on
+   * themselves" is the desk's own read.
+   *
+   * `brink` is the yellow count that sits one away from a ban, so the filter
+   * stays correct as the threshold moves through the season: 4 up to the
+   * matchday-19 cut-off (5 = a one-match ban), then the rule changes. It
+   * defaults to 4 and the caller passes the live value. A player already AT
+   * or past the threshold has served it or is serving it and is not "one
+   * away", so rows are filtered to exactly `brink`, never `>=`.
+   *
+   * spec = { league, title, subtitle, palette,
+   *          rows: [{ name, club, prob, fixture, yc }], note }
+   */
+  function deskBanSpec(rows, ctx) {
+    ctx = ctx || {};
+    var brink = ctx.brink == null ? 4 : ctx.brink;
+    var out = (rows || []).filter(function (r) {
+      return r && r.yc === brink && r.prob > 0;
+    });
+    out.sort(function (a, b) { return b.prob - a.prob; });
+    var total = out.length;
+    out = out.slice(0, 12);
+    return {
+      league: ctx.league,
+      title: ((ctx.roundWord || 'Matchday') + ' ' + ctx.round) + ' · Ban Watch',
+      subtitle: [ctx.seasonLabel, 'On ' + brink + ' yellows · likeliest to be booked']
+        .filter(Boolean).join(' · '),
+      rows: out, total: total, brink: brink, palette: ctx.palette,
+      note: 'On ' + brink + ' yellows — one more is a ban · '
+        + 'model not yet backtested · lineups may change',
+      filename: theme(ctx.league).slug + '-'
+        + slug((ctx.roundWord || 'matchday') + '-' + ctx.round + '-ban-watch') + '.png'
+    };
+  }
+
+  /* A small amber caution card bearing the player's running yellow count. It
+     is the one mark that says WHY the player is on this card at all, so every
+     row carries it; drawn, not loaded, like the brand mark. */
+  function ycChip(x, cx, mid, count) {
+    var w = 30, h = 40;
+    x.fillStyle = '#f5a300';
+    roundRect(x, cx, mid - h / 2, w, h, 5); x.fill();
+    x.fillStyle = '#1b1300'; x.font = '800 22px ' + DISP;
+    x.textAlign = 'center';
+    x.fillText(String(count), cx + w / 2, mid + 8);
+    x.textAlign = 'left';
+    return cx + w;
+  }
+
+  function banWatchCard(spec) {
+    return ready().then(function () {
+      var th = theme(spec.league), k = canvas(), x = k.x;
+      brandBand(x, th, spec.title, spec.subtitle);
+
+      var top = 272, rows = (spec.rows || []).slice(0, 12);
+      x.fillStyle = '#8b94a5'; x.font = '700 16px ' + BODY;
+      x.fillText('PLAYER', P + 138, top - 16);
+      x.textAlign = 'right'; x.fillText('CARD CHANCE', W - P, top - 16); x.textAlign = 'left';
+
+      if (!rows.length) {
+        x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
+        x.fillText('No players one booking from a ban this round.', P, top + 40);
+      }
+      var rh = Math.min(84, (1000 - top) / Math.max(1, rows.length));
+      rows.forEach(function (r, i) {
+        var y = top + i * rh, mid = y + rh / 2;
+        if (i % 2 === 0) {
+          x.fillStyle = '#f4f6fa';
+          roundRect(x, P - 16, y + 6, W - 2 * (P - 16), rh - 10, 14); x.fill();
+        }
+        /* rank — the top three in the desk accent, the rest in grey */
+        x.fillStyle = i < 3 ? th.ink : '#c2c8d4'; x.font = '800 28px ' + DISP;
+        x.textAlign = 'right'; x.fillText(String(i + 1), P + 14, mid + 9); x.textAlign = 'left';
+        ycChip(x, P + 28, mid, r.yc);
+        badge(x, P + 70, mid, r.club, spec.palette, th);
+        x.fillStyle = '#0c1322'; x.font = '700 26px ' + DISP;
+        x.fillText(fit(x, r.name, 400), P + 138, mid - 4);
+        x.fillStyle = '#8b94a5'; x.font = '600 17px ' + BODY;
+        x.fillText(fit(x, r.fixture, 400), P + 138, mid + 22);
+        /* the chance pill, with the implied fair price to its left */
+        var pc = probHex(r.prob), pct = (r.prob * 100).toFixed(0) + '%';
+        x.font = '800 22px ' + DISP;
+        var pw = x.measureText(pct).width + 34;
+        x.fillStyle = pc; roundRect(x, W - P - pw, mid - 20, pw, 40, 20); x.fill();
+        x.fillStyle = '#ffffff'; x.textAlign = 'center';
+        x.fillText(pct, W - P - pw / 2, mid + 7); x.textAlign = 'left';
+        x.fillStyle = '#8b94a5'; x.font = '600 15px ' + BODY; x.textAlign = 'right';
+        x.fillText('~' + (1 / r.prob).toFixed(1) + ' fair', W - P - pw - 12, mid + 6);
+        x.textAlign = 'left';
+      });
+
+      /* The headline the list is built from: how many players are actually one
+         booking from a ban this round, when only the likeliest few are drawn.
+         Shown only when the round has more on the brink than fit on the card,
+         so a quiet round with eight names does not claim a truncation. */
+      if (spec.total && spec.total > rows.length) {
+        var fy = top + rows.length * rh + 34;
+        x.fillStyle = '#586275'; x.font = '600 19px ' + BODY; x.textAlign = 'center';
+        x.fillText(spec.total + ' players go into this round one booking from a ban'
+          + ' · top ' + rows.length + ' by card chance', W / 2, fy);
+        x.textAlign = 'left';
+      }
+
+      footer(x, th, spec.note ||
+        'One more yellow means a ban · booking model not yet backtested · lineups may change');
+      return toBlob(k.c);
+    });
+  }
+
   /* ---- download --------------------------------------------------------- */
   /* Delegates to assets/save.js, which routes a phone to the native share
      sheet — iOS Safari ignores `download` on a blob: URL, so the anchor below
@@ -2557,6 +2673,7 @@
     deskRoundSpec: deskRoundSpec,
     bookingBoardCard: bookingBoardCard, deskBoardSpec: deskBoardSpec,
     refsToWatchCard: refsToWatchCard, deskRefsSpec: deskRefsSpec,
+    banWatchCard: banWatchCard, deskBanSpec: deskBanSpec,
     statPackCard: statPackCard, statPackSpecs: statPackSpecs,
     deskStatSheetSpec: deskStatSheetSpec,
     refDisplay: refDisplay,
