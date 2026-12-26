@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-27",
+  "since": "2026-08-28",
   "moves": [
     {
       "n": "A. Minguez",
@@ -1413,69 +1413,6 @@
       "fromCode": "ELC",
       "toCode": null,
       "date": "2026-08-28",
-      "type": "Free agent"
-    },
-    {
-      "n": "M. Sarr",
-      "from": "Chelsea",
-      "to": "Real Sociedad",
-      "fromCode": null,
-      "toCode": "RSO",
-      "date": "2026-08-27",
-      "type": "Loan"
-    },
-    {
-      "n": "Jon Karrikaburu",
-      "from": "Real Sociedad",
-      "to": "Burgos",
-      "fromCode": "RSO",
-      "toCode": null,
-      "date": "2026-08-27",
-      "type": "Free agent"
-    },
-    {
-      "n": "Javier Boñar",
-      "from": "Atletico Madrid",
-      "to": "Girona",
-      "fromCode": "ATM",
-      "toCode": null,
-      "date": "2026-08-27",
-      "type": "Transfer"
-    },
-    {
-      "n": "Javi Muñoz",
-      "from": "Getafe",
-      "to": "Almeria",
-      "fromCode": "GET",
-      "toCode": null,
-      "date": "2026-08-27",
-      "type": "Free agent"
-    },
-    {
-      "n": "Héctor Fort",
-      "from": "Barcelona",
-      "to": "Real Sociedad",
-      "fromCode": "BAR",
-      "toCode": "RSO",
-      "date": "2026-08-27",
-      "type": "Transfer"
-    },
-    {
-      "n": "Didac Castellá",
-      "from": "Elche",
-      "to": "Castellonense",
-      "fromCode": "ELC",
-      "toCode": null,
-      "date": "2026-08-27",
-      "type": "Free agent"
-    },
-    {
-      "n": "Cristian Herrera",
-      "from": "Deportivo La Coruna",
-      "to": "Huesca",
-      "fromCode": "DEP",
-      "toCode": null,
-      "date": "2026-08-27",
       "type": "Free agent"
     }
   ]
