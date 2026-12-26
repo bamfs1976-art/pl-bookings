@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-26",
+  "since": "2026-08-27",
   "moves": [
     {
       "n": "A. Minguez",
@@ -1477,123 +1477,6 @@
       "toCode": null,
       "date": "2026-08-27",
       "type": "Free agent"
-    },
-    {
-      "n": "Yayo",
-      "from": "Cultural Leonesa",
-      "to": "Deportivo La Coruna",
-      "fromCode": null,
-      "toCode": "DEP",
-      "date": "2026-08-26",
-      "type": "Free agent"
-    },
-    {
-      "n": "K. Tunde",
-      "from": "Levante",
-      "to": "West Brom",
-      "fromCode": "LEV",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "Jon Karrikaburu",
-      "from": "Real Sociedad",
-      "to": "Burgos",
-      "fromCode": "RSO",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Free agent"
-    },
-    {
-      "n": "Javier Boñar",
-      "from": "Atletico Madrid",
-      "to": "Girona",
-      "fromCode": "ATM",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "Javi Muñoz",
-      "from": "Getafe",
-      "to": "Almeria",
-      "fromCode": "GET",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Free agent"
-    },
-    {
-      "n": "G. Bouare",
-      "from": "Real Betis",
-      "to": "Rayo Vallecano",
-      "fromCode": "BET",
-      "toCode": "RAY",
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Livaković",
-      "from": "Fenerbahçe",
-      "to": "Barcelona",
-      "fromCode": null,
-      "toCode": "BAR",
-      "date": "2026-08-26",
-      "type": "Transfer"
-    },
-    {
-      "n": "Cristian Herrera",
-      "from": "Deportivo La Coruna",
-      "to": "Huesca",
-      "fromCode": "DEP",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Free agent"
-    },
-    {
-      "n": "C. Mbondi",
-      "from": "Espanyol",
-      "to": "Amiens",
-      "fromCode": "ESP",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Free agent"
-    },
-    {
-      "n": "Bryan Zaragoza",
-      "from": "Bayern München",
-      "to": "Espanyol",
-      "fromCode": null,
-      "toCode": "ESP",
-      "date": "2026-08-26",
-      "type": "Loan"
-    },
-    {
-      "n": "Alberto Marí",
-      "from": "Valencia",
-      "to": "Mari Alberto",
-      "fromCode": "VAL",
-      "toCode": null,
-      "date": "2026-08-26",
-      "type": "Free agent"
-    },
-    {
-      "n": "Adrià Pedrosa",
-      "from": "Sevilla",
-      "to": "Rayo Vallecano",
-      "fromCode": "SEV",
-      "toCode": "RAY",
-      "date": "2026-08-26",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Yaakobishvili",
-      "from": "Girona",
-      "to": "Atletico Madrid",
-      "fromCode": null,
-      "toCode": "ATM",
-      "date": "2026-08-26",
-      "type": "Loan"
     }
   ]
 }

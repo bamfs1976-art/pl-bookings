@@ -11,31 +11,31 @@ const CARD_MODEL = {
     "strengthMatches": 20,
     "ycMean": {
       "GK": 0.0532,
-      "DF": 0.1991,
-      "MF": 0.2184,
-      "FW": 0.18
+      "DF": 0.1992,
+      "MF": 0.2186,
+      "FW": 0.1804
     },
     "foulMean": {
       "GK": 0.0125,
-      "DF": 0.965,
-      "MF": 1.2678,
-      "FW": 1.3835
+      "DF": 0.9576,
+      "MF": 1.2712,
+      "FW": 1.3807
     },
     "ycLeague": 0.1905,
-    "foulLeague": 1.0756
+    "foulLeague": 1.0732
   },
   "glm": {
-    "intercept": -3.5921,
+    "intercept": -3.5935,
     "weights": {
-      "yc90": 0.0409,
-      "foul90": 0.6478,
-      "DF": 1.0882,
-      "MF": 0.8543,
-      "FW": 0.3245
+      "yc90": 0.041,
+      "foul90": 0.6498,
+      "DF": 1.088,
+      "MF": 0.8524,
+      "FW": 0.3239
     }
   },
   "twoStage": {
-    "baseHazard": 0.1965,
+    "baseHazard": 0.1969,
     "refPivotYpg": 3.705
   },
   "nbFouls": {
