@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-28",
+  "since": "2026-08-29",
   "moves": [
     {
       "n": "E. Borsani",
@@ -1908,123 +1908,6 @@
       "fromCode": "TOR",
       "toCode": "LEC",
       "date": "2026-08-29",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Ricci",
-      "from": "AC Milan",
-      "to": "Como",
-      "fromCode": "ACM",
-      "toCode": "COM",
-      "date": "2026-08-28",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Esposito",
-      "from": "Cagliari",
-      "to": "Sassuolo",
-      "fromCode": "CAG",
-      "toCode": "SAS",
-      "date": "2026-08-28",
-      "type": "Loan"
-    },
-    {
-      "n": "Rafael Leão",
-      "from": "AC Milan",
-      "to": "Galatasaray",
-      "fromCode": "ACM",
-      "toCode": null,
-      "date": "2026-08-28",
-      "type": "Transfer"
-    },
-    {
-      "n": "R. Ciervo",
-      "from": "Sassuolo",
-      "to": "Cagliari",
-      "fromCode": "SAS",
-      "toCode": "CAG",
-      "date": "2026-08-28",
-      "type": "Loan"
-    },
-    {
-      "n": "P. Amoran",
-      "from": "Parma",
-      "to": "Vasteras SK FK",
-      "fromCode": "PAR",
-      "toCode": null,
-      "date": "2026-08-28",
-      "type": "Transfer"
-    },
-    {
-      "n": "Mario David",
-      "from": "Sassuolo",
-      "to": "Dinamo Bucuresti",
-      "fromCode": "SAS",
-      "toCode": null,
-      "date": "2026-08-28",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. de Roon",
-      "from": "Atalanta",
-      "to": "AS Roma",
-      "fromCode": "ATA",
-      "toCode": "ROM",
-      "date": "2026-08-28",
-      "type": "Free agent"
-    },
-    {
-      "n": "M. Pedersen",
-      "from": "Torino",
-      "to": "Olympiakos Piraeus",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-08-28",
-      "type": "Transfer"
-    },
-    {
-      "n": "Lucas Perri",
-      "from": "Leeds",
-      "to": "Torino",
-      "fromCode": null,
-      "toCode": "TOR",
-      "date": "2026-08-28",
-      "type": "Loan"
-    },
-    {
-      "n": "K. Asllani",
-      "from": "Inter",
-      "to": "Al-Jazira",
-      "fromCode": "INT",
-      "toCode": null,
-      "date": "2026-08-28",
-      "type": "Loan"
-    },
-    {
-      "n": "F. Kessié",
-      "from": "Al-Ahli Jeddah",
-      "to": "Atalanta",
-      "fromCode": null,
-      "toCode": "ATA",
-      "date": "2026-08-28",
-      "type": "Free agent"
-    },
-    {
-      "n": "Aaron Tchamda",
-      "from": "FC Zurich",
-      "to": "Torino",
-      "fromCode": null,
-      "toCode": "TOR",
-      "date": "2026-08-28",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Gabrielloni",
-      "from": "Como",
-      "to": "Palermo",
-      "fromCode": "COM",
-      "toCode": null,
-      "date": "2026-08-28",
       "type": "Loan"
     }
   ]
