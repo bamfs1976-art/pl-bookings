@@ -5,7 +5,7 @@
 // through PLDCore.matchSquadName. A fixture absent from here prices off
 // squad minute-weights exactly as it always has — that is the normal
 // state until about an hour before kick-off, not a failure.
-// Fetched 2026-12-27T16:11Z.
+// Fetched 2026-12-27T20:40Z.
 //
 // THE GLOBAL IS NOT CALLED `LINEUPS`, and that is deliberate. index.html
 // already declares a top-level `const LINEUPS` for assets/lineup.js (the
@@ -14,7 +14,7 @@
 // a parse error, not a shadow: the whole inline script fails and the desk
 // renders blank. Read `window.LINEUP_SHEETS`.
 var __LINEUP_SHEETS = {
-  "1557534":{"MUN":{start:["S. Lammens", "N. Mazraoui", "H. Maguire", "L. Shaw", "P. Dorgu", "K. Mainoo", "Y. Tielemans", "B. Mbeumo", "Bruno Fernandes", "M. Mount", "M. Rashford"],sub:["J. Zirkzee", "T. Fletcher", "S. Lacey", "A. Diallo", "Andrey Santos", "R. Munro", "A. Heaven", "Diogo Dalot", "K. Darlow"]},"NFO":{start:["M. Sels", "Jair", "Murillo", "O. Diomande", "D. Muñoz", "I. Sangaré", "X. Schlager", "L. Netz", "D. Ndoye", "M. Gibbs-White", "L. Delap"],sub:["A. Kalimuendo", "Igor Jesus", "John", "N. Milenković", "N. Williams", "O. Aina", "C. Hudson-Odoi", "R. Yates", "J. McAtee"]}},
+  "1557529":{"ARS":{start:["David Raya", "B. White", "W. Saliba", "Gabriel Magalhães", "R. Calafiori", "M. Ødegaard", "D. Rice", "Mikel Merino", "M. Dowman", "K. Havertz", "C. Tzolis"],sub:["P. Hincapié", "J. Timber", "E. Konsa", "Martín Zubimendi", "Bruno Guimarães", "E. Eze", "N. Madueke", "I. Meslier", "V. Gyökeres"]},"CRY":{start:["D. Henderson", "C. Richards", "A. Disasi", "J. Canvot", "A. Khalaili", "A. Wharton", "D. Kamada", "T. Mitchell", "D. Osorio", "Yeremy Pino", "E. Nketiah"],sub:["J. Lerma", "D. McNeil", "J. Strand Larsen", "E. Guessand", "W. Benítez", "D. Benamar", "Óscar Mingueza", "W. Hughes", "Z. Gozo"]}},
 };
 if (typeof module !== "undefined" && module.exports) module.exports = __LINEUP_SHEETS;
 if (typeof window !== "undefined") window.LINEUP_SHEETS = __LINEUP_SHEETS;
