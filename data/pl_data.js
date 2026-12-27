@@ -442,7 +442,7 @@ const PL_PLAYERS = [
   {c:"LEE",n:"A. Tanaka",p:"MF",min:1060,yc:2,rc:0,y:0.17,f:1.698,fw:0.934,r:2.038,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/32966.png",lyc:2,py:1,pm:1307},
   {c:"LEE",n:"D. Calvert-Lewin",p:"FW",min:1392,yc:3,rc:0,y:0.194,f:1.616,fw:1.358,r:2.004,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/18766.png",lyc:3,py:5,pm:4323},
   {c:"LEE",n:"A. Stach",p:"MF",min:807,yc:0,rc:0,y:0.0,f:1.896,fw:1.338,r:1.896,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/177665.png",lyc:0,py:3,pm:2369},
-  {c:"LEE",n:"M. Bard",p:"DF",min:254,yc:1,rc:0,y:0.354,f:2.126,fw:0.0,r:2.834,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/162465.png",lyc:1,py:0,pm:0},
+  {c:"LEE",n:"M. Bard",p:"DF",min:254,yc:1,rc:0,y:0.354,f:2.126,fw:0.0,r:2.834,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/162465.png",lyc:1,py:0,pm:0},
   {c:"LEE",n:"D. James",p:"FW",min:195,yc:0,rc:0,y:0.0,f:1.385,fw:0.462,r:1.385,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/19329.png",lyc:0,py:0,pm:547},
   {c:"LEE",n:"B. Aaronson",p:"FW",min:384,yc:0,rc:0,y:0.0,f:1.172,fw:1.641,r:1.172,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/50739.png",lyc:0,py:3,pm:2449},
   {c:"LEE",n:"J. Justin",p:"MF",min:1336,yc:2,rc:0,y:0.135,f:0.876,fw:0.943,r:1.146,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/19760.png",lyc:2,py:10,pm:4805},

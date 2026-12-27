@@ -15,7 +15,8 @@ unique or nothing. Where the record holds more than the row, the row takes the
 record's count, and with it the minutes and fouls of the games those extra
 cards came in, from the ledger's appearances. The yellow rate (y), foul rate
 (f), fouls-won rate (fw) and risk score (r = f + 2y) are recomputed the way
-the builders compute them.
+the builders compute them. The low-sample flag (ls) is then set again from the
+minutes the file now shows, by the builders' own floor.
 
 WHAT IT LEAVES ALONE.
   - Rows priced on last season (a promoted club's prior-tier form, a low-minute
@@ -154,7 +155,24 @@ def plan(rows, events, fixtures, ledger, basis, has_sc):
     return changes
 
 
-NUM = r"-?[0-9.]+(?:e-?[0-9]+)?|null"
+def relevel_flags(rows, changes, basis):
+    """`changes`, plus the low-sample flag of any this-season row whose minutes
+    after those changes fall on the other side of the floor. Pure.
+
+    The builders set ls before the top-up adds minutes, and the floor is a share
+    of the busiest player's, so both sides of the comparison can move here."""
+    out = {k: dict(v) for k, v in changes.items()}
+    mins = {(r["c"], r["n"]): (out.get((r["c"], r["n"])) or {}).get("min", r.get("min")) or 0
+            for r in rows if r.get("b") == basis}
+    floor = P.low_sample_floor([{"min": m} for m in mins.values()])
+    for r in rows:
+        key = (r["c"], r["n"])
+        if r.get("b") == basis and "ls" in r and r["ls"] != (mins[key] < floor):
+            out.setdefault(key, {})["ls"] = mins[key] < floor
+    return out
+
+
+NUM = r"-?[0-9.]+(?:e-?[0-9]+)?|null|true|false"
 
 
 def apply(src, changes):
@@ -192,14 +210,17 @@ def main():
         events = P.js_object(paths[1].read_text(encoding="utf-8"), evc) if hasattr(P, "js_object") \
             else load_obj(paths[1])
         fixtures = P.js_array(paths[3].read_text(encoding="utf-8"), fxc)
-        changes = plan(rows, events, fixtures, load_obj(paths[2]), basis, has_sc)
+        cards = plan(rows, events, fixtures, load_obj(paths[2]), basis, has_sc)
+        changes = relevel_flags(rows, cards, basis)
         new, done = apply(src, changes)
         if new != src:
             (DATA / data).write_text(new, encoding="utf-8")
         total += done
-        names = ", ".join(f"{c} {n} {f.get('yc', f.get('sc'))}" for (c, n), f in list(changes.items())[:8])
-        print(f"{code}: {done} player(s) topped up to the card-by-card record"
-              + (f" ({names}{', ...' if len(changes) > 8 else ''})" if done else ""))
+        names = ", ".join(f"{c} {n} {f.get('yc', f.get('sc'))}" for (c, n), f in list(cards.items())[:8])
+        flags = sum(1 for f in changes.values() if "ls" in f)
+        print(f"{code}: {len(cards)} player(s) topped up to the card-by-card record"
+              + (f" ({names}{', ...' if len(cards) > 8 else ''})" if cards else "")
+              + (f"; {flags} low-sample flag(s) reset" if flags else ""))
     print(f"topup_cards: {total} row(s) changed")
 
 

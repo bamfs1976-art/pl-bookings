@@ -69,6 +69,25 @@ new, done = T.apply(src, {("AAA", "J. Booked"): {"yc": 2, "min": 970}})
 t("only the named fields on the named row are rewritten",
   done == 1 and 'min:970,yc:2,rc:0,y:0.1' in new and new.split("\n")[1] == src.split("\n")[1], new)
 
+# THE LOW-SAMPLE FLAG FOLLOWS THE MINUTES. The builder sets ls before the
+# top-up adds a game, so on 27 December 2026 M. Bard went from 192 minutes to
+# 254, over a floor of 201, and stayed flagged.
+busy = row(n="Ever Present", min=1530, ls=False)
+floor = T.P.low_sample_floor([busy])
+over = row(min=192, yc=0, ls=True)
+ch = T.relevel_flags([busy, over], {("AAA", "J. Booked"): {"yc": 1, "min": 254}}, "PL")
+t("a row topped up past the floor loses the low-sample flag",
+  192 < floor < 254 and ch[("AAA", "J. Booked")] == {"yc": 1, "min": 254, "ls": False}, ch)
+ch = T.relevel_flags([busy, over], {("AAA", "J. Booked"): {"yc": 1, "min": floor - 1}}, "PL")
+t("a row still under the floor keeps it", "ls" not in ch[("AAA", "J. Booked")], ch)
+ch = T.relevel_flags([busy, row(min=floor, ls=False)], {("AAA", "Ever Present"): {"min": 1620}}, "PL")
+t("a floor raised by the busiest player flags the rows it passes",
+  ch[("AAA", "J. Booked")] == {"ls": True}, ch)
+t("a last-season row's flag is never touched",
+  T.relevel_flags([busy, row(b="EFL", min=3000, ls=True)], {}, "PL") == {})
+new, done = T.apply(src, {("AAA", "J. Booked"): {"ls": True}})
+t("the flag is rewritten in place", done == 1 and 'r:1.2,ls:true,b:"PL"' in new, new)
+
 # THE SHIPPED FILES CARRY NO GAP. Every workflow that changes either side runs
 # the top-up before it commits, so a file trailing the record means one of
 # them stopped doing so.
@@ -86,5 +105,8 @@ for code, (data, konst, basis, has_sc, evf, evc, ledf, fxf, fxc) in T.LEAGUES.it
     gap = T.plan(rows, events, fixtures, T.load_obj(paths[2]), basis, has_sc)
     t(f"{data} is level with the card-by-card record", not gap,
       f"{len(gap)} row(s) trail it, e.g. {list(gap.items())[:3]}; run data/topup_cards.py")
+    stale = T.relevel_flags(rows, {}, basis)
+    t(f"{data} low-sample flags match the minutes shown", not stale,
+      f"{len(stale)} row(s) disagree, e.g. {list(stale.items())[:3]}; run data/topup_cards.py")
 
 print(f"\ntopup OK: {passed} checks")

@@ -225,7 +225,7 @@ const LALIGA_PLAYERS = [
   {c:"CEL",n:"G. Miller",p:"FW",min:0,yc:null,rc:null,y:null,f:null,fw:null,r:null,ls:true,b:"NEW",sc:null,sm:null,ph:"https://media.api-sports.io/football/players/560932.png"},
   {c:"CEL",n:"Iván Villar",p:"GK",min:0,yc:0,rc:0,y:null,f:null,fw:null,r:null,ls:true,b:"LL",sc:0,sm:0,ph:"https://media.api-sports.io/football/players/47427.png"},
   {c:"CEL",n:"Vladimir Silva",p:"FW",min:0,yc:null,rc:null,y:null,f:null,fw:null,r:null,ls:true,b:"NEW",sc:null,sm:null,ph:"https://media.api-sports.io/football/players/527401.png"},
-  {c:"DEP",n:"J. Giménez",p:"DF",min:215,yc:3,rc:0,y:1.256,f:1.674,fw:0.0,r:4.186,ls:true,b:"LL",sc:4,sm:1094,ph:"https://media.api-sports.io/football/players/31.png"},
+  {c:"DEP",n:"J. Giménez",p:"DF",min:215,yc:3,rc:0,y:1.256,f:1.674,fw:0.0,r:4.186,ls:false,b:"LL",sc:4,sm:1094,ph:"https://media.api-sports.io/football/players/31.png"},
   {c:"DEP",n:"Rubén",p:"MF",min:79,yc:2,rc:0,y:2.278,f:4.557,fw:1.139,r:9.113,ls:true,b:"SEG",sc:0,sm:0,ph:"https://media.api-sports.io/football/players/340635.png"},
   {c:"DEP",n:"S. Fernandez",p:"DF",min:10,yc:0,rc:0,y:0.0,f:9.0,fw:null,r:9.0,ls:true,b:"SEG",sc:null,sm:null,ph:"https://media.api-sports.io/football/players/551380.png"},
   {c:"DEP",n:"Luismi",p:"MF",min:21,yc:0,rc:0,y:0.0,f:4.286,fw:4.286,r:4.286,ls:true,b:"SEG",sc:null,sm:null,ph:"https://media.api-sports.io/football/players/47491.png"},
