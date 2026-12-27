@@ -15,7 +15,8 @@ unique or nothing. Where the record holds more than the row, the row takes the
 record's count, and with it the minutes and fouls of the games those extra
 cards came in, from the ledger's appearances. The yellow rate (y), foul rate
 (f), fouls-won rate (fw) and risk score (r = f + 2y) are recomputed the way
-the builders compute them.
+the builders compute them, and the low-sample flag (ls) is set again from the
+new minutes, by the builders' own floor.
 
 WHAT IT LEAVES ALONE.
   - Rows priced on last season (a promoted club's prior-tier form, a low-minute
@@ -29,7 +30,8 @@ WHAT IT LEAVES ALONE.
 
 IDEMPOTENT. It only ever raises a count to the record's, and adds minutes only
 for the cards it adds, so a second run, or a run over a file the season
-summary has since caught up, changes nothing. A game the summary lacks in
+summary has since caught up, changes nothing. (The low-sample flag is the one
+exception to "only raises": it follows the minutes either way.) A game the summary lacks in
 which the player was NOT booked still lacks its minutes until the summary
 catches up: a small understatement of minutes, never a missing booking.
 
@@ -151,10 +153,30 @@ def plan(rows, events, fixtures, ledger, basis, has_sc):
             fields["sm"] = int(r.get("sm") or 0) + add_m
         if fields:
             changes[key] = fields
+    relevel_flags(rows, changes, basis)
     return changes
 
 
-NUM = r"-?[0-9.]+(?:e-?[0-9]+)?|null"
+def relevel_flags(rows, changes, basis):
+    """Bring the low-sample flag into line with the minutes, in `changes`.
+
+    The builder sets the flag from the minutes it had. Minutes added here can
+    carry a player past the floor, and a flag left behind costs him his price.
+    The floor is a share of the busiest player's minutes, so it can move too:
+    every this-season row is checked, not only the ones topped up.
+    """
+    now = [(r, (changes.get((r["c"], r["n"])) or {}).get("min", r.get("min")) or 0)
+           for r in rows if r.get("b") == basis and "ls" in r]
+    floor = P.low_sample_floor([{"min": m} for _, m in now])
+    for r, m in now:
+        c = changes.get((r["c"], r["n"])) or {}
+        if m >= floor and (c.get("sm", r.get("sm")) or 0) > m:
+            continue   # the row lacks part of his season: not a rate to vouch for
+        if r["ls"] != (m < floor):
+            changes.setdefault((r["c"], r["n"]), {})["ls"] = m < floor
+
+
+NUM = r"-?[0-9.]+(?:e-?[0-9]+)?|null|true|false"
 
 
 def apply(src, changes):
@@ -197,7 +219,7 @@ def main():
         if new != src:
             (DATA / data).write_text(new, encoding="utf-8")
         total += done
-        names = ", ".join(f"{c} {n} {f.get('yc', f.get('sc'))}" for (c, n), f in list(changes.items())[:8])
+        names = ", ".join(f"{c} {n} {f.get('yc', f.get('sc', 'flag only'))}" for (c, n), f in list(changes.items())[:8])
         print(f"{code}: {done} player(s) topped up to the card-by-card record"
               + (f" ({names}{', ...' if len(changes) > 8 else ''})" if done else ""))
     print(f"topup_cards: {total} row(s) changed")

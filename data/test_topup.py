@@ -64,10 +64,41 @@ t("a name that could be two players is not topped up",
 c = T.plan([row()], ev, FIX, {"apps": []}, "PL", False).get(("AAA", "J. Booked"), {})
 t("with no minutes on record, a booked game counts as a full match", c.get("min") == 990, c)
 
+# THE LOW-SAMPLE FLAG FOLLOWS THE MINUTES. On 27 December 2026 M. Bard went from
+# 164 minutes to 254 here, past the floor of 201, and kept the flag he had at
+# 164, so the desk gave him no price. Four players on two other desks had the
+# same stale flag and nothing caught them.
+full = row(n="Ever Present", min=1530, ls=False)      # sets the floor at 201
+LOW = {"apps": [{"c": "AAA", "n": "John Booked", "r": [12], "f": [3], "m": [90]}]}
+ch = T.plan([full, row(min=164, ls=True)], ev, FIX, LOW, "PL", False)
+c = ch.get(("AAA", "J. Booked"), {})
+t("a top-up past the floor clears the low-sample flag", c.get("min") == 254 and c.get("ls") is False, c)
+t("and touches nobody else", list(ch) == [("AAA", "J. Booked")], ch)
+c = T.plan([full, row(min=100, ls=True)], ev, FIX, LOW, "PL", False).get(("AAA", "J. Booked"), {})
+t("a top-up still short of the floor keeps the flag", c.get("min") == 190 and "ls" not in c, c)
+c = T.plan([full, row(yc=2, min=254, ls=True)], ev, FIX, LOW, "PL", False)
+t("a stale flag on a row already level is put right", c == {("AAA", "J. Booked"): {"ls": False}}, c)
+c = T.plan([full, row(n="Edge", min=201, yc=0, ls=False), row(n="J. Booked", min=1530, ls=False)],
+           ev, FIX, LOW, "PL", False)
+t("when the busiest player's minutes rise, the floor rises with them",
+  c.get(("AAA", "Edge")) == {"ls": True}, c)
+c = T.plan([full, row(b="EFL", min=434, sc=1, sm=100, ls=True)], ev, FIX, LOW, "PL", True)
+t("a last-season row's flag is not judged by this season's floor",
+  "ls" not in c.get(("AAA", "J. Booked"), {}), c)
+
 src = '  {c:"AAA",n:"J. Booked",p:"DF",min:900,yc:1,rc:0,y:0.1,f:1.0,fw:0.5,r:1.2,ls:false,b:"PL",ph:"x"},\n  {c:"AAA",n:"Other",min:5,yc:0},'
 new, done = T.apply(src, {("AAA", "J. Booked"): {"yc": 2, "min": 970}})
 t("only the named fields on the named row are rewritten",
   done == 1 and 'min:970,yc:2,rc:0,y:0.1' in new and new.split("\n")[1] == src.split("\n")[1], new)
+
+# J. Giménez left Atlético for Deportivo and his La Liga row held 3 cards in 215
+# minutes while his own season counter said 4 in 1,094. Clearing his flag would
+# have priced him at nearly four times his real rate.
+c = T.plan([full, row(yc=3, min=215, sc=4, sm=1094, ls=True)], ev, FIX, LOW, "PL", True)
+t("a row missing part of its own season keeps its flag", c == {}, c)
+
+new, done = T.apply(src, {("AAA", "J. Booked"): {"ls": True}})
+t("the flag is rewritten in the file", done == 1 and 'r:1.2,ls:true,b:"PL"' in new, new)
 
 # THE SHIPPED FILES CARRY NO GAP. Every workflow that changes either side runs
 # the top-up before it commits, so a file trailing the record means one of
