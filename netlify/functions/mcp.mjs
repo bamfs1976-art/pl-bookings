@@ -50,19 +50,19 @@ const TOOLS = [
   tool('bookings_round_picks', 'Round picks',
     'The players likeliest to be booked in a league\'s next round, from the Bookings Desk model: probability, '
     + 'fair odds, odds after an assumed 6% card-market margin, referee, derby flag and lineup status. '
-    + 'Finished fixtures are never included.',
+    + 'Finished fixtures are never included. Players listed as injured or banned are left out and named under each fixture.',
     { league: LEAGUE, matchday: { type: 'integer', description: 'Optional. Defaults to the next round.' },
       limit: { type: 'integer', description: 'How many picks, 1 to 50. Default 10.' } },
     ['league'], (a) => D.roundPicks(need(a.league), { matchday: a.matchday, limit: a.limit })),
   tool('bookings_player', 'Player check',
     'One player\'s chance of a booking in his next fixture, with the inputs behind it: shrunk yellows per 90, '
     + 'expected-minutes weight, referee factor, derby boost, opponent card magnet and ban-risk factor. '
-    + 'If several players match, returns the list to choose from.',
+    + 'No price if he is listed as out. If several players match, returns the list to choose from.',
     { name: { type: 'string', description: 'Player name; accents optional.' }, league: LEAGUE },
     ['name'], (a) => D.playerCheck(a.name, a.league)),
   tool('bookings_fixture', 'Fixture board',
     'The card board for a club\'s next fixture: expected cards, over 3.5/4.5/5.5 cards, both teams carded, '
-    + 'both sides 2+, booking points over 35.5/45.5/55.5, the referee, and the top three booking risks each side.',
+    + 'both sides 2+, booking points over 35.5/45.5/55.5, the referee, and the top three booking risks each side, without players listed as out.',
     { club: { type: 'string', description: 'Club name or three-letter code, e.g. "Man Utd" or "MUN".' }, league: LEAGUE },
     ['club'], (a) => D.fixtureBoard(a.club, a.league)),
   tool('bookings_referee', 'Referee check',

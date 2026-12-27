@@ -85,6 +85,11 @@ function league(code) {
   const refs = d.REFS || [];
   let sheets = {};
   try { sheets = A.loadConsts('data/lineups.js', ['__LINEUP_SHEETS']).__LINEUP_SHEETS || {}; } catch (_) { sheets = {}; }
+  /* The season's absences, one row per man per match he missed. No file, or an
+     unreadable one, is an empty list: nobody is dropped on a guess. */
+  const injConst = L.players.replace('_PLAYERS', '_INJURIES');
+  let injuries = [];
+  try { injuries = A.loadConsts(L.data.replace('_data.js', '_injuries.js'), [injConst])[injConst] || []; } catch (_) { injuries = []; }
   let pl = null, plDraw = null;
   if (code === 'PL') {
     /* Built exactly as /today builds it (today.html, L.pl). */
@@ -97,7 +102,7 @@ function league(code) {
     });
   }
   const v = {
-    L, players, fixtures, refs, clubs: d.CLUBS || [], sheets, pl, plDraw,
+    L, players, fixtures, refs, clubs: d.CLUBS || [], sheets, injuries, pl, plDraw,
     avgs: A.leagueAverages(refs), leagueRed: C.leagueRedRate(refs),
     derbies: A.derbySet(code), boost: A.DERBY_BOOST_FOR(code),
   };
@@ -107,6 +112,7 @@ function league(code) {
 export const _fixtures = (code) => league(code).fixtures;
 export const _players = (code) => league(code).players;
 export const _sheets = (code) => league(code).sheets;
+export const _injuries = (code) => league(code).injuries;
 
 function refFor(g, name) {
   if (!name) return null;
@@ -183,6 +189,43 @@ function lineup(g, fx, club, name) {
   return { lineup_confirmed: true, starting: role === 'start', on_bench: role === 'sub' };
 }
 
+/* ---- who is not playing ----
+   The pages show an OUT or DOUBT chip beside the price and leave the choice to
+   the reader. A pick list handed to an assistant has no chip to see, so here a
+   man the feed says is OUT leaves the lists and gets no price of his own. A
+   DOUBT stays, flagged. Nobody else's price moves, and neither do the match
+   totals: those still count his season minutes, and the answer says so.
+
+   The join is PLDCore.unavailable, this fixture's rows only. ONE ROW THAT FITS
+   TWO SQUAD PLAYERS DROPS NEITHER: a chip on the wrong man is a nuisance, but
+   dropping the wrong man hides a real price. */
+export function _availability(squad, rows, fxId, p) {
+  const rec = C.unavailable(p.n, p.c, rows, fxId);
+  if (!rec) return null;
+  const same = squad.filter((x) => x.c === p.c && C.unavailable(x.n, x.c, rows, fxId) === rec);
+  if (same.length > 1) return null;
+  return { status: C.availabilityLabel(rec).out ? 'OUT' : 'DOUBT', reason: rec.reason || null };
+}
+/* A confirmed team sheet is newer than the feed: if he is named, he is fit. */
+function availability(g, fx, p) {
+  const roles = fixtureRoles(g, fx);
+  if (roles && roles[p.c] && roles[p.c][p.n]) return null;
+  return _availability(g.players, g.injuries, fx.id, p);
+}
+/* One side's rows split into those who can play and those who are out. */
+function splitOut(g, fx, rows) {
+  const playing = [], out = [];
+  for (const c of rows) {
+    const a = availability(g, fx, c.p);
+    if (a && a.status === 'OUT') out.push({ player: c.p.n, club: c.p.c, reason: a.reason });
+    else playing.push({ ...c, availability: a });
+  }
+  return { playing, out };
+}
+/* False means the feed names nobody for this match, which is what an unchecked
+   match looks like too. It is not a clean bill of health. */
+const availabilityListed = (g, fx) => g.injuries.some((r) => r.fx === fx.id);
+
 /* Open = not played AND not yet kicked off. The status alone is not enough:
    the bundled data is only as fresh as the last deploy (data-only commits
    deploy at most every six hours), so a fixture can still read NS after it
@@ -211,17 +254,19 @@ export function roundPicks(code, { matchday, limit = 10 } = {}) {
      reader asking who might be booked next means them too. */
   const fxs = g.fixtures.filter((f) => openFx(f) && (f.r === md || (!asked && f.r < md)));
   const rounds = [...new Set(fxs.map((f) => f.r))].sort((a, b) => a - b);
-  const picks = [];
+  const picks = [], outBy = new Map(fxs.map((f) => [f.id, []]));
   for (const fx of fxs) {
     for (const club of [fx.h, fx.a]) {
       const { ctx, rows } = sidePrice(g, fx, club);
-      for (const c of rows.slice(0, 8)) {
+      const { playing, out } = splitOut(g, fx, rows);
+      outBy.get(fx.id).push(...out);
+      for (const c of playing.slice(0, 8)) {
         if (!(c.prob > 0)) continue;
         picks.push({
           player: c.p.n, club, fixture: fixtureLabel(fx), fixture_id: fx.id, kickoff: fx.d,
           prob: r4(c.prob), fair_odds: fair(c.prob), priced_odds: priced(c.prob),
           referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref, derby: ctx.derby,
-          ...lineup(g, fx, club, c.p.n),
+          ...lineup(g, fx, club, c.p.n), availability: c.availability,
         });
       }
     }
@@ -233,7 +278,8 @@ export function roundPicks(code, { matchday, limit = 10 } = {}) {
     round_rule: asked ? `Matchday ${md} as asked; only fixtures not yet kicked off.`
       : `The next round is the earliest with at least half its fixtures unplayed (matchday ${md}); `
         + 'unplayed stragglers from earlier rounds are included. Fixtures already kicked off are left out.',
-    fixtures: fxs.map((f) => ({ fixture_id: f.id, fixture: fixtureLabel(f), kickoff: f.d, matchday: f.r, referee: f.ref || null })),
+    fixtures: fxs.map((f) => ({ fixture_id: f.id, fixture: fixtureLabel(f), kickoff: f.d, matchday: f.r, referee: f.ref || null,
+      out: outBy.get(f.id), availability_listed: availabilityListed(g, f) })),
     picks: picks.slice(0, Math.max(1, Math.min(50, n))),
   };
   if (!picks.length) out.note = asked ? `No unplayed fixtures in matchday ${md}.` : 'No unplayed fixtures found.';
@@ -283,7 +329,9 @@ export function playerCheck(name, code) {
   const { ctx, magnet, rows } = sp;
   const row = rows.find((r) => r.p === p);
   const prob = row ? row.prob : 0;
-  const rated = !!row && (g.pl ? prob != null : p._y90 != null);
+  const avail = availability(g, fx, p);
+  const isOut = !!avail && avail.status === 'OUT';
+  const rated = !isOut && !!row && (g.pl ? prob != null : p._y90 != null);
   const isHome = fx.h === p.c;
   let inputs;
   if (g.pl) {
@@ -311,14 +359,16 @@ export function playerCheck(name, code) {
     };
   }
   return {
-    ...(rated ? {} : { note: g.pl
+    ...(rated ? {} : { note: isOut
+      ? `Out of this match${avail.reason ? ` (${avail.reason})` : ''}, so the desk gives him no price.`
+      : g.pl
       ? 'Not rated: no usable record this season, or flagged unavailable, so the desk gives him no price. That is not a 0% chance.'
       : 'Not rated: no league minutes this season, so the desk gives him no booking chance. That is a gap in the data, not a 0% chance.' }),
     player: p.n, club: p.c, league: pick.lc, position: p.p || null,
     fixture: fixtureLabel(fx), fixture_id: fx.id, kickoff: fx.d, matchday: fx.r,
     prob: rated ? r4(prob) : null, fair_odds: rated && prob > 0 ? fair(prob) : null, priced_odds: rated && prob > 0 ? priced(prob) : null,
     inputs,
-    ...lineup(g, fx, p.c, p.n),
+    ...lineup(g, fx, p.c, p.n), availability: avail,
   };
 }
 
@@ -366,7 +416,9 @@ export function fixtureBoard(query, code) {
     const m = C.teamCardMarkets(hv, av, [3.5, 4.5, 5.5]);
     const lamRed = (ctx.ref && ctx.ref.red != null) ? Number(ctx.ref.red) : g.leagueRed;
     const bp = C.bookingPointsMarkets(hv, av, lamRed, [35.5, 45.5, 55.5]);
-    const top = (rows, club) => rows.slice(0, 3).map((c) => ({ player: c.p.n, prob: r4(c.prob), fair_odds: fair(c.prob), ...lineup(g, fx, club, c.p.n) }));
+    const hp = splitOut(g, fx, home), ap = splitOut(g, fx, away);
+    const out = [...hp.out, ...ap.out];
+    const top = (rows, club) => rows.slice(0, 3).map((c) => ({ player: c.p.n, prob: r4(c.prob), fair_odds: fair(c.prob), ...lineup(g, fx, club, c.p.n), availability: c.availability }));
     return {
       league: lc, fixture: fixtureLabel(fx), fixture_id: fx.id, kickoff: fx.d, matchday: fx.r,
       home: fx.h, away: fx.a, referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref, derby: ctx.derby,
@@ -375,7 +427,9 @@ export function fixtureBoard(query, code) {
       p_both_carded: r4(m.bothCarded), p_both_two: r4(m.bothTwo),
       exp_booking_points: r2(bp.expected),
       p_points_over_35_5: r4(bp.over[35.5]), p_points_over_45_5: r4(bp.over[45.5]), p_points_over_55_5: r4(bp.over[55.5]),
-      top_home: top(home, fx.h), top_away: top(away, fx.a),
+      top_home: top(hp.playing, fx.h), top_away: top(ap.playing, fx.a),
+      out, availability_listed: availabilityListed(g, fx),
+      ...(out.length ? { note_out: 'Players listed in out are left off the top risks. The match totals still include them at their season minutes until the team sheets are confirmed.' } : {}),
       priced_off: hs.xi ? 'confirmed team sheets' : 'season minutes (no confirmed team sheets yet)',
     };
   }

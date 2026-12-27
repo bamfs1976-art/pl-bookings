@@ -44,6 +44,13 @@ console.log('desk');
 const D = await import('../netlify/lib/desk.mjs');
 const A = await import('../scripts/accas.mjs');
 
+/* For tests that name a real player and are not about fitness: without this
+   they would go red on the day he is injured, with nothing wrong in the code. */
+function everyoneFit(code, fn) {
+  const inj = D._injuries(code), saved = inj.slice();
+  inj.length = 0;
+  try { return fn(); } finally { inj.push(...saved); }
+}
 await t('accas: finds the repository root from a nested folder (bundled into a function)', () => {
   const { join, dirname } = require('node:path');
   const here = dirname(new URL(import.meta.url).pathname);
@@ -91,7 +98,7 @@ await t('desk: priced_odds < fair_odds for every pick', () => {
   for (const p of D.roundPicks('PL').picks) assert.ok(p.priced_odds < p.fair_odds);
 });
 await t('desk: playerCheck finds an accented name without accents', () => {
-  const r = D.playerCheck('alvaro mantilla');
+  const r = everyoneFit('LL', () => D.playerCheck('alvaro mantilla'));
   assert.equal(r.player, 'Álvaro Mantilla');
   assert.ok(r.prob > 0 && r.prob < 1);
   assert.ok('ref_factor' in r.inputs && 'y90_shrunk' in r.inputs);
@@ -244,7 +251,7 @@ const plRef = (name) => {
   return hit ? PLD.REFS.find((r) => r.n === hit) : null;
 };
 await t('pl: a player\'s price is the PL page\'s price (plmodel.candidates)', () => {
-  const r = D.playerCheck('Maguire', 'PL');
+  const r = everyoneFit('PL', () => D.playerCheck('Maguire', 'PL'));
   const fx = D._fixtures('PL').find((f) => f.id === r.fixture_id);
   const c = PLM.candidates(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, fx.r).find((x) => x.p.n === r.player);
   assert.equal(r.prob, Math.round(c.prob * 1e4) / 1e4);
@@ -297,6 +304,103 @@ await t('xi: a resolving sheet reprices a side off the named XI', () => {
   }
 });
 
+/* ---- who cannot be booked because he is not playing ----
+   27 December 2026: Levi Colwill, banned, was priced at 24% and Jorrel Hato,
+   injured, sat in Chelsea's top three. The feed listed both as out and the
+   connector never read it. THE ROWS ARE MADE HERE, not read from the data
+   files, for the reason the team-sheet test gives above. */
+console.log('availability');
+/* Runs fn with exactly these absences (and this sheet) for one fixture. */
+function withFeed(code, fx, rows, sheet, fn) {
+  const inj = D._injuries(code), sheets = D._sheets(code), key = String(fx.id);
+  const saved = inj.slice(), had = sheets[key];
+  inj.length = 0;
+  inj.push(...rows.map((r) => ({ type: 'Missing Fixture', reason: 'Yellow Cards', fx: fx.id, ...r })));
+  delete sheets[key];
+  if (sheet) sheets[key] = sheet;
+  try { return fn(); } finally {
+    inj.length = 0; inj.push(...saved);
+    if (had) sheets[key] = had; else delete sheets[key];
+  }
+}
+const nextOpen = (code) => D._fixtures(code).filter((f) => D._openFx(f))
+  .sort((a, b) => String(a.d).localeCompare(String(b.d)))[0];
+for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
+  const fx = nextOpen(code);
+  if (!fx) { console.log(`    (${code} has no open fixture; availability skipped)`); continue; }
+  const board = () => D.fixtureBoard(fx.h, code);
+  const picks = () => D.roundPicks(code, { matchday: fx.r, limit: 50 });
+  const clean = withFeed(code, fx, [], null, board);
+  const star = clean.top_home[0].player;
+  const out = [{ c: fx.h, n: star }];
+
+  await t(`availability: ${code} drops a player who is out from the fixture's top risks`, () => {
+    const r = withFeed(code, fx, out, null, board);
+    assert.ok(!r.top_home.some((x) => x.player === star), `${star} is out and still listed`);
+    assert.equal(r.top_home.length, 3, 'the next man should move up');
+    assert.deepEqual(r.out, [{ player: star, club: fx.h, reason: 'Yellow Cards' }]);
+  });
+  await t(`availability: ${code} drops him from round picks and moves the ninth man up`, () => {
+    const all = D._sidePrice(code, fx.id, fx.h, false).rows.filter((c) => c.prob > 0);
+    const names = (r) => r.picks.filter((x) => x.fixture_id === fx.id).map((x) => x.player);
+    const sideOf = (p) => D._players(code).some((x) => x.c === fx.h && x.n === p);
+    const r = withFeed(code, fx, out, null, picks);
+    assert.ok(!names(r).includes(star), `${star} is out and still a pick`);
+    const f = r.fixtures.find((x) => x.fixture_id === fx.id);
+    assert.deepEqual(f.out, [{ player: star, club: fx.h, reason: 'Yellow Cards' }]);
+    const cut = r.picks[r.picks.length - 1].prob;
+    if (all[8] && all[8].prob > cut) assert.ok(names(r).filter(sideOf).includes(all[8].p.n), 'nobody took his place');
+  });
+  await t(`availability: ${code} gives him no price and says why`, () => {
+    const r = withFeed(code, fx, out, null, () => D.playerCheck(star, code));
+    if (Array.isArray(r.matches)) return;
+    assert.equal(r.prob, null);
+    assert.equal(r.fair_odds, null);
+    assert.equal(r.priced_odds, null);
+    assert.deepEqual(r.availability, { status: 'OUT', reason: 'Yellow Cards' });
+    assert.match(r.note, /out/i);
+  });
+  await t(`availability: ${code} moves nobody else's price, nor the match total`, () => {
+    const r = withFeed(code, fx, out, null, board);
+    for (const k of ['exp_cards', 'p_over_3_5', 'p_both_carded', 'exp_booking_points']) assert.equal(r[k], clean[k], k);
+    for (const x of clean.top_home.slice(1)) {
+      assert.equal(r.top_home.find((y) => y.player === x.player).prob, x.prob, x.player);
+    }
+    assert.match(r.note_out, /still include/i);
+  });
+  await t(`availability: ${code} keeps and flags a doubt`, () => {
+    const rows = [{ c: fx.h, n: star, type: 'Questionable', reason: 'Knock' }];
+    const r = withFeed(code, fx, rows, null, board);
+    assert.equal(r.top_home[0].player, star);
+    assert.equal(r.top_home[0].prob, clean.top_home[0].prob);
+    assert.deepEqual(r.top_home[0].availability, { status: 'DOUBT', reason: 'Knock' });
+    assert.deepEqual(r.out, []);
+  });
+  await t(`availability: ${code} ignores an absence from another match`, () => {
+    const r = withFeed(code, fx, [{ c: fx.h, n: star, fx: -1 }], null, board);
+    assert.equal(r.top_home[0].player, star);
+    assert.equal(r.availability_listed, false, 'no rows for this match is not a clean bill of health');
+  });
+  await t(`availability: ${code} believes a confirmed team sheet over the feed`, () => {
+    const sheetFor = (club) => {
+      const names = D._players(code).filter((p) => p.c === club).map((p) => p.n);
+      const own = names.filter((n) => globalThis.PLDCore.matchSquadName(n, names) === n);
+      if (club === fx.h) own.sort((a, b) => (b === star) - (a === star));
+      return { start: own.slice(0, 11), sub: own.slice(11, 20) };
+    };
+    const sheet = { [fx.h]: sheetFor(fx.h), [fx.a]: sheetFor(fx.a) };
+    const r = withFeed(code, fx, out, sheet, board);
+    assert.equal(r.priced_off, 'confirmed team sheets', 'sheet did not resolve');
+    assert.deepEqual(r.out, [], `${star} is named in the XI and was dropped`);
+  });
+}
+await t('availability: one feed row that fits two squad players drops neither', () => {
+  const squad = [{ n: 'J. Silva', c: 'X' }, { n: 'João Silva', c: 'X' }];
+  const rows = [{ c: 'X', n: 'J. Silva', type: 'Missing Fixture', reason: 'Injury', fx: 1 }];
+  for (const p of squad) assert.equal(D._availability(squad, rows, 1, p), null, p.n);
+  assert.equal(D._availability(squad.slice(0, 1), rows, 1, squad[0]).status, 'OUT');
+});
+
 /* ---- final-review findings ---- */
 console.log('review fixes');
 await t('fix: full names resolve to the desk\'s initial-and-surname spelling', () => {
@@ -311,7 +415,7 @@ await t('fix: a surname prefers whole-word hits over substrings', () => {
 });
 await t('fix: an unrated player says so rather than reading as 0%', () => {
   const g = D._players('PL').find((p) => !(Number(p.min) > 0) && D._fixtures('PL').some((f) => D._openFx(f) && (f.h === p.c || f.a === p.c)));
-  const r = D.playerCheck(g.n, 'PL');
+  const r = everyoneFit('PL', () => D.playerCheck(g.n, 'PL'));
   if (Array.isArray(r.matches)) return;
   assert.equal(r.prob, null);
   assert.match(r.note, /not rated/i);

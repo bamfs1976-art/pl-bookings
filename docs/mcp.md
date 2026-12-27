@@ -33,6 +33,13 @@ model is not yet backtested, no bet before the lineup is confirmed.
 - A confirmed team sheet reprices a fixture the way the pages do: both
   sheets must resolve against the squads (`PLDCore.lineupRoles`), and then
   the named XI's minutes replace last season's.
+- A player the injury feed lists as out for that match (injured or banned) is
+  left off round picks and top risks, and gets no price of his own. He is named
+  under `out` with the reason. A doubt stays, flagged in `availability`. A
+  confirmed team sheet that names him beats the feed. No other player's price
+  moves. The match totals still include him until the team sheets are in.
+- `availability_listed: false` means the feed names nobody for that match yet.
+  It does not mean everyone is fit.
 - The record tool needs `SUPABASE_SERVICE_ROLE_KEY` (already set for
   `/api/model-calibration`). The accas tool reads with the public key.
 
