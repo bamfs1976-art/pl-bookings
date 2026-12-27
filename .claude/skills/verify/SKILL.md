@@ -49,7 +49,7 @@ Then open the screen you changed and try to break it:
 
 - Confirm Netlify's live commit matches the merged commit.
 - Ask the Bookings Desk connector for the next round. Check the round, dates and referees are current.
-- Data-only commits can wait up to 6 hours to go live. That is expected, not a fault.
+- Data-only commits can wait up to 6 hours to go live. That is expected, not a fault. Team sheets (`data/lineups.js`) are the exception: they deploy straight away, so look into a late one.
 
 Some cloud sessions can't reach the live site. If a check is refused, don't retry another way. Report "live site not checked".
 
