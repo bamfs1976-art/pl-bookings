@@ -27,7 +27,7 @@ Static pages and vanilla JavaScript. No build step.
 - Check the data is current before you trust it. A failed job can leave old data looking normal.
 - Tell the owner about stale or missing data straight away, before anything else.
 - Never fill a gap with an invented number. Report any player or referee name that doesn't match.
-- Never edit generated files in `data/` by hand. The next refresh overwrites them. Hand-kept sources such as `appointments.json` and `transfers.json` are the exceptions.
+- Never edit generated files in `data/` by hand. The next refresh overwrites them. There are two exceptions. `transfers.json` is kept by hand. `appointments.json` takes hand edits too, but the fixtures job also writes it, and a published appointment replaces a hand entry for the same match.
 - Use only the sources allowed in `docs/sources.md`.
 
 ## Fixed decisions
