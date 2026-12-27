@@ -5,7 +5,7 @@
 // through PLDCore.matchSquadName. A fixture absent from here prices off
 // squad minute-weights exactly as it always has — that is the normal
 // state until about an hour before kick-off, not a failure.
-// Fetched 2026-12-26T19:47Z.
+// Fetched 2026-12-27T16:11Z.
 //
 // THE GLOBAL IS NOT CALLED `LINEUPS`, and that is deliberate. index.html
 // already declares a top-level `const LINEUPS` for assets/lineup.js (the
@@ -14,7 +14,7 @@
 // a parse error, not a shadow: the whole inline script fails and the desk
 // renders blank. Read `window.LINEUP_SHEETS`.
 var __LINEUP_SHEETS = {
-  "1557535":{"MCI":{start:["G. Donnarumma", "A. Khusanov", "Rúben Dias", "M. Guéhi", "J. Gvardiol", "E. Anderson", "A. Bouaddi", "A. Semenyo", "E. Fernández", "J. Doku", "E. Haaland"],sub:["P. Foden", "Allan", "G. Rulli", "Vitor Nunes", "Matheus Nunes", "N. O'Reilly", "R. Lewis", "I. Ndiaye", "R. Cherki"]},"NEW":{start:["L. Horníček", "L. Miley", "M. Thiaw", "D. Burn", "L. Hall", "Nico González", "J. Ramsey", "J. Murphy", "Joelinton", "H. Barnes", "M. Fernandez-Pardo"],sub:["A. Elanga", "W. Osula", "J. Willock", "B. Touré", "A. Bamba", "A. Dedić", "F. Schär", "S. Botman", "N. Pope"]}},
+  "1557534":{"MUN":{start:["S. Lammens", "N. Mazraoui", "H. Maguire", "L. Shaw", "P. Dorgu", "K. Mainoo", "Y. Tielemans", "B. Mbeumo", "Bruno Fernandes", "M. Mount", "M. Rashford"],sub:["J. Zirkzee", "T. Fletcher", "S. Lacey", "A. Diallo", "Andrey Santos", "R. Munro", "A. Heaven", "Diogo Dalot", "K. Darlow"]},"NFO":{start:["M. Sels", "Jair", "Murillo", "O. Diomande", "D. Muñoz", "I. Sangaré", "X. Schlager", "L. Netz", "D. Ndoye", "M. Gibbs-White", "L. Delap"],sub:["A. Kalimuendo", "Igor Jesus", "John", "N. Milenković", "N. Williams", "O. Aina", "C. Hudson-Odoi", "R. Yates", "J. McAtee"]}},
 };
 if (typeof module !== "undefined" && module.exports) module.exports = __LINEUP_SHEETS;
 if (typeof window !== "undefined") window.LINEUP_SHEETS = __LINEUP_SHEETS;
