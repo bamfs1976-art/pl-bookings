@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-08-29",
+  "since": "2026-08-30",
   "moves": [
     {
       "n": "C. Allen",
@@ -2386,123 +2386,6 @@
       "toCode": null,
       "date": "2026-08-30",
       "type": "Free agent"
-    },
-    {
-      "n": "Tyler Bindon",
-      "from": "Nottingham Forest",
-      "to": "Charlton",
-      "fromCode": null,
-      "toCode": "CHA",
-      "date": "2026-08-29",
-      "type": "Loan"
-    },
-    {
-      "n": "Tom Iorpenda",
-      "from": "Huddersfield",
-      "to": "Swansea",
-      "fromCode": null,
-      "toCode": "SWA",
-      "date": "2026-08-29",
-      "type": "Transfer"
-    },
-    {
-      "n": "Tobias Christopher Collyer",
-      "from": "Manchester United",
-      "to": "West Brom",
-      "fromCode": null,
-      "toCode": "WBA",
-      "date": "2026-08-29",
-      "type": "Transfer"
-    },
-    {
-      "n": "S. Kalajdzic",
-      "from": "Wolves",
-      "to": "Lask Linz",
-      "fromCode": "WOL",
-      "toCode": null,
-      "date": "2026-08-29",
-      "type": "Free agent"
-    },
-    {
-      "n": "R. Pukštas",
-      "from": "HNK Hajduk Split",
-      "to": "Middlesbrough",
-      "fromCode": null,
-      "toCode": "MID",
-      "date": "2026-08-29",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Ladefoged",
-      "from": "Vasteras SK FK",
-      "to": "Lincoln",
-      "fromCode": null,
-      "toCode": "LIN",
-      "date": "2026-08-29",
-      "type": "Transfer"
-    },
-    {
-      "n": "J. Daley",
-      "from": "Middlesbrough",
-      "to": "Gillingham",
-      "fromCode": "MID",
-      "toCode": null,
-      "date": "2026-08-29",
-      "type": "Loan"
-    },
-    {
-      "n": "H. Meister",
-      "from": "Pisa",
-      "to": "Derby",
-      "fromCode": null,
-      "toCode": "DER",
-      "date": "2026-08-29",
-      "type": "Loan"
-    },
-    {
-      "n": "H. Choudhury",
-      "from": "Leicester",
-      "to": "Sheffield Utd",
-      "fromCode": null,
-      "toCode": "SHU",
-      "date": "2026-08-29",
-      "type": "Transfer"
-    },
-    {
-      "n": "E. Austbö",
-      "from": "Viking",
-      "to": "West Ham",
-      "fromCode": null,
-      "toCode": "WHU",
-      "date": "2026-08-29",
-      "type": "Transfer"
-    },
-    {
-      "n": "C. Coady",
-      "from": "Wrexham",
-      "to": "Coady Conor",
-      "fromCode": "WRE",
-      "toCode": null,
-      "date": "2026-08-29",
-      "type": "Free agent"
-    },
-    {
-      "n": "A. Okonola-Matthews",
-      "from": "Southampton",
-      "to": "Middlesbrough U21",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-08-29",
-      "type": "-"
-    },
-    {
-      "n": "A. Kanté",
-      "from": "Middlesbrough",
-      "to": "Al-Ettifaq",
-      "fromCode": "MID",
-      "toCode": null,
-      "date": "2026-08-29",
-      "type": "Transfer"
     }
   ]
 }
