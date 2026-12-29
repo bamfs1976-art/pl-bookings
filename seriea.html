@@ -349,8 +349,8 @@
       <p><b>Booking heat</b> is the expected number of cards in the match. Every squad player's
       chance of being carded is weighted by how likely he is to be on the pitch — the
       minutes behind his rate spread eleven starters across the squad — and the two sides are added together. It is
-      calibrated against the card rate of the players as rated now; the
-      Guide footer below reports the current figure on both sides of that comparison.</p>
+      calibrated against the card rate of the players as rated now. The Guide footer below sets
+      the price beside the yellow cards a match in this season's referee records.</p>
       <p>The over lines and <b>both teams carded</b> come from the same per-player probabilities,
       combined exactly rather than simulated. They assume the cards are independent given the
       referee, which is the usual simplification and is not quite true: a flashpoint produces two at
@@ -2055,8 +2055,8 @@
        of an official borrowed from another division. */
     var avg = C.leagueRates(REFLIST).avgYpg;
     if (avg == null) return '';
-    return ' Prices ' + n2(sum / n) + ' cards a match against the '
-      + n2(avg) + ' the division produced last season.';
+    return ' Prices ' + n2(sum / n) + ' cards a match. This season\u2019s referee records show '
+      + n2(avg) + ' yellow cards a match.';
   }
 
   /* ---- sample confidence and card form ---------------------------------- */
