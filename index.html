@@ -1290,14 +1290,14 @@
           <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Yellow cards this season"><button data-apsort="yc" type="button">YC</button></th>
           <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Red cards this season"><button data-apsort="rc" type="button">RC</button></th>
           <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Yellow cards per 90"><button data-apsort="y90" type="button">YC/90</button></th>
-          <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Fouls committed per 90 (ScoutingStats)"><button data-apsort="f" type="button">Fouls/90</button></th>
-          <th scope="col" style="text-align:right;padding:.6rem .6rem" title="Fouls won per 90 (ScoutingStats, populates on refresh)"><button data-apsort="fw" type="button">Won/90</button></th>
+          <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Fouls committed per 90 (API-Football)"><button data-apsort="f" type="button">Fouls/90</button></th>
+          <th scope="col" style="text-align:right;padding:.6rem .6rem" title="Fouls won per 90 (API-Football)"><button data-apsort="fw" type="button">Won/90</button></th>
         </tr></thead>
         <tbody id="apRows"><tr><td colspan="10" class="muted" style="padding:1.2rem;text-align:center">Loading the live squad list…</td></tr></tbody>
       </table>
     </div>
     <p id="apNote" class="faint" style="font-size:.78rem;margin-top:.6rem"></p>
-    <p class="faint" style="font-size:.78rem">Games played (minutes, starts) and discipline (yellows, reds, per-90) are live from the official FPL API for every registered squad player. FPL carries no fouls, so Fouls/90 and Won/90 come from the baked ScoutingStats data where the player matches by club and name — blank for players outside that set. Suspended/injured/doubtful flags from the feed.</p>
+    <p class="faint" style="font-size:.78rem">Games played (minutes, starts) and discipline (yellows, reds, per-90) are live from the official FPL API for every registered squad player. FPL carries no fouls, so Fouls/90 and Won/90 come from this site's stored API-Football figures, matched by club and name. They are blank where there is no match. Suspended/injured/doubtful flags from the feed.</p>
     </div>
   </section>
 
@@ -1460,7 +1460,7 @@
       <p>It is deliberately kept <em>beside</em> the model rather than inside it. They are two independent reads of the same question — one from this season's player rates, one from what actually happened when these sides met — and the disagreement is the useful part. Across the 120 fixtures where both exist they differ by 0.61 cards on average, and by a full card or more in about one in five. Those are the fixtures worth a second look, so the H2H figure is highlighted when it diverges by a card or more.</p>
       <p>Treat it as context, not proof. Squads turn over, managers change, and ten meetings is a small sample — a fixture with a violent history and none of the same players is a coincidence, not a signal. Pairs that have not met enough show nothing at all, which is most of the promoted clubs. Data is the public-domain football-data.co.uk match record (1,118 meetings across 151 club pairs), the same source behind the referee figures and the home/away splits, so it adds no new dependency.</p>
       <h3>Matchup context</h3>
-      <p>Derby fixtures — the recognised rivalries among the 20 clubs, North London to Tyne–Wear, plus the promoted clubs' regional rivalries — get a booking-heat boost and a 🔥 derby chip on the Fixtures tab, since rivalry games run hotter with the referee. Beside the yellow count, a small <strong>booked in X of last 5</strong> badge counts this season's league matches the player actually played, most recent first (none under three appearances); it comes from the bookings ledger, and where the ledger does not have a player the older ▲ card-form trend stands in, once this browser has recorded two finished gameweeks. Booking heat is also venue-aware: each club's cards-against is split into home and away rates (football-data.co.uk match data — away sides consistently pick up more cards), so the same two clubs read differently at each ground. Each player now carries both <strong>fouls committed</strong> and <strong>fouls won</strong> per 90 (shown on the player profile, in the share cards and the CSV) — committed feeds the risk score today; fouls won is a new data slot that populates on the next ScoutingStats refresh (it isn't in the live FPL feed), and will sharpen opponent-aggression matchup calls once it's in.</p>
+      <p>Derby fixtures — the recognised rivalries among the 20 clubs, North London to Tyne–Wear, plus the promoted clubs' regional rivalries — get a booking-heat boost and a 🔥 derby chip on the Fixtures tab, since rivalry games run hotter with the referee. Beside the yellow count, a small <strong>booked in X of last 5</strong> badge counts this season's league matches the player actually played, most recent first (none under three appearances); it comes from the bookings ledger, and where the ledger does not have a player the older ▲ card-form trend stands in, once this browser has recorded two finished gameweeks. Booking heat is also venue-aware: each club's cards-against is split into home and away rates (football-data.co.uk match data — away sides consistently pick up more cards), so the same two clubs read differently at each ground. Each player now carries both <strong>fouls committed</strong> and <strong>fouls won</strong> per 90 (shown on the player profile, in the share cards and the CSV) from API-Football. Committed fouls feed the risk score. Fouls won are not part of the risk score: they give a separate expected fouls won figure on the player profile, and are blank where the source has no figure.</p>
       <h3>The match model (game state)</h3>
       <p>The desk models cards. It does not model football matches — so it borrowed one. <a href="https://plsimulation.netlify.app" target="_blank" rel="noopener">Plsimulator</a> fits a Dixon–Coles attack/defence model to three seasons of results each week and publishes the ratings; the desk vendors them and reproduces its arithmetic exactly, so both products quote the same match.</p>
       <p>It is used for one thing on your numbers: <strong>game state</strong>. A side being outplayed chases the game and fouls tactically; a comfortable favourite does not. Each fixture card shows the model's win probabilities, and every player's booking chance is scaled by <em>his own side's</em> expected result share — the underdog's players up, the favourite's down, on the log-odds scale like every other factor here. In practice it runs between about ×0.89 and ×1.11 and is clamped at ×0.85–×1.20; a level fixture is exactly neutral, and the two sides' factors are mirror images, so a mismatch <em>redistributes</em> risk between the sides rather than adding any to the league.</p>
@@ -1479,7 +1479,7 @@
       <h3>AI review of your picks</h3>
       <p>Optional, in the Tracker tab. Once you have three or more settled picks, the review sends them to the desk's own server function and returns a short read on which markets are paying, whether your odds range shows a pattern, and what to change. The AI key lives on the server, never in your browser. You need to be signed in — the review is tied to your account and capped per day so the shared budget can't be drained. If the deploy hasn't enabled it, the desk simply says so — nothing else depends on it.</p>
       <h3>Where the numbers come from</h3>
-      <p>Player and club form is 2025-26 from ScoutingStats, refreshed in season with live card counts from the official FPL API. Seventeen clubs are on Premier League data. At the three promoted clubs, Coventry, Ipswich and Hull, the players the Championship feed covered carry their 2025-26 form there, flagged EFL, since that is their only recent record; the rest of each squad comes from the free FPL feed and is flagged <em>new</em>, with no rate at all until 2026-27 minutes accrue. Referee figures are this season's, counted from the desk's own match records (last season's are kept for reference), with each official's long-run record (and the league's multi-decade card trend) from the MIT-licensed epldata package up to 2017/18 and the public-domain football-data.co.uk match records from 2018/19 onward — cautions only, so it contextualises rather than prices.</p>
+      <p>Player and club form is 2026-27 Premier League form from API-Football, with live card counts from the official FPL API. Some players at the three promoted clubs, Coventry, Ipswich and Hull, have no Premier League record this season. Where the Championship record has them, they carry their 2025-26 form there, flagged EFL. Players with no record are flagged <em>new</em>, with no stored rate. Referee figures are this season's, counted from the desk's own match records (last season's are kept for reference), with each official's long-run record (and the league's multi-decade card trend) from the MIT-licensed epldata package up to 2017/18 and the public-domain football-data.co.uk match records from 2018/19 onward — cautions only, so it contextualises rather than prices.</p>
       <h3>Accounts and sync</h3>
       <p>Sign-in is optional. Signed out, picks save to this browser only. Sign in (top right) and your tracker picks sync to the cloud and follow you across devices — on first sign-in, local and cloud picks are merged so nothing is lost. The same account works on Gameweek Edge.</p>
       <h3>Known limits</h3>
@@ -1567,6 +1567,10 @@
         <li class="src-item">
           <h4>Referee appointments<span class="src-lic">Published lists</span></h4>
           <p class="src-note">Who is refereeing each match, from the lists published by the EFL, the Spanish federation (RFEF), the Italian referees&rsquo; association (AIA) and the Premier League. They fill in matches where API-Football has not named a referee yet. A few Championship names were entered by hand from posts on X, because no official list was found.</p>
+        </li>
+        <li class="src-item">
+          <h4>Penalties a game<span class="src-lic">No licence claimed</span></h4>
+          <p class="src-note">The Pens/game column in the referee tables is typed in by hand from Betting Village Stats fixture cards, which say they use 2025/26 Premier League matches only. We have not checked these figures against an official record. Only a few referees have one; the rest are blank. No price or chance uses them. The cards are named in <code>data/ref_pens.json</code>.</p>
         </li>
         <li class="src-item">
           <h4>ScoutingStats<span class="src-lic">No longer used</span></h4>
@@ -1671,7 +1675,7 @@
         <section class="ft-col" aria-labelledby="ftData">
           <h2 class="ft-h" id="ftData">Data sources</h2>
           <ul class="ft-list">
-            <li><span class="ft-src">Player &amp; club form</span> — ScoutingStats, 2025-26</li>
+            <li><span class="ft-src">Player &amp; club form</span> — API-Football, 2026-27; some players at the promoted clubs carry 2025-26 Championship form</li>
             <li><span class="ft-src">Live squads, cards, availability</span> — the official FPL API</li>
             <li><span class="ft-src">Referees, fouls, home/away splits</span> — public-domain <a href="https://www.football-data.co.uk/" target="_blank" rel="noopener noreferrer">football-data.co.uk</a> match records</li>
             <li><span class="ft-src">Match model</span> — <a href="https://plsimulation.netlify.app" target="_blank" rel="noopener noreferrer">Plsimulator</a> Dixon&ndash;Coles ratings</li>
@@ -2723,7 +2727,7 @@ async function exportPNG(){
   });
   // footer
   x.fillStyle="#8b94a5"; x.font=`600 18px ${body}`;
-  x.fillText("18+ · Player form via ScoutingStats · 2026-27 squads · research, not betting advice · begambleaware.org",P,H-50);
+  x.fillText("18+ · Player form via API-Football · 2026-27 squads · research, not betting advice · begambleaware.org",P,H-50);
   x.fillStyle="#3d195b"; x.font=`800 20px ${disp}`; x.textAlign="right"; x.fillText("PL BOOKINGS DESK",W-P,H-50); x.textAlign="left";
   c.toBlob(blob=>dlBlob(blob,`pl-bookings-${cf==="all"?"top":cf.toLowerCase()}.png`),"image/png");
 }
@@ -3196,7 +3200,7 @@ const DK_VIEWS=[
   {id:"season",el:"dkSeason",label:"Season risk",
    desc:"Every squad player ranked by season-long booking risk — yellows per 90 weighted double, plus fouls per 90."},
   {id:"all",el:"dkAll",label:"All players",
-   desc:"The complete current squad list from the live FPL feed — games played and discipline for every registered player, with fouls where the ScoutingStats data has them."},
+   desc:"The complete current squad list from the live FPL feed — games played and discipline for every registered player, with fouls where the API-Football data has them."},
   {id:"value",el:"dkValue",label:"Value",
    desc:"Our booking probability against the bookmaker prices you have checked. This chart has no feed of player card prices. It plots the prices you type into a P(card) cell, which are now kept instead of thrown away."},
   /* The screener is the fourth reading of the same squad: every column at
@@ -3960,7 +3964,7 @@ function renderAllPlayers(){
     if(note) note.textContent=""; return;
   }
   const rows=currentAllPlayers();
-  if(note) note.textContent=rows.length+" player"+(rows.length===1?"":"s")+" · games & discipline from the live FPL feed"+(LIVE.seasonStarted?"":" (pre-season — minutes accrue once 2026-27 kicks off)")+" · fouls from ScoutingStats where matched.";
+  if(note) note.textContent=rows.length+" player"+(rows.length===1?"":"s")+" · games & discipline from the live FPL feed"+(LIVE.seasonStarted?"":" (pre-season — minutes accrue once 2026-27 kicks off)")+" · fouls from API-Football where matched.";
   const EMPTY='No players match your filters. Clear the club, position or search filters above, or untick “With minutes only” — pre-season the feed lists squads with zero minutes played.';
   if(!rows.length){
     tb.innerHTML='<tr><td colspan="10" class="muted" style="padding:1rem;text-align:center">'+EMPTY+'</td></tr>';
