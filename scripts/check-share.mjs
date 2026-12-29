@@ -1821,7 +1821,7 @@ for (const [page, needle] of [
     fx: { id: 7, d: '2026-12-30T20:15:00+00:00', r: 19, h: 'EVE', a: 'MCI', ref: 'J. Brooks', st: 'NS' },
     ref: { ref: { n: 'John Brooks', ypg: 4.86 }, name: 'J. Brooks', appointed: true }, factor: 1.1,
     home: { top: risks('EVE', 0.5) }, away: { top: risks('MCI', 0.4) },
-    m: { expected: 4.14, expectedHome: 1.9, expectedAway: 2.24, bothCarded: 0.7,
+    m: { expected: 4.14, expectedHome: 1.93, expectedAway: 2.21, bothCarded: 0.74,
          over: { 3.5: 0.59, 4.5: 0.38, 5.5: 0.21 }, xi: false },
     ...over
   });
@@ -1830,7 +1830,7 @@ for (const [page, needle] of [
     clubBy: { EVE: { name: 'Everton' }, MCI: { name: 'Manchester City' } },
     whenText: () => 'Wed, 30 Dec, 20:15', resultsTo: '2026-12-28', madeAt: '2026-12-29T14:05:00Z'
   };
-  const exp = { home: 5.15, away: 4.95, total: 10.1, base: 10 };
+  const exp = { home: 6.21, away: 3.89, total: 10.1, base: 10 };
   const corners = { exp, lean: 'even', lines: [8.5, 9.5, 10.5, 11.5].map((line) => ({ line, ours: Core.pOver(line, exp.total), market: 0.123, diff: 0.4 })) };
   const draw = async (p, c, over) => {
     const text = [], at = [], sizes = [], box = makeSandbox(text, at);
@@ -1860,7 +1860,40 @@ for (const [page, needle] of [
   };
 
   const pl = await draw(match(), corners);
-  assert.match(pl.all, /Results to 28 Dec 2026 · made 29 Dec 2026, \d\d:\d\d/, 'the match card has no data time');
+  /* Each number beside its own words. A number that is somewhere on the card
+     proves nothing: swapped sides, or one chance printed on every line, still
+     draws numbers the card should have. */
+  const beside = (card, label, right) => {
+    const half = card.at.filter((r) => (r.x0 >= 540) === right), at = half.filter((r) => r.t === label);
+    assert.equal(at.length, 1, `"${label}" is on the ${right ? 'right' : 'left'} of the card ${at.length} times`);
+    return half.filter((r) => r.y === at[0].y && r !== at[0]).map((r) => r.t).join(' ');
+  };
+  const panelOf = (card) => ({ ...card, at: card.at.filter((r) => r.y < 830) });
+  const reads = (card, right, want) => {
+    for (const [label, value] of Object.entries(want)) assert.equal(beside(panelOf(card), label, right), value, `${right ? 'corners' : 'cards'}, ${label}`);
+  };
+  reads(pl, false, { Everton: '1.9', 'Manchester City': '2.2', 'Over 3.5': '59%', 'Over 4.5': '38%', 'Over 5.5': '21%', 'Both carded': '74%' });
+  reads(pl, true, { Everton: '6.2', 'Manchester City': '3.9',
+    ...Object.fromEntries(corners.lines.map((l) => [`Over ${l.line}`, Views.pct(l.ours)])) });
+  for (const [right, total] of [[false, '4.1'], [true, '10.1']]) {
+    const under = pl.at.filter((r) => (r.x0 >= 540) === right && r.y > pl.at.find((h) => h.t === 'Expected total').y);
+    assert.equal(under[0].t, total, 'the number under "Expected total" is not the total');
+  }
+  for (const [i, c, base] of [[0, 'EVE', 0.5], [1, 'MCI', 0.4]]) for (const n of [1, 2, 3]) {
+    const name = pl.at.find((r) => r.t === `${c} Man ${n}`);
+    const price = pl.at.filter((r) => /%$/.test(r.t) && (r.x0 >= 540) === !!i && Math.abs(r.y - name.y) < 20).map((r) => r.t);
+    assert.deepEqual(price, [`${Math.round((base - n / 20) * 100)}%`], `${c} Man ${n} is beside another player's chance`);
+  }
+
+  /* The data time is UK time on every device, winter and summer. */
+  const zone = process.env.TZ;
+  for (const tz of ['America/Los_Angeles', 'Asia/Tokyo', 'UTC']) {
+    process.env.TZ = tz;
+    for (const [madeAt, want] of [['2026-12-29T21:30:00Z', '29 Dec 2026, 21:30'], ['2026-07-03T23:20:00Z', '4 Jul 2026, 00:20']]) {
+      assert.ok((await draw(match(), corners, { madeAt })).text.includes(`Results to 28 Dec 2026 · made ${want} UK time`), `the data time in ${tz} is not "${want} UK time"`);
+    }
+  }
+  if (zone == null) delete process.env.TZ; else process.env.TZ = zone;
   assert.ok(pl.text.includes('Line-ups not confirmed'), 'the match card does not give the line-up status');
   assert.ok((await draw(match(), corners, { pricedOffXI: true })).text.includes('Line-ups confirmed'));
   assert.ok(pl.text.includes('4.1') && pl.panel.includes('10.1'), 'the match card is missing an expected total');
@@ -1890,8 +1923,25 @@ for (const [page, needle] of [
     /Referee: A New \(no card record yet, so the league rate is used\)/);
   assert.ok((await draw(match({ home: { top: [] } }), corners)).text.includes('No rated players.'));
   assert.ok((await draw(match(), corners, { resultsTo: null })).all.includes('Results date not available'));
-  assert.ok((await draw(match(), corners, { cardNote: 'Kicked off. These numbers do not use the live match.' }))
-    .text.includes('Kicked off. These numbers do not use the live match.'));
+  assert.ok(pl.text.includes('Research estimates, not a guarantee.'));
+  const inPlay = await draw(match(), corners, { cardNote: 'Kicked off. These numbers do not use the live match.' });
+  for (const note of ['Kicked off. These numbers do not use the live match.', 'Research estimates, not a guarantee.']) {
+    assert.ok(inPlay.text.includes(note), `the card of a match in play does not say "${note}"`);
+  }
+
+  /* The page may choose the players and mark them. The mark is its own line of
+     words under the name, and the player keeps the price beside it. */
+  const marked = await draw(match(), corners, { risks: {
+    EVE: [{ name: 'Out Man', prob: 0.41, mark: 'OUT' }, { name: 'Bench Man', prob: 0.33, mark: 'SUB' }, { name: 'Fit Man', prob: 0.22, mark: null }],
+    MCI: [{ name: 'Maybe Man', prob: 0.31, mark: 'DOUBT' }] } });
+  for (const [name, price, mark] of [['Out Man', '41%', 'OUT'], ['Bench Man', '33%', 'SUB'], ['Fit Man', '22%', null], ['Maybe Man', '31%', 'DOUBT']]) {
+    const n = marked.at.find((r) => r.t === name);
+    const near = marked.at.filter((r) => r !== n && r.y >= n.y - 5 && r.y < n.y + 40 && (r.x0 >= 540) === (n.x0 >= 540));
+    assert.deepEqual(near.map((r) => r.t).sort(), [price, mark].filter(Boolean).sort(), `${name} has the wrong price or mark`);
+    const m = near.find((r) => r.t === mark);
+    if (mark) assert.ok(m.y > n.y && m.x0 === n.x0 && size(m.f) >= 24, `the ${mark} mark is not a readable line under the name`);
+  }
+  assert.ok(!marked.all.includes('EVE Man'), 'the card lists players the page left out');
 
   /* The two longest club names that ship, together, with a long referee, and
      long player names. The club names must be whole in the title. */
@@ -1905,6 +1955,14 @@ for (const [page, needle] of [
     ref: { ref: { n: 'x', ypg: 5.12, borrowed: true }, name: 'Alejandro Quintero Gonzalez', appointed: true } }), corners,
     { clubBy: { EVE: { name: names[0] }, MCI: { name: names[1] } }, whenText: () => 'Wed, 30 Dec 2026, time to be confirmed' });
   assert.ok(wide.text.includes(`${names[0]} v ${names[1]}`), 'the title cuts one of the two longest club names');
+  /* A referee line too long to shrink loses the rate, then the end of the name,
+     and never the note that says whose record it is. */
+  for (const [name, whole] of [['Alejandro Quintero Gonzalez', true], ['Alejandro Maximiliano Quintero Gonzalez de la Fuente Santamaria', false]]) {
+    const { text } = await draw(match({ ref: { ref: { n: 'x', ypg: 5.12, borrowed: true }, name, appointed: true } }), corners);
+    const line = text.find((t) => t.startsWith('Referee: '));
+    assert.ok(line.endsWith(' (card record from another league)') && !/yellows/.test(line), `the referee line is cut in the wrong place: ${line}`);
+    assert.equal(line.includes(name), whole, line);
+  }
   glyph = () => 11;
 
   /* today.html: which card a match gets. The page is newer than the share.js a
@@ -1919,18 +1977,20 @@ for (const [page, needle] of [
     }
   };
   const PC = require('../assets/core.js');
-  const click = async (st, lose, league = 'PL', played = [['2026-12-26', 'A', 'B', 5, 5], ['2026-12-28', 'C', 'D', 5, 5]]) => {
-    const got = [], p = match();
-    p.fx = { ...p.fx, st };
-    p.L = { code: league, name: league, clubBy: {}, fixtures: [p.fx], corners: played && { code: league, name: league, tested: league !== 'EFLC', played } };
+  const NOW = Date.parse('2026-12-29T14:05:00Z');
+  const click = async (st, lose, league = 'PL', played = [['2026-12-26', 'A', 'B', 5, 5], ['2026-12-28', 'C', 'D', 5, 5]], more = {}) => {
+    const got = [], p = match(more.over);
+    p.fx = { ...p.fx, st, ...more.fx };
+    p.L = { code: league, name: league, clubBy: {}, fixtures: [p.fx, ...(more.fixtures || [])], corners: played && { code: league, name: league, tested: league !== 'EFLC', played }, players: [], injuries: null };
     const share = {
       deskMatchSpec: () => ({ filename: 'old.png' }), matchCard: async () => got.push('old'), download() {},
-      jointMatchSpec: (_p, c, x) => { got.push({ c, x }); return { filename: 'new.png' }; }, jointMatchCard: async () => got.push('new')
+      jointMatchSpec: (_p, c, x) => { got.push({ c, x }); return { filename: 'new.png' }; }, jointMatchCard: async () => got.push('new'), ukTime: S.ukTime
     };
     for (const k of lose || []) delete share[k];
     const box = { S: share, C: PC, PLDCore: PC, CV: Views, SHARE_META: {}, window: {}, console, p, pricedFor: () => p, paletteFor: () => ({}),
-      cornersOf: () => (league === 'EFLC' || !played ? null : corners) };
-    vm.runInNewContext(`${['fmtWhen', 'fmtDay', 'dayKey', 'calledOff', 'kickoffText', 'kickedOff', 'cornersNote', 'shareFixture'].map(fn).join('\n')}\nshareFixture('7','${league}',null)`, box);
+      cornersOf: () => (league === 'EFLC' || !played ? null : corners), XI_SHEETS: null,
+      Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } } };
+    vm.runInNewContext(`${['esc', 'fmtWhen', 'fmtDay', 'dayKey', 'calledOff', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornersNote', 'rolesFor', 'injuryMark', 'playerStatus', 'riskList', 'shareFixture'].map(fn).join('\n')}\nshareFixture('7','${league}',null)`, box);
     await new Promise((done) => setTimeout(done, 5));
     return got;
   };
@@ -1942,6 +2002,33 @@ for (const [page, needle] of [
   assert.equal((await click('NS', null, 'EFLC'))[0].x.cornersNote, 'Championship corners: not tested');
   assert.equal((await click('NS', null, 'PL', null))[0].x.cornersNote, 'Corners: no data for this match.');
   assert.equal((await click('NS', null, 'PL', null))[0].x.resultsTo, null);
+  assert.equal((await click('NS', null, 'PL', [['2026-12-28', 'C', 'D', 5, 5]], {}))[0].x.pricedOffXI, false);
+  assert.equal((await click('NS', null, 'PL', [], { over: { m: { ...match().m, xi: true } } }))[0].x.pricedOffXI, true);
+  { // Tested, but with too few games to price: the match page's own sentence.
+    const few = await click('NS', null, 'PL', []);
+    const said = /class="note">([^<]*)</.exec(Views.panel({ code: 'PL', name: 'PL', tested: true, played: [], upcoming: [],
+      clubs: { EVE: { name: 'E' }, MCI: { name: 'M' } } }, match().fx, null, new Date(NOW)));
+    assert.equal(few[0].x.cornersNote, 'Not enough games yet to price this match.');
+    assert.ok(said && said[1].includes(few[0].x.cornersNote), `/match says "${said && said[1]}"`);
+  }
+  { // Kick-off, in UK time on any device, and never a placeholder time.
+    const zone = process.env.TZ;
+    for (const tz of ['Pacific/Auckland', 'America/Los_Angeles', 'Europe/London']) {
+      process.env.TZ = tz;
+      const when = async (d, fixtures) => (await click('NS', null, 'PL', [], { fx: { d }, fixtures }))[0].x.whenText();
+      assert.match(await when('2026-12-30T20:15:00+00:00'), /^Wed,? 30 Dec, 20:15$/, tz);
+      assert.match(await when('2026-07-03T23:30:00+00:00'), /^Sat,? 4 Jul, 00:30$/, tz);
+      assert.equal(await when(null), 'Time to be confirmed');
+      const d = '2027-05-30T15:00:00+00:00', same = Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, r: 19, d, h: `H${i}`, a: `A${i}`, st: 'NS' }))
+        .concat([{ id: 200, r: 30, d, h: 'H', a: 'A', st: 'NS' }]);
+      assert.ok(PC.kickoffTbc([{ ...match().fx, d }, ...same]).has('7'), 'the stand-in fixtures no longer look like placeholders');
+      assert.match(await when(d, same), /^Sun,? 30 May 2027, time to be confirmed$/, tz);
+    }
+    if (zone == null) delete process.env.TZ; else process.env.TZ = zone;
+  }
+  assert.equal(fresh[0].x.cardNote, null);
+  assert.equal((await click('1H', null, 'PL', [], { fx: { d: '2026-12-29T13:30:00+00:00' } }))[0].x.cardNote,
+    'Kicked off. These numbers do not use the live match.', 'a match in play is not marked as kicked off');
   for (const lose of [['jointMatchSpec'], ['jointMatchCard'], ['jointMatchSpec', 'jointMatchCard']]) {
     assert.deepEqual(await click('NS', lose), ['old'], `with an older share.js (no ${lose}) the button does not give the old card`);
   }

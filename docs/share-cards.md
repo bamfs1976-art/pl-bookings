@@ -19,7 +19,8 @@ show on screen and the Premier League one does not.
 
 **Today and `/match` share a joint card** (29 December 2026): cards and corners
 side by side, and three booking risks a side, from `jointMatchSpec` and
-`jointMatchCard`. A finished or called-off match offers none. The league pages
+`jointMatchCard`. The players and their OUT, DOUBT or SUB marks are the ones
+`/match` lists: a confirmed team sheet beats the injury feed. Times are UK time. A finished or called-off match offers none. The league pages
 keep the card above.
 
 **`/today` combines them.** One date, every league that plays on it, ranked by

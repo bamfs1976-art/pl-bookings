@@ -569,16 +569,19 @@
   function n1Text(v) { return v == null ? NONE : Number(v).toFixed(1); }
   function chance(v) { return v == null ? NONE : Math.round(v * 100) + '%'; }
 
-  /* "28 Dec 2026" and "14:05", the clock being the reader's own, as the
-     kick-off time beside it is. */
+  /* "28 Dec 2026". The time a card was made is UK time on every device, and
+     says so: whoever reads the card cannot know where it was made. */
+  var UK = 'Europe/London';
   function longDate(d, zone) {
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: zone });
+  }
+  function ukTime(d) {
+    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: UK });
   }
   function dataTime(meta) {
     var to = meta.resultsTo ? new Date(meta.resultsTo + 'T12:00:00Z') : null, made = new Date(meta.madeAt || NaN);
     return (to && !isNaN(to) ? 'Results to ' + longDate(to, 'UTC') : 'Results date not available')
-      + (isNaN(made) ? '' : ' · made ' + longDate(made) + ', '
-         + made.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+      + (isNaN(made) ? '' : ' · made ' + longDate(made, UK) + ', ' + ukTime(made) + ' UK time');
   }
 
   /* Text broken at spaces to fit, as a list of lines. */
@@ -592,21 +595,21 @@
   }
 
   /* The foot of every card that carries corners. meta = { resultsTo:
-     'YYYY-MM-DD', madeAt: ISO time, note }. The 18+ line and the address have
+     'YYYY-MM-DD', madeAt: ISO time, note, and warning for a
+     sentence on the line above it }. The 18+ line and the address have
      the last line to themselves, so neither can be cut. */
   function jointFooter(x, th, meta, w, h) {
     w = w || W; h = h || H;
     x.fillStyle = '#586275';
-    if (meta.note) {
-      var note = fitFont(x, meta.note, w - 2 * P, '600', [24, 22, 20], BODY);
-      x.fillText(note, P, h - 118);
-    }
+    [meta.warning, meta.note].filter(Boolean).forEach(function (n, i, all) {
+      x.fillText(fitFont(x, n, w - 2 * P, '600', [24, 22, 20], BODY), P, h - (i === all.length - 1 ? 102 : 130));
+    });
     x.font = '600 24px ' + BODY;
-    x.fillText(dataTime(meta), P, h - 84);
+    x.fillText(dataTime(meta), P, h - 70);
     x.fillStyle = '#0c1322'; x.font = '700 26px ' + BODY;
-    x.fillText('18+ · begambleaware.org', P, h - 46);
+    x.fillText('18+ · begambleaware.org', P, h - 32);
     x.fillStyle = th.ink; x.font = '800 26px ' + DISP;
-    x.textAlign = 'right'; x.fillText(SITE, w - P, h - 46); x.textAlign = 'left';
+    x.textAlign = 'right'; x.fillText(SITE, w - P, h - 32); x.textAlign = 'left';
   }
 
   /* One of the two equal panels: a total, each side's share of it, then either
@@ -647,23 +650,30 @@
    * deskMatchSpec takes plus
    *   resultsTo, madeAt   the data time (see jointFooter)
    *   cornersNote         why corners is null
-   *   cardNote            a warning about this match, in place of the usual note
+   *   cardNote            a warning about this match, before the usual note
+   *   risks               { SHORT: [{ name, prob, mark }] }, the players the
+   *                       page lists, mark being OUT, DOUBT, SUB or null. A
+   *                       page that sends none gets the likeliest three.
    */
   function jointMatchSpec(p, corners, ctx) {
     var base = deskMatchSpec(p, ctx), f = p.fx, m = p.m || {}, over = m.over || {}, r = p.ref || {};
     var name = function (short) { return ((ctx.clubBy && ctx.clubBy[short]) || {}).name || short; };
-    var risks = function (short) { return base.candidates.filter(function (c) { return c.club === short; }).slice(0, 3); };
+    var risks = function (short) {
+      return ((ctx.risks && ctx.risks[short]) || base.candidates.filter(function (c) { return c.club === short; })).slice(0, 3);
+    };
     var refName = r.name || (r.ref && r.ref.n), exp = (corners && corners.exp) || {};
     return {
       league: ctx.league, title: base.title, palette: ctx.palette, filename: base.filename,
       subtitle: [ctx.seasonLabel, f.r ? (ctx.roundWord || 'Matchday') + ' ' + f.r : null].filter(Boolean).join(' · '),
       when: (ctx.whenText && ctx.whenText(f.d)) || 'Time to be confirmed',
       lineup: ctx.pricedOffXI ? { on: true, text: 'Line-ups confirmed' } : { on: false, text: 'Line-ups not confirmed' },
-      refLine: !refName ? 'Referee not named'
-        : 'Referee: ' + refDisplay(refName, ctx.league)
-          + (!r.ref ? ' (no card record yet, so the league rate is used)'
-             : (r.ref.ypg != null ? ' · ' + Number(r.ref.ypg).toFixed(2) + ' yellows a game' : '')
-               + (r.ref.borrowed ? ' (card record from another league)' : '')),
+      /* In parts, because they are not cut in the order they are read. */
+      ref: !refName ? { name: 'Referee not named', rate: '', note: '' } : {
+        name: 'Referee: ' + refDisplay(refName, ctx.league),
+        rate: r.ref && r.ref.ypg != null ? ' · ' + Number(r.ref.ypg).toFixed(2) + ' yellows a game' : '',
+        note: !r.ref ? ' (no card record yet, so the league rate is used)'
+          : r.ref.borrowed ? ' (card record from another league)' : ''
+      },
       sides: [f.h, f.a].map(function (s) { return { short: s, name: name(s), risks: risks(s) }; }),
       cards: {
         total: n1Text(m.expected), home: n1Text(m.expectedHome), away: n1Text(m.expectedAway),
@@ -675,9 +685,22 @@
         rows: ((corners && corners.lines) || []).map(function (l) { return { label: 'Over ' + l.line, value: chance(l.ours) }; }),
         note: ctx.cornersNote || 'Corners: no data for this match.'
       },
-      meta: { resultsTo: ctx.resultsTo, madeAt: ctx.madeAt, note: ctx.cardNote || 'Research estimates, not a guarantee.' }
+      meta: { resultsTo: ctx.resultsTo, madeAt: ctx.madeAt,  warning: ctx.cardNote || null, note: 'Research estimates, not a guarantee.' }
     };
   }
+
+  /* The referee line, with the font it fits in left set. Too long at the
+     smallest size, it loses the rate, then the end of the name, and never the
+     note, which says whose record the match is priced on. */
+  function refereeLine(x, r, max) {
+    var sizes = [26, 24, 22, 20], whole = fitFont(x, r.name + r.rate + r.note, max, '600', sizes, BODY);
+    if (whole === r.name + r.rate + r.note) return whole;
+    var noRate = fitFont(x, r.name + r.note, max, '600', sizes, BODY);
+    return noRate === r.name + r.note ? noRate : fit(x, r.name, max - x.measureText(r.note).width) + r.note;
+  }
+
+  /* Each word is on the card, so the colour is only an extra. */
+  var MARK_INK = { OUT: '#b91c1c', DOUBT: '#92400e' };
 
   function jointMatchCard(spec) {
     return ready().then(function () {
@@ -694,7 +717,7 @@
       x.fillStyle = '#0c1322';
       x.fillText(fitFont(x, spec.when, W - 2 * P - lw - 20, '800', [30, 27, 24], DISP), P, 266);
       x.fillStyle = '#334155';
-      x.fillText(fitFont(x, spec.refLine, W - 2 * P, '600', [26, 24, 22, 20], BODY), P, 312);
+      x.fillText(refereeLine(x, spec.ref, W - 2 * P), P, 312);
 
       var c = spec.cards, n = spec.corners;
       jointPanel(x, { title: 'CARDS', ink: th.ink, total: c.total, home: c.home, away: c.away, rows: c.rows },
@@ -724,7 +747,11 @@
           x.fillStyle = probHex(r.prob); x.textAlign = 'right';
           x.fillText(value, left + room, y + 4); x.textAlign = 'left';
           x.fillStyle = '#0c1322';
-          x.fillText(fitFont(x, r.name, room - vw - 20, '700', [30, 27, 24], BODY), left, y);
+          x.fillText(fitFont(x, r.name, room - vw - 20, '700', [30, 27, 24], BODY), left, r.mark ? y - 13 : y);
+          if (r.mark) {
+            x.fillStyle = MARK_INK[r.mark] || '#334155'; x.font = '800 24px ' + BODY;
+            x.fillText(r.mark, left, y + 16);
+          }
         });
       });
       jointFooter(x, th, spec.meta);
@@ -2719,7 +2746,7 @@
   root.PLDShare = {
     W: W, H: H, PAD: P,
     THEMES: THEMES, theme: theme,
-    jointMatchSpec: jointMatchSpec, jointMatchCard: jointMatchCard, jointFooter: jointFooter,
+    jointMatchSpec: jointMatchSpec, jointMatchCard: jointMatchCard, jointFooter: jointFooter, ukTime: ukTime,
     matchCard: matchCard, roundCard: roundCard, calendarCard: calendarCard,
     strongestCard: strongestCard,
     statSheetCard: statSheetCard, SHEET_W: SW, SHEET_H: SH,

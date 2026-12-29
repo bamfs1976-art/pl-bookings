@@ -1094,23 +1094,82 @@
     });
   }
 
-  /* The availability chip, from the one join in core.js — the same rule the
-     team sheets use, because the injury feed and the squads spell a player
-     differently and this repository has been bitten by that join more than
-     any other. Absent for every division until the first extra-feeds run
-     lands, which is why L.injuries is allowed to be null. */
+  /* What the injury feed says about a player for one match, from the one join
+     in core.js: the same rule the team sheets use, because the feed and the
+     squads spell a player differently and this repository has been bitten by
+     that join more than any other. Null when the feed says nothing, or when the
+     league has no injuries file yet. */
+  function injuryMark(L, pl, fxId) {
+    if (!L || !L.injuries) return null;
+    /* THIS fixture's rows only: the file is every absence of the season. */
+    var lab = C.availabilityLabel(C.unavailable(pl.n, pl.c, L.injuries, fxId));
+    return lab && { text: lab.text, cls: lab.out ? 'avail-out' : 'avail-doubt', title: lab.title };
+  }
+  function markHTML(mark) {
+    return !mark ? '' : ' <span class="avail ' + mark.cls + '" title="' + esc(mark.title) + '">' + esc(mark.text) + '</span>';
+  }
   function availFlag(L, pl, fxId) {
     if (!L || !L.injuries) return '';
-    /* THIS fixture's rows only: the file is every absence of the season. */
-    var rec = C.unavailable(pl.n, pl.c, L.injuries, fxId);
-    var lab = C.availabilityLabel(rec);
-    if (!lab) return '';
-    return ' <span class="avail ' + (lab.out ? 'avail-out' : 'avail-doubt')
-      + '" title="' + esc(lab.title) + '">' + esc(lab.text) + '</span>';
+    return markHTML(injuryMark(L, pl, fxId));
   }
 
-  /* One player's booking risk, on a Today row and on the match page. */
-  function candHTML(p, t) {
+  /* WHO IS LISTED FOR ONE SIDE, for the match page and its card. Returns a
+     function from a player to { listed, mark }.
+     No usable team sheet for the side: everyone is listed, marked by the feed.
+     With one, the sheet wins: a starter has no mark, a substitute is SUB, and a
+     player who is not in the squad is not listed.
+     "Not in the squad" has to be certain. rolesFor has already found all eleven
+     starters, but it skips a bench name it cannot place, and that name may be
+     this player. So he stays, marked by the feed, when
+       the sheet has no bench;
+       a name on the sheet would match him by the usual rule; or
+       a name nobody was matched to shares a part with his, or either of the two
+       is a single word, which could be anybody's nickname. */
+  function playerStatus(L, fx, short) {
+    var roles = rolesFor(L, fx, short);
+    var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id) }; };
+    if (!roles) return feed;
+    var sheet = XI_SHEETS[String(fx.id)][short], bench = sheet.sub || [], on = sheet.start.concat(bench);
+    var squad = L.players.filter(function (q) { return q.c === short; }).map(function (q) { return q.n; });
+    var parts = function (n) { return ((C.playerKeys(n) || {}).full || '').split(' '); };
+    var taken = {};
+    var unplaced = on.filter(function (n) {
+      var hit = C.matchSquadName(n, squad), fresh = hit && !taken[hit];
+      if (hit) taken[hit] = true;
+      return !fresh;
+    }).map(parts);
+    var maybeHim = function (pl) {
+      var his = parts(pl.n);
+      return !bench.length
+        || on.some(function (n) { return C.matchSquadName(n, [pl.n]); })
+        || unplaced.some(function (theirs) {
+          return his.length < 2 || theirs.length < 2
+            || theirs.some(function (w) { return w.length > 1 && his.indexOf(w) >= 0; });
+        });
+    };
+    return function (pl) {
+      var role = roles[pl.n];
+      if (role === 'start') return { listed: true, mark: null };
+      if (role === 'sub') {
+        return { listed: true, mark: { text: 'SUB', cls: 'avail-sub', title: 'Named as a substitute. This does not change the card price.' } };
+      }
+      return maybeHim(pl) ? feed(pl) : { listed: false, mark: null };
+    };
+  }
+
+  /* The three likeliest players to be booked on one side ('home' or 'away'),
+     with their marks. New rows: the priced ones are shared and stay as they are. */
+  function riskList(p, k) {
+    var status = playerStatus(p.L, p.fx, p.fx[k === 'home' ? 'h' : 'a']);
+    return (p[k].all || p[k].top || []).slice().sort(function (a, b) { return b.prob - a.prob; })
+      .map(function (t) { var s = status(t.p); return { p: t.p, prob: t.prob, listed: s.listed, mark: s.mark }; })
+      .filter(function (t) { return t.listed; }).slice(0, 3);
+  }
+
+  /* One player's booking risk, on a Today row and on the match page. The
+     match page passes the player's mark, or null; a Today row passes nothing and
+     gets the injury feed's. */
+  function candHTML(p, t, mark) {
     var b = band(t.prob), club = p.L.clubBy[t.p.c] || { short: t.p.c };
     /* A BUTTON, not a div. Every other page in this app opens a player
        card when you tap a player; this one listed them and did nothing,
@@ -1122,7 +1181,7 @@
       + ' data-pk="' + esc(t.p.c) + '|' + esc(t.p.n) + '"'
       + ' data-prob="' + (t.prob || 0) + '"'
       + ' aria-label="' + esc(t.p.n) + ', ' + pct(t.prob) + ' to be booked'
-      + ' — open player card">'
+      + (mark ? ', ' + esc(mark.text) : '') + ' — open player card">'
       + PLDProfile.crest({ short: t.p.c, name: club.name, img: t.p.ph || null })
       + '<span class="cbadge">' + esc(t.p.c) + '</span>'
       + '<span class="nm">' + esc(t.p.n)
@@ -1133,7 +1192,7 @@
          probability: the feed says "Questionable" as readily as
          "Missing Fixture", and dropping a doubtful player would be the
          desk making the selection call the reader came here to make. */
-      + availFlag(p.L, t.p, p.fx.id)
+      + (mark === undefined ? availFlag(p.L, t.p, p.fx.id) : markHTML(mark))
       + pipMeter(t.p) + '</span>'
       + '<span class="pc-wrap"><span class="pc band ' + b[0] + '">' + pct(t.prob) + '</span>'
       + (b[1] ? '<span class="sev">' + esc(b[1]) + '</span>' : '') + '</span>'
@@ -1298,11 +1357,21 @@
     };
   }
 
-  /* When a match starts, in words, for the match page and its card. */
+  /* When a match starts, in words, for the match page. */
   function kickoffText(L, fx) {
     return !fx.d ? 'Time to be confirmed'
       : C.kickoffTbc(L.fixtures).has(String(fx.id)) ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
       : fmtWhen(fx.d);
+  }
+  /* The same for its card, in UK time and in English on every device, because
+     a card is read far from the phone that made it. */
+  function kickoffUK(L, fx) {
+    var tbc = C.kickoffTbc(L.fixtures).has(String(fx.id));
+    var d = new Date(tbc ? dayKey(fx.d) + 'T12:00:00Z' : fx.d || NaN);
+    if (isNaN(d)) return 'Time to be confirmed';
+    var day = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' };
+    if (tbc) day.year = 'numeric';
+    return d.toLocaleDateString('en-GB', day) + ', ' + (tbc ? 'time to be confirmed' : S.ukTime(d));
   }
   /* Past its kick-off time, when that time is known. */
   function kickedOff(L, fx) {
@@ -1375,9 +1444,9 @@
       cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">Not enough player records to price cards for this match.</p></section>';
     } else {
       var side = function (name, k) {
-        var top = p[k].top || [];
+        var top = riskList(p, k);
         return '<div class="fx-side"><h4>' + name + '</h4>' + (top.length
-          ? top.slice(0, 3).map(function (t) { return candHTML(p, t); }).join('')
+          ? top.map(function (t) { return candHTML(p, t, t.mark); }).join('')
           : '<p class="note">No rated players.</p>') + '</div>';
       };
       cards = '<section class="cn-panel"><h3>Cards</h3><div class="cn-sum">'
@@ -3269,7 +3338,7 @@
       seasonLabel: meta.seasonLabel || p.L.name,
       roundWord: meta.roundWord || 'Matchday',
       clubBy: p.L.clubBy,
-      whenText: function () { return kickoffText(p.L, p.fx); },
+      whenText: function () { return (joint ? kickoffUK : kickoffText)(p.L, p.fx); },
       /* The basis the price was computed on, from the pricing rather than from
          a reader's mark — see the note in share.js. */
       pricedOffXI: !!(p.m && p.m.xi),
@@ -3281,6 +3350,13 @@
       ctx.resultsTo = played.length ? played[played.length - 1][0] : null;
       ctx.madeAt = new Date().toISOString();
       ctx.cornersNote = cornersNote(p.L);
+      /* The match page's own list, so the two name the same players. */
+      ctx.risks = {};
+      ['home', 'away'].forEach(function (k) {
+        ctx.risks[p.fx[k === 'home' ? 'h' : 'a']] = riskList(p, k).map(function (t) {
+          return { name: t.p.n, prob: t.prob, mark: t.mark ? t.mark.text : null };
+        });
+      });
       ctx.cardNote = kickedOff(p.L, p.fx) ? 'Kicked off. These numbers do not use the live match.' : null;
     }
     var spec = joint ? S.jointMatchSpec(p, cornersOf(p), ctx) : S.deskMatchSpec(p, ctx);
