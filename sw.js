@@ -188,8 +188,14 @@ self.addEventListener('fetch', (e) => {
       /* Last resort is `/` — the home page. It used to be '/index.html', which
          WAS the home page until today's matches took that URL; leaving it
          would have made the offline fallback the Premier League desk, a page
-         the reader did not ask for and cannot tell is a fallback. */
-      }).catch(() => caches.match(req).then((hit) => hit || caches.match('/')))
+         the reader did not ask for and cannot tell is a fallback.
+
+         Before that, a page load tries its own path without the query: the
+         shell holds /corners/clubs, not /corners/clubs?lg=PL&c=ARS. The path
+         still has to match, so one page never stands in for another. */
+      }).catch(() => caches.match(req)
+        .then((hit) => hit || (req.mode === 'navigate' ? caches.match(req, { ignoreSearch: true }) : undefined))
+        .then((hit) => hit || caches.match('/')))
     );
     return;
   }

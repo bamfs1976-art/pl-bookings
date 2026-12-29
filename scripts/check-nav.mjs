@@ -14,6 +14,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import assert from 'node:assert';
+import vm from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
@@ -284,6 +285,63 @@ for (const [file, area] of Object.entries(CHILD_ROUTES)) {
     `${file} must show the 18+ and BeGambleAware line on every tab`);
   assert.ok(src.indexOf('class="deskline"') < src.indexOf('id="view"'),
     `${file} shows chances above the 18+ line`);
+}
+
+/* ---- 2d. the corners area works offline, on the page that was asked for ----
+   A club page's address carries a query (?lg=PL&c=ARS), and the shell holds the
+   bare address. So an offline page load tries the same path without its query
+   before it settles for the home page. The real sw.js is run here, with a fake
+   cache, because a pattern in its source would not show which page comes back. */
+{
+  const list = [];
+  const handlers = {};
+  const key = (r) => new URL(typeof r === 'string' ? r : r.url, 'https://desk.test');
+  const cache = {
+    add: async (url) => { list.push(url); },
+    put: async () => {}
+  };
+  const caches = {
+    open: async () => cache,
+    keys: async () => [],
+    delete: async () => true,
+    match: async (r, opts) => {
+      const want = key(r);
+      const hit = list.find((u) => {
+        const have = key(u);
+        return have.pathname === want.pathname && (have.search === want.search || !!(opts && opts.ignoreSearch));
+      });
+      return hit && { page: hit };
+    }
+  };
+  const self = {
+    location: { origin: 'https://desk.test' }, skipWaiting() {}, clients: { claim() {} },
+    addEventListener: (type, fn) => { handlers[type] = fn; }
+  };
+  vm.runInNewContext(read('sw.js'), { self, caches, URL, fetch: async () => { throw new Error('offline'); } });
+  let installing;
+  handlers.install({ waitUntil: (p) => { installing = p; } });
+  await installing;
+
+  for (const path of ['/corners', '/corners/accas', '/corners/clubs', '/corners/method', '/corners.html',
+    '/assets/corners.js', '/assets/cornersviews.js', '/data/seriea_fxstats.js', '/data/corner_odds.js',
+    '/research/corners/result.json']) {
+    assert.ok(list.includes(path), `sw.js does not precache ${path}, so the corners area is incomplete offline`);
+  }
+  const offline = async (url, mode) => {
+    let answer;
+    handlers.fetch({ request: { url: `https://desk.test${url}`, method: 'GET', mode }, respondWith: (p) => { answer = p; } });
+    const res = await answer;
+    return res && res.page;
+  };
+  for (const [url, page] of [
+    ['/corners/clubs?lg=PL&c=ARS', '/corners/clubs'], ['/corners/accas?line=9.5&folds=8', '/corners/accas'],
+    ['/corners', '/corners'], ['/eflc?x=1', '/eflc'], ['/no-such-page?lg=PL', '/']
+  ]) {
+    assert.equal(await offline(url, 'navigate'), page, `offline, ${url} opens the wrong page`);
+  }
+  // Only page loads. A script asked for with a query is a version, not a view.
+  assert.notEqual(await offline('/assets/core.js?v=2', 'no-cors'), '/assets/core.js',
+    'offline, sw.js ignores the query on a script as well as on a page');
 }
 
 /* ---- 3. the switcher's styles ship --------------------------------------- */
