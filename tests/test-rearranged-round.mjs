@@ -36,7 +36,8 @@ const ok = (x) => ({ ok: true, status: 200, json: async () => x, text: async () 
 globalThis.fetch = async (url, o = {}) => {
   const u = new URL(url), t = db[u.pathname.split('/').pop()];
   if (u.hostname !== 'record.test') throw new Error('unexpected host ' + u.hostname);
-  if (o.method !== 'POST') return ok(t.filter((r) => u.searchParams.get('id').includes('"' + r.id + '"')));
+  if (o.method !== 'POST') return ok(t.filter((r) => [...u.searchParams].every(([k, v]) => k === 'select'
+    || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.includes('"' + r[k] + '"')))));
   const keys = u.searchParams.get('on_conflict').split(',');
   for (const r of JSON.parse(o.body)) {
     const i = t.findIndex((x) => keys.every((k) => String(x[k]) === String(r[k])));
@@ -164,8 +165,37 @@ t('a match moved in among the following round does not log that round early', ()
   const L = move(S, 182, { d: iso('2027-01-09T12:00') });
   const d = walk([...WEEKS, '2027-01-09T14:25', '2027-01-10T09:25'].sort(), L);
   L.filter((f) => f.r <= 20).forEach((f) => properly(d, f));
-  assert.ok(d.plb_card_predictions.filter((r) => r.md === 19).every((r) => r.logged >= T('2027-01-08T15:00')), 'round 19 was logged with round 18');
+  assert.ok(d.plb_card_predictions.filter((r) => r.md === 19).every((r) => r.logged >= T('2027-01-08T03:00')), 'round 19 was logged with round 18');
 });
+
+/* GitHub starts the hourly job late: 24.8 hours apart at the worst measured.
+   Player forecasts only. A match forecast with no referee waits for the last
+   six hours, which a gap like this can jump clean over. */
+const RARE = (from, to, gap) => { const a = []; for (let x = T(from); x < T(to); x += gap * 36e5) a.push(new Date(x).toISOString().slice(0, 16)); return a; };
+const caught = (d, f) => {
+  const p = players(d, f.id);
+  assert.equal(p.length, 16, `match ${f.id} (round ${f.r}) was missed`);
+  assert.ok(p.every((r) => r.md === f.r && r.kickoff === f.d && r.logged < Date.parse(f.d)), `match ${f.id} is filed wrongly`);
+};
+/* The first run after the last match before `d` started, then nothing until
+   just after it: the widest hole that gap can leave. */
+for (const gap of [24, 24.8, 25]) {
+  t(`runs ${gap} hours apart: a match after the last round is still logged`, () => {
+    const L = move(S, MOVED, { d: iso('2027-01-28T19:45') }), hit = T('2027-01-28T19:46') - gap * 36e5;
+    caught(walk([new Date(hit).toISOString().slice(0, 16)], L), L.find((f) => f.id === MOVED));
+  });
+  t(`runs ${gap} hours apart: a round moved to a Friday evening is still logged`, () => {
+    /* Round 18 ends on the Thursday, so round 19 is not open the evening before. */
+    const L = S.map((f) => (f.r === 19 ? { ...f, d: iso('2027-01-08T19:00') } : f.id === 183 ? { ...f, d: iso('2027-01-07T20:00') } : f));
+    const d = walk([new Date(T('2027-01-08T19:01') - gap * 36e5).toISOString().slice(0, 16)], L);
+    L.filter((f) => f.r === 19 || f.id === 183).forEach((f) => caught(d, f));
+  });
+  t(`runs ${gap} hours apart: rounds and a rearranged match are all logged`, () => {
+    const L = move(S, MOVED, { d: iso('2027-01-13T19:45') });
+    const d = walk(RARE('2027-01-01T19:46', '2027-01-26T00:00', gap), L);
+    L.forEach((f) => caught(d, f));
+  });
+}
 
 t('every match in a round off: the next round is logged, and the round when it is played', () => {
   let L = S.map((f) => (f.r === 19 ? { ...f, st: 'PST' } : f));
@@ -212,7 +242,8 @@ t('a stale "not started" opens no round early, and stops none for good', () => {
   /* The following round starts the next day, and the feed is late past midnight. */
   const L = move(S, 190, { d: iso('2027-01-05T17:00') });
   d = walk(['2027-01-05T00:25'], L, stale);
-  assert.deepEqual(roundsOf(d), [18], 'round 19 was logged at midnight, before the feed had caught up');
+  const early = new Set(d.plb_card_predictions.filter((r) => r.md === 19).map((r) => r.fixture_id));
+  assert.deepEqual([...early], [190], 'round 19 was logged before the feed had caught up, beyond the match about to start');
   d = walk(['2027-01-05T12:25'], L);
   properly(d, L.find((f) => f.id === 190));
   writeFileSync(DB, JSON.stringify({ plb_accas: [], plb_acca_legs: [], plb_card_predictions: [], plb_match_predictions: [] }));

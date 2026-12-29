@@ -245,23 +245,36 @@ function sideTop(players, short, refFactor, opponent, code, round) {
  * A round's MIDDLE is the kick-off of its middle match, which a few moved
  * matches cannot shift. A match is IN TURN when it kicks off before the middle
  * of the following round. The next round is the first with an in-turn match not
- * started, so a round still opens only when the one before it has kicked off,
- * and rows are logged no sooner than before.
+ * started, so a round opens when the in-turn matches of the one before it have
+ * kicked off. In an ordinary week that is the same hour as before. When a
+ * round's last matches have been moved away it finishes sooner, and the round
+ * after it opens sooner: about a week sooner if most of the round has moved.
  *
  * Any other match not started (moved back, or brought forward) is logged on its
  * own, under its own round, once its day is no later than the last day of the
- * next round, or is today. It is never a leg in another round's acca.
+ * next round, or it is within ALONE_MS of kick-off. It is never a leg in another
+ * round's acca.
  *
  * The FOLLOWING round opens in its own time. If the next round is still being
- * held when one of its matches comes round (a match moved in among them), that
- * match is logged on its own no more than a day ahead, not with its round's
- * forecasts days too soon.
+ * held when one of its matches comes round (a match moved in among them, or a
+ * feed that is behind), that match is logged on its own once it is within
+ * ALONE_MS, and the rest of its round still waits.
  *
  * A match still marked not started after its kick-off keeps holding its round,
  * as it always has: the feed is a few hours behind, and must not open the
  * following round early. It lets go a day after kick-off, so one the feed never
  * corrects cannot hold on for good. A match with no date waits for one. */
 const DAY_MS = 24 * 3600000;
+/* HOW LONG BEFORE KICK-OFF A MATCH IS LOGGED ON ITS OWN. It has to outlast the
+   longest wait between two runs, or the match kicks off unlogged. The job is
+   set for every hour but GitHub starts it far less often: in December 2026 the
+   runs were 7.1 hours apart at the median and 24.8 at the longest. Replayed over
+   the season with matches moved about, 24 hours missed some and 36 missed none,
+   even with runs 35 hours apart.
+   IT HAS A PRICE. When a round starts within 36 hours of the last kick-off
+   before it, its first matches are logged some hours sooner than the rest.
+   A longer window would do that to more of them. */
+const ALONE_MS = 36 * 3600000;
 const unstarted = (f) => f.st === 'NS' || !f.st;
 const kick = (f) => (f.d ? Date.parse(f.d) : NaN);
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
@@ -286,9 +299,8 @@ function openMatches(fixtures, now = Date.now()) {
   const upcoming = (f) => unstarted(f) && kick(f) > now;
   const due = (f) => {
     if (f.r == null || !upcoming(f)) return false;
-    const day = dayOf(kick(f));
-    if (following && inTurn(f, following)) return day <= last && kick(f) - now <= DAY_MS;
-    return day <= last || day === dayOf(now);
+    if (kick(f) - now <= ALONE_MS) return true;
+    return !(following && inTurn(f, following)) && dayOf(kick(f)) <= last;
   };
   return {
     round: next ? next.r : null, inRound, upcoming,
@@ -622,16 +634,27 @@ const H = {
   'Content-Type': 'application/json'
 };
 
-async function upsert(table, rows, onConflict) {
+/* INSERT ONLY. A row already there is left exactly as it is, whatever this run
+   thinks: the last line of defence for a record that is never rewritten. */
+async function insertNew(table, rows, onConflict) {
   if (!rows.length) return 0;
   const res = await fetch(`${rest(table)}?on_conflict=${onConflict}`, {
     method: 'POST',
-    headers: { ...H, Prefer: 'resolution=merge-duplicates,return=minimal' },
+    headers: { ...H, Prefer: 'resolution=ignore-duplicates,return=minimal' },
     body: JSON.stringify(rows)
   });
   if (!res.ok) throw new Error(`${table}: ${res.status} ${await res.text()}`);
   return rows.length;
 }
+
+/* A read that fails must stop the run. Taken as "nothing there", it would have
+   the job treat accas already logged as new. */
+async function readRows(query) {
+  const res = await fetch(rest(query), { headers: H });
+  if (!res.ok) throw new Error(`${query.split('?')[0]}: could not read (${res.status}), nothing written`);
+  return res.json();
+}
+const inIds = (ids) => `in.(${ids.map((id) => `"${id}"`).join(',')})`;
 
 async function cmdBuild() {
   const built = collect();
@@ -644,12 +667,21 @@ async function cmdBuild() {
   /* Accas first: the legs reference them. And ONLY new ones — an acca already
      written is the record of what was advised, and rewriting it after some of
      its matches have kicked off would be revising the prediction. */
-  const have = await fetch(`${rest('plb_accas')}?select=id&id=in.(${built.map((b) => `"${b.acca.id}"`).join(',')})`, { headers: H });
-  const existing = new Set((have.ok ? await have.json() : []).map((r) => r.id));
+  const existing = new Set((await readRows(`plb_accas?select=id&id=${inIds(built.map((b) => b.acca.id))}`)).map((r) => r.id));
+  /* The two inserts below are separate requests, so a run can die between them
+     and leave an acca with no legs. It is named here and not repaired: legs
+     priced now are not the ones that were advised. */
+  const open = (await readRows('plb_accas?select=id&status=eq.open')).map((r) => r.id);
+  if (open.length) {
+    const withLegs = new Set((await readRows(`plb_acca_legs?select=acca_id&acca_id=${inIds(open)}`)).map((r) => r.acca_id));
+    for (const id of open.filter((i) => !withLegs.has(i))) {
+      console.log(`::error::${id} is logged with no legs. An earlier run stopped half way. Resolve it by hand before it is settled.`);
+    }
+  }
   const fresh = built.filter((b) => !existing.has(b.acca.id));
   if (!fresh.length) { console.log('\nAlready logged; not rewritten.'); return; }
-  await upsert('plb_accas', fresh.map((b) => b.acca), 'id');
-  await upsert('plb_acca_legs', fresh.flatMap((b) => b.legs), 'acca_id,leg');
+  await insertNew('plb_accas', fresh.map((b) => b.acca), 'id');
+  await insertNew('plb_acca_legs', fresh.flatMap((b) => b.legs), 'acca_id,leg');
   console.log(`\nLogged ${fresh.length} acca(s).`);
 }
 
