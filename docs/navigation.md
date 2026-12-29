@@ -4,7 +4,9 @@
 
 ## Getting between the desks
 
-There is a **league switcher** on every page — Premier League · Championship · La Liga · Today — sticky under the topbar, marking the desk you are on.
+There is a **league switcher** on every page, sticky under the topbar, marking the desk you are on. It has twelve entries: Today's matches, Accas, Derbies, Track record, Most booked, Corners, the four league desks, Champions League and the season calendar.
+
+**Corners has four addresses behind one entry**: `/corners` (matches), `/corners/accas`, `/corners/clubs` and `/corners/method`, all served by `corners.html`, with tabs of their own under the page heading. All four mark the same switcher entry, through the named `CHILD_ROUTES` map in `check-nav.mjs`. The chosen league, line and number of legs are kept in the address (`?lg=PL&c=ARS`, `?line=9.5&folds=8`).
 
 It is worth recording why it had to be added, because nothing caught the problem. The Championship and La Liga desks were built, tested, guarded, deployed and live, and the home page's only link to another desk was the phrase "Today's Card" inside a paragraph of prose on the Guide tab. Two of the four desks were, in practice, undiscoverable: every page passed its own guards, every URL resolved, the deploy was green, and *nothing asked whether anything linked to them*. `scripts/check-nav.mjs` asks now — that each desk links to all four, marks exactly one as current and marks the right one, and that each pretty URL is routed **before** the catch-all in `_redirects` (a missing rule does not 404, it silently serves the Premier League page at the Championship's URL).
 

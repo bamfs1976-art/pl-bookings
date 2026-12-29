@@ -39,7 +39,7 @@ function block(sel) {
 
 const LIGHT = block(':root');
 const DARK = block('html[data-theme="dark"]');
-const LEAGUES = ['lg-pl', 'lg-eflc', 'lg-ll', 'lg-sa', 'lg-all'];
+const LEAGUES = ['lg-pl', 'lg-eflc', 'lg-ll', 'lg-sa', 'lg-all', 'lg-corners'];
 
 /* Resolve a token to a hex, following var() indirection. */
 function hex(token, theme, leagueTokens) {
@@ -77,6 +77,8 @@ const INKS = [
   ['--danger-ink', false], ['--warn-ink', false], ['--good-ink', false],
   ['--accent', false], ['--accent-ink', false],
   ['--pl-ink', false], ['--eflc-ink', false], ['--ll-ink', false], ['--sa-ink', false], ['--all-ink', false],
+  /* Text as well as the dot: the higher chances and the current tab. */
+  ['--corners', false],
 ];
 
 const AA_BODY = 4.5, AA_LARGE = 3.0;
@@ -115,6 +117,28 @@ assert.deepStrictEqual(fails, [],
   'is what it was chosen for — an --*-ink token exists precisely so the two ' +
   'uses do not have to share a value.');
 
+/* THE 18+ BADGE is text on a fill, so none of the pairs above cover it. Its own
+   rule is read here, whatever it uses, because it sits beside every number. */
+{
+  const rule = /^\.rg-18\s*\{([^}]*)\}/m.exec(css);
+  assert.ok(rule, '.rg-18 is not in tw.css, so the 18+ badge is unstyled');
+  for (const [themeName, theme] of [['light', LIGHT], ['dark', DARK]]) {
+    for (const lg of LEAGUES) {
+      const lgTokens = themeName === 'dark'
+        ? new Map([...block('html.' + lg), ...block(`html[data-theme="dark"].${lg}`)])
+        : block('html.' + lg);
+      const colour = (prop) => {
+        const v = (new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`).exec(rule[1]) || [])[1].trim();
+        const t = /^var\((--[\w-]+)\)$/.exec(v);
+        return t ? hex(t[1], theme, lgTokens) : v.replace('#', '').replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3');
+      };
+      const r = ratio(colour('color'), colour('background'));
+      checked.push(1);
+      assert.ok(r >= AA_BODY, `${themeName}/${lg}: the 18+ badge is ${r.toFixed(2)}:1 (needs ${AA_BODY})`);
+    }
+  }
+}
+
 /* The bands must not be carried by colour alone. Someone with deuteranopia
    cannot separate the orange/amber/grey ramp, and "the red one" is then not a
    piece of information they have. */
@@ -152,7 +176,7 @@ assert.ok(/sev\.icon/.test(index),
    for fills only" the brief asks for. --accent-ink exists so the two uses do
    not share a value; this stops them sharing one again. */
 {
-  const pages = ['index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'today.html'];
+  const pages = ['index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'today.html', 'corners.html'];
   const offenders = [];
   for (const page of pages) {
     const src = readFileSync(join(root, page), 'utf8');

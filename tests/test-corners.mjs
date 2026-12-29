@@ -12,7 +12,9 @@ import assert from 'node:assert/strict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 await import(join(root, 'assets', 'corners.js'));
+await import(join(root, 'assets', 'cornersviews.js'));
 const C = globalThis.CornersCore;
+const V = globalThis.CornersViews;
 let n = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${a} v ${b}`);
@@ -134,6 +136,219 @@ ok(C.nextRound(lone, '2026-12-02T16:00:00Z').map((x) => x.h).join('') === 'G', '
 ok(C.nextRound(lone, '2027-01-01T00:00:00Z').length === 0, 'nothing due, nothing on the card');
 const seq = [['2026-09-01', 'AAA', 'BBB', 1, 4], ['2026-09-08', 'CCC', 'AAA', 5, 2], ['2026-09-15', 'AAA', 'DDD', 3, 7]];
 ok(C.run(seq, 'AAA', C.RUNS[0]).map((g) => g.conceded).join() === '5,7', 'a run stops at the first miss, latest last');
+
+// ---- the views -------------------------------------------------------------
+const NOW = '2026-12-29T12:00:00Z';
+const result = JSON.parse(readFileSync(join(root, 'research', 'corners', 'result.json'), 'utf8'));
+const CLUBS6 = { AAA: { name: 'Alpha' }, BBB: { name: 'Beta' }, CCC: { name: 'Gamma' }, DDD: { name: 'Delta' }, EEE: { name: 'Epsilon' }, FFF: { name: 'Zeta' } };
+const PAIRS = [['AAA', 'BBB'], ['CCC', 'DDD'], ['EEE', 'FFF']];
+// Six clubs, fifteen rounds, both venues: 45 games before any fixture below.
+const season = (hc, ac) => {
+  const out = [];
+  for (let w = 0; w < 15; w++) PAIRS.forEach(([h, a]) => {
+    const d = `2026-${w < 7 ? '10' : '11'}-${String(1 + (w % 7) * 3).padStart(2, '0')}`;
+    out.push(w % 2 ? [d, a, h, hc, ac] : [d, h, a, hc, ac]);
+  });
+  return out;
+};
+const lg = (code, played, upcoming = [], clubs = CLUBS6) => ({ code, name: { PL: 'Premier League', EFLC: 'EFL Championship', LL: 'La Liga', SA: 'Serie A' }[code],
+  tested: code !== 'EFLC', clubs, played, upcoming });
+const fix = (id, h, a, d = '2027-01-02T15:00:00+00:00', extra = {}) => ({ id, d, r: 20, h, a, st: 'NS', ...extra });
+const fxP = fix(100, 'AAA', 'BBB'), fxE = fix(101, 'AAA', 'BBB'), fxS = fix(102, 'AAA', 'BBB'), fxEven = fix(103, 'AAA', 'BBB');
+const pl = lg('PL', season(6, 4), [fxP]);
+const flat = lg('PL', season(5, 5), [fxEven]);
+const eflc = lg('EFLC', season(6, 4), [fxE]);
+const shortLeague = lg('LL', season(6, 4).slice(0, 12), [fxS]);
+const fxDone = fix(104, 'AAA', 'BBB', '2026-12-20T15:00:00+00:00', { st: 'FT' });
+const plWithOwnResult = lg('PL', season(6, 4).concat([['2026-12-20', 'AAA', 'BBB', 30, 0]]));
+const oddsNow = { built: '2026-12-29T11:00Z', fixtures: { 100: { '9.5': 0.512 } } };
+
+ok(V.esc('<a href="x">&\'') === '&lt;a href=&quot;x&quot;&gt;&amp;&#39;' && V.esc(null) === '', 'esc');
+ok(V.one(10.44) === '10.4' && V.one(null) === '\u2013' && V.pct(0.546) === '55%' && V.pct(null) === '\u2013', 'one and pct');
+
+// panel
+ok(/Championship corners: not tested/.test(V.panel(eflc, fxE, null, NOW)) && !/%/.test(V.panel(eflc, fxE, null, NOW)), 'Championship panel has no percentage');
+ok(!/%|expected/i.test(V.line(eflc, fxE, null, NOW)), 'nor does its Today line');
+ok(!/%|expected total/i.test(V.panel(eflc, fxE, { built: oddsNow.built, fixtures: { 101: { '9.5': 0.5 } } }, NOW)), 'nor a market chance, even with one in the file');
+ok(/last 5 at home/.test(V.panel(eflc, fxE, null, NOW)) && /last 5 away/.test(V.panel(eflc, fxE, null, NOW)), 'Championship still shows corners won and conceded, home and away');
+ok(/Not enough games yet/.test(V.panel(shortLeague, fxS, null, NOW)), 'too little data says so');
+ok(/Not enough games yet/i.test(V.line(shortLeague, fxS, null, NOW)) && !/%/.test(V.line(shortLeague, fxS, null, NOW)), 'and so does the line');
+ok(/Corners: no data/.test(V.line(null, fxP, null, NOW)), 'a league that failed to load says so');
+ok(/Corners: no data/.test(V.panel(null, fxP, null, NOW)), 'and so does the panel');
+ok(!V.panel(plWithOwnResult, fxDone, null, NOW).includes('30'), 'last five leave out the match itself');
+const panelP = V.panel(pl, fxP, oddsNow, NOW);
+ok(['8.5', '9.5', '10.5', '11.5'].every((l) => panelP.includes(`Over ${l}`)) && /Expected total/.test(panelP), 'panel: total and four lines');
+ok(panelP.includes('<th scope="col">Market</th>') && panelP.includes('51%') && /margin removed/.test(panelP), 'a fresh market chance shows');
+ok(!/market/i.test(V.panel(pl, fxP, null, NOW)), 'no market chance, no market column or note');
+ok(!/market/i.test(V.panel(pl, fxP, oddsNow, '2026-12-31T12:00:00Z')), 'a stale market chance is hidden');
+for (const [st, word] of [['PST', 'Postponed'], ['CANC', 'Cancelled'], ['ABD', 'Abandoned']]) {
+  const off = { ...fxP, st };
+  ok(V.panel(pl, off, oddsNow, NOW).includes(word) && !/%|Expected/.test(V.panel(pl, off, oddsNow, NOW)), `${st}: panel shows the status and no chances`);
+  ok(V.line(pl, off, oddsNow, NOW).includes(word.toLowerCase()) && !/%|expected/.test(V.line(pl, off, oddsNow, NOW)), `${st}: line shows the status and no chances`);
+}
+
+// line
+ok(/too close to call/.test(V.line(flat, fxEven, null, NOW)), 'an even lean is worded as in the spec');
+const lineP = V.line(pl, fxP, null, NOW), priceP = C.priceIn(pl, fxP, null);
+ok(lineP.includes(`Corners ${V.one(priceP.exp.total)} expected`) && lineP.includes(`Over 9.5: ${V.pct(priceP.lines[1].ours)}`), 'line: expected and over 9.5');
+ok(lineP.includes(`More: ${priceP.lean === 'home' ? 'AAA' : 'BBB'}`) && priceP.lean !== 'even', 'line: the club code');
+
+// club
+const evil = '<img src=x onerror=alert(1)>';
+ok(/No club found/.test(V.club(pl, evil, NOW)) && !/<img src=x/.test(V.club(pl, evil, NOW)), 'a bad club code is safe');
+for (const c of ['constructor', '__proto__', 'toString', '', undefined]) ok(/No club found/.test(V.club(pl, c, NOW)), `club ${c} is not found`);
+ok(/Corners: no data/.test(V.club(null, 'AAA', NOW)), 'club: league data missing');
+const clubA = V.club(pl, 'AAA', NOW);
+ok(clubA.includes('Alpha') && /Home/.test(clubA) && /Away/.test(clubA) && clubA.includes('/corners/clubs?lg=PL&amp;c=BBB') && clubA.includes('href="/corners/clubs?lg=PL"'), 'club page: home, away and links');
+ok(!/%/.test(V.club(eflc, 'AAA', NOW)) && /not tested/.test(V.club(eflc, 'AAA', NOW)), 'a Championship club has averages only');
+const hostile = lg('PL', [['2026-12-01', 'AAA', '"><b>', 5, 4]], [], { AAA: { name: '<script>x</script>' } });
+ok(!/<script>|<b>/.test(V.club(hostile, 'AAA', NOW)), 'names and codes from data are escaped');
+
+// club index
+const all = { PL: pl, EFLC: eflc, LL: null, SA: lg('SA', season(6, 4)) };
+const idx = V.clubIndex(all, 'PL');
+ok(idx.includes('href="/corners/clubs?lg=PL&amp;c=AAA"') && idx.includes('href="/corners/clubs?lg=EFLC"') && idx.includes('aria-current="page"'), 'index: club links and league links');
+ok(V.clubIndex(all, 'LL').includes('Corners: no data for La Liga'), 'index: a league that failed says so');
+ok(V.clubIndex(all, undefined) === idx && V.clubIndex(all, '') === idx, 'index: no lg means the first league');
+for (const bad of ['constructor', evil, 'XX']) ok(/No league found/.test(V.clubIndex(all, bad)) && !V.clubIndex(all, bad).includes('<img'), `index: league ${bad} is not found`);
+ok(!/%/.test(V.clubIndex(all, 'EFLC')), 'Championship table has no percentage');
+
+// matches
+const mv = V.matches({ PL: { ...pl, upcoming: [fxP] }, EFLC: eflc, LL: null, SA: lg('SA', season(6, 4)) }, oddsNow, NOW);
+ok(mv.includes('data-cn-lg="ALL"') && mv.includes('data-cn-lg="PL"') && mv.includes('data-cn-lg="EFLC"'), 'matches: league buttons');
+ok(mv.includes('href="/corners/clubs?lg=PL&amp;c=AAA"') && mv.includes('Saturday 2 January') && mv.includes('15:00'), 'matches: day, UK time and club links');
+ok(/La Liga: no data/.test(mv), 'matches: a failed league is named');
+const onlyE = V.matches({ PL: pl, EFLC: eflc }, oddsNow, NOW, { lg: 'EFLC' });
+ok(/Championship corners: not tested/.test(onlyE) && !/%/.test(onlyE) && /data-cn-lg="EFLC" aria-pressed="true"/.test(onlyE), 'matches: the Championship has no percentage');
+ok(V.matches({ PL: pl }, null, NOW, { lg: 'constructor' }).includes('data-cn-lg="ALL" aria-pressed="true"'), 'matches: an unknown filter shows all');
+ok(/No matches in the next eight days/.test(V.matches({ PL: lg('PL', season(6, 4)) }, null, NOW)), 'matches: an empty round');
+ok(V.matches({ PL: lg('PL', season(6, 4), [fix(5, 'AAA', 'BBB', undefined, { tbc: true })]) }, null, NOW).includes('time TBC'), 'matches: an unconfirmed time');
+
+// accas: eight priced weekend matches, Friday 1 to Sunday 3 January
+const wk = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => fix(200 + i, PAIRS[i % 3][0], PAIRS[i % 3][1], `2027-01-0${1 + (i % 3)}T15:00:00+00:00`));
+const accaLs = { PL: lg('PL', season(6, 4), wk.concat([fix(300, 'CCC', 'DDD', '2027-01-05T19:45:00+00:00')])),
+  EFLC: lg('EFLC', season(6, 4), [fix(301, 'EEE', 'FFF', '2027-01-02T15:00:00+00:00')]), LL: null };
+const ac = V.accas(accaLs, null, NOW, { line: 9.5, folds: 7, result });
+ok(ac.includes('Over 9.5 corners, 7-fold') && ac.includes('8 priced matches') && (ac.match(/class="cn-leg"/g) || []).length === 7, 'acca: seven legs from the weekend, no Championship');
+ok(ac.includes('data-cn-line="8.5"') && ac.includes('data-cn-line="9.5" aria-pressed="true"') && ac.includes('data-cn-folds="7" aria-pressed="true"'), 'acca: line and fold buttons');
+const rec95 = result.acca['9.5'].folds['7'];
+ok(/Warning: this acca rarely lands/.test(ac) && ac.includes(`Tested on ${rec95.weeks} past weekends`) && ac.includes('landed <b>twice</b>'), 'acca: the test record and warning');
+ok(/La Liga data did not load/.test(ac), 'acca: says a league is missing');
+const six = V.accas(accaLs, null, NOW, { line: 8.5, folds: 6, result });
+ok(!/Warning/.test(six) && six.includes('landed <b>14 times</b>'), 'acca: no warning where the record holds up');
+const eight = V.accas(accaLs, null, NOW, { line: 9.5, folds: 8, result });
+ok(/an 8-fold built this way <b>never landed<\/b>\./.test(eight) && !/a 8-fold|0 times|0\.00%/.test(eight), 'acca: an 8-fold that never landed reads as words');
+const dflt = V.accas(accaLs, null, NOW, { line: '<i>', folds: 99, result });
+ok(dflt.includes('Over 8.5 corners, 6-fold') && !dflt.includes('<i>'), 'acca: bad choices fall back');
+ok(V.accas(accaLs, null, NOW, { line: '10.5', folds: '8', result }).includes('Over 10.5 corners, 8-fold'), 'acca: choices may be strings from data attributes');
+ok(/Test figures could not be loaded/.test(V.accas(accaLs, null, NOW, { line: 8.5, folds: 6 })), 'acca: no record says so');
+ok(/not enough for 10 legs/.test(V.accas(accaLs, null, NOW, { folds: 10, result })), 'acca: too few matches');
+const none = V.accas({ PL: pl }, null, '2027-03-01T00:00:00Z', { result });
+ok(none.includes('No priced matches from Fri 5 Mar to Sun 7 Mar, not enough for 6 legs.') && !/this weekend|Only 0|Our chance/.test(none), 'acca: nothing this weekend or next names this weekend');
+// the last match of a weekend has kicked off: Sunday 3 January, 21:00
+const LATE = '2027-01-03T21:00:00Z';
+const nextWk = [1, 2, 3, 4, 5, 6].map((i) => fix(400 + i, PAIRS[i % 3][0], PAIRS[i % 3][1], '2027-01-09T15:00:00+00:00'));
+const rolled = V.accas({ PL: lg('PL', season(6, 4), wk.concat(nextWk)) }, null, LATE, { line: 8.5, folds: 6, result });
+ok(rolled.includes('6 priced matches, Fri 8 Jan to Sun 10 Jan') && (rolled.match(/class="cn-leg"/g) || []).length === 6, 'acca: late on a Sunday it rolls to the next weekend');
+ok(V.accas({ PL: pl }, null, LATE, { result }).includes('No priced matches from Fri 8 Jan to Sun 10 Jan'), 'acca: late on a Sunday with nothing priced, it names the coming weekend');
+const unpriced = { PL: lg('PL', season(6, 4).slice(0, 12), [fix(410, 'AAA', 'BBB', '2027-01-03T16:30:00+00:00')]) };
+ok(V.accas(unpriced, null, '2027-01-03T12:00:00Z', { result }).includes('No priced matches from Fri 1 Jan to Sun 3 Jan'), 'acca: a match still to come on Sunday keeps this weekend');
+ok(V.accas({ PL: pl }, null, '2027-01-02T21:00:00Z', { result }).includes('No priced matches from Fri 1 Jan to Sun 3 Jan'), 'acca: Saturday night is still this weekend');
+// a blank weekend: fixtures load eight days ahead, so on a Friday or Saturday
+// the next weekend is only partly there and must not be picked from
+const nextOnly = { PL: lg('PL', season(6, 4), nextWk) };
+for (const [day, at] of [['Friday', '2027-01-01T09:00:00Z'], ['Saturday', '2027-01-02T23:30:00Z']]) {
+  const blank = V.accas(nextOnly, null, at, { line: 8.5, folds: 6, result });
+  ok(blank.includes('No priced matches from Fri 1 Jan to Sun 3 Jan') && !blank.includes('cn-leg'), `acca: a blank weekend on a ${day} does not roll to a part-loaded one`);
+}
+for (const at of ['2027-01-03T00:30:00Z', LATE]) {
+  ok(V.accas(nextOnly, null, at, { line: 8.5, folds: 6, result }).includes('6 priced matches, Fri 8 Jan to Sun 10 Jan'), `acca: on a Sunday (${at}) all of the next weekend is loaded, so it rolls`);
+}
+ok(/Only 8 priced matches from Fri 1 Jan to Sun 3 Jan, not enough for 10 legs\. Pick fewer legs\./.test(V.accas(accaLs, null, NOW, { folds: 10, result })), 'acca: too few matches, naming the weekend');
+ok(V.accas(accaLs, null, NOW).includes('Over 8.5 corners, 6-fold'), 'acca: no options at all');
+
+// method
+const meth = V.method(result);
+ok(meth.includes('2,967') && meth.includes('0.2281') && meth.includes('0.2255') && meth.includes('66%') && meth.includes('61%') && meth.includes('98 unseen weekends') && meth.includes('in all three leagues') && meth.includes('landed 14 times'), 'method: figures from result.json');
+const other = V.method({ ...result, test_matches: 1234, brier_model: 0.2 });
+ok(other.includes('1,234') && other.includes('0.2000') && !other.includes('2,967'), 'method: nothing is typed twice');
+ok(/Test figures could not be loaded/.test(V.method(null)) && !/2,967|0\.2281/.test(V.method(null)), 'method: no figures without the file');
+
+// the address of the clubs tab: ?lg= and ?c=
+ok(/No league found/.test(V.clubs({ PL: pl }, null, 'AAA', NOW)) && !/Alpha/.test(V.clubs({ PL: pl }, null, 'AAA', NOW)), 'clubs: a club with no league is not found');
+ok(/No league found/.test(V.clubs({ PL: pl }, '', 'AAA', NOW)) && /No league found/.test(V.clubs({ PL: pl }, 'constructor', 'AAA', NOW)), 'clubs: an empty or unknown league is not found');
+ok(V.clubs({ PL: pl }, null, null, NOW) === V.clubIndex({ PL: pl }, null), 'clubs: no league and no club is the first table');
+ok(V.clubs({ PL: pl }, 'PL', 'AAA', NOW) === V.club(pl, 'AAA', NOW) && /No club found/.test(V.clubs({ PL: pl }, 'PL', 'ZZZ', NOW)), 'clubs: a league and a club');
+ok(/no data for La Liga/.test(V.clubs({ PL: pl, LL: null }, 'LL', 'AAA', NOW)), 'clubs: a league that did not load says so');
+
+// crests only when the page has loaded profile.js
+ok(!V.club(pl, 'AAA', NOW).includes('[crest'), 'no profile.js, no crest');
+globalThis.PLDProfile = { crest: (c) => `[crest ${c.short} ${c.name}]` };
+ok(V.club(pl, 'AAA', NOW).includes('[crest AAA Alpha]') && V.matches({ PL: pl }, null, NOW).includes('[crest BBB Beta]'), 'crests through PLDProfile');
+delete globalThis.PLDProfile;
+
+// ---- the caveats from the old pages ----------------------------------------
+const MULTIPLY = 'An acca only wins if every leg wins, so the chances multiply. Six legs at 70% each land about 1 weekend in 8.';
+ok([ac, six, none, V.accas(accaLs, null, NOW)].every((h) => h.includes(MULTIPLY)), 'acca: the multiplying warning is always there');
+const mktOdds = { built: '2026-12-29T11:00Z', fixtures: Object.fromEntries(wk.map((f) => [f.id, { '8.5': 0.6 }])) };
+const acMkt = V.accas(accaLs, mktOdds, NOW, { result });
+ok(acMkt.includes('<th scope="col">Market</th>') && /consensus total-corners prices with the margin removed, as of Tue 29 Dec, 11:00 UK time/.test(acMkt), 'acca: the market note and its time');
+ok(!/margin removed/.test(six), 'acca: no market column, no market note');
+ok(/consensus total-corners prices with the margin removed, as of/.test(panelP), 'panel: consensus prices');
+ok(mv.includes('The model beats a simple league average in testing, but only by a small margin. Read <a href="/corners/method">how it works</a> before you rely on it.'), 'matches: the small margin caveat');
+for (const h of [clubA, idx, V.club(eflc, 'AAA', NOW), V.clubIndex(all, 'EFLC')]) {
+  ok(h.includes('Past corners do not guarantee future ones.') && h.includes('This season\'s league matches only.'), 'club pages: past corners caveat');
+}
+ok(/legs it picks go over more often than matches in general/.test(meth) && /rest on this season only/.test(meth) && /consensus of a few bookmakers/.test(meth), 'method: caveats kept');
+
+// ---- Results to, on every data page ----------------------------------------
+ok(six.includes('Results to: Premier League 19 Nov.'), 'accas: results to');
+ok(idx.includes('Results to: Premier League 19 Nov.') && clubA.includes('Results to: Premier League 19 Nov.'), 'club pages: results to');
+
+// ---- incomplete test figures -----------------------------------------------
+const lost = /Test figures could not be loaded/;
+const cut = (fn) => { const r = structuredClone(result); fn(r); return r; };
+const partial = {
+  'no acca or league figures': { acca: {}, by_league: {} },
+  'empty folds': cut((r) => { for (const l of Object.values(r.acca)) l.folds = {}; }),
+  'no brier_base': cut((r) => { delete r.brier_base; }),
+  'no by_league entries': cut((r) => { r.by_league = {}; }),
+  'one tested league missing': cut((r) => { delete r.by_league.SA; }),
+  'a tested league with no gain': cut((r) => { r.by_league.LL = {}; }),
+  'no 10.5 line': cut((r) => { delete r.acca['10.5']; }),
+  'no weeks': cut((r) => { delete r.acca['8.5'].folds['6'].weeks; }),
+  'no all_rate': cut((r) => { delete r.acca['8.5'].all_rate; }),
+  'empty object': {}
+};
+for (const [name, r] of Object.entries(partial)) {
+  const h = V.method(r);
+  ok(lost.test(h) && !/NaN|undefined|Infinity|2,967/.test(h), `method: ${name}`);
+  ok(!/NaN|undefined|Infinity/.test(V.accas(accaLs, null, NOW, { result: r })), `accas: ${name}`);
+}
+ok(lost.test(V.accas(accaLs, null, NOW, { result: partial['no weeks'] })), 'accas: a partial record is not shown');
+
+// ---- table and card markup -------------------------------------------------
+const tables = [mv, ac, clubA, idx, panelP].join('');
+ok(!/<th>|<th><\/th>|<th [^>]*><\/th>/.test(tables), 'every th has a scope and text');
+ok((tables.match(/<table/g) || []).length === (tables.match(/<table class="cn-table" aria-label="[^"]+"/g) || []).length, 'every table is named');
+ok((tables.match(/<tr[ >]/g) || []).length === (tables.match(/<thead><tr>/g) || []).length + (tables.match(/<th scope="row">/g) || []).length, 'every body row has a row header');
+ok(mv.includes('<article class="fx cn-match" aria-label="Alpha v Beta">'), 'each match card is named');
+
+// ---- hostile names through matches, panel and line -------------------------
+const X = '<img src=x onerror=alert(1)>', Y = '"><script>';
+const badClubs = { [X]: { name: X }, [Y]: { name: Y }, CCC: { name: X }, DDD: { name: Y }, EEE: { name: X }, FFF: { name: Y } };
+const badRows = season(7, 3).map((r) => r.map((v) => (v === 'AAA' ? X : v === 'BBB' ? Y : v)));
+const badFx = fix(400, X, Y);
+const badPl = lg('PL', badRows, [badFx], badClubs);
+ok(C.priceIn(badPl, badFx, null) && C.priceIn(badPl, badFx, null).lean !== 'even', 'the hostile match is priced, with a lean');
+for (const [name, h] of [['matches', V.matches({ PL: badPl }, null, NOW)], ['panel', V.panel(badPl, badFx, null, NOW)], ['line', V.line(badPl, badFx, null, NOW)]]) {
+  ok(!/<img|<script/.test(h) && /&lt;(img|script)/.test(h), `${name}: hostile names are escaped`);
+}
+
+// every view: the old name, em dashes and tipping words stay out
+const everything = [mv, onlyE, ac, six, clubA, idx, meth, V.method(null), panelP, lineP].join(' ');
+ok(!/Corners Desk|\u2014|\btips?\b|\bbanker|\block(ed)?\b|guaranteed/i.test(everything), 'plain copy');
+ok(!/href="(?!\/corners|https:)/.test(everything), 'links are root-absolute');
 
 // ---- the cross-check against the Python backtest -------------------------
 const rec = JSON.parse(readFileSync(join(root, 'research', 'corners', 'record.json'), 'utf8'));

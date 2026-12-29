@@ -24,7 +24,7 @@ This takes about a minute. Never weaken or skip a guard to get a pass. If a data
 ```bash
 python3 -m http.server 8123 > /tmp/desk.log 2>&1 & SERVER=$!
 sleep 1
-NODE_PATH="$(npm root -g)" node .claude/skills/verify/page-check.cjs http://127.0.0.1:8123 today.html index.html eflc.html laliga.html seriea.html
+NODE_PATH="$(npm root -g)" node .claude/skills/verify/page-check.cjs http://127.0.0.1:8123 today.html index.html eflc.html laliga.html seriea.html corners.html
 kill $SERVER
 ```
 

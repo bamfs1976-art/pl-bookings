@@ -139,7 +139,8 @@ def chances(rows):
         if line % 1 == 0.5:
             prices.setdefault(str(line), {})[r.get("outcome")] = r.get("decimal_odds")
     out = {line: margin_free(p.get("over"), p.get("under")) for line, p in prices.items()}
-    return {line: round(q, 3) for line, q in out.items() if q is not None}
+    rounded = {line: round(q, 3) for line, q in out.items() if q is not None}
+    return {line: q for line, q in rounded.items() if 0 < q < 1}
 
 
 def build(events_by_league, odds_by_event, leagues, now):

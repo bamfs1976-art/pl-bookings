@@ -79,6 +79,11 @@ t("derived chances only", '"over"' not in out and '"under"' not in out and '"boo
 t("half lines only", "10.0" not in out, out)
 t("consensus, with both sides, rounded; nothing for a match with no price",
   built == {"built": "2026-12-29T14:05Z", "fixtures": {"1557540": {"9.5": 0.565}}}, out)
+# A chance that rounds to 0 or 1 says nothing, and check-corners.mjs refuses it.
+edge = F.chances([price(1.5, "over", 1.001), price(1.5, "under", 5000),
+                  price(20.5, "over", 5000), price(20.5, "under", 1.001),
+                  price(9.5, "over", 1.647), price(9.5, "under", 2.143)])
+t("a line rounding to 0 or 1 is dropped", edge == {"9.5": 0.565}, edge)
 t("no raw price anywhere", "1.647" not in out and "2.143" not in out, out)
 
 # ---- unconfirmed times, as PLDCore.kickoffTbc -----------------------------

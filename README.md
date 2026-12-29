@@ -28,7 +28,7 @@ at the bottom.
 
 Longer: [docs/overview.md](docs/overview.md) and [docs/views.md](docs/views.md).
 
-## The five desks
+## The desks
 
 | Desk | Route | File | Dataset | Notes |
 |---|---|---|---|---|
@@ -37,6 +37,7 @@ Longer: [docs/overview.md](docs/overview.md) and [docs/views.md](docs/views.md).
 | Championship | `/eflc` | `eflc.html` | `data/eflc_data.js`, `data/eflc_fixtures.js` | Referees from the free English match records; squads and fixtures from API-Football. No runtime fetches. |
 | La Liga | `/laliga` | `laliga.html` | `data/laliga_data.js`, `data/laliga_fixtures.js` | Card rates from the free Spanish records; the official's name bought from API-Football and joined on. No runtime fetches. |
 | Serie A | `/seriea` | `seriea.html` | `data/seriea_data.js`, `data/seriea_fixtures.js` | Built like La Liga: card rates from the free Italian records, the official's name bought and joined on, promoted clubs on Serie B form, the Italian suspension ladder. No runtime fetches. |
+| Corners | `/corners`, `/corners/accas`, `/corners/clubs`, `/corners/method` | `corners.html` | clubs, fixtures and corner counts for all four, in same-origin frames, plus `data/corner_odds.js` and `research/corners/result.json` | Expected corners and the chance of each total for the Premier League, La Liga and Serie A. Championship averages only, because its corners are not tested. The model is `assets/corners.js` and the markup `assets/cornersviews.js`. |
 
 A league switcher on every page links all of them, and `scripts/check-nav.mjs`
 fails CI if a desk becomes unreachable. Routes are in `_redirects`. Shared
@@ -169,8 +170,9 @@ the whole app offline. Detail: [docs/deploy.md](docs/deploy.md),
   (keyed, under its terms). The Premier League desk reads the official FPL API
   through this site's own proxy, and this season's fouls come from
   FPL-Core-Insights, used with a link back as its README asks. Nothing is
-  fetched, scraped or derived from FBref, WhoScored, FootyStats, Understat or
-  any bookmaker. The full position, and the app's own Sources & licences view,
+  fetched, scraped or derived from FBref, WhoScored, FootyStats or Understat.
+  Bookmaker price feeds arrive only through API-Football and Bzzoiro, and no
+  page names a bookmaker. The full position, and the app's own Sources & licences view,
   are in [docs/sources.md](docs/sources.md).
 - **Libraries.** Tabulator, jStat, simple-statistics, PapaParse and the
   Supabase client, all MIT, vendored and hash-pinned by

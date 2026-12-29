@@ -22,7 +22,7 @@ import { dirname, join } from 'node:path';
 import assert from 'node:assert';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PAGES = ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html'];
+const PAGES = ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html', 'corners.html'];
 const read = (f) => readFileSync(join(root, f), 'utf8');
 
 /* Comments stripped before scanning for code patterns — this file has been
@@ -151,7 +151,7 @@ for (const p of PAGES) {
    installed app offline would not have degraded: it would have thrown a
    ReferenceError and taken the whole fixture card render with it. */
 for (const p of PAGES) {
-  const loaded = [...read(p).matchAll(/<script src="(assets\/[^"]+)"/g)].map((m) => '/' + m[1]);
+  const loaded = [...read(p).matchAll(/<script src="\/?(assets\/[^"]+)"/g)].map((m) => '/' + m[1]);
   const unshelled = loaded.filter((a) => !paths.includes(a));
   assert.deepStrictEqual(unshelled, [],
     `${p} loads ${unshelled.join(', ')} but the service worker does not ` +
@@ -190,7 +190,7 @@ const REWRITES = readFileSync(join(root, '_redirects'), 'utf8')
    second list. */
 const linked = new Set();
 for (const p of PAGES) {
-  for (const m of read(p).matchAll(/href="(\/[a-z0-9-]*)"/g)) linked.add(m[1]);
+  for (const m of read(p).matchAll(/href="(\/[a-z0-9/-]*)"/g)) linked.add(m[1]);
 }
 const unshelledRoutes = REWRITES.filter((r) => linked.has(r) && !paths.includes(r));
 assert.deepStrictEqual(unshelledRoutes, [],

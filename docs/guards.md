@@ -28,7 +28,7 @@ fails CI if a guard exists that `ci.yml` does not also list.
 
 | Script | Silent failure it protects against | Kind | Cheaper as a unit test? |
 |---|---|---|---|
-| `check-inline.mjs` | A syntax error inside one of the thirteen inline `<script>` blocks ships, because the pages have no build step and nothing else compiles them. | Product | No: it must read the pages. |
+| `check-inline.mjs` | A syntax error inside one of the eighteen inline `<script>` blocks ships, because the pages have no build step and nothing else compiles them. | Product | No: it must read the pages. |
 | `build-model.mjs` (run as a reproducibility check) | The season prior stops regenerating cleanly from `pl_data.js`, so the committed `data/model.js` and the data drift apart without a diff. | Number | No: it is the build itself. |
 | `vendor-libs.mjs --check` | A byte inside 787 KB of vendored library code moves. Half a megabyte of minified JavaScript is unreviewable by eye. | Product | No: it hashes the committed bytes. |
 | `check-data.mjs` | The Premier League dataset regresses: a club under its squad floor, an inline dataset back in `index.html`, a suspension ladder that is the wrong league's, a stale match model, the strip reading last season's cautions. | Number | No: reads the shipped dataset and page. |

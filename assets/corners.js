@@ -312,7 +312,7 @@
 
   var api = {
     nextRound: nextRound, RUNS: RUNS, run: run, shareCard: shareCard,
-    K: K, R: R, MIN_LEAGUE: MIN_LEAGUE, MIN_TEAM: MIN_TEAM, LINES: LINES,
+    AHEAD: AHEAD, K: K, R: R, MIN_LEAGUE: MIN_LEAGUE, MIN_TEAM: MIN_TEAM, LINES: LINES,
     ACCA_LINES: ACCA_LINES, ACCA_FOLDS: ACCA_FOLDS, acca: acca,
     buildTable: buildTable, expected: expected, nbLogPmf: nbLogPmf, pOver: pOver,
     marketOver: marketOver, marketFor: marketFor, lean: lean, form: form, priceFixture: priceFixture,

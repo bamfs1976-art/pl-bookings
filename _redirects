@@ -58,6 +58,15 @@
 /record       /today.html   200
 /booked       /today.html   200
 
+# THE CORNERS AREA. One file and four tabs, which reads its own path to decide
+# which tab it opened on. Not a view of today.html: the corners model shares no
+# pricing with the cards, only the fixtures. corners.html is served first at
+# /corners either way, and it is the same file, so no bang is needed.
+/corners         /corners.html 200
+/corners/accas   /corners.html 200
+/corners/clubs   /corners.html 200
+/corners/method  /corners.html 200
+
 # THE CHAMPIONS LEAGUE TIES BOTH DESKS HOLD. A seventh view of the same file,
 # and the clearest case yet for why these are routes rather than pages: a
 # European tie is priced from TWO of the datasets this page already loads, one

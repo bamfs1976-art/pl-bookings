@@ -85,7 +85,7 @@ for (const f of readdirSync(dataDir).sort()) {
   if (/\.(js|json)$/.test(f)) files.push(join('data', f));
 }
 for (const f of ['index.html', 'eflc.html', 'laliga.html', 'seriea.html',
-                 'today.html', 'data-frame.html']) {
+                 'today.html', 'corners.html', 'data-frame.html']) {
   if (existsSync(join(root, f))) files.push(f);
 }
 for (const f of readdirSync(join(root, 'assets')).sort()) {
