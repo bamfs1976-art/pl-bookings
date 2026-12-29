@@ -71,6 +71,11 @@ function findRoot(start) {
 }
 const root = findRoot(dirname(fileURLToPath(import.meta.url)));
 const C = require(join(root, 'assets', 'core.js'));
+/* The pages' own list of matches that will not be played, not a second copy.
+   Such a match is never logged as a new leg or forecast. What is already
+   logged is left alone. Once it has a new date and reads NS it is logged like
+   any other. */
+const { calledOff } = require(join(root, 'assets', 'accas.js'));
 
 const SEASON = '2026-27';
 const STAKE = 0.50;
@@ -271,7 +276,7 @@ function candidatesFor(league) {
 
   const cands = [];
   const pool = [];
-  for (const fx of fixtures.filter((x) => x.r === round)) {
+  for (const fx of fixtures.filter((x) => x.r === round && !calledOff(x))) {
     /* An appointed official we have no card record for gets factor 1 and is
        still RECORDED. "Priced without a referee" and "priced with a referee we
        know nothing about" are different failures, and the settled record has
@@ -363,7 +368,7 @@ function matchesFor(league) {
   const boost = DERBY_BOOST[league.code] || 1;
 
   const rows = [];
-  for (const fx of fixtures.filter((x) => x.r === round)) {
+  for (const fx of fixtures.filter((x) => x.r === round && !calledOff(x))) {
     const hit = fx.ref ? C.matchRefName(fx.ref, refs.map((r) => r.n)) : null;
     const ref = hit ? refs.find((r) => r.n === hit) || null : null;
     /* An official appointed but absent from the card table prices at 1 — the

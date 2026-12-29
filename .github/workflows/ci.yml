@@ -648,6 +648,11 @@ jobs:
       - name: The match page and its states
         run: node scripts/check-match-page.mjs
 
+      # A postponed match keeps its row and its price. It must supply no leg,
+      # no share card and no total on any page, in all five called-off states.
+      - name: Called-off matches stay out of picks and totals
+        run: node scripts/check-called-off.mjs
+
       # No price reaches the file or the log, only the chance with the margin
       # removed; a run that joins under half the due matches keeps the old file.
       - name: Corner market chances (derived only, joining, the old file kept)
@@ -661,3 +666,6 @@ jobs:
 
       - name: Results graded on players' cards only
         run: node tests/test-grading.mjs
+
+      - name: Called-off matches never enter the record as new rows
+        run: node tests/test-called-off-record.mjs

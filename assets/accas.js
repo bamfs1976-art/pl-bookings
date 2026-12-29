@@ -27,6 +27,13 @@
      its own performance record. */
   const MAX_LEGS = 3;
 
+  /* A MATCH THAT WILL NOT BE PLAYED supplies no leg, no card and no total. It
+     keeps its row and its price, so whoever builds from the rows has to ask.
+     The same five the corners page leaves out; scripts/check-called-off.mjs
+     holds the lists together. */
+  const CALLED_OFF = ['PST', 'CANC', 'ABD', 'AWD', 'WO'];
+  function calledOff(fx) { return !!fx && CALLED_OFF.indexOf(String(fx.st)) >= 0; }
+
   /* WHO A LEG IS ABOUT, for the purpose of "not twice".
      Player legs carry name and club; match legs carry a fixture and a market.
      A caller with neither gets object identity, which never merges two legs —
@@ -103,7 +110,7 @@
     return C.accaPrice(ps, margin);
   }
 
-  const api = { MAX_LEGS, identify, distinct, comboRows, priceCombo };
+  const api = { MAX_LEGS, CALLED_OFF, calledOff, identify, distinct, comboRows, priceCombo };
   root.PLDAccas = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
