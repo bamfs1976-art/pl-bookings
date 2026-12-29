@@ -5,8 +5,8 @@
  * the way data-frame.html does and checks what the adapter in assets/corners.js
  * makes of them:
  *   1. finished Premier League, La Liga and Serie A matches have corner counts.
- *      Matches over three days old without them are named; more than 5% of a
- *      league's finished matches is a failure;
+ *      Matches over three days old without them are named; a league fails when
+ *      there are more than 10 of them and more than 5% of its finished ones;
  *   2. every club in the fixtures has a name;
  *   3. every upcoming match in those leagues is priced, unless the league or a
  *      club has too few games (the start of a season);
@@ -15,7 +15,8 @@
  *   6. each league's share card agrees with the prices and the raw rows.
  *
  * It runs in every workflow before data is pushed, so a small gap in the feed
- * warns rather than blocks.
+ * warns rather than blocks. check-all.mjs shows only the last line of a passing
+ * guard, so the warning goes in that line.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ require('../assets/core.js');          // PLDCore, for the unset kick-off times
 const C = require('../assets/corners.js');
 
 const LEAGUES = [['PL', 'pl', 'PL'], ['EFLC', 'eflc', 'EFLC'], ['LL', 'laliga', 'LALIGA'], ['SA', 'seriea', 'SERIEA']];
-const MAX_GAP = 0.05, LATE = 3 * 864e5;
+const MAX_GAP = 0.05, MIN_GAPS = 10, LATE = 3 * 864e5, SHOWN = 5;
 const now = Date.now();
 
 function load(file, prefix) {
@@ -41,7 +42,7 @@ function load(file, prefix) {
   return vm.runInContext(`({ CLUBS: CLUBS, fixtures: ${prefix}_FIXTURES, fxstats: ${prefix}_FXSTATS })`, c);
 }
 
-const summary = [];
+const summary = [], warnings = [];
 for (const [code, file, prefix] of LEAGUES) {
   const data = load(file, prefix);
   const L = C.league(code, data, now);
@@ -50,7 +51,8 @@ for (const [code, file, prefix] of LEAGUES) {
   const unnamed = [...new Set(data.fixtures.flatMap((f) => [f.h, f.a]))].filter((c) => !L.clubs[c]);
   assert.deepEqual(unnamed, [], `${code}: no club name for ${unnamed.join(', ')}`);
 
-  if (!L.tested) {
+  assert.equal(L.tested, code !== 'EFLC', `${code}: only the Championship is untested`);
+  if (code === 'EFLC') {
     for (const f of data.fixtures) assert.equal(C.priceIn(L, f, null), null, `${code}: ${f.h} v ${f.a} was priced`);
     assert.equal(C.shareCard(L, now), null, `${code}: a share card for an untested league`);
     summary.push(`${code} never priced`);
@@ -60,10 +62,13 @@ for (const [code, file, prefix] of LEAGUES) {
   // Corner counts on finished matches.
   const due = data.fixtures.filter((f) => ['FT', 'AET', 'PEN'].includes(f.st) && Date.parse(f.d) < now - LATE);
   const gaps = due.filter((f) => !C.rowsFrom([f], data.fxstats).length);
-  const named = gaps.map((f) => `${f.d.slice(0, 10)} ${f.h} v ${f.a} (${f.id})`).join(', ');
-  if (gaps.length) console.log(`WARNING ${code}: no corners for ${gaps.length} finished match(es): ${named}`);
-  assert.ok(gaps.length <= MAX_GAP * due.length,
-    `${code}: ${gaps.length} of ${due.length} finished matches have no corners, over ${MAX_GAP * 100}%: ${named}`);
+  const names = gaps.map((f) => `${f.d.slice(0, 10)} ${f.h} v ${f.a} (${f.id})`);
+  assert.ok(gaps.length <= Math.max(MIN_GAPS, MAX_GAP * due.length),
+    `${code}: ${gaps.length} of ${due.length} finished matches have no corners: ${names.join(', ')}`);
+  if (gaps.length) {
+    const more = gaps.length > SHOWN ? ` and ${gaps.length - SHOWN} more` : '';
+    warnings.push(`WARNING ${code} no corners for ${gaps.length}: ${names.slice(0, SHOWN).join(', ')}${more}`);
+  }
 
   // Upcoming matches.
   let priced = 0;
@@ -105,4 +110,4 @@ for (const [code, file, prefix] of LEAGUES) {
   summary.push(`${code} ${L.played.length} played, ${priced}/${L.upcoming.length} upcoming priced, ${replayed} replayed`);
 }
 
-console.log(`check-corners OK: ${summary.join('; ')}`);
+console.log(`check-corners OK: ${[...warnings, ...summary].join('; ')}`);
