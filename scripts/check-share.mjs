@@ -656,14 +656,32 @@ assert.ok(/not yet backtested/.test(textB),
   'the booking board dropped the "not yet backtested" caveat');
 
 /* ---- refs to watch ------------------------------------------------------ */
-/* The APPOINTED referees for the round, ranked by card record, gated on real
-   appointments. */
+/* The APPOINTED referees for the round, ranked by the desk's ×factor, gated on
+   real appointments. */
 const refs = S.deskRefsSpec([priced], { ...ctx, round: 1 });
 assert.equal(refs.rows.length, 1, JSON.stringify(refs.rows));
 assert.equal(refs.rows[0].name, 'A Referee');
 assert.equal(refs.rows[0].ypg, 4.86);
 assert.ok(refs.filename.startsWith('eflc-bookings-') && /refs/.test(refs.filename),
   refs.filename);
+
+/* RANKED BY ×FACTOR, NOT RAW CARDS/GAME. A referee with a sky-high rate off a
+   two-game sample has a factor near neutral (the model shrinks it), so he must
+   NOT top a referee with a lower rate but a genuinely strict factor. This is
+   the Josh Smith case from the Boxing Day round: 5.0 on 2 games should sit
+   below a 4.5 referee on a dozen with a higher factor. */
+const refOrder = S.deskRefsSpec([
+  { fx: { h: 'AAA', a: 'BBB' }, factor: 1.03,
+    ref: { ref: { n: 'Thin Sample', ypg: 5.0, matches: 2 }, appointed: true } },
+  { fx: { h: 'CCC', a: 'DDD' }, factor: 1.11,
+    ref: { ref: { n: 'Real Strict', ypg: 4.5, matches: 12 }, appointed: true } },
+], { ...ctx, round: 1 });
+assert.equal(refOrder.rows.length, 2, JSON.stringify(refOrder.rows));
+assert.equal(refOrder.rows[0].ypg, 4.5,
+  'refs to watch let a thin-sample high cards/game top a higher-factor referee: ' +
+  'it is ranking on the raw rate, not the shrunk strictness factor');
+assert.ok(refOrder.rows[0].factor > refOrder.rows[1].factor,
+  'refs to watch is not ordered by the strictness factor');
 /* GATING: a round whose fixtures have no appointed referee with a record
    yields no rows — the page refuses to invent a list. */
 const refsNone = S.deskRefsSpec(

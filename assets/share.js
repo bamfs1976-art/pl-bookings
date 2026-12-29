@@ -1860,13 +1860,17 @@
 
   /* ---- refs to watch ---------------------------------------------------- */
   /*
-   * The referees actually APPOINTED to this round's fixtures, ranked by their
-   * season card record. Not the whole official list, and not a projection —
-   * it is gated on real appointments. A round with none appointed yet returns
-   * no rows, and the page declines to draw rather than inventing a list. The
-   * cards-per-game figure is coloured by the ref's strictness ×factor, the
-   * same tiers the page's own referee table uses (≥1.08 strict, ≤0.94
-   * lenient), so the colour means the same thing on the card as on the page.
+   * The referees actually APPOINTED to this round's fixtures, ranked by the
+   * desk's strictness ×factor. Not the whole official list, and not a
+   * projection — it is gated on real appointments. A round with none appointed
+   * yet returns no rows, and the page declines to draw rather than inventing a
+   * list. The raw cards-per-game figure is shown and coloured by that same
+   * ×factor, on the tiers the page's own referee table uses (≥1.08 strict,
+   * ≤0.94 lenient), so the colour means the same thing on the card as on the
+   * page. Ranking on the factor rather than the raw rate keeps a referee seen
+   * only two or three times this season from topping the board on a figure the
+   * sample cannot support — the factor already shrinks a thin record toward
+   * neutral.
    *
    * spec = { league, title, subtitle, palette,
    *          rows: [{ name, fixture, ypg, matches, factor }], note }
@@ -1885,12 +1889,20 @@
         ypg: r.ref.ypg, matches: r.ref.matches || 0, factor: p.factor
       });
     });
-    rows.sort(function (a, b) { return b.ypg - a.ypg; });
+    /* RANKED BY THE DESK'S ×FACTOR, not the raw cards/game. The factor is the
+       model's strictness estimate with sample shrinkage built in, so a referee
+       seen two or three times does not top the board on a rate the sample can
+       barely support — the raw card record is still shown in its own column,
+       it just does not drive the order. Missing factor (a ref priced neutral)
+       sorts as 1, and a tie falls back to the raw rate. */
+    rows.sort(function (a, b) {
+      return ((b.factor || 1) - (a.factor || 1)) || (b.ypg - a.ypg);
+    });
     rows = rows.slice(0, 10);
     return {
       league: ctx.league,
       title: ((ctx.roundWord || 'Matchday') + ' ' + ctx.round) + ' · Refs to Watch',
-      subtitle: [ctx.seasonLabel, 'Appointed referees by card record'].filter(Boolean).join(' · '),
+      subtitle: [ctx.seasonLabel, 'Appointed referees by strictness factor'].filter(Boolean).join(' · '),
       rows: rows, palette: ctx.palette,
       note: 'Season card record · a second yellow to one player counts once · appointments as published',
       filename: theme(ctx.league).slug + '-'
