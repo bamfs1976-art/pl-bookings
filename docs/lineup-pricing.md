@@ -251,3 +251,25 @@ other and not with that number.)
 
 WOL v BLB, 14 August, referee Farai Hallam (factor 1.049): 4.07 expected
 cards, O3.5 60%, both-carded 79%. Priced off squad minute-weights.
+
+## How the sheets arrive in time (29 December 2026)
+
+GitHub ran the line-ups job one to four times a day out of the 39 asked for.
+In December 2026 only 7 of 173 finished matches had a run in the hour before
+kick-off. Moving or adding cron lines had already been tried and did not help.
+
+Now one run stays awake for up to 5 hours 30 minutes and does its own timing
+(`data/watch_lineups.py`). It is started whenever the fixtures job or the
+extra-feeds job finishes, and the newest run takes over from the last.
+
+- It asks for a sheet every ten minutes from an hour before kick-off. Once the
+  sheet is in, it looks once more shortly before kick-off for a late change.
+- It holds a new sheet for matches kicking off within half an hour of it, but
+  stops holding on its first look inside the last half hour, so 20 to 30
+  minutes before kick-off at the latest. A later sheet goes straight out. An
+  unchanged sheet is never republished. Each release is 15 Netlify credits.
+- Replayed over December's real start times, 171 of 173 matches had a watcher
+  awake before kick-off. That tests the timing, not the feed.
+- To start one by hand, run "Confirmed team sheets" from the Actions tab. It
+  looks straight away and then keeps watching.
+- If a run goes red, a guard refused a sheet. The sheet was not published.

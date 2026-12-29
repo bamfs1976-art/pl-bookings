@@ -2,72 +2,60 @@ name: Confirmed team sheets
 
 # The near-kick-off harvest, and the cadence half of the lineup work.
 #
-# WHY THIS CANNOT LIVE IN fixtures.yml. Team sheets publish about an HOUR
-# before kick-off. That file runs three times a day, at 07:20, 15:20 and 19:20
-# UTC, which is right for referee appointments — published the day before in
-# Spain, days ahead in England — and useless for a sheet whose whole life
-# begins sixty minutes before the whistle. A three-a-day schedule would catch
-# a lineup only by coincidence.
+# WHY THIS CANNOT LIVE IN fixtures.yml. A team sheet publishes about an HOUR
+# before kick-off, so it needs something awake in that hour. fixtures.yml
+# fires seven times a day and would catch one only by coincidence.
 #
-# WHAT IT COSTS. `/fixtures/lineups` is ONE CALL PER FIXTURE; there is no
-# "every lineup today" form. So the run is scoped by the clock, not by round:
-# harvest_apifootball.py reads the COMMITTED fixture files — already on disk,
-# no call — and asks the API only about fixtures inside the window. Most runs
-# of this, most days, make zero API calls and exit having touched nothing.
+# WHY IT STAYS AWAKE INSTEAD OF FIRING OFTEN. It used to fire often. GitHub
+# ran it one to four times a day out of twelve, then one to four out of 39
+# when the schedule was tripled. In December 2026 only 7 of 173 finished
+# matches had a run in the hour before kick-off. Scheduled runs are best
+# effort and arrive hours late, so no cron line can hit a one-hour target.
 #
-# A busy Saturday is the worst case: roughly fifteen fixtures across the three
-# divisions, each falling inside the window on two or three consecutive runs,
-# so 40-60 calls against a 7,500/day allowance. The re-fetching is deliberate
-# rather than tolerated — a sheet can be published late, corrected, or changed
-# after a warm-up injury, and the last run before kick-off is the one that
-# matters.
+# So a run now sleeps and wakes itself (data/watch_lineups.py) for five and a
+# half hours, and any start in the hours before a match is good enough. The
+# starts come from the two feed workflows, whose fixed-time crons do arrive
+# most days. Replayed over December's real start times: 171 of 173 matches.
+#
+# WHAT IT COSTS. About three API calls a match: every ten minutes until its
+# sheet is in, then once more before kick-off for a late change. Each release is a Netlify deploy
+# at 15 credits, so nearby kick-offs share one and an unchanged sheet makes
+# none. Runner minutes are free on a public repository.
 #
 # THE STATIC-FILE DESIGN SURVIVES. This bakes a file and commits it, exactly
 # like every other data refresh; no desk gained a runtime fetch. That was the
 # open decision in docs/lineup-pricing.md and this is the answer to it.
 
 on:
+  # THE NAMES MUST MATCH each workflow's `name:` exactly, or this never fires
+  # and nothing says so. scripts/check-ci-wiring.mjs holds them together.
+  # Any finish counts, failures too: it is only used as an alarm clock.
+  workflow_run:
+    workflows: ["Fixtures and referee appointments", "Extra API-Football feeds"]
+    types: [completed]
   schedule:
-    # Every twenty minutes through the football day, off the hour. Kick-offs
-    # across the divisions run from about 11:00 to 21:00 UTC, and a sheet
-    # lands an hour before its own, so the useful window starts at 10:00.
-    #
-    # IT WAS HOURLY AT :05, AND GITHUB DROPPED MOST OF IT. Scheduled runs are
-    # best effort, and the top of the hour is when every repository on the
-    # platform wants a runner. Over 27 Sep - 10 Oct this fired two or three
-    # times a day out of twelve, nearly always late afternoon or night: on
-    # 10 October the first run was 15:47 UTC, so all four 14:00 Premier League
-    # sheets landed after the matches had started and priced nothing. Three
-    # slots an hour at :17/:37/:57 triples the chances of a run inside each
-    # match's last hour and keeps clear of the :00 rush. Cost stays small:
-    # a fixture sits in the window for about nine runs, so a fifteen-match
-    # Saturday is roughly 135 calls against 7,500 a day, and most runs on most
-    # days are inside no window and make no call at all.
-    #
-    # NOT every hour of the day: outside this range there is nothing within
-    # reach of any kick-off, so the runs would be pure noise in the actions
-    # log. The harvester's window (now-2h to now+1h) absorbs the usual delay.
+    # A spare. It rarely fires, but any start that does arrive is useful.
     - cron: '17,37,57 9-21 * * *'
   workflow_dispatch:
-    inputs:
-      within_hours:
-        description: "How far ahead to look, in hours. The window also reaches 2h BACK, to catch a match already under way."
-        required: false
-        default: "1"
 
 permissions:
   contents: write
 
 concurrency:
-  # Its own group, NOT fixtures'. Sharing one would have the hourly sheet run
-  # cancel the three-times-a-day appointment run, which is the more important
-  # of the two and the harder to reschedule.
-  group: lineups
+  # Its own group, NOT fixtures'. Sharing one would have a sheet run cancel
+  # the appointment run, which is the more important and harder to reschedule.
+  #
+  # THE NEWEST RUN TAKES OVER. It has a fresh five and a half hours, and what
+  # the old one was holding is fetched again on its first look. Per branch, so
+  # trying a change on a branch cannot stop the live watcher.
+  group: lineups-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   lineups:
     runs-on: ubuntu-latest
+    # GitHub's own limit is six hours. The watcher stops itself at 5h30.
+    timeout-minutes: 350
     env:
       API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
     steps:
@@ -85,27 +73,25 @@ jobs:
           echo "::error::API_FOOTBALL_KEY is not set — no team sheet can be fetched."
           exit 1
 
-      # ONE INVOCATION FOR ALL FOUR LEAGUES, not a shell loop over them.
-      # data/lineups.js is keyed by fixture id across every division and is
-      # written WHOLE from a single run, so three separate runs would each
-      # overwrite the last and leave only La Liga's sheets. The comma list is
-      # the supported form and the harvester rejects a multi-league --league
-      # on any other subcommand.
-      - name: Harvest team sheets near kick-off
+      # The watcher returns when there is something to publish (0) or nothing
+      # left to watch (10). Everything between is checked BEFORE it is pushed.
+      - name: Watch for team sheets and publish them
         run: |
-          python3 data/harvest_apifootball.py --lineups \
-            --league PL,EFLC,LL,SA \
-            --within-hours "${{ inputs.within_hours || '1' }}" \
-            || echo "::warning::lineup harvest failed this run — keeping the committed file"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          until_time="$(date -u -d '+330 minutes' +%Y-%m-%dT%H:%M:%SZ)"
+          echo "Watching until $until_time"
 
-      # The file is generated, so its shape is worth checking before it is
-      # committed rather than after it has been deployed. parse_lineups already
-      # refuses a sheet whose XI is not eleven; this catches an EMITTER
-      # regression, which that check cannot see.
-      - name: Guard the sheet file
-        run: |
-          if [ -f data/lineups.js ]; then
-            node --check data/lineups.js
+          # The file is generated, so its shape is worth checking before it is
+          # committed rather than after it has been deployed. parse_lineups
+          # already refuses a sheet whose XI is not eleven; this catches an
+          # EMITTER regression, which that check cannot see.
+          #
+          # Then EVERY GUARD, as in data-refresh.yml. A team sheet CHANGES
+          # PUBLISHED PRICES on whichever desk the match belongs to, so the
+          # checks that re-derive those prices must run before it commits.
+          sheet_ok() {
+            node --check data/lineups.js || return 1
             node -e '
               const vm = require("node:vm"), fs = require("node:fs");
               const c = { window: {} };
@@ -124,32 +110,13 @@ jobs:
                 }
               }
               console.log(`lineups.js OK: ${Object.keys(S).length} fixture(s), ${n} sheet(s)`);
-            '
-          else
-            echo "No sheet file yet — nothing was within the window."
-          fi
-          # EVERY GUARD, not just the lineup one — see the note in
-          # data-refresh.yml. A harvested team sheet CHANGES PUBLISHED PRICES on
-          # whichever desk the fixture belongs to, so the checks that re-derive
-          # those prices are exactly the ones that must run before it commits.
-          # Meaningful even on a run that harvested nothing: they read the
-          # emitter and the pages, not only the file.
-          node scripts/check-all.mjs
+            ' || return 1
+            node scripts/check-all.mjs
+          }
 
-      - name: Commit if anything changed
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          [ -f data/lineups.js ] && git add data/lineups.js
-          if git diff --cached --quiet; then
-            echo "No team sheet changed."
-            exit 0
-          fi
-          git commit -m "Confirmed team sheets"
-          # RETRY ON A RACE. This runs up to 39 times a day and fixtures.yml
-          # three, both pushing to main, so a rejected push is expected rather
-          # than exceptional. Rebase and retry instead of failing the run and
-          # losing a sheet that is only useful for the next hour.
+          # RETRY ON A RACE. fixtures.yml and the feeds push to main as well, so a
+          # rejected push is expected rather than exceptional. Rebase and retry
+          # instead of losing a sheet that is only useful for the next hour.
           # ONTO THE BRANCH THIS RUN IS ON, not onto main. It said main,
           # which is right only because that is where this usually runs.
           # Dispatched on a feature branch, `origin main` rebases the
@@ -157,14 +124,43 @@ jobs:
           # exists only on the branch, and throws away a run that had
           # already succeeded. That happened to data-refresh.yml on
           # 9 September 2026, which is the note this points at.
-          branch="${GITHUB_REF_NAME:-main}"
-          for i in 1 2 3; do
-            git push && exit 0
-            echo "push rejected (attempt $i), rebasing onto origin/$branch"
-            # `-X theirs` keeps THIS run's freshly harvested file where both
-            # sides changed it. A rebase calls the replayed commit "theirs", so
-            # the flag is not inverted by accident. See data-refresh.yml.
-            git pull --rebase -X theirs origin "$branch" || exit 1
+          publish() {
+            git add data/lineups.js
+            git diff --cached --quiet && return 0
+            git commit -q -m "Confirmed team sheets"
+            branch="${GITHUB_REF_NAME:-main}"
+            for i in 1 2 3; do
+              git push && return 0
+              echo "push rejected (attempt $i), rebasing onto origin/$branch"
+              # `-X theirs` keeps THIS run's freshly harvested file where both
+              # sides changed it. A rebase calls the replayed commit "theirs",
+              # so the flag is not inverted by accident. See data-refresh.yml.
+              git pull --rebase -X theirs origin "$branch" || return 1
+            done
+            return 1
+          }
+
+          failed=0
+          while true; do
+            code=0
+            python3 data/watch_lineups.py --until "$until_time" || code=$?
+            [ "$code" = 10 ] && break
+            if [ "$code" != 0 ]; then
+              echo "::error::the watcher stopped with code $code"
+              exit 1
+            fi
+            if sheet_ok; then
+              if ! publish; then
+                echo "::error::could not push the team sheets after three attempts"
+                exit 1
+              fi
+            else
+              # Hold the file back, keep watching, and go red at the end. One
+              # bad moment on main should not cost the rest of the evening.
+              echo "::error::a guard failed, so these team sheets were not published"
+              failed=1
+              git checkout -- data/lineups.js
+              sleep 600
+            fi
           done
-          echo "::error::could not push the team sheets after three attempts"
-          exit 1
+          exit $failed

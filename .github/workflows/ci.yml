@@ -140,6 +140,11 @@ jobs:
       - name: Price files are level with the card-by-card record
         run: python3 data/test_topup.py
 
+      # The watcher that stays awake for team sheets: which matches it asks
+      # about, when it publishes, and that one failed look does not end it.
+      - name: The line-up watcher asks, waits and publishes on time
+        run: python3 data/test_watch_lineups.py
+
       # The multi-league data layer. Holds the Premier League path byte-stable
       # while a second competition moves in beside it, and holds the rule that
       # a league whose records name no official is refused rather than shipped

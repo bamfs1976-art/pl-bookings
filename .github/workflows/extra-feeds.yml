@@ -4,7 +4,7 @@ name: Extra API-Football feeds
 #
 # WHY ITS OWN WORKFLOW. The three that exist are each shaped by a cadence:
 # data-refresh.yml rebuilds the season's form once a day, fixtures.yml chases
-# referee appointments seven times, lineups.yml chases team sheets hourly
+# referee appointments seven times, lineups.yml chases team sheets near kick-off
 # because a sheet's whole life begins an hour before the whistle. These feeds
 # split across all three of those cadences and belong to none of them — and
 # every one of them already owns a set of files that a second writer would
