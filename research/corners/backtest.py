@@ -16,7 +16,8 @@ unseen seasons in all three leagues, but modestly: Brier on the 8.5-11.5 lines
 0.2281 -> 0.2256 (about 1.1%), log-likelihood +24.5 over 2,967 matches
 (PL +4.2, LL +13.6, SA +6.6); calibration good (45% said, 46.5% happened);
 predictions slightly too spread (8.6 -> 8.9 actual, 11.0 -> 10.7); "which side
-wins more corners" right 65.4% v 60.6% for always-home. Team strength (goal
+wins more corners" right 65.4% v 60.6% for always-home (that figure was
+without the 0.25 threshold the site applies). Team strength (goal
 difference) adds nothing. The asserts below fail if a rebuilt record changes
 that picture, so the sister site's claims stay true.
 """

@@ -636,6 +636,12 @@ jobs:
       - name: Unit tests (corners model)
         run: node tests/test-corners.mjs
 
+      # The same model on the desk's own files: finished matches have corners,
+      # upcoming ones are priced, the Championship never is, and no match is
+      # priced from its own result.
+      - name: Corners numbers on the desk's own data
+        run: node scripts/check-corners.mjs
+
       - name: MCP connector (protocol, pricing adapter, record, function)
         run: node tests/test-mcp.mjs
 

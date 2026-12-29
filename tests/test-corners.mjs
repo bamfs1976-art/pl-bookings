@@ -56,6 +56,58 @@ const fxOwn = { d: '2026-09-20T15:00:00+00:00', h: 'AAA', a: 'BBB' };
 ok(C.priceFixture(rows, fxOwn, null).exp.total === C.priceFixture(own, fxOwn, null).exp.total, 'own result never counts');
 ok(C.before(own, fxOwn.d).length === rows.length, 'before() drops the match day itself');
 
+ok(C.before(own, undefined).length === 0 && C.before(own, '').length === 0 && C.before(own).length === 0, 'before() with no date lets nothing through');
+ok(C.priceFixture(own, { h: 'AAA', a: 'BBB' }, null) === null, 'a match with no date is never priced');
+ok(C.buildTable(own, fxOwn.d).n === rows.length, 'buildTable drops the match day, even given a full kick-off time');
+ok(C.buildTable(own).n === own.length, 'buildTable with no date counts every row');
+
+// ---- the adapter: the desk's own fixtures, stats and clubs -----------------
+const fxs = [
+  { id: 1, d: '2026-08-21T19:00:00+00:00', r: 1, h: 'AAA', a: 'BBB', st: 'FT' },
+  { id: 2, d: '2026-08-22T19:00:00+00:00', r: 1, h: 'CCC', a: 'DDD', st: 'PST' },
+  { id: 3, d: '2026-08-23T19:00:00+00:00', r: 1, h: 'EEE', a: 'FFF', st: 'AET' },
+  { id: 4, d: '2026-08-24T19:00:00+00:00', r: 1, h: 'GGG', a: 'HHH', st: 'FT' }];
+const sts = { 1: { AAA: { corners: 8 }, BBB: { corners: 0 } }, 3: { EEE: { corners: 4 }, FFF: { corners: 5 } }, 4: { GGG: { corners: 4 }, HHH: {} } };
+assert.deepEqual(C.rowsFrom(fxs, sts), [['2026-08-21', 'AAA', 'BBB', 8, 0], ['2026-08-23', 'EEE', 'FFF', 4, 5]]);
+assert.deepEqual(C.rowsFrom(fxs, null), []);
+assert.deepEqual(C.rowsFrom(null, sts), []);
+assert.deepEqual(C.rowsFrom(fxs.slice().reverse(), sts).map((r) => r[1]), ['AAA', 'EEE'], 'rows come oldest first');
+n += 4;
+
+const now = '2026-09-10T12:00:00Z';
+const at = (id, d, h, a, st = 'NS') => ({ id, d, r: 4, h, a, st });
+const deskData = {
+  CLUBS: [{ short: 'AAA', name: 'Alpha', img: 'a.png', ca: 2 }, { short: 'BBB', name: 'Beta', img: 'b.png' }],
+  fixtures: [
+    at(20, '2026-09-18T12:00:00+00:00', 'AAA', 'BBB'),     // exactly eight days ahead: in
+    at(21, '2026-09-18T12:01:00+00:00', 'BBB', 'AAA'),     // beyond eight days
+    at(22, '2026-09-10T09:00:00+00:00', 'AAA', 'BBB', '2H'), // three hours ago: in
+    at(23, '2026-09-10T08:59:00+00:00', 'BBB', 'AAA'),     // too long ago
+    at(24, '2026-09-10T11:00:00+00:00', 'AAA', 'BBB', 'FT'), // finished
+    ...fxs.slice(0, 1)],
+  fxstats: sts
+};
+const L = C.league('PL', deskData, now);
+assert.deepEqual([L.code, L.name, L.tested], ['PL', 'Premier League', true]);
+assert.deepEqual(L.clubs, { AAA: { name: 'Alpha', img: 'a.png' }, BBB: { name: 'Beta', img: 'b.png' } });
+assert.deepEqual(L.played, [['2026-08-21', 'AAA', 'BBB', 8, 0]]);
+assert.deepEqual(L.upcoming.map((f) => f.id), [22, 20], 'three hours ago to eight days ahead, soonest first');
+assert.deepEqual(L.upcoming[1], { id: 20, d: '2026-09-18T12:00:00+00:00', r: 4, h: 'AAA', a: 'BBB', tbc: false });
+n += 5;
+globalThis.PLDCore = { kickoffTbc: (f) => new Set([String(f[0].id)]) };
+ok(C.league('PL', deskData, now).upcoming.find((f) => f.id === 20).tbc === true, 'tbc comes from PLDCore.kickoffTbc');
+delete globalThis.PLDCore;
+ok(C.league('EFLC', deskData, now).tested === false && C.league('EFLC', deskData, now).name === 'EFL Championship', 'the Championship is not tested');
+ok(C.league('LL', deskData, now).name === 'La Liga' && C.league('SA', deskData, now).name === 'Serie A', 'league names');
+ok(C.league('PL', null, now) === null && C.league('PL', { CLUBS: [] }, now) === null, 'no fixtures, no league');
+
+ok(C.priceIn(null, fxs[0], null) === null, 'no league data, no number and no error');
+ok(C.priceIn({ tested: false, played: rows }, { d: '2026-12-01', h: 'AAA', a: 'BBB' }, null) === null, 'an untested league is never priced');
+ok(C.priceIn({ tested: true, played: rows }, fxOwn, null).exp.total === C.priceFixture(rows, fxOwn, null).exp.total, 'a tested league is priced by priceFixture');
+const due = { played: rows, clubs: {}, upcoming: [at(30, '2026-09-12T15:00:00+00:00', 'AAA', 'BBB')] };
+ok(C.shareCard({ ...due, tested: true }, now).fixtures.length === 1, 'a tested league gets a card');
+ok(C.shareCard({ ...due, tested: false }, now) === null && C.shareCard(null, now) === null, 'no card for an untested or missing league');
+
 // ---- share cards ---------------------------------------------------------
 const up = (d, r, h, a) => ({ d: `${d}T15:00:00+00:00`, r, h, a });
 const lone = [up('2026-12-01', 9, 'A', 'B'), up('2026-12-02', 14, 'C', 'D'), up('2026-12-02', 14, 'E', 'F'), up('2026-12-03', 14, 'G', 'H'), up('2026-12-20', 15, 'A', 'C')];

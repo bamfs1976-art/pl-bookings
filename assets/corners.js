@@ -8,6 +8,10 @@
  * priced with a negative binomial (dispersion R), because corners spread a
  * little wider than a Poisson.
  *
+ * The pages feed it from the desk's own files: rowsFrom() and league() turn
+ * a league's fixtures and fixture stats into rows, and priceIn() is what
+ * pages and cards call for a price.
+ *
  * tests/test-corners.mjs replays the backtest through THESE functions and
  * checks they reproduce the Python figures, so the site and the test cannot
  * drift apart.
@@ -25,23 +29,27 @@
   var ACCA_LINES = [8.5, 9.5, 10.5];
   var ACCA_FOLDS = [6, 7, 8, 9, 10];
   var TESTED = ['PL', 'LL', 'SA'];   // leagues the backtest covers
+  var NAMES = { PL: 'Premier League', EFLC: 'EFL Championship', LL: 'La Liga', SA: 'Serie A' };
+  var FINISHED = ['FT', 'AET', 'PEN'];
+  var SINCE = 3 * 36e5;   // a match stays listed for three hours after kick-off
+  var AHEAD = 8 * 864e5;  // and appears eight days before it
 
   function isTested(code) { return TESTED.indexOf(code) !== -1; }
 
   /* The rows dated strictly before the day of `iso`, so a match day, or a
-     full kick-off time, never counts its own result. */
+     full kick-off time, never counts its own result. No date, no rows. */
   function before(rows, iso) {
+    if (!iso) return [];
     var day = String(iso).slice(0, 10);
     return (rows || []).filter(function (r) { return String(r[0]) < day; });
   }
 
   /* rows: [[date, home, away, homeCorners, awayCorners], ...] already played.
-     Only rows dated strictly before `before` count, so a match is priced
-     from what was known at kick-off. */
-  function buildTable(rows, before) {
+     Given a date, only rows from before that day count (see before()), so a
+     match is priced from what was known at kick-off. No date, every row. */
+  function buildTable(rows, iso) {
     var t = { n: 0, hc: 0, ac: 0, teams: {} };
-    (rows || []).forEach(function (r) {
-      if (before && !(String(r[0]) < String(before))) return;
+    (iso ? before(rows, iso) : rows || []).forEach(function (r) {
       var hc = Number(r[3]), ac = Number(r[4]);
       if (!isFinite(hc) || !isFinite(ac)) return;
       t.n += 1; t.hc += hc; t.ac += ac;
@@ -132,7 +140,7 @@
 
   /* One fixture, priced end to end: what the pages show. */
   function priceFixture(rows, fx, odds) {
-    var table = buildTable(rows, String(fx.d).slice(0, 10));
+    var table = buildTable(before(rows, fx.d));
     var exp = expected(table, fx.h, fx.a);
     if (!exp) return null;
     var lines = LINES.map(function (line) {
@@ -142,6 +150,44 @@
       return { line: line, ours: ours, market: mkt, diff: mkt == null ? null : ours - mkt };
     });
     return { exp: exp, lines: lines, lean: lean(exp) };
+  }
+
+  /* Played matches with both corner counts, as rows, oldest first. */
+  function rowsFrom(fixtures, fxstats) {
+    if (!fixtures || !fxstats) return [];
+    return fixtures.slice().sort(byKickOff).map(function (f) {
+      var s = fxstats[f.id] || {};
+      var hc = (s[f.h] || {}).corners, ac = (s[f.a] || {}).corners;
+      return FINISHED.indexOf(f.st) !== -1 && hc != null && ac != null
+        ? [String(f.d).slice(0, 10), f.h, f.a, Number(hc), Number(ac)] : null;
+    }).filter(Boolean);
+  }
+
+  function byKickOff(a, b) { return String(a.d).localeCompare(String(b.d)) || a.id - b.id; }
+
+  /* One league as the corners pages use it, from a data frame's __data.
+     null when the frame has no fixtures, so one league failing to load
+     leaves the others working. */
+  function league(code, data, now) {
+    if (!data || !data.fixtures) return null;
+    var at = new Date(now).getTime();
+    var tbc = root.PLDCore ? root.PLDCore.kickoffTbc(data.fixtures) : null;
+    var clubs = {};
+    (data.CLUBS || []).forEach(function (c) { clubs[c.short] = { name: c.name, img: c.img }; });
+    var upcoming = data.fixtures.filter(function (f) {
+      var t = Date.parse(f.d);
+      return FINISHED.indexOf(f.st) === -1 && t >= at - SINCE && t <= at + AHEAD;
+    }).sort(byKickOff).map(function (f) {
+      return { id: f.id, d: f.d, r: f.r, h: f.h, a: f.a, tbc: !!(tbc && tbc.has(String(f.id))) };
+    });
+    return { code: code, name: NAMES[code], tested: isTested(code), clubs: clubs,
+             played: rowsFrom(data.fixtures, data.fxstats), upcoming: upcoming };
+  }
+
+  /* The price of a match in a league, or null when there is no league data or
+     the league is not tested. Pages and cards call this, never priceFixture. */
+  function priceIn(L, fx, odds) {
+    return L && L.tested ? priceFixture(L.played, fx, odds) : null;
   }
 
   /* A weekly acca for one line: the `folds` matches with the highest model
@@ -200,11 +246,12 @@
     return out;
   }
 
-  /* Everything one league's share card shows. null when no match is due or
-     none can be priced yet. */
+  /* Everything one league's share card shows. null when there is no league
+     data, the league is not tested, no match is due or none can be priced. */
   function shareCard(L, now) {
+    if (!L) return null;
     var fixtures = nextRound(L.upcoming, now).map(function (fx) {
-      var p = priceFixture(L.played, fx, null);
+      var p = priceIn(L, fx, null);
       return p && { fx: fx, exp: p.exp, home: form(L.played, fx.h, 'home', 999), away: form(L.played, fx.a, 'away', 999) };
     }).filter(Boolean).sort(function (a, b) { return b.exp.total - a.exp.total; });
     if (!fixtures.length) return null;
@@ -256,7 +303,8 @@
     ACCA_LINES: ACCA_LINES, ACCA_FOLDS: ACCA_FOLDS, acca: acca,
     buildTable: buildTable, expected: expected, nbLogPmf: nbLogPmf, pOver: pOver,
     marketOver: marketOver, lean: lean, form: form, priceFixture: priceFixture,
-    lgamma: lgamma, TESTED: TESTED, isTested: isTested, before: before
+    lgamma: lgamma, TESTED: TESTED, isTested: isTested, before: before,
+    rowsFrom: rowsFrom, league: league, priceIn: priceIn
   };
   root.CornersCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
