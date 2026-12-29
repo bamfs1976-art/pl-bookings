@@ -114,7 +114,7 @@ t('an ordinary week: a round opens when the one before has kicked off, not soone
   assert.deepEqual(roundsOf(d), [18]); assert.equal(d.plb_acca_legs.length, 0, 'one match left is not an acca');
   d = walk(['2027-01-04T20:25'], S);
   assert.deepEqual(roundsOf(d), [18, 19]);
-  assert.ok(!logged(d, 190), 'a match with no referee is logged more than six hours ahead');
+  assert.ok(!logged(d, 190), 'a match with no referee is logged more than twelve hours ahead');
   d = walk(WEEKS.slice(4), S);
   S.filter((f) => f.r === 19 || f.r === 20).forEach((f) => properly(d, f));
   assert.deepEqual(accaIds(d), ['LL:2026-27:19', 'LL:2026-27:20', 'LL:2026-27:21'].slice(0, accaIds(d).length));
@@ -170,7 +170,7 @@ t('a match moved in among the following round does not log that round early', ()
 
 /* GitHub starts the hourly job late: 24.8 hours apart at the worst measured.
    Player forecasts only. A match forecast with no referee waits for the last
-   six hours, which a gap like this can jump clean over. */
+   twelve hours, which a gap like this can still jump clean over. */
 const RARE = (from, to, gap) => { const a = []; for (let x = T(from); x < T(to); x += gap * 36e5) a.push(new Date(x).toISOString().slice(0, 16)); return a; };
 const caught = (d, f) => {
   const p = players(d, f.id);
@@ -213,6 +213,16 @@ t('a lone match is not logged two days early, before the team news', () => {
   assert.ok(!players(d, MOVED).length, 'logged 40 hours ahead');
   d = walk(['2027-01-27T08:45'], L);
   assert.ok(players(d, MOVED).length, 'not logged 35 hours ahead');
+});
+
+t('a match forecast with no referee waits until twelve hours before kick-off', () => {
+  const L = move(S, MOVED, { d: iso('2027-01-28T19:45') });
+  let d = walk(['2027-01-28T06:45'], L);
+  assert.ok(players(d, MOVED).length && !logged(d, MOVED), 'logged 13 hours ahead with no referee');
+  d = walk(['2027-01-28T08:45'], L);
+  const row = logged(d, MOVED);
+  assert.ok(row, 'not logged 11 hours ahead, and the next run can be too late');
+  assert.equal(row.ref_carded, false);
 });
 
 t('a finished season logs nothing', () => {
