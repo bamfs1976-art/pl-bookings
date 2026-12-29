@@ -207,7 +207,7 @@
     <h1>Every date, all season</h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
       The whole season consolidated into one calendar — every date any of the four
-      divisions plays, each <span data-by="cards">still ranked by booking heat</span><span data-by="corners" hidden>ranked by expected corners</span> and each still exporting its own
+      divisions plays, each <span data-by="cards">still ranked by booking heat</span><span data-by="corners" hidden>ranked by expected corners, matches with no corner number last,</span> and each still exporting its own
       share card. Below it, <b>the week&rsquo;s nine-fold</b>: three to win, three both teams
       carded and three over 2.5 cards, all nine from different matches across the seven days
       ahead. Priced with the bookmaker&rsquo;s margin left in.
@@ -456,8 +456,9 @@
       players for them. The match total is the sum of two halves, so pricing one side off its
       real squad and the other off nothing would make them answer different questions.
       With the Premier League, La Liga and Serie A desks built, that is a real list.
-      Each side is priced off its <b>own domestic league, on 2025-26 form</b>, which is what the
-      share card says: eight European matches is not a sample, and neither is four. There is no referee rate, because a referee's
+      Each side is priced off its <b>own domestic league, on 2026-27 form</b> (2025-26 for some
+      players new to their division), which is what the share card calls domestic form: a few European
+      matches are not a sample. There is no referee rate, because a referee's
       cards per foul is competition-specific and these desks hold domestic records. There is no
       suspension strip, because UEFA's accumulation rules are not evidenced here.
     </p>
@@ -520,7 +521,7 @@
       <section class="ft-col" aria-labelledby="ftData">
         <h2 class="ft-h" id="ftData">Data sources</h2>
         <ul class="ft-list">
-          <li><span class="ft-src">Player &amp; club form</span> — API-Football and football-data.co.uk, per division: mostly 2026-27, with 2025-26 for club card rates outside the Premier League and for some players at promoted clubs</li>
+          <li><span class="ft-src">Player &amp; club form</span> — API-Football and football-data.co.uk, per division: mostly 2026-27, with 2025-26 for Premier League home and away card splits, for club card rates outside the Premier League and for some players new to their division</li>
           <li><span class="ft-src">Live Premier League squads and cards</span> — the official FPL API</li>
           <li><span class="ft-src">Referees and match records</span> — public-domain <a href="https://www.football-data.co.uk/" target="_blank" rel="noopener noreferrer">football-data.co.uk</a></li>
         </ul>
@@ -596,10 +597,11 @@
     if (localStorage.getItem(SORT_KEY) === 'corners') SORT = 'corners';
   } catch (e) { /* private mode */ }
   function sortKey() { return SORT; }
-  /* The headings that say what the list is ranked by. */
-  function sortCopy() {
+  /* The headings that say what the list is ranked by: the reader's sort, unless
+     the caller knows the date shown is in card order. */
+  function sortCopy(key) {
     Array.prototype.forEach.call(document.querySelectorAll('[data-by]'), function (el) {
-      el.hidden = el.getAttribute('data-by') !== sortKey();
+      el.hidden = el.getAttribute('data-by') !== (key || sortKey());
     });
   }
   sortCopy();
@@ -1214,6 +1216,9 @@
   function renderOne() {
     var rows = selected(), host = $('#list'), empty = $('#empty');
     $('#count').textContent = rows.length + ' match' + (rows.length === 1 ? '' : 'es');
+    /* A date with no corner number at all is in card order, whatever is picked. */
+    var numbered = !!CC && rows.some(function (p) { return !!cornersOf(p); });
+    sortCopy(numbered ? sortKey() : 'cards');
     if (!rows.length) {
       host.innerHTML = ''; empty.hidden = false;
       empty.textContent = ROUTE === 'home' && !isFallbackDay()
@@ -1243,7 +1248,10 @@
     var note = 'Covering ' + names.join(' and ')
       + '. Heat is the expected number of cards in the match, both sides added '
       + 'together, with the referee applied where one has been appointed.'
-      + (sortKey() === 'corners' ? ' Matches are in order of expected corners, not heat.' : '');
+      + (sortKey() !== 'corners' ? ''
+         : numbered ? ' Matches are in order of expected corners, not heat. '
+                      + 'Matches with no corner number come last.'
+         : ' No match here has a corner number, so they are in card order.');
     /* This used to carry a caveat saying the top-risk percentages were NOT
        comparable, because the Premier League desk priced through a logistic
        over yellows, fouls and position while the other two used a Poisson
@@ -1347,7 +1355,9 @@
     var multi = keys.filter(function (k) { return leaguesOn(k).length > 1; }).length;
     $('#cover').textContent = 'Every date each desk plays on, consolidated into one '
       + 'list and ranked by ' + (sortKey() === 'corners' ? 'expected corners' : 'booking heat')
-      + ' within the date. ' + multi + ' of these '
+      + ' within the date. '
+      + (sortKey() === 'corners' ? 'Matches with no corner number come last. ' : '')
+      + multi + ' of these '
       + keys.length + ' dates carry more than one league. Heat is the expected '
       + 'number of cards in the match, both sides added together, with the referee '
       + 'applied where one has been appointed. Every desk prices a booking the same '
@@ -2177,8 +2187,8 @@
       + ' &nbsp;' + Object.keys(pairs).sort().map(function (k) {
           return '<span class="lg UCL">' + esc(k) + '</span>'; }).join(' ');
     $('#uclNote').textContent = 'Each side is priced off its own domestic league, '
-      + 'on 2025-26 form, because eight European matches is not a sample and this '
-      + 'season is four games old. The share card says so on its face. '
+      + 'on 2026-27 domestic form, because a few European matches are not a sample. '
+      + 'The share card says so on its face. '
       + 'Referees are rated on their Champions League record against the competition’s '
       + 'own average, not their domestic one; an official with no European record is '
       + 'priced neutral (*). No suspension strip: UEFA runs its own accumulation '
@@ -3078,10 +3088,9 @@
     var spec = S.uclMatchSpec(r, {
       league: 'UCL', seasonLabel: '2026-27', roundWord: 'Matchday',
       /* THE FIXTURE'S SEASON AND THE RATES' SEASON ARE DIFFERENT THINGS, and
-         the card says both. The tie is 2026-27; the player rates behind it are
-         2025-26 form, which is what all three desks are built on and what
-         their file headers say. */
-      formSeason: '2025-26',
+         the card says both. The tie's season and the season of the domestic form
+         behind the player rates are stated separately. */
+      formSeason: '2026-27',
       clubBy: clubBy, whenText: fmtWhen, palette: palette
     });
     var label = btn ? btn.getAttribute('aria-label') : null;

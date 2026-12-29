@@ -1559,7 +1559,7 @@
       ctx.seasonLabel || null,
       f.r || null,
       when || 'kick-off not published yet',
-      (ctx.formSeason || '2025-26') + ' domestic form'
+      (ctx.formSeason || '2026-27') + ' domestic form'
     ].filter(Boolean).join(' · ');
     /* His EUROPEAN record when there is one, said as such: a reader would
        otherwise take the rate for his domestic one. */

@@ -1226,7 +1226,7 @@
         <tbody id="playerRows"></tbody>
       </table>
     </div>
-    <p class="faint" style="font-size:.78rem;margin-top:.6rem">Risk = yellow rate per 90 weighted double plus fouls per 90, from 2025-26 form. P(card) is the model-implied chance of a booking in a match with its fair decimal odds — click it to compare a bookmaker price (an estimate, see the Guide). At the three promoted clubs, the EFL chip marks a player rated on Championship form and the <em>new</em> chip one with no card record yet — listed with dashes rather than invented numbers. Low sample is under 450 minutes.</p>
+    <p class="faint" style="font-size:.78rem;margin-top:.6rem">Risk = yellow rate per 90 weighted double plus fouls per 90, from 2026-27 form (2025-26 Championship form for players marked EFL). P(card) is the model-implied chance of a booking in a match with its fair decimal odds — click it to compare a bookmaker price (an estimate, see the Guide). At the three promoted clubs, the EFL chip marks a player rated on Championship form and the <em>new</em> chip one with no card record yet — listed with dashes rather than invented numbers. Low sample is under 450 minutes.</p>
     </div>
     <div id="dkValue" hidden></div>
     <div id="dkScreener" hidden>
@@ -1290,14 +1290,14 @@
           <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Yellow cards this season"><button data-apsort="yc" type="button">YC</button></th>
           <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Red cards this season"><button data-apsort="rc" type="button">RC</button></th>
           <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Yellow cards per 90"><button data-apsort="y90" type="button">YC/90</button></th>
-          <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Fouls committed per 90 (API-Football)"><button data-apsort="f" type="button">Fouls/90</button></th>
+          <th scope="col" style="text-align:right;padding:.6rem .4rem" title="Fouls committed per 90 (API-Football; FPL-Core-Insights is used in risk scores, not this table)"><button data-apsort="f" type="button">Fouls/90</button></th>
           <th scope="col" style="text-align:right;padding:.6rem .6rem" title="Fouls won per 90 (API-Football)"><button data-apsort="fw" type="button">Won/90</button></th>
         </tr></thead>
         <tbody id="apRows"><tr><td colspan="10" class="muted" style="padding:1.2rem;text-align:center">Loading the live squad list…</td></tr></tbody>
       </table>
     </div>
     <p id="apNote" class="faint" style="font-size:.78rem;margin-top:.6rem"></p>
-    <p class="faint" style="font-size:.78rem">Games played (minutes, starts) and discipline (yellows, reds, per-90) are live from the official FPL API for every registered squad player. FPL carries no fouls, so Fouls/90 and Won/90 come from this site's stored API-Football figures, matched by club and name. They are blank where there is no match. Suspended/injured/doubtful flags from the feed.</p>
+    <p class="faint" style="font-size:.78rem">Games played (minutes, starts) and discipline (yellows, reds, per-90) are live from the official FPL API for every registered squad player. FPL carries no fouls, so Fouls/90 and Won/90 come from this site's stored API-Football figures, matched by club and name. They are blank where there is no match. This table does not use FPL-Core-Insights, which risk scores elsewhere on this desk use for this season's fouls where it has them. Suspended/injured/doubtful flags from the feed.</p>
     </div>
   </section>
 
@@ -1325,7 +1325,7 @@
         <tbody id="clubRows"></tbody>
       </table>
     </div>
-    <p class="faint" style="font-size:.78rem">Club rates are 2025-26 Premier League, cards received per game and fouls committed per game; the H · A line under each rate is the home/away split (football-data.co.uk match data), which the Fixtures tab's booking heat uses. Tier off cards against: target 2.0 and above, mid 1.5 to 1.9, fade below 1.5. Flame marks combustible, 2.0 plus cards and 12.0 plus fouls. The three promoted clubs played 2025-26 in the Championship, where the data mixes cup games, so their team rate is not comparable and is shown as EFL basis — their squads are listed in full, but most players there carry no rate yet. Click a club to see its players.</p>
+    <p class="faint" style="font-size:.78rem">Club rates are 2026-27 Premier League, cards received per game and fouls committed per game; the H · A line under each rate applies the 2025-26 home/away split (football-data.co.uk match data), which the Fixtures tab's booking heat uses. Tier off cards against: target 2.0 and above, mid 1.5 to 1.9, fade below 1.5. Flame marks combustible, 2.0 plus cards and 12.0 plus fouls. The three promoted clubs were not in the Premier League in 2025-26, so they have no home/away split. Click a club to see its players.</p>
   </section>
 
   <!-- REFEREES -->
@@ -1437,7 +1437,7 @@
       <p>The desk opens on <strong>This Gameweek</strong>: a card per fixture, each led by its referee and listing the highest-risk available players from both sides, banded by a <strong>fixture-aware booking probability</strong>. That number is the season model chance of a card (below) scaled by two match factors: the assigned referee's card rate — shown inline as the <span class="num">×factor</span> on each row and at the top of the card — and a small boost for recognised derbies. Bands are <span style="color:var(--danger);font-weight:700">High</span> (50%+) and <span style="color:var(--warn);font-weight:700">Watch</span> (30–50%); lower-risk names fold away behind a toggle. The coloured dot on each row is <strong>sample confidence</strong> from minutes played (green high, amber medium, grey low). Your starred players surface in a <strong>My watchlist</strong> card at the top, sorted by their next fixture's probability. Referee appointments aren't in the live feed, so assign the official on each card once PGMOL publishes them — every player's number then scales to his whistle. Fixtures are ordered <strong>hottest to coolest</strong> by booking heat. Every match card has a <strong>⬇ Share match</strong> button that exports it as an image, and <strong>⬇ Share gameweek</strong> exports the whole round's fixtures ranked by heat — both handy for FPL and tipster content. It's an estimate layered on season form, not a market price.</p>
       <h3>Player booking risk</h3>
       <p class="surface-2" style="padding:.6rem .8rem;border-radius:8px;font-family:monospace;font-size:.85rem">risk = yellow cards per 90 &times; 2 + fouls committed per 90</p>
-      <p>Yellow rate is weighted double because the bet pays on cards, not fouls. Fouls per 90 carries the volume signal, the players who keep giving the referee a decision. Both are 2025-26 rates. Players under 450 minutes are flagged low sample.</p>
+      <p>Yellow rate is weighted double because the bet pays on cards, not fouls. Fouls per 90 carries the volume signal, the players who keep giving the referee a decision. Both are 2026-27 rates; players marked EFL carry 2025-26 Championship rates. Players under 450 minutes are flagged low sample.</p>
       <h3>Implied probability and value</h3>
       <p>The desk turns form into a model-implied chance of the player being carded in a match. The league base booking rate is total yellows per player-match (about <span id="guideBaseRate">—</span>% here). The <strong>P(card)</strong> column shows the probability and its fair decimal odds (1 ÷ probability); click it to paste a bookmaker's price and see the edge, (odds × probability − 1). Positive edge means the price pays more than the model thinks the chance is worth.</p>
       <p>The model (v2) does three things a naive score doesn't: it <strong>shrinks</strong> each player's per-90 rates toward the position average by how many minutes they've actually played (so one card in a few appearances doesn't read as an elite booker); it reads the shrunk yellow rate as his <strong>chance of a booking in a full match</strong> (a player is booked at most once a match, a second yellow being a red), spread over the minutes he is expected to play, and per fixture shifts that on the <strong>log-odds scale</strong> for the referee and derby (multiplying the odds, not the probability, so a strict ref lifts a 72% pick to ~77% rather than an implausible 94%); and it forecasts <strong>fouls</strong> directly — expected fouls and over/under lines from a Negative-Binomial count model, with a mechanistic fouls→card cross-check on each player's profile. The <strong>Model track record</strong> card scores the model out of sample (Brier, log-loss) against a base-rate baseline. Full write-up: <code>docs/modelling-review.md</code>. Still an estimate for research, not a market price.</p>
@@ -1448,7 +1448,7 @@
       <h3>Referee strictness — two signals, not one</h3>
       <p>A referee's <strong>×factor</strong> now blends two measures. <strong>Yellows per game</strong> is the obvious one, but it's contaminated: an official shows more cards partly because the fixtures he draws are more foul-heavy. <strong>Cards per foul</strong> divides that out — how readily he reaches for the card given the same provocation. Because the desk already models each club's foul and card propensity separately, leaning on yellows per game alone double-counts the teams. The two ratios (each against the league average) are combined as a weighted geometric mean, equal weight by default, and clamped to ×0.75–×1.30 so no single official can swamp the model. Both columns are on the <strong>Referees</strong> tab; cards per foul carries its % difference from the league average. Where an official has no fouls data yet, the factor stays on yellows per game exactly as before. Fouls come from the same public football-data.co.uk match records as the card counts, so this adds no new data source.</p>
       <h3>Live data</h3>
-      <p>The desk pulls the official FPL feed through its own proxy: the 2026-27 schedule for the Fixtures tab, each player's live yellow and red card count, and availability flags (injured, suspended, doubtful). Once a player has 450 minutes of 2026-27 football, his yellow rate in the risk score switches from last season's form to this season's live rate — rows carry a green dot when live rates are in use. If the feed is unreachable the desk falls back to the baked 2025-26 form and says so in the top bar. Player photos are the official cutouts from the same FPL feed; a player without one (pre-season, or unmatched) simply shows his club crest.</p>
+      <p>The desk pulls the official FPL feed through its own proxy: the 2026-27 schedule for the Fixtures tab, each player's live yellow and red card count, and availability flags (injured, suspended, doubtful). Once a player has 450 minutes of 2026-27 football, his yellow rate in the risk score switches from the stored rate to the live rate — rows carry a green dot when live rates are in use. If the feed is unreachable the desk falls back to the stored form and says so in the top bar. Player photos are the official cutouts from the same FPL feed; a player without one (pre-season, or unmatched) simply shows his club crest.</p>
       <h3>Team card markets — total cards and both teams carded</h3>
       <p>Each fixture card carries a market strip: <strong>EXP CARDS</strong> (the expected total in the match), <strong>O3.5</strong> and <strong>O4.5</strong> (the chance of 4+ and 5+ cards) and <strong>BTC</strong> (both teams carded — each side picks up at least one). These are the liquid card markets, and they fall out of the per-player numbers the desk already computes: every rated available player is one coin-flip with his own probability, so the match total follows a <em>Poisson-binomial</em> distribution, which has an exact answer — no simulation involved.</p>
       <p>One correction matters. A player's percentage is his chance of a card <em>if he plays the full 90</em>, so simply adding up a 25-man squad would price a match with 50 players on the pitch — it returns about 9 expected cards instead of 4. Each player is therefore weighted by the share of his side's minutes he actually takes, scaled to an eleven. Across all 380 possible pairings in the shipped data the model averages <strong>3.5 cards a match</strong>, against the 3.76 the free match records show the division actually produced (3.64 yellows plus 0.12 reds) — so it runs about 8% conservative, the same direction and size as the Championship and La Liga desks, which is what makes the three comparable on <a href="/">today’s matches</a>. It prices away sides above home sides, which is the right direction.</p>
@@ -1460,7 +1460,7 @@
       <p>It is deliberately kept <em>beside</em> the model rather than inside it. They are two independent reads of the same question — one from this season's player rates, one from what actually happened when these sides met — and the disagreement is the useful part. Across the 120 fixtures where both exist they differ by 0.61 cards on average, and by a full card or more in about one in five. Those are the fixtures worth a second look, so the H2H figure is highlighted when it diverges by a card or more.</p>
       <p>Treat it as context, not proof. Squads turn over, managers change, and ten meetings is a small sample — a fixture with a violent history and none of the same players is a coincidence, not a signal. Pairs that have not met enough show nothing at all, which is most of the promoted clubs. Data is the public-domain football-data.co.uk match record (1,118 meetings across 151 club pairs), the same source behind the referee figures and the home/away splits, so it adds no new dependency.</p>
       <h3>Matchup context</h3>
-      <p>Derby fixtures — the recognised rivalries among the 20 clubs, North London to Tyne–Wear, plus the promoted clubs' regional rivalries — get a booking-heat boost and a 🔥 derby chip on the Fixtures tab, since rivalry games run hotter with the referee. Beside the yellow count, a small <strong>booked in X of last 5</strong> badge counts this season's league matches the player actually played, most recent first (none under three appearances); it comes from the bookings ledger, and where the ledger does not have a player the older ▲ card-form trend stands in, once this browser has recorded two finished gameweeks. Booking heat is also venue-aware: each club's cards-against is split into home and away rates (football-data.co.uk match data — away sides consistently pick up more cards), so the same two clubs read differently at each ground. Each player now carries both <strong>fouls committed</strong> and <strong>fouls won</strong> per 90 (shown on the player profile, in the share cards and the CSV) from API-Football. Committed fouls feed the risk score. Fouls won are not part of the risk score: they give a separate expected fouls won figure on the player profile, and are blank where the source has no figure.</p>
+      <p>Derby fixtures — the recognised rivalries among the 20 clubs, North London to Tyne–Wear, plus the promoted clubs' regional rivalries — get a booking-heat boost and a 🔥 derby chip on the Fixtures tab, since rivalry games run hotter with the referee. Beside the yellow count, a small <strong>booked in X of last 5</strong> badge counts this season's league matches the player actually played, most recent first (none under three appearances); it comes from the bookings ledger, and where the ledger does not have a player the older ▲ card-form trend stands in, once this browser has recorded two finished gameweeks. Booking heat is also venue-aware: each club's cards-against is split into home and away rates (football-data.co.uk match data — away sides consistently pick up more cards), so the same two clubs read differently at each ground. Each player now carries both <strong>fouls committed</strong> and <strong>fouls won</strong> per 90 (shown on the player profile, in the share cards and the CSV) from API-Football. Committed fouls feed the risk score, which uses this season's FPL-Core-Insights figure instead where a player has 450 minutes and it has one. Fouls won are not part of the risk score: they give a separate expected fouls won figure on the player profile, and are blank where the source has no figure.</p>
       <h3>The match model (game state)</h3>
       <p>The desk models cards. It does not model football matches — so it borrowed one. <a href="https://plsimulation.netlify.app" target="_blank" rel="noopener">Plsimulator</a> fits a Dixon–Coles attack/defence model to three seasons of results each week and publishes the ratings; the desk vendors them and reproduces its arithmetic exactly, so both products quote the same match.</p>
       <p>It is used for one thing on your numbers: <strong>game state</strong>. A side being outplayed chases the game and fouls tactically; a comfortable favourite does not. Each fixture card shows the model's win probabilities, and every player's booking chance is scaled by <em>his own side's</em> expected result share — the underdog's players up, the favourite's down, on the log-odds scale like every other factor here. In practice it runs between about ×0.89 and ×1.11 and is clamped at ×0.85–×1.20; a level fixture is exactly neutral, and the two sides' factors are mirror images, so a mismatch <em>redistributes</em> risk between the sides rather than adding any to the league.</p>
@@ -1484,8 +1484,8 @@
       <p>Sign-in is optional. Signed out, picks save to this browser only. Sign in (top right) and your tracker picks sync to the cloud and follow you across devices — on first sign-in, local and cloud picks are merged so nothing is lost. The same account works on Gameweek Edge.</p>
       <h3>Known limits</h3>
       <ul>
-        <li>Until the 2026-27 season starts, risk scores are last season's form as the pre-season basis. Live card rates take over per player at 450 minutes.</li>
-        <li>Fouls are not in the FPL feed, so the fouls half of the risk score stays on 2025-26 form all season.</li>
+        <li>Risk scores start from the stored form: 2026-27, or 2025-26 for players marked EFL. Live card rates take over per player at 450 minutes.</li>
+        <li>Fouls are not in the FPL feed. The fouls half of the risk score takes this season's figure from FPL-Core-Insights once a player has 450 minutes and it has one, and the stored API-Football figure otherwise.</li>
         <li>Promoted clubs (Coventry, Hull, Ipswich) are flagged EFL throughout, and their team rate is not shown because the Championship data mixes cup minutes. Where a player does carry a Championship rate, treat it as indicative: it's a different and rougher division.</li>
         <li>Only a handful of promoted-club players cleared the Championship feed's minutes floor. The rest of each squad is listed from the FPL feed with <em>no</em> card rate — flagged <em>new</em>, shown as dashes, ranked below anyone with evidence, and hidden by the low-sample tick box. That's deliberate: a squad with a missing centre-back is worse than one that admits it doesn't know yet, and a zero would rank him the calmest defender in the division.</li>
         <li>Referee appointments are not in the FPL feed. Assign the official on each fixture card once appointments are published (usually a few days out) — the assignment saves to this browser and folds the referee's card rate into that fixture's booking heat, and watchlisted players get a strict-ref flag above the players table.</li>
@@ -2691,7 +2691,7 @@ async function exportPNG(){
   x.fillText(title,P,126);
   // subtitle
   x.fillStyle="#586275"; x.font=`600 22px ${body}`;
-  x.fillText("Booking risk = yellows/90 ×2 + fouls/90 · 2025-26 form",P,200);
+  x.fillText("Booking risk = yellows/90 ×2 + fouls/90 · 2026-27 form; EFL players 2025-26",P,200);
   // column hint
   x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`;
   x.textAlign="right"; x.fillText("RISK",W-P,200); x.textAlign="left";
@@ -2727,7 +2727,7 @@ async function exportPNG(){
   });
   // footer
   x.fillStyle="#8b94a5"; x.font=`600 18px ${body}`;
-  x.fillText("18+ · Player form via API-Football · 2026-27 squads · research, not betting advice · begambleaware.org",P,H-50);
+  x.fillText("18+ · Form via API-Football · research, not betting advice · begambleaware.org",P,H-50);
   x.fillStyle="#3d195b"; x.font=`800 20px ${disp}`; x.textAlign="right"; x.fillText("PL BOOKINGS DESK",W-P,H-50); x.textAlign="left";
   c.toBlob(blob=>dlBlob(blob,`pl-bookings-${cf==="all"?"top":cf.toLowerCase()}.png`),"image/png");
 }
@@ -3430,15 +3430,15 @@ function openPlayerProfile(k){
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.7rem">
     ${statCell("Risk",r==null?"—":r.toFixed(2),"yc/90 ×2 + f/90",riskColour(r))}
     ${statCell("P(card)",pc==null?"—":(pc*100).toFixed(0)+"%",pc?"fair "+(1/pc).toFixed(2):"model estimate")}
-    ${statCell("Minutes",p.min,p.ls?"low sample":"2025-26")}
-    ${statCell("Yellows",liveYC!=null?liveYC:(p.yc==null?"—":p.yc),liveYC!=null?"live 2026-27":"2025-26")}
-    ${statCell("YC / 90",yEff(p)==null?"—":yEff(p).toFixed(2),p.liveRate?"live rate":"2025-26 rate")}
-    ${statCell("Fouls / 90",fEff(p)==null?"—":fEff(p).toFixed(2),p.liveFouls?"live rate":"2025-26 rate")}
-    ${statCell("Fouls won / 90",foulsWon90(p)==null?"—":foulsWon90(p).toFixed(2),foulsWon90(p)==null?"awaiting refresh":"2025-26 form")}
+    ${statCell("Minutes",p.min,p.ls?"low sample":formOf(p))}
+    ${statCell("Yellows",liveYC!=null?liveYC:(p.yc==null?"—":p.yc),liveYC!=null?"live 2026-27":formOf(p))}
+    ${statCell("YC / 90",yEff(p)==null?"—":yEff(p).toFixed(2),p.liveRate?"live rate":formOf(p)+" rate")}
+    ${statCell("Fouls / 90",fEff(p)==null?"—":fEff(p).toFixed(2),p.liveFouls?"live rate":formOf(p)+" rate")}
+    ${statCell("Fouls won / 90",foulsWon90(p)==null?"—":foulsWon90(p).toFixed(2),foulsWon90(p)==null?"awaiting refresh":formOf(p)+" form")}
   </div>
   ${pc!=null?`<p style="margin:0 0 .7rem"><button class="btn" type="button" data-why="pl|${esc(k)}">Why this price</button></p>`:""}
   <div class="surface-2" style="border-radius:10px;padding:.55rem .8rem;margin-bottom:.7rem">
-    <div class="faint" style="font-size:.68rem;text-transform:uppercase;letter-spacing:.04em">Fouls (2025-26)</div>
+    <div class="faint" style="font-size:.68rem;text-transform:uppercase;letter-spacing:.04em">Fouls (${p.liveFouls?"live rate":formOf(p)})</div>
     <div style="font-size:.85rem;margin-top:.25rem;line-height:1.5">${foulsLine(p)}</div>
   </div>`;
   /* "Booked in X of last 5" with a dot per appearance, from the ledger:
@@ -3677,11 +3677,14 @@ function rEff(p){ return p.rLive!=null?p.rLive:p.r; }
    a player reaches 450 league minutes for cards and fouls at the same time,
    but the foul feed publishes on its own schedule and can be a day behind —
    so the page says which rather than implying both moved together. */
+/* The season of a player's stored form: promoted-club rows marked EFL are
+   last season's Championship, the rest this season's. */
+function formOf(p){ return p.b==="EFL"?"2025-26":"2026-27"; }
 function rateBasis(p){
   if(p.liveRate&&p.liveFouls) return "live rate";
-  if(p.liveRate) return "live cards, 2025-26 fouls";
-  if(p.liveFouls) return "2025-26 cards, live fouls";
-  return "2025-26 rate";
+  if(p.liveRate) return "live cards, "+formOf(p)+" fouls";
+  if(p.liveFouls) return formOf(p)+" cards, live fouls";
+  return formOf(p)+" rate";
 }
 function sortVal(p,k){
   if(k==="y"){ const v=yEff(p); return v==null?-Infinity:v; }
@@ -3964,7 +3967,7 @@ function renderAllPlayers(){
     if(note) note.textContent=""; return;
   }
   const rows=currentAllPlayers();
-  if(note) note.textContent=rows.length+" player"+(rows.length===1?"":"s")+" · games & discipline from the live FPL feed"+(LIVE.seasonStarted?"":" (pre-season — minutes accrue once 2026-27 kicks off)")+" · fouls from API-Football where matched.";
+  if(note) note.textContent=rows.length+" player"+(rows.length===1?"":"s")+" · games & discipline from the live FPL feed"+(LIVE.seasonStarted?"":" (pre-season — minutes accrue once 2026-27 kicks off)")+" · fouls from API-Football where matched (FPL-Core-Insights feeds risk scores, not this table).";
   const EMPTY='No players match your filters. Clear the club, position or search filters above, or untick “With minutes only” — pre-season the feed lists squads with zero minutes played.';
   if(!rows.length){
     tb.innerHTML='<tr><td colspan="10" class="muted" style="padding:1rem;text-align:center">'+EMPTY+'</td></tr>';
@@ -4023,8 +4026,8 @@ async function loadLive(){
     console.warn("[Bookings Desk] FPL feed unreachable:",e);
     LIVE_STATE="error";
     status.hidden=false; status.className="chip tier-fade";
-    status.textContent="Baked 2025-26 form";
-    status.title="Live FPL feed unreachable — showing the baked 2025-26 basis. ("+((e&&e.message)||e)+")";
+    status.textContent="Stored form";
+    status.title="Live FPL feed unreachable — showing the stored form. ("+((e&&e.message)||e)+")";
     $("gwSideDeadline").textContent="Live feed offline";
     initFixturesUI(); renderTrackRecord(); renderGameweek();
     try{ renderTargets(); renderTeams(); }catch(e){ console.warn("[Bookings Desk] targets:",e); }
@@ -5632,7 +5635,7 @@ function renderGwHero(){
   const pill=LIVE
     ? `<button class="live-pill${live?"":" stale"}" id="gwRefresh" type="button" title="Reload the live feed" aria-label="${live?"Live":"Scheduled"} — reload the feed"><span class="d"></span>${live?"LIVE":"SCHED"}<span class="lp-r" aria-hidden="true">↻</span></button>`
     : `<button class="live-pill stale" id="gwRefresh" type="button" title="Retry the live feed" aria-label="Feed offline — retry"><span class="d"></span>OFFLINE<span class="lp-r" aria-hidden="true">↻</span></button>`;
-  const basis=LIVE?(live?"Live FPL card counts":"Live schedule · pre-season form"):"Baked 2025-26 form";
+  const basis=LIVE?(live?"Live FPL card counts":"Live schedule · stored form"):"Stored form";
   const rec=trackRecordSummary();
   /* THE HOTTEST FIXTURE, named. The hero was a mostly-empty banner carrying a
      gameweek number the page states twice more — a lot of vertical space above

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://media.api-sports.io; connect-src 'self'">
 <title>Bookings Desk · Championship</title>
-<meta name="description" content="Player booking risk, club discipline and a referee watchlist for the 2026-27 EFL Championship, built on 2025-26 form.">
+<meta name="description" content="Player booking risk, club discipline and a referee watchlist for the 2026-27 EFL Championship, built mainly on 2026-27 form.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- PNG fallbacks. The SVG is the better icon where it is honoured, but
      Safari has never used one for a tab and several feed readers and
@@ -130,7 +130,7 @@
   <section class="hero">
     <h1>EFL Championship 2026-27</h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
-      Player booking risk, club discipline and a referee watchlist, built on 2025-26 form.
+      Player booking risk, club discipline and a referee watchlist, built mainly on 2026-27 form.
       Pick the official for a fixture and every probability rescales to his card rate.
     </p>
     <p class="combined-note">
@@ -309,8 +309,8 @@
   <section class="panel" id="panel-guide" role="tabpanel" aria-labelledby="tab-guide" hidden>
     <div class="card guide">
       <h2 style="font-size:20px">How this desk works</h2>
-      <p>Every number here comes from 2025-26 form. The Championship season 2026-27 starts in
-      mid-August; until it has minutes in it, this is a pre-season book.</p>
+      <p>Player rates come from 2026-27 form, apart from a few players on 2025-26 League One form.
+      Club card rates are from 2025-26.</p>
 
       <h3>The risk score</h3>
       <p>A player's booking risk is <code>yellows per 90 × 2 + fouls committed per 90</code>. Fouls
@@ -334,8 +334,8 @@
 
       <h3>Fixtures, heat and the card markets</h3>
       <p><b>Booking heat</b> is the expected number of cards in the match. Every squad player's
-      chance of being carded is weighted by how likely he is to be on the pitch — last season's
-      minutes spread eleven starters across the squad — and the two sides are added together. On the
+      chance of being carded is weighted by how likely he is to be on the pitch — the
+      minutes behind his rate spread eleven starters across the squad — and the two sides are added together. On the
       2025-26 squads it prices an average Championship match at about 3.5 cards against the 3.7 the
       division actually produced, so it runs slightly conservative.</p>
       <p>The over lines and <b>both teams carded</b> come from the same per-player probabilities,
@@ -350,12 +350,9 @@
 
       <h3>What “basis” means</h3>
       <ul>
-        <li><span class="pill eflc">EFLC</span> 2025-26 Championship form. Same division, directly comparable.</li>
-        <li><span class="pill pl">PL</span> Burnley, West Ham and Wolves — relegated, so last season's
-        record was earned in the Premier League. Flagged because a foul rate against Premier League
-        opponents is not the same evidence as one earned here.</li>
-        <li><span class="pill l1">L1</span> Lincoln, Cardiff and Bolton — promoted, so their form is a
-        League One record. The same caution applies in the other direction.</li>
+        <li><span class="pill eflc">EFLC</span> 2026-27 Championship form. Same division, directly comparable.</li>
+        <li><span class="pill l1">L1</span> A 2025-26 League One record. Flagged because a foul rate
+        earned in a lower division is not the same evidence as one earned here.</li>
         <li><span class="pill new">NEW</span> No usable record: minutes too few, or no fouls data. Rates
         are blank rather than zero, because “unknown” and “never fouls” are different claims.</li>
       </ul>
@@ -365,7 +362,7 @@
         <b>No live data.</b> The Premier League desk refreshes in-season from the official FPL API.
         The Championship has no such free feed, so this desk is a static book until it is refreshed.
         <b>Nothing here knows who is injured, suspended, rested or dropped.</b> The fixture cards
-        name likely candidates from last season's minutes, not from a team sheet — a player who left
+        name likely candidates from minutes played, not from a team sheet — a player who left
         the club in the summer can still appear on one.
       </div>
       <ul>
@@ -404,7 +401,7 @@
     <div class="ft">
       <section class="ft-col" aria-labelledby="ftAbout">
         <h2 class="ft-h" id="ftAbout">About &amp; method</h2>
-        <p>A statistical filter for EFL Championship player-bookings markets, built on 2025-26 form. A sibling of <a href="/pl">Bookings Desk for the Premier League</a> — same risk formula, same tested core, different competition. It does not pick players or price markets.</p>
+        <p>A statistical filter for EFL Championship player-bookings markets, built mainly on 2026-27 form. A sibling of <a href="/pl">Bookings Desk for the Premier League</a> — same risk formula, same tested core, different competition. It does not pick players or price markets.</p>
         <ul class="ft-list">
           <li><a href="/pl">Premier League desk</a> &middot; <a href="/laliga">La Liga desk</a> &middot; <a href="/">Today&rsquo;s matches</a></li>
         </ul>
@@ -412,7 +409,7 @@
       <section class="ft-col" aria-labelledby="ftData">
         <h2 class="ft-h" id="ftData">Data sources</h2>
         <ul class="ft-list">
-          <li><span class="ft-src">Player &amp; club form</span> — players from API-Football, 2026-27 (2025-26 for some at promoted clubs); club card rates from football-data.co.uk, 2025-26</li>
+          <li><span class="ft-src">Player &amp; club form</span> — players from API-Football, 2026-27 (2025-26 League One form for a few); club card rates from football-data.co.uk, 2025-26</li>
           <li><span class="ft-src">Referees and match records</span> — public-domain <a href="https://www.football-data.co.uk/" target="_blank" rel="noopener noreferrer">football-data.co.uk</a></li>
           <li><span class="ft-src">Fixtures</span> — harvested schedule, absent until the harvest has run</li>
         </ul>
@@ -1720,7 +1717,7 @@
             + 'a Regulatory Commission, whose sanction is discretionary and is not '
             + 'forecast here.'
           : '<b>No cautions have been played yet</b>, so these are forecasts from '
-            + '2025-26 form, not a live count.')
+            + 'stored form, not a live count.')
       + ' Accumulation bans do not carry into the play-offs. See '
       + '<code>docs/suspension-rules.md</code>.';
   }
