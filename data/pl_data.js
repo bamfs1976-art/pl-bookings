@@ -512,7 +512,7 @@ const PL_PLAYERS = [
   {c:"MCI",n:"Allan",p:"FW",min:41,yc:0,rc:0,y:0.0,f:2.195,fw:2.195,r:2.195,ls:true,b:"PL",ph:"https://media.api-sports.io/football/players/425714.png",lyc:0,py:0,pm:0},
   {c:"MCI",n:"J. Gvardiol",p:"DF",min:1188,yc:3,rc:0,y:0.227,f:1.591,fw:1.136,r:2.045,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/129033.png",lyc:3,py:4,pm:4648},
   {c:"MCI",n:"R. Cherki",p:"MF",min:699,yc:3,rc:0,y:0.386,f:1.159,fw:0.901,r:1.931,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/156477.png",lyc:3,py:1,pm:1772},
-  {c:"MCI",n:"E. Fernández",p:"MF",min:1056,yc:2,rc:0,y:0.17,f:1.534,fw:2.472,r:1.874,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/5996.png",lyc:2,py:18,pm:6057},
+  {c:"MCI",n:"E. Fernández",p:"MF",min:1056,yc:2,rc:0,y:0.17,f:1.534,fw:2.472,r:1.874,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/5996.png",lyc:3,py:18,pm:6057},
   {c:"MCI",n:"E. Anderson",p:"MF",min:1396,yc:3,rc:0,y:0.193,f:1.483,fw:2.772,r:1.869,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/138908.png",lyc:3,py:18,pm:6058},
   {c:"MCI",n:"Rúben Dias",p:"DF",min:1343,yc:2,rc:0,y:0.134,f:1.407,fw:0.402,r:1.675,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/567.png",lyc:2,py:7,pm:4408},
   {c:"MCI",n:"A. Semenyo",p:"MF",min:767,yc:0,rc:0,y:0.0,f:1.643,fw:1.056,r:1.643,ls:false,b:"PL",ph:"https://media.api-sports.io/football/players/19281.png",lyc:0,py:16,pm:6402},
