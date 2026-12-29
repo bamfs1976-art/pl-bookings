@@ -40,6 +40,7 @@ jobs:
           node --check sw.js
           node --check assets/rotation.js
           node --check assets/core.js
+          node --check assets/corners.js
           node --check assets/livecards.js
           node --check assets/charts.js
           node --check assets/push.js
@@ -625,6 +626,26 @@ jobs:
 
       - name: Unit tests (PLDCore)
         run: node tests/test-core.mjs
+
+      # The corners model. The backtest asserts that it still beats the league
+      # average on unseen seasons, and the test replays those seasons through
+      # assets/corners.js so the shipped maths cannot drift from the tested maths.
+      - name: Corners model backtest
+        run: python3 research/corners/backtest.py
+
+      - name: Unit tests (corners model)
+        run: node tests/test-corners.mjs
+
+      # The same model on the desk's own files: finished matches have corners,
+      # upcoming ones are priced, the Championship never is, and no match is
+      # priced from its own result.
+      - name: Corners numbers on the desk's own data
+        run: node scripts/check-corners.mjs --strict
+
+      # No price reaches the file or the log, only the chance with the margin
+      # removed; a run that joins under half the due matches keeps the old file.
+      - name: Corner market chances (derived only, joining, the old file kept)
+        run: python3 data/test_corner_odds.py
 
       - name: MCP connector (protocol, pricing adapter, record, function)
         run: node tests/test-mcp.mjs

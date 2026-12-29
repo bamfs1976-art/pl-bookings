@@ -154,6 +154,16 @@ jobs:
           python3 data/harvest_extra.py --league PL,EFLC,LL,SA \
             --what injuries,odds,predictions --within-hours 72
 
+      # The market's chance on each corners line, margin removed. No prices are
+      # stored. Bzzoiro, so none of the API-Football budget; a failure keeps the
+      # old file, which the site hides once it is 24 hours old.
+      - name: Corner market chances
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        env:
+          BZZOIRO_API_KEY: ${{ secrets.BZZOIRO_API_KEY }}
+        run: python3 data/fetch_corner_odds.py
+
       # ONE GUARD STEP, BEFORE EITHER COMMIT. It was after the probe push,
       # which meant the probe path put a commit on main without running them —
       # caught by check-ci-wiring.mjs, whose whole job is that a workflow does
@@ -215,6 +225,7 @@ jobs:
             # data refresh, beside the model they are baked into.
             [ -f "data/${f}_data.js" ] && git add "data/${f}_data.js"
           done
+          [ -f data/corner_odds.js ] && git add data/corner_odds.js
           if git diff --cached --quiet; then
             echo "No feed changed."
             exit 0
