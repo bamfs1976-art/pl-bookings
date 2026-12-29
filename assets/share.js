@@ -1534,6 +1534,155 @@
     });
   }
 
+  /* ---- the league cheat sheet --------------------------------------------
+   * One league's next round on a tall picture, for a phone screen. Every corner
+   * figure comes from CornersCore.shareCard and every card figure from the page
+   * that asked, so nothing is worked out here.
+   *
+   * L is the league's corner data, cardsById[match id] = { cards, time, state,
+   * referee }, and ctx = { roundWord, total, resultsTo, madeAt, palette }. */
+  var CS_H = 1920;
+
+  function cheatSheetSpec(L, card, cardsById, ctx) {
+    var club = function (c) { return (L.clubs[c] && L.clubs[c].name) || c; };
+    var img = function (c) { return (L.clubs[c] && L.clubs[c].img) || null; };
+    var day = function (d) {
+      return new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: UK });
+    };
+    var fixtures = card.fixtures, dates = fixtures.map(function (f) { return f.fx.d; }).sort();
+    var first = day(dates[0]), last = day(dates[dates.length - 1]), round = fixtures[0].fx.r;
+    var oneRound = round != null && fixtures.every(function (f) { return f.fx.r === round; });
+    var rows = fixtures.map(function (f) {
+      var c = cardsById[f.fx.id] || {};
+      var side = function (code, avg) {
+        return { code: code, name: club(code), img: img(code), won: one(avg.won), conceded: one(avg.conceded) };
+      };
+      return {
+        home: side(f.fx.h, f.home), away: side(f.fx.a, f.away), state: c.state || null,
+        line: [day(f.fx.d), c.time || 'TBC', c.state === 'finished' ? 'Finished' : c.state === 'live' ? 'Kicked off' : null,
+          c.referee ? 'Referee: ' + c.referee : 'Referee not named'].filter(Boolean).join(' \u00b7 '),
+        /* No card number for a finished match, as on the matchday card. */
+        cards: c.state === 'finished' || c.cards == null ? NONE : n1Text(c.cards),
+        corners: one(f.exp.total)
+      };
+    });
+    var leaders = function (list, key) { return list.map(function (c) { return { name: club(c.code), value: one(c[key]) }; }); };
+    var share = function (v) { return Math.round(v * 100) + '%'; };
+    return {
+      league: L.code, palette: ctx.palette || {},
+      title: L.name + ' cheat sheet',
+      subtitle: [oneRound ? (ctx.roundWord || 'Matchday') + ' ' + round : null,
+        first === last ? first : first + ' to ' + last, 'UK time'].filter(Boolean).join(' \u00b7 '),
+      tiles: [
+        { value: one(card.average), label: 'Corners a game', sub: card.games + ' games' },
+        { value: share(card.over95), label: 'Games over 9.5', sub: share(card.over105) + ' over 10.5' },
+        { value: one(card.won[0].won), label: club(card.won[0].code), sub: 'most won a game' },
+        { value: one(card.conceded[0].conceded), label: club(card.conceded[0].code), sub: 'most conceded' }
+      ],
+      rows: rows,
+      count: ctx.total > rows.length ? rows.length + ' of ' + ctx.total + ' matches' : null,
+      notes: [
+        rows.some(function (r) { return r.cards === NONE && r.state !== 'finished'; }) ? 'A dash under cards means there is no number for that match.' : null,
+        rows.some(function (r) { return r.state === 'finished'; }) ? 'Finished matches: no card number.' : null
+      ].filter(Boolean),
+      won: leaders(card.won, 'won'), conceded: leaders(card.conceded, 'conceded'),
+      runs: card.runs.map(function (r) { return { name: club(r.code), text: r.text, n: r.n + ' in a row' }; }),
+      meta: {
+        resultsTo: ctx.resultsTo, madeAt: ctx.madeAt, note: 'Research estimates, not a guarantee.',
+        warning: rows.some(function (r) { return r.state === 'live'; }) ? 'Kicked off: these numbers do not use the live match.' : null
+      },
+      filename: 'bookings-desk-' + slug(L.name) + '-cheat-sheet-' + new Date(dates[0]).toLocaleDateString('en-CA', { timeZone: UK }) + '.png'
+    };
+  }
+
+  function cheatSheetCard(spec) {
+    var rows = spec.rows, sides = rows.reduce(function (a, r) { return a.concat(r.home, r.away); }, []);
+    return Promise.all([ready(), loadAll(sides.map(function (s) { return s.img; }))]).then(function (got) {
+      var pics = got[1], th = theme(spec.league), k = canvas(W, CS_H), x = k.x, wide = W - 2 * P;
+      var text = function (t, left, y, font, ink, align) {
+        x.font = font; x.fillStyle = ink; x.textAlign = align || 'left'; x.fillText(t, left, y); x.textAlign = 'left';
+      };
+      var fitted = function (t, left, y, max, weight, sizes, family, ink) {
+        x.fillStyle = ink; x.fillText(fitFont(x, t, max, weight, sizes, family), left, y);
+      };
+      var INK = '#0c1322', DIM = '#586275';
+      brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38]);
+
+      /* Four figures for the league. */
+      var tw = (wide - 36) / 4;
+      spec.tiles.forEach(function (t, i) {
+        var left = P + i * (tw + 12);
+        x.fillStyle = '#f4f6fa'; roundRect(x, left, 234, tw, 112, 14); x.fill();
+        text(t.value, left + 14, 276, '800 38px ' + DISP, CORNERS_INK);
+        fitted(t.label, left + 14, 306, tw - 24, '700', [22, 21, 20], BODY, INK);
+        fitted(t.sub, left + 14, 332, tw - 24, '600', [20], BODY, DIM);
+      });
+
+      /* From the foot of the picture up, so the matches get what is left. */
+      var few = rows.length > 8 ? 3 : 5, runs = spec.runs.slice(0, rows.length > 8 ? 3 : 4);
+      var y = CS_H - (spec.meta.warning ? 168 : 142);
+      var runsTop = runs.length ? y - 40 - runs.length * 34 : y;
+      var listTop = (runs.length ? runsTop - 26 : runsTop) - 40 - few * 34;
+      x.font = '600 20px ' + BODY;
+      var notes = ['Cards and corners: expected totals. Won and conceded: corners a game this season, at home for the home side and away for the away side.']
+        .concat(spec.notes).reduce(function (a, n) { return a.concat(wrapLines(x, n, wide)); }, []);
+      var notesTop = listTop - 30 - notes.length * 26;
+
+      /* Every match, most corners first. */
+      var top = 432, rh = Math.min(240, (notesTop - 8 - top) / rows.length);
+      var s = Math.floor(Math.min(44, (rh - 34) / 2.4)), lh = s * 1.2, small = rh > 120 ? 24 : 20;
+      var col = { won: 640, conc: 722, cards: 828, corners: 952 };
+      text('Most expected corners first', P, spec.count ? 390 : 412, '700 22px ' + BODY, INK);
+      if (spec.count) text(spec.count, P, 418, '600 20px ' + BODY, DIM);
+      text('WON', col.won, 412, '700 20px ' + BODY, DIM, 'center');
+      text('CONC.', col.conc, 412, '700 20px ' + BODY, DIM, 'center');
+      [{ t: 'CARDS', at: col.cards, w: 112, ink: th.ink }, { t: 'CORNERS', at: col.corners, w: 128, ink: CORNERS_INK }].forEach(function (c) {
+        x.fillStyle = '#f4f6fa'; x.fillRect(c.at - c.w / 2, 400, c.w, top - 400 + rh * rows.length);
+        x.fillStyle = c.ink; roundRect(x, c.at - c.w / 2, 372, c.w, 48, 12); x.fill();
+        x.fillRect(c.at - c.w / 2, 400, c.w, 20);
+        text(c.t, c.at, 404, '800 22px ' + DISP, '#ffffff', 'center');
+      });
+      rows.forEach(function (r, i) {
+        var at = top + i * rh, base = at + (rh - 2 * lh - small - 8) / 2 + s;
+        if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, at, wide, 2); }
+        [r.home, r.away].forEach(function (t, j) {
+          var b = base + j * lh, d = Math.round(s * 1.1);
+          crestOn(x, t.img ? pics[t.img] : null, t.code, spec.palette, th, P, b - s * 0.36 - d / 2, d);
+          fitted(t.name, P + d + 12, b, col.won - 40 - P - d - 12, '700', [s, s - 2, s - 4, 22, 20], BODY, INK);
+          text(t.won, col.won, b, '700 ' + (s - 2) + 'px ' + BODY, INK, 'center');
+          text(t.conceded, col.conc, b, '700 ' + (s - 2) + 'px ' + BODY, INK, 'center');
+        });
+        fitted(r.line, P, base + lh + small + 8, col.cards - 64 - P, '600', [small, 22, 20], BODY, DIM);
+        var big = Math.round(Math.min(54, s * 1.5)), mid = at + rh / 2 + big * 0.35;
+        text(r.cards, col.cards, mid, '800 ' + big + 'px ' + DISP, r.cards === NONE ? DIM : th.ink, 'center');
+        text(r.corners, col.corners, mid, '800 ' + big + 'px ' + DISP, r.corners === NONE ? DIM : CORNERS_INK, 'center');
+      });
+      notes.forEach(function (n, i) { text(n, P, notesTop + 22 + i * 26, '600 20px ' + BODY, DIM); });
+
+      /* The league's leaders, then runs among the clubs above. */
+      var half = (wide - 40) / 2;
+      [['MOST WON', spec.won], ['MOST CONCEDED', spec.conceded]].forEach(function (l, i) {
+        var left = P + i * (half + 40);
+        text(l[0], left, listTop + 24, '800 22px ' + DISP, CORNERS_INK);
+        text('corners a game', left + half, listTop + 24, '600 20px ' + BODY, DIM, 'right');
+        l[1].slice(0, few).forEach(function (c, j) {
+          var b = listTop + 62 + j * 34;
+          fitted(c.name, left, b, half - 70, '700', [24, 22, 20], BODY, INK);
+          text(c.value, left + half, b, '800 24px ' + DISP, INK, 'right');
+        });
+      });
+      if (runs.length) text('CURRENT RUNS', P, runsTop + 24, '800 22px ' + DISP, CORNERS_INK);
+      runs.forEach(function (r, j) {
+        var b = runsTop + 62 + j * 34;
+        fitted(r.name, P, b, 400, '700', [24, 22, 20], BODY, INK);
+        text(r.text, P + 420, b, '600 22px ' + BODY, DIM);
+        text(r.n, W - P, b, '800 24px ' + DISP, INK, 'right');
+      });
+      jointFooter(x, th, spec.meta, W, CS_H);
+      return toBlob(k.c);
+    });
+  }
+
   function roundCard(spec) {
     return ready().then(function () {
       var th = theme(spec.league), k = canvas(), x = k.x;
@@ -2897,6 +3046,7 @@
     W: W, H: H, PAD: P,
     THEMES: THEMES, theme: theme,
     matchdaySpec: matchdaySpec, matchdayCard: matchdayCard,
+    cheatSheetSpec: cheatSheetSpec, cheatSheetCard: cheatSheetCard,
     jointMatchSpec: jointMatchSpec, jointMatchCard: jointMatchCard, jointFooter: jointFooter, ukTime: ukTime,
     matchCard: matchCard, roundCard: roundCard, calendarCard: calendarCard,
     strongestCard: strongestCard,

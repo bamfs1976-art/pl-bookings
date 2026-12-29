@@ -39,6 +39,15 @@ desks' own: a fixture must never carry two prices. A browser still holding a
 `share.js` from before the matchday card draws the older one, ranked by
 expected cards, without the finished matches.
 
+**One cheat sheet per league, 1080 by 1920.** `/corners` has a button each for
+the Premier League, La Liga and Serie A. They open `/today?sheet=PL`, `LL` or
+`SA`, because the picture needs the card numbers and `/corners` does not load
+them. It shows the league's next round, most expected corners first, with
+expected cards, the referee, and each club's corners at that venue. The round
+is three or more matches with one round number inside four days, so a
+rearranged match or two never stands in for it. The Championship has none: its
+corners are not tested.
+
 **And the same consolidated list for every date, not one at a time.** The
 segmented control at the top switches between a single date and a calendar of
 the whole season: all 128 match dates in order, each one a section carrying its

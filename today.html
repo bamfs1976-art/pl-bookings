@@ -98,6 +98,19 @@
     border-bottom:1px solid var(--border)}
   .btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:700}
   .when{font-size:12.5px;color:var(--text-2);flex:none;font-family:var(--mono)}
+  /* The cheat sheet preview. The buttons stay in view and the picture scrolls. */
+  .cs-dlg{width:min(540px,calc(100vw - 20px));max-width:none;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);
+    padding:0;border:1px solid var(--border-2);border-radius:14px;background:var(--surface);color:var(--text);overflow:hidden}
+  .cs-dlg[open]{display:flex;flex-direction:column}
+  .cs-dlg::backdrop{background:rgba(8,10,20,.6)}
+  .cs-head,.cs-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;flex:none}
+  .cs-head h2{font-size:17px;margin:0;flex:1;min-width:0}
+  .cs-body{overflow:auto;padding:0 14px;min-height:0}
+  .cs-body p{margin:6px 0 10px;font-size:15px;line-height:1.5}
+  .cs-body img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:8px}
+  .cs-dlg .btn{min-height:44px;min-width:44px;justify-content:center}
+  #csAgain{margin-bottom:14px}
+  .cs-dlg [hidden]{display:none}
   /* The segmented control picks between one date and the whole calendar.
      Radios rather than buttons so the mode is keyboard-reachable and reads as
      a single-choice group to a screen reader. */
@@ -556,6 +569,11 @@
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
 <!-- The corners model and its one-line view. After core.js, which it reads. -->
+<dialog class="cs-dlg" id="csDlg" aria-labelledby="csTitle">
+  <div class="cs-head"><h2 id="csTitle">Cheat sheet</h2><button class="btn" id="csClose" type="button">Close</button></div>
+  <div class="cs-body"><p id="csSay" role="status"></p><button class="btn" id="csAgain" type="button" hidden>Try again</button><img id="csImg" alt="" hidden></div>
+  <div class="cs-foot" id="csFoot" hidden><button class="btn primary" id="csSave" type="button">Save</button><button class="btn" id="csShare" type="button">Share</button></div>
+</dialog>
 <script src="assets/corners.js"></script>
 <script src="assets/cornersviews.js"></script>
 <script src="assets/save.js"></script>
@@ -3824,6 +3842,150 @@
      no WebKit here to try it in, so rather than guess at the cause the failure
      is made to announce itself. A blank page tells nobody anything; a blank
      page that names the error can be read out over a phone. */
+  /* ---- the league cheat sheets: /today?sheet=PL ---------------------------
+   * /corners has a button for each league. That page carries no card numbers,
+   * so its buttons come here. The preview opens at once and says what it is
+   * waiting for, because the prices take a moment and may not come. */
+  var SHEET_LEAGUES = { PL: 'Premier League', LL: 'La Liga', SA: 'Serie A' };
+  var SHEET_WAIT = 20000;
+  var SHEET = { code: null, blob: null, name: '' };
+
+  /* The league the address asks for. Only these three get through, and it is
+     the code from this list that is used from here on, never the address. */
+  function sheetAsked() {
+    var m = /[?&]sheet=([A-Z]{2})(?:&|$)/.exec(location.search);
+    return ROUTE === 'season' && m && Object.prototype.hasOwnProperty.call(SHEET_LEAGUES, m[1]) ? m[1] : null;
+  }
+  function sheetSay(text, again) {
+    $('#csSay').textContent = text; $('#csSay').hidden = !text;
+    $('#csAgain').hidden = !again;
+  }
+  function sheetOpen(code) {
+    var d = $('#csDlg');
+    SHEET.code = code;
+    $('#csTitle').textContent = SHEET_LEAGUES[code] + ' cheat sheet';
+    sheetSay('Getting the numbers ready.');
+    $('#csClose').addEventListener('click', sheetClose);
+    $('#csAgain').addEventListener('click', function () { location.reload(); });
+    $('#csSave').addEventListener('click', function () { sheetSend(this, false); });
+    $('#csShare').addEventListener('click', function () { sheetSend(this, true); });
+    d.addEventListener('close', sheetClosed);
+    if (d.showModal) d.showModal();
+    else {
+      d.setAttribute('open', '');
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && SHEET.code) sheetClose(); });
+    }
+    $('#csClose').focus();
+  }
+  function sheetClose() {
+    var d = $('#csDlg');
+    if (d.close) d.close(); else { d.removeAttribute('open'); sheetClosed(); }
+  }
+  /* Back to the normal page: its own address, and focus on its heading. */
+  function sheetClosed() {
+    if (!SHEET.code) return;
+    SHEET.code = null;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* the page still works */ }
+    var h = document.querySelector('.hero[data-for="season"] h1');
+    h.setAttribute('tabindex', '-1'); h.focus();
+  }
+  /* Runs once the page has started, or has failed to. A league still on its way
+     gets more time than the page itself waits. */
+  function sheetFill() {
+    var code = SHEET.code, from = Date.now();
+    if (!code) return;
+    (function look() {
+      if (SHEET.code !== code) return;
+      var is = function (L) { return L.code === code; }, L = LEAGUES.filter(is)[0], src = SOURCES.filter(is)[0];
+      if (L) { sheetDraw(L); return; }
+      var done = false;
+      try { done = !!document.getElementById(src.frame).contentWindow.__ready; } catch (e) { done = true; }
+      if (done) {
+        L = readFrames().filter(is)[0];
+        try { if (L) prepare(L); } catch (e) { L = null; }
+        if (L) { sheetDraw(L); return; }
+      }
+      if (done || Date.now() - from > SHEET_WAIT) {
+        sheetSay('The numbers for this league did not load. Check your connection and try again.', true);
+        return;
+      }
+      setTimeout(look, 250);
+    })();
+  }
+  /* What goes on the sheet, or null when no round is due. The card number, time
+     and state of each match come from dayRow, as they do on the matchday card. */
+  function sheetSpec(L) {
+    var now = new Date(), card = CC.shareCard(L.corners, now.toISOString());
+    /* One or two matches are not a round. */
+    if (!card || card.fixtures.length < 3) return null;
+    var byId = {}, rounds = {}, played = L.corners.played;
+    card.fixtures.forEach(function (f) {
+      var fx = L.fixtures.filter(function (g) { return g.id === f.fx.id; })[0];
+      var d = dayRow(pricedFor(fx.id, L.code) || price(L, fx));
+      d.referee = fx.ref ? S.refDisplay(fx.ref, L.code) : null;
+      byId[fx.id] = d; rounds[fx.r] = true;
+    });
+    return S.cheatSheetSpec(L.corners, card, byId, {
+      roundWord: (SHARE_META[L.code] || {}).roundWord, palette: paletteFor(L.code),
+      /* The size of the round, without the called-off matches. */
+      total: L.fixtures.filter(function (f) { return rounds[f.r] && CC.CALLED_OFF.indexOf(f.st) < 0; }).length,
+      resultsTo: played.length ? played[played.length - 1][0] : null, madeAt: now.toISOString()
+    });
+  }
+  function sheetDraw(L) {
+    var bad = function (e) {
+      if (window.console && console.error) console.error(e);
+      sheetSay('The cheat sheet could not be drawn. Try again.', true);
+    };
+    if (!S || !S.cheatSheetSpec || !S.cheatSheetCard) {
+      sheetSay('Part of this page is out of date or did not load. Wait five minutes, then try again.', true);
+      return Promise.resolve();
+    }
+    if (!CC || !CC.shareCard || !L.corners) {
+      sheetSay('The corner numbers for this league did not load. Check your connection and try again.', true);
+      return Promise.resolve();
+    }
+    var spec;
+    try { spec = sheetSpec(L); } catch (e) { bad(e); return Promise.resolve(); }
+    if (!spec) { sheetSay('No round to share yet'); return Promise.resolve(); }
+    return S.cheatSheetCard(spec).then(function (blob) {
+      if (!blob) throw new Error('no picture');
+      return sheetShow(blob, spec);
+    }).catch(bad);
+  }
+  /* The picture as a data address, because the page's security policy does not
+     allow blob addresses. */
+  function sheetShow(blob, spec) {
+    return new Promise(function (ok, no) {
+      var r = new FileReader();
+      r.onerror = no;
+      r.onload = function () {
+        var img = $('#csImg');
+        img.src = r.result;
+        img.alt = spec.title + ', ' + spec.subtitle + '. ' + spec.rows.map(function (m) {
+          return m.home.name + ' v ' + m.away.name + ': ' + m.cards + ' cards, ' + m.corners + ' corners';
+        }).join('. ') + '.';
+        img.hidden = false; $('#csFoot').hidden = false;
+        SHEET.blob = blob; SHEET.name = spec.filename;
+        sheetSay('');
+        ok();
+      };
+      r.readAsDataURL(blob);
+    });
+  }
+  /* Save puts the file on the device. An iPhone or iPad saves from its share
+     sheet, see assets/save.js. Share falls back to saving. */
+  function sheetSend(btn, share) {
+    if (!SHEET.blob || btn.isBuilding) return;
+    var P = window.PLDSave, ua = navigator.userAgent;
+    var apple = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    btn.isBuilding = true; sheetSay('');
+    Promise.resolve(P && !share && !apple ? P.anchor(SHEET.blob, SHEET.name) : S.download(SHEET.blob, SHEET.name)).then(function (how) {
+      if (share && how !== 'share' && how !== 'cancelled') sheetSay('This browser cannot share pictures, so the cheat sheet was saved.');
+    }).catch(function () { sheetSay('The cheat sheet could not be saved. Try again.'); })
+      .then(function () { btn.isBuilding = false; });
+  }
+
   function bootFailed(err) {
     try {
       $('#stats').innerHTML = '';
@@ -3842,6 +4004,7 @@
     } catch (e) { /* the DOM itself is gone; nothing useful left to do */ }
   }
 
+  if (sheetAsked()) sheetOpen(sheetAsked());
   whenReady(function () {
   try {
   /* BEFORE ANYTHING RENDERS. The crest fallback is a delegated `error`
@@ -4105,6 +4268,7 @@
     bootFailed(err);
     if (window.console && console.error) console.error('today boot failed', err);
   }
+  sheetFill();
   });
 })();
 </script>

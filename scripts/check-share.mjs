@@ -2283,6 +2283,152 @@ for (const [page, needle] of [
   }
 }
 
+/* ---- the league cheat sheets ----------------------------------------------
+ * One 1080 by 1920 picture for a league's next round. The numbers are worth
+ * nothing on the wrong match, so the picture is read back as a table.
+ */
+{
+  const { default: vm } = await import('node:vm');
+  await import('../assets/corners.js');
+  await import('../assets/cornersviews.js');
+  const Core = globalThis.CornersCore, Views = globalThis.CornersViews, PC = globalThis.PLDCore;
+  const size = (font) => Number((/(\d+)px/.exec(font || '') || [0, 20])[1]);
+  const NONE = '\u2013', page = readFileSync(join(root, 'today.html'), 'utf8');
+  const fn = (name) => {
+    const at = page.indexOf(`function ${name}(`);
+    assert.ok(at >= 0, `today.html has no ${name}()`);
+    for (let i = page.indexOf('{', at), depth = 0; i < page.length; i++) {
+      if (page[i] === '{') depth++;
+      else if (page[i] === '}' && --depth === 0) return page.slice(at, i + 1);
+    }
+  };
+  /* A league of 2n clubs, each with its own corner counts, and a round of n. */
+  const NOW = '2026-12-29T14:05:00Z';
+  const league = (n, long) => {
+    const code = (i) => String.fromCharCode(65 + Math.floor(i / 5)) + 'C' + (i % 5), CLUBS = [], fixtures = [], fxstats = {};
+    for (let i = 0; i < 20; i++) CLUBS.push({ short: code(i), name: long ? `Wolverhampton Wanderers ${i}` : `Club ${code(i)}`, img: `https://x.test/${i}.png` });
+    let id = 0;
+    for (let r = 1; r <= 12; r++) for (let i = 0; i < 10; i++) {
+      const h = (i * 2 + r) % 20, a = (i * 2 + r + 1 + 2 * (r % 9)) % 20;
+      if (h === a) continue;
+      fixtures.push({ id: ++id, r, h: code(h), a: code(a), st: 'FT', d: `2026-${String(8 + Math.floor(r / 4)).padStart(2, '0')}-${10 + r}T15:00:00+00:00` });
+      fxstats[id] = { [code(h)]: { corners: 3 + (h * 7) % 6 }, [code(a)]: { corners: 2 + (a * 5) % 5 } };
+    }
+    for (let i = 0; i < n; i++) fixtures.push({ id: 900 + i, r: 20, h: code(i), a: code(10 + i), st: 'NS', d: `2027-01-0${2 + (i % 3)}T${12 + i}:30:00+00:00`, ref: i % 3 ? `Official ${code(i)}` : null });
+    return { CLUBS, fixtures, fxstats };
+  };
+  const draw = async ({ n = 10, code = 'PL', long = false, edit = () => {}, ctx = {} } = {}) => {
+    glyph = (font) => size(font) * 0.56;
+    const text = [], at = [], sizes = [], box = makeSandbox(text, at), make = box.document.createElement;
+    box.document.createElement = () => { const cv = make(); cv.toBlob = (cb) => { sizes.push([cv.width, cv.height]); cb({ __blob: true }); }; return cv; };
+    const data = league(n, long), L = Core.league(code, data, NOW), card = Core.shareCard(L, NOW), byId = {};
+    data.fixtures.slice(-n).forEach((f, i) => { byId[f.id] = { cards: 3 + ((i * 7) % 10) * 0.33, time: f.d.slice(11, 16), state: null, referee: f.ref }; });
+    edit(byId, card, L);
+    const spec = box.PLDShare.cheatSheetSpec(L, card, byId, { roundWord: 'Gameweek', total: 10, resultsTo: '2026-12-28', madeAt: NOW, ...ctx });
+    assert.ok((await box.PLDShare.cheatSheetCard(spec)).__blob, 'the cheat sheet did not produce a blob');
+    glyph = () => 11;
+    assert.deepEqual(sizes, [[1080, 1920]], 'the cheat sheet is not 1080 by 1920');
+    for (const need of ['18+ · begambleaware.org', 'bookingsdesk.netlify.app', 'CARDS', 'CORNERS', `${L.name} cheat sheet`,
+      'Results to 28 Dec 2026 · made 29 Dec 2026, 14:05 UK time', 'Research estimates, not a guarantee.', 'MOST WON', 'MOST CONCEDED']) {
+      assert.ok(text.includes(need), `the cheat sheet never drew ${JSON.stringify(need)} whole: ${text.join(' | ')}`);
+    }
+    for (const r of at) {
+      assert.ok(r.x0 >= 0 && r.x1 <= 1080 && r.y <= 1900, `"${r.t}" runs off the cheat sheet`);
+      assert.ok(size(r.f) >= 20 || /^[A-Z0-9]{3}$/.test(r.t), `"${r.t}" is ${size(r.f)}px, too small to read on a phone`);
+    }
+    at.forEach((a, i) => at.slice(i + 1).forEach((b) => assert.ok(!(a.x0 < b.x1 && b.x0 < a.x1 && a.y - size(a.f) * 0.7 < b.y && b.y - size(b.f) * 0.7 < a.y),
+      `"${a.t}" and "${b.t}" overlap on the cheat sheet`)));
+    assert.ok(!text.some((t) => /undefined|null|NaN|—|\bacca\b|\bbest\b|\btip|angles/i.test(t)), `a stray value on the cheat sheet: ${text.join(' | ')}`);
+    /* Each match: from its home side's name to the foot of its referee line. */
+    const refs = at.filter((r) => /Referee/.test(r.t)).sort((a, b) => a.y - b.y);
+    const mid = (r) => (r.x0 + r.x1) / 2, under = (band, h) => {
+      const head = at.filter((r) => r.t === h);
+      assert.equal(head.length, 1, `${head.length} ${h} headings`);
+      return band.filter((r) => Math.abs(mid(r) - mid(head[0])) < 30).sort((a, b) => a.y - b.y).map((r) => r.t);
+    };
+    const table = refs.map((ref, i) => {
+      const from = i ? refs[i - 1].y : Math.max(...at.filter((r) => ['CARDS', 'CORNERS', 'WON', 'CONC.'].includes(r.t)).map((r) => r.y));
+      const band = at.filter((r) => r.y > from && r.y <= ref.y && r !== ref);
+      return { teams: band.filter((r) => /Club|Wolverhampton/.test(r.t)).sort((a, b) => a.y - b.y).map((r) => r.t), won: under(band, 'WON'), conceded: under(band, 'CONC.'),
+        cards: under(band, 'CARDS').join(), corners: under(band, 'CORNERS').join(), line: ref.t };
+    });
+    return { spec, text, all: text.join('\n'), table, card, byId, L, at };
+  };
+  const day = (d) => new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+  for (const n of [3, 5, 9, 10]) for (const code of ['PL', 'LL', 'SA']) {
+    const s = await draw({ n, code });
+    assert.equal(s.table.length, n, `${s.table.length} matches drawn of ${n}`);
+    assert.deepEqual(s.table, s.card.fixtures.map((f) => ({
+      teams: [s.L.clubs[f.fx.h].name, s.L.clubs[f.fx.a].name],
+      won: [Views.one(f.home.won), Views.one(f.away.won)], conceded: [Views.one(f.home.conceded), Views.one(f.away.conceded)],
+      cards: s.byId[f.fx.id].cards.toFixed(1), corners: Views.one(f.exp.total),
+      line: `${day(f.fx.d)} · ${s.byId[f.fx.id].time} · ${s.byId[f.fx.id].referee ? 'Referee: ' + s.byId[f.fx.id].referee : 'Referee not named'}`
+    })), `${n} matches: a row on the cheat sheet is not its match`);
+    assert.equal(s.text.includes(`${n} of 10 matches`), n < 10);
+    const top = s.card.won[0], low = s.card.conceded[0];
+    for (const c of [top, low]) assert.ok(s.text.includes(s.L.clubs[c.code].name), 'a leader is not named');
+    assert.ok(s.text.includes(Views.one(s.card.average)) && s.text.includes(`${Math.round(s.card.over95 * 100)}%`), 'the league figures are not the ones worked out');
+    if (s.card.runs.length) assert.ok(s.all.includes(`${s.card.runs[0].n} in a row`), 'the longest run is missing');
+  }
+  assert.ok((await draw({ n: 10, long: true })).table.every((r) => r.teams.length === 2), 'long names lose a team');
+  { // In play, finished, no time, no number: the matchday card's own words.
+    const s = await draw({ edit: (by) => { Object.assign(by[900], { state: 'finished', cards: 4.44 }); Object.assign(by[901], { state: 'live' }); Object.assign(by[902], { time: 'TBC' }); delete by[903]; } });
+    const row = (id) => s.table[s.card.fixtures.findIndex((f) => f.fx.id === id)];
+    assert.equal(row(900).cards, NONE, 'a finished match has a card number'); assert.match(row(900).line, / · Finished · /);
+    assert.match(row(901).line, / · Kicked off · /); assert.ok(s.text.includes('Kicked off: these numbers do not use the live match.'));
+    assert.match(row(902).line, / · TBC · Referee/); assert.equal(row(903).cards, NONE); assert.match(row(903).line, /Referee not named$/);
+    assert.ok(s.text.includes('A dash under cards means there is no number for that match.'));
+  }
+  /* A referee's name, a club's name and a run come from feeds. A canvas is safe
+     with any of them, so the page is where they are checked, below. */
+
+  /* today.html: which addresses ask for a sheet. */
+  const asked = (search, route = 'season') => {
+    const box = { location: { search }, ROUTE: route };
+    return vm.runInNewContext(`${/var SHEET_LEAGUES = [^;]+;/.exec(page)[0]}\n${fn('sheetAsked')}\nsheetAsked()`, box);
+  };
+  for (const [q, want] of [['?sheet=PL', 'PL'], ['?sheet=LL', 'LL'], ['?x=1&sheet=SA', 'SA'], ['?sheet=EFLC', null], ['?sheet=x', null], ['', null], ['?sheet=', null],
+    ['?sheet=pl', null], ['?sheet=XX', null], ['?sheet=PLX', null], ['?sheet=toString', null], ['?sheet=constructor', null], ['?sheet=%3Cimg%20src=x%3E', null], ['?asheet=PL', null], ['?sheet=%', null]]) {
+    assert.equal(asked(q), want, `${q || 'no query'} asks for ${asked(q)}`);
+  }
+  assert.equal(asked('?sheet=PL', 'home'), null, 'a sheet opens on a page that has no way back to it');
+  assert.ok(!/innerHTML/.test(['sheetOpen', 'sheetSay', 'sheetFill', 'sheetDraw', 'sheetSpec', 'sheetClosed', 'sheetClose', 'sheetShow', 'sheetSend'].map(fn).join('')), 'the preview writes HTML');
+
+  /* Its states, run. */
+  const run = ({ lose = [], share = {}, noCorners = false, due = 10, fail = false, edit = () => {} } = {}) => {
+    const data = league(due), L = { code: 'PL', name: 'Premier League', fixtures: data.fixtures, clubBy: Object.fromEntries(data.CLUBS.map((c) => [c.short, c])), corners: noCorners ? null : Core.league('PL', data, NOW) };
+    edit(L); if (!noCorners) L.corners = Core.league('PL', { ...data, fixtures: L.fixtures }, NOW);
+    const said = [], S2 = { ukTime: S.ukTime, refDisplay: S.refDisplay, slug: S.slug, cheatSheetSpec: (...a) => { said.args = a; return S.cheatSheetSpec(...a); },
+      cheatSheetCard: async () => { if (fail) throw new Error('no canvas'); return { size: 1 }; }, ...share };
+    for (const k of lose) delete S2[k];
+    const box = { S: lose.includes('S') ? undefined : S2, C: PC, CC: Core, console: { error() {} }, window: { console: { error() {} } }, SHARE_META: { PL: { roundWord: 'Gameweek' } }, sheetSay: (t, again) => said.push([t, !!again]),
+      sheetShow: (b, spec) => { said.blob = b; said.spec = spec; }, paletteFor: () => ({}), pricedFor: (id) => { const fx = L.fixtures.find((f) => f.id === id); return { L, fx, m: { expected: id / 200 } }; },
+      cornersOf: (p) => Core.priceIn(L.corners, p.fx, null), price: () => assert.fail('priced twice'),
+      Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return Date.parse(NOW); } } };
+    vm.runInNewContext(`${['clubName', 'kickedOff', 'unconfirmed', 'dayRow', 'sheetSpec', 'sheetDraw'].map(fn).join('\n')}`, box);
+    said.done = box.sheetDraw(L);
+    return said;
+  };
+  const NO_ROUND = 'No round to share yet';
+  { const g = run(); await g.done; assert.ok(g.blob, 'no picture for a round that is due'); assert.equal(g.spec.rows.length, 10);
+    const [, card, by, ctx] = g.args; assert.equal(ctx.total, 10); assert.equal(ctx.resultsTo, g.args[0].played.at(-1)[0]);
+    for (const f of card.fixtures) { assert.equal(by[f.fx.id].cards, f.fx.id / 200, 'the card number is not the one Today shows'); assert.equal(by[f.fx.id].corners, f.exp.total, 'the corner number is not the one Today shows'); } }
+  for (const [why, o] of [['two matches are not a round', { due: 2 }], ['nothing due', { due: 0 }],
+    ['every match called off', { edit: (L) => { L.fixtures.filter((f) => f.id >= 900).forEach((f) => { f.st = 'PST'; }); } }]]) {
+    const g = run(o); await g.done; assert.equal(g[0]?.[0], NO_ROUND, why); assert.ok(!g.blob, why);
+  }
+  { const g = run({ edit: (L) => { L.fixtures.find((f) => f.id === 904).st = 'PST'; } }); await g.done; assert.equal(g.spec.rows.length, 9, 'a called-off match is on the sheet'); assert.equal(g.args[3].total, 9, 'a called-off match is in the count'); }
+  for (const [why, o] of [['no corner data', { noCorners: true }], ['an old share.js', { lose: ['cheatSheetSpec', 'cheatSheetCard'] }], ['no share.js', { lose: ['S'] }], ['a drawing fault', { fail: true }]]) {
+    const g = run(o); await g.done; assert.ok(!g.blob && g.length === 1 && g[0][0].length > 20 && g[0][1], `${why}: ${JSON.stringify(g)}`); assert.notEqual(g[0][0], NO_ROUND, why);
+    assert.equal(/out of date/.test(g[0][0]), /share\.js/.test(why), `${why}: the wrong reason is given`);
+  }
+
+  /* The way in: a button for each tested league and none for the Championship. */
+  const views = Views.matches(Object.fromEntries(['PL', 'EFLC', 'LL', 'SA'].map((k) => [k, Core.league(k, league(4), NOW)])), null, NOW, {});
+  const links = [...views.matchAll(/<a class="btn" href="\/today\?sheet=(\w+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(links, [['PL', 'Premier League'], ['LL', 'La Liga'], ['SA', 'Serie A']], '/corners does not have its three cheat sheet buttons');
+}
+
 /* ---- the booking streaks card ------------------------------------------- */
 {
   drawn.length = 0;

@@ -187,13 +187,14 @@
     var tbc = root.PLDCore ? root.PLDCore.kickoffTbc(data.fixtures) : null;
     var clubs = {};
     (data.CLUBS || []).forEach(function (c) { clubs[c.short] = { name: c.name, img: c.img }; });
-    var upcoming = data.fixtures.filter(function (f) {
-      var t = Date.parse(f.d);
-      return FINISHED.indexOf(f.st) === -1 && CALLED_OFF.indexOf(f.st) === -1 && t >= at - SINCE && t <= at + AHEAD;
+    /* ahead is every match still to come this season, for the share card. */
+    var ahead = data.fixtures.filter(function (f) {
+      return FINISHED.indexOf(f.st) === -1 && CALLED_OFF.indexOf(f.st) === -1 && Date.parse(f.d) >= at - SINCE;
     }).sort(byKickOff).map(function (f) {
       return { id: f.id, d: f.d, r: f.r, h: f.h, a: f.a, tbc: !!(tbc && tbc.has(String(f.id))) };
     });
-    return { code: code, name: NAMES[code], tested: isTested(code), clubs: clubs,
+    var upcoming = ahead.filter(function (f) { return Date.parse(f.d) <= at + AHEAD; });
+    return { code: code, name: NAMES[code], ahead: ahead, tested: isTested(code), clubs: clubs,
              played: rowsFrom(data.fixtures, data.fxstats), upcoming: upcoming };
   }
 
@@ -221,23 +222,29 @@
     return { legs: picked, ours: ours, market: mkt };
   }
 
-  /* The matches for one share card: the next round. Takes matches not
-     yet kicked off that start within four days of the next one, then the first
-     round with three or more of them, so a lone rearranged game does not fill
-     a card. Falls back to every match in the window, one per club. */
+  /* The matches for one share card: the next round. A round here is three or
+     more matches with one round number inside four days, the first of them
+     within eight days of now; the soonest such round is the one shown. So one
+     or two rearranged matches never stand for a round, and neither does a match
+     played well before or after the rest of its own. With no such round it is
+     every match in the next four days of play, one per club. */
   function nextRound(upcoming, now) {
-    var at = new Date(now).getTime();
-    var fx = (upcoming || []).filter(function (f) { return new Date(f.d).getTime() > at; })
+    var at = new Date(now).getTime(), start = function (f) { return new Date(f.d).getTime(); };
+    var fx = (upcoming || []).filter(function (f) { return start(f) > at; })
       .slice().sort(function (a, b) { return a.d.localeCompare(b.d); });
-    if (!fx.length) return [];
-    var end = new Date(fx[0].d).getTime() + 4 * 864e5, count = {};
-    fx = fx.filter(function (f) { return new Date(f.d).getTime() <= end; });
-    fx.forEach(function (f) { count[f.r] = (count[f.r] || 0) + 1; });
-    var first = fx.filter(function (f) { return count[f.r] >= 3; })[0];
-    if (first) return fx.filter(function (f) { return f.r === first.r; });
+    var due = fx.filter(function (f) { return start(f) <= at + AHEAD; });
+    if (!due.length) return [];
+    var best = {};
+    due.forEach(function (f) {
+      var group = fx.filter(function (g) { return g.r === f.r && start(g) >= start(f) && start(g) <= start(f) + 4 * 864e5; });
+      if (group.length >= 3 && !(best[f.r] && best[f.r].length >= group.length)) best[f.r] = group;
+    });
+    var rounds = Object.keys(best).map(function (r) { return best[r]; })
+      .sort(function (a, b) { return a[0].d.localeCompare(b[0].d); });
+    if (rounds.length) return rounds[0];
     var seen = {};
-    return fx.filter(function (f) {
-      if (seen[f.h] || seen[f.a]) return false;
+    return due.filter(function (f) {
+      if (start(f) > start(due[0]) + 4 * 864e5 || seen[f.h] || seen[f.a]) return false;
       seen[f.h] = seen[f.a] = true;
       return true;
     });
@@ -263,7 +270,7 @@
      data, the league is not tested, no match is due or none can be priced. */
   function shareCard(L, now) {
     if (!L) return null;
-    var fixtures = nextRound(L.upcoming, now).map(function (fx) {
+    var fixtures = nextRound(L.ahead || L.upcoming, now).map(function (fx) {
       var p = priceIn(L, fx, null);
       return p && { fx: fx, exp: p.exp, home: form(L.played, fx.h, 'home', 999), away: form(L.played, fx.a, 'away', 999) };
     }).filter(Boolean).sort(function (a, b) { return b.exp.total - a.exp.total; });
