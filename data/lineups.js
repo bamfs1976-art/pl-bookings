@@ -5,7 +5,7 @@
 // through PLDCore.matchSquadName. A fixture absent from here prices off
 // squad minute-weights exactly as it always has — that is the normal
 // state until about an hour before kick-off, not a failure.
-// Fetched 2026-12-29T17:16Z.
+// Fetched 2026-12-29T17:52Z.
 //
 // THE GLOBAL IS NOT CALLED `LINEUPS`, and that is deliberate. index.html
 // already declares a top-level `const LINEUPS` for assets/lineup.js (the
@@ -14,6 +14,7 @@
 // a parse error, not a shadow: the whole inline script fails and the desk
 // renders blank. Read `window.LINEUP_SHEETS`.
 var __LINEUP_SHEETS = {
+  "1563370":{"BLB":{start:["A. Pears", "Gady Beyuku", "H. Carter", "S. McLoughlin", "Yuri Ribeiro", "Kristi Montgomery", "Sam Morsy", "J. Fevrier", "M. Baradji", "O. Afolayan", "A. Guðjohnsen"],sub:["H. Pickering", "I. Dunn", "M. Decandia", "D. De Neve", "J. Garrett", "Felix Goddard", "A. Kargbo", "M. Litherland", "Y. Ohashi"]},"WRE":{start:["A. Patterson", "D. Hyam", "C. Doyle", "J. Worrall", "Daniel Edward Peter Imray", "G. Dobson", "B. Whiteman", "G. Thomason", "J. Ekomié", "N. Broadhead", "K. Moore"],sub:["L. Cacace", "B. Cadamarteri", "A. James", "M. James", "I. Kaboré", "R. Longman", "L. O'Brien", "Z. Vyner", "D. Ward"]}},
 };
 if (typeof module !== "undefined" && module.exports) module.exports = __LINEUP_SHEETS;
 if (typeof window !== "undefined") window.LINEUP_SHEETS = __LINEUP_SHEETS;
