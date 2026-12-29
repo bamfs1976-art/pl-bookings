@@ -32,7 +32,7 @@ function fnSource(name) {
 
 /* ---- 1. the two pure functions ------------------------------------------ */
 const pure = vm.runInNewContext(
-  `${fnSource('matchFromQuery')}\n${fnSource('loggedCards')}\n({ matchFromQuery, loggedCards })`,
+  `${['matchFromQuery', 'loggedRow', 'loggedCards'].map(fnSource).join('\n')}\n({ matchFromQuery, loggedCards })`,
   { URLSearchParams });
 /* A plain copy: an object made in the vm has another realm's prototype. */
 const matchFromQuery = (q) => { const m = pure.matchFromQuery(q); return m && { ...m }; };
@@ -43,11 +43,20 @@ for (const q of ['', '?lg=PL', '?lg=XX&id=1', '?lg=PL&id=1%3Cscript%3E', '?id=15
 for (const lg of ['EFLC', 'LL', 'SA']) assert.equal(matchFromQuery(`?id=7&lg=${lg}`).lg, lg);
 for (const q of ['?lg=PLX&id=1', '?lg=PL&id=1%0A', '?lg=__proto__&id=1', '?lg=PL&id=-1']) assert.equal(matchFromQuery(q), null, q);
 
-assert.equal(loggedCards([{ league: 'LL', home: 'EVE', away: 'MCI', rated: 9 }, { league: 'PL', home: 'EVE', away: 'MCI', rated: 4.1 }], 'PL', { h: 'EVE', a: 'MCI' }), 4.1);
-assert.equal(loggedCards([], 'PL', { h: 'EVE', a: 'MCI' }), null);
-assert.equal(loggedCards(null, 'PL', { h: 'EVE', a: 'MCI' }), null, 'no match record at all');
-assert.equal(loggedCards([{ league: 'PL', home: 'MCI', away: 'EVE', rated: 4 }], 'PL', { h: 'EVE', a: 'MCI' }), null, 'the return match is another match');
-assert.equal(loggedCards([{ league: 'PL', home: 'EVE', away: 'MCI', rated: null }], 'PL', { h: 'EVE', a: 'MCI' }), null, 'a row with no number is not zero');
+const eve = { h: 'EVE', a: 'MCI', d: '2026-12-29T20:15:00+00:00' };
+const rec = (over) => ({ league: 'PL', home: 'EVE', away: 'MCI', rated: 4.1, kickoff: '2026-12-29T20:15:00+00:00', ...over });
+assert.equal(loggedCards([rec({ league: 'LL', rated: 9 }), rec()], 'PL', eve), 4.1);
+assert.equal(loggedCards([], 'PL', eve), null);
+assert.equal(loggedCards(null, 'PL', eve), null, 'no match record at all');
+assert.equal(loggedCards([rec({ home: 'MCI', away: 'EVE' })], 'PL', eve), null, 'the return match is another match');
+/* The endpoint serves the newest season it has graded, which in August is the last one. */
+assert.equal(loggedCards([rec({ kickoff: '2025-12-29T20:15:00+00:00' })], 'PL', eve), null, 'the same pairing a year earlier is another match');
+assert.equal(loggedCards([rec({ kickoff: '2026-05-10T14:00:00+00:00' })], 'PL', eve), null, 'a match from the season before is another match');
+assert.equal(loggedCards([rec({ kickoff: '2027-03-02T19:45:00+00:00' })], 'PL', eve), 4.1, 'a match moved within its season keeps its number');
+for (const kickoff of [undefined, null, '', 'soon']) assert.equal(loggedCards([rec({ kickoff })], 'PL', eve), null, `a row with kick-off ${kickoff}`);
+assert.equal(loggedCards([rec()], 'PL', { ...eve, d: null }), null, 'a match with no date has no season to find it in');
+/* A forecast that was never made leaves the endpoint as 0. */
+for (const rated of [0, null, -1, 'x']) assert.equal(loggedCards([rec({ rated })], 'PL', eve), null, `a rating of ${rated} is not a number we gave`);
 
 /* ---- 2. the page, run on made-up leagues --------------------------------- */
 const C = require('../assets/core.js');
@@ -72,11 +81,26 @@ function makeLeague(code, over) {
     ...over
   };
 }
-/* Every helper is the page's own except the pricing, which reports being asked. */
+/* Every helper is the page's own except the pricing, which reports being asked,
+   and the clock. `reply` is what /api/match-record answers: an object, or an
+   Error for a request that fails. The match record must change three elements
+   and leave the rest of the page, and the reader's focus, alone. */
+const NOW = Date.parse('2026-12-29T12:00:00Z');
 const HELPERS = ['esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'cornerOdds',
-  'matchFromQuery', 'loggedCards', 'matchHTML'].map(fnSource).join('\n');
-function draw(search, leagues, logged) {
-  const priced = [];
+  'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'].map(fnSource).join('\n');
+async function draw(search, leagues, reply, now = NOW) {
+  const priced = [], page = { html: '', draws: 0 };
+  class Clock extends Date {
+    constructor(...a) { if (a.length) super(...a); else super(now); }
+    static now() { return now; }
+  }
+  const $ = (sel) => sel === '#matchBody'
+    ? { set innerHTML(v) { page.html = v; page.draws++; } }
+    : { set textContent(v) {
+      const at = new RegExp(`(<(\\w+)[^>]* id="${sel.slice(1)}"[^>]*>)[^<]*(</\\2>)`);
+      assert.match(page.html, at, `the page has no ${sel}`);
+      page.html = page.html.replace(at, (_, open, tag, close) => open + String(v).replace(/</g, '&lt;') + close);
+    } };
   const player = (c, n, prob) => ({ prob, p: { n: `${c} player ${n}`, c, p: 'MID' } });
   const context = {
     URLSearchParams, C, PLDCore: C, CC, CV, S: {}, LEAGUES: leagues,
@@ -90,64 +114,107 @@ function draw(search, leagues, logged) {
         m: { expected: 4.3, expectedHome: 1.9, expectedAway: 2.4, over: { 3.5: 0.61, 4.5: 0.42, 5.5: 0.23 }, bothCarded: 0.71, xi: false } };
     }
   };
-  Object.assign(context, { search, logged: logged || { state: 'loading', matches: null } });
-  return { html: vm.runInNewContext(`${HELPERS}\nmatchHTML(matchFromQuery(search), logged)`, context), priced };
+  Object.assign(context, {
+    $, Date: Clock, document: {}, location: { search },
+    fetch: async () => {
+      if (!reply || reply instanceof Error) throw reply || new Error('offline');
+      return { ok: true, json: async () => reply };
+    }
+  });
+  vm.runInNewContext(`${HELPERS}\nrenderMatch()`, context);
+  const first = page.html;
+  await new Promise((done) => setTimeout(done, 5));
+  assert.equal(page.draws, 1, 'the page is drawn again when the match record arrives, which loses the reader\'s place');
+  return { html: page.html, first, priced };
 }
 const all = ['PL', 'EFLC', 'LL', 'SA'].map((c) => makeLeague(c));
 const has = (html, text, why) => assert.ok(html.includes(text), `${why}: the page does not say "${text}"`);
 const lacks = (html, re, why) => assert.ok(!re.test(html), why);
 
 {
-  const { html } = draw('?lg=PL&id=1', all);
+  const { html } = await draw('?lg=PL&id=1', all);
   has(html, 'Referee not named', 'no referee');
   for (const text of ['Alpha', '&lt;b&gt;Beta&lt;/b&gt;', 'Over 3.5', 'Over 4.5', 'Over 5.5', 'Both carded', '4.3', '1.9', '2.4', '61.0%']) has(html, text, 'an upcoming match');
   lacks(html, /<b>Beta|<i>Ref/, 'a name from a data file reaches the page as HTML');
   assert.equal((html.match(/cand-open/g) || []).length, 6, 'the page lists three risks a side');
   const order = ['Referee not named', 'Over 3.5', '<h3>Corners', 'data-share-fx'].map((t) => html.indexOf(t));
   assert.ok(order.every((n, i) => n >= 0 && (!i || n > order[i - 1])), 'the page is header, cards, corners, buttons, in that order');
-  lacks(draw('?lg=PL&id=2', all).html, /Referee not named|<i>Ref/, 'a named referee is missing, or not escaped');
-  has(draw('?lg=PL&id=6', all).html, 'Time to be confirmed', 'no kick-off time');
+  lacks((await draw('?lg=PL&id=2', all)).html, /Referee not named|<i>Ref/, 'a named referee is missing, or not escaped');
+  has((await draw('?lg=PL&id=6', all)).html, 'Time to be confirmed', 'no kick-off time');
 }
 { // One league's corners failing leaves its cards.
-  const { html } = draw('?lg=PL&id=1', [makeLeague('PL', { corners: null, fxstats: null })]);
+  const { html } = await draw('?lg=PL&id=1', [makeLeague('PL', { corners: null, fxstats: null })]);
   has(html, 'Over 4.5', 'corner data failed'); has(html, 'Corners: no data', 'corner data failed');
 }
 { // The Championship: cards, and corner averages only.
-  const { html } = draw('?lg=EFLC&id=1', all);
+  const { html } = await draw('?lg=EFLC&id=1', all);
   has(html, 'Over 4.5', 'the Championship'); has(html, 'not tested', 'the Championship');
   lacks(html.slice(html.indexOf('<h3>Corners')), /%|Expected total/, 'the Championship shows a corner chance');
 }
-for (const [logged, what] of [[{ state: 'done', matches: [] }, 'nothing saved'], [{ state: 'failed', matches: null }, 'the match record failed']]) {
-  const { html, priced } = draw('?lg=PL&id=3', all, logged);
-  assert.deepEqual(priced, [], 'a finished match is priced again with today\'s model, which is not what we said before it');
-  has(html, 'No pre-match card number was saved', what);
-  lacks(html, /cand-open|data-share-fx|data-sheet-fx|Market/, 'a finished match shows risks, a re-priced share card or a market chance');
+{ // Past kick-off, no result yet: say so, and take nothing away.
+  const before = await draw('?lg=PL&id=1', all);
+  lacks(before.html, /Kicked off/, 'a match still to come is called kicked off');
+  const { html } = await draw('?lg=PL&id=1', all, null, Date.parse('2026-12-30T15:20:00Z'));
+  has(html.replace(/<\/?b>/g, ''), 'Kicked off. These are pre-match numbers.', 'a match being played');
+  for (const text of ['Over 4.5', 'cand-open', 'data-share-fx', 'Line-ups not confirmed']) has(html, text, 'a match being played');
+  lacks((await draw('?lg=PL&id=4', all, null, Date.parse('2026-12-30T15:20:00Z'))).html, /Kicked off/, 'a postponed match is called kicked off');
 }
-{
-  const { html } = draw('?lg=PL&id=3', all, { state: 'done', matches: [{ league: 'PL', home: 'AAA', away: 'BBB', rated: 4.1 }] });
-  has(html, '4.1', 'the saved card number'); lacks(html, /No pre-match card number/, 'a saved number is there, and the page says it is not');
-  for (const row of [/Cards<\/th><td>2\syellow, 1\sred<\/td><td>4\syellow<\/td><td>6\syellow, 1\sred<\/td><td>4\.1</, /Corners<\/th><td>8<\/td><td>5<\/td><td>13<\/td><td>\d+\.\d</]) {
+
+/* The function's own replies, so a change there is a change here. */
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'not-a-key';
+const { handler } = require('../netlify/functions/match-record.js');
+async function endpoint(answer) {
+  const real = globalThis.fetch;
+  globalThis.fetch = answer;
+  try { return JSON.parse((await handler({})).body); } finally { globalThis.fetch = real; }
+}
+const rows = (list) => async () => new Response(JSON.stringify(list), { status: 200, headers: { 'content-range': `0-${list.length - 1}/${list.length}` } });
+const graded = (over) => ({ season: '2026-27', league: 'PL', matchday: 12, kickoff: '2026-11-20T15:00:00+00:00', home: 'AAA', away: 'BBB', exp_cards: 4.12, cards_total: 6, model_version: 'v', ...over });
+const failed = await endpoint(async () => { throw new Error('database down'); });
+assert.ok(failed.configured === true && !('matches' in failed), 'the endpoint\'s failure reply has changed, so this no longer tests it');
+const other = await endpoint(rows([graded({ home: 'CCC', away: 'DDD' })]));
+const matched = await endpoint(rows([graded()]));
+assert.equal(matched.matches.length, 1, 'the endpoint\'s reply has changed, so this no longer tests it');
+
+const NONE = 'No pre-match card number is available for this match.';
+const LOST = 'The pre-match card number could not be loaded.';
+for (const [reply, says, not] of [[other, NONE, LOST], [failed, LOST, NONE], [new Error('offline'), LOST, NONE], [{ configured: false, n: 0 }, LOST, NONE]]) {
+  const { html, first, priced } = await draw('?lg=PL&id=3', all, reply);
+  assert.deepEqual(priced, [], 'a finished match is priced again with today\'s model, which is not what we said before it');
+  has(first, 'Looking for the pre-match card number.', 'before the record arrives');
+  has(html, says, 'no saved number'); assert.ok(!html.includes(not), `the page says both "${says}" and "${not}"`);
+  assert.match(html, /<p[^>]*id="matchNote"[^>]*role="status"/, 'the note that changes is not announced');
+  assert.match(html, /Cards<\/th><td>2\syellow, 1\sred<\/td><td>4\syellow<\/td><td id="matchTotal">6\syellow, 1\sred<\/td><td id="matchPre">–</, 'with no saved number, the total keeps yellow and red apart');
+  lacks(html, /cand-open|data-share-fx|data-sheet-fx|Market|Kicked off/, 'a finished match shows risks, a re-priced share card or a market chance');
+}
+{ // A saved number goes beside the total it was graded against.
+  const { html } = await draw('?lg=PL&id=3', all, matched);
+  lacks(html, /No pre-match card number|could not be loaded|Looking for/, 'a saved number is there, and the page says it is not');
+  for (const row of [/Cards<\/th><td>2\syellow, 1\sred<\/td><td>4\syellow<\/td><td id="matchTotal">6<\/td><td id="matchPre">4\.1</, /Corners<\/th><td>8<\/td><td>5<\/td><td>13<\/td><td>\d+\.\d</]) {
     assert.match(html, row, 'the real counts are not beside the pre-match numbers');
   }
+  has(html, 'players only', 'the total does not say what it counts');
+  assert.match(html, /<table[^>]*aria-label="[^"]+"/, 'the result table has no name');
+  const levels = [...html.matchAll(/<h([1-6])/g)].map((m) => Number(m[1]));
+  assert.ok(levels[0] === 1 && levels.every((n, i) => !i || n <= levels[i - 1] + 1), `headings skip a level: ${levels}`);
   // The match's own corners must not reach its pre-match number.
   const own = makeLeague('PL');
   own.corners = { ...own.corners, played: played.concat([['2026-11-20', 'AAA', 'BBB', 30, 30]]) };
-  const logged = { state: 'done', matches: [] };
-  assert.equal(draw('?lg=PL&id=3', [own], logged).html, draw('?lg=PL&id=3', all, logged).html, 'a finished match uses its own result');
+  assert.equal((await draw('?lg=PL&id=3', [own], matched)).html, html, 'a finished match uses its own result');
 }
 for (const [id, word] of [[4, 'Postponed'], [5, 'Cancelled']]) {
-  const { html, priced } = draw(`?lg=PL&id=${id}`, all);
+  const { html, priced } = await draw(`?lg=PL&id=${id}`, all);
   has(html, word, 'called off');
   assert.deepEqual(priced, [], `${word}: the match is priced`);
   lacks(html, /%|cand-open|data-share-fx/, `${word}: the page still shows chances`);
 }
 for (const q of ['?lg=PL&id=999', '?lg=PL&id=1%3Cimg%20src=x%20onerror=alert(1)%3E', '?lg=<b>&id=1', '']) {
-  const { html } = draw(q, all);
+  const { html } = await draw(q, all);
   has(html, 'Match not found', q); assert.match(html, /href="\/"/, 'no link to Today');
   lacks(html, /<img|onerror|<b>&/, 'text from the address reaches the page');
 }
 { // A league that did not load is not a missing match.
-  const { html } = draw('?lg=SA&id=1', [makeLeague('PL')]);
+  const { html } = await draw('?lg=SA&id=1', [makeLeague('PL')]);
   has(html, 'could not be loaded', 'a league that never loaded'); lacks(html, /Match not found/, 'a league that never loaded is called a missing match');
 }
 

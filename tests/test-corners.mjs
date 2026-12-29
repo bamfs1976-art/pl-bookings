@@ -187,6 +187,20 @@ ok(!V.panel(plWithOwnResult, fxDone, null, NOW).includes('30'), 'last five leave
 const panelP = V.panel(pl, fxP, oddsNow, NOW);
 ok(['8.5', '9.5', '10.5', '11.5'].every((l) => panelP.includes(`Over ${l}`)) && /Expected total/.test(panelP), 'panel: total and four lines');
 ok(panelP.includes('<th scope="col">Market</th>') && panelP.includes('51%') && /margin removed/.test(panelP), 'a fresh market chance shows');
+// Diff. is the gap between the two percentages on the page, not between the unrounded chances.
+{
+  const ours95 = C.priceIn(pl, fxP, null).lines.find((l) => l.line === 9.5).ours;
+  let rounded = 0;
+  for (let k = -80; k <= 80; k++) {
+    const market = ours95 + k / 1000;
+    const html = V.panel(pl, fxP, { built: oddsNow.built, fixtures: { [fxP.id]: { 9.5: market } } }, NOW);
+    const [, a, b, cls, d] = /Over 9\.5<\/th><td>(\d+)%<\/td><td>(\d+)%<\/td><td><span class="([^"]*)">([+-]?\d+)</.exec(html) || [];
+    ok(Number(d) === a - b, `Diff. shows ${d} for ${a}% and ${b}%`);
+    ok((cls === 'cn-up') === (a - b >= 5) && (cls === 'cn-down') === (a - b <= -5), `Diff. ${d} is coloured "${cls}"`);
+    if (Math.round((ours95 - market) * 100) !== a - b) rounded++;
+  }
+  ok(rounded > 0, 'the Diff. check covers pairs where rounding used to differ');
+}
 ok(!/market/i.test(V.panel(pl, fxP, null, NOW)), 'no market chance, no market column or note');
 ok(!/market/i.test(V.panel(pl, fxP, oddsNow, '2026-12-31T12:00:00Z')), 'a stale market chance is hidden');
 for (const [st, word] of [['PST', 'Postponed'], ['CANC', 'Cancelled'], ['ABD', 'Abandoned']]) {

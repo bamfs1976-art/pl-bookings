@@ -63,10 +63,9 @@
     var n = 1 / p;
     return 'about 1 in ' + (n < 20 ? Math.round(n) : Math.round(n / 5) * 5).toLocaleString('en-GB');
   }
-  function points(d) {
-    var v = Math.round(d * 100);
-    return (v > 0 ? '+' : '') + v;
-  }
+  /* Our chance less the market's, as the reader would work it out from the two
+     whole percentages beside it. */
+  function gap(l) { return l.market == null ? null : Math.round(l.ours * 100) - Math.round(l.market * 100); }
   function times(n) { return n === 0 ? 'never' : n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'; }
   function matchesWord(n) { return n + ' priced match' + (n === 1 ? '' : 'es'); }
 
@@ -151,8 +150,8 @@
     var rows = p.lines.map(function (l) {
       var cells = ['Over ' + l.line, pct(l.ours)];
       if (market) {
-        var cls = l.diff == null ? '' : l.diff >= 0.05 ? 'cn-up' : l.diff <= -0.05 ? 'cn-down' : '';
-        cells.push(pct(l.market), l.diff == null ? DASH : '<span class="' + cls + '">' + points(l.diff) + '</span>');
+        var d = gap(l), cls = d == null ? '' : d >= 5 ? 'cn-up' : d <= -5 ? 'cn-down' : '';
+        cells.push(pct(l.market), d == null ? DASH : '<span class="' + cls + '">' + (d > 0 ? '+' : '') + d + '</span>');
       }
       return row(cells);
     });

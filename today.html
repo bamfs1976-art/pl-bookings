@@ -1229,18 +1229,53 @@
     return ['PL', 'EFLC', 'LL', 'SA'].indexOf(lg) >= 0 && /^[0-9]+$/.test(id) ? { lg: lg, id: id } : null;
   }
 
-  /* The card number logged before kick-off, from /api/match-record, or null.
-     A league plays each pairing once at each ground, so home and away find it. */
+  /* The row logged before kick-off for one match, from /api/match-record, or
+     null. A league plays each pairing once a season at each ground, so home and
+     away find it within the season. The record can still be last season's, so
+     the season is checked, and not the date, because matches move. Seasons turn
+     over on 1 July. A forecast that was never made arrives as 0. */
+  function loggedRow(matches, code, fx) {
+    var season = function (iso) {
+      var d = new Date(iso || NaN);
+      return isNaN(d) ? null : d.getUTCFullYear() - (d.getUTCMonth() < 6 ? 1 : 0);
+    };
+    var want = season(fx.d);
+    return (want != null && matches || []).filter(function (m) {
+      return m.league === code && m.home === fx.h && m.away === fx.a && Number(m.rated) > 0 && season(m.kickoff) === want;
+    })[0] || null;
+  }
   function loggedCards(matches, code, fx) {
-    var hit = (matches || []).filter(function (m) {
-      return m.league === code && m.home === fx.h && m.away === fx.a && m.rated != null;
-    })[0];
-    return hit ? Number(hit.rated) : null;
+    var row = loggedRow(matches, code, fx);
+    return row ? Number(row.rated) : null;
   }
 
-  /* The whole page for one address. `logged` is the match record:
-     { state: 'loading' | 'done' | 'failed', matches: [] }. */
-  function matchHTML(q, logged) {
+  /* A finished match's cells that wait for the match record, as plain text.
+     `reply` is undefined while it loads and null when it failed. The endpoint
+     leaves `matches` out when it could not read its database. */
+  function resultCells(L, fx, reply) {
+    var st = (L.fxstats || {})[fx.id] || {}, sh = st[fx.h] || {}, sa = st[fx.a] || {};
+    var row = reply && reply.matches ? loggedRow(reply.matches, L.code, fx) : null;
+    var sum = function (h, a) { return h == null || a == null ? null : Number(h) + Number(a); };
+    /* Yellows and reds side by side, never one total: the feed can
+       count a second yellow as a yellow and as a red. */
+    var shown = function (yellow, red) {
+      return yellow == null ? '\u2013' : yellow + '\u00a0yellow' + (red ? ', ' + red + '\u00a0red' : '');
+    };
+    var graded = row && row.actual != null;
+    return {
+      home: shown(sh.yc, sh.rc), away: shown(sa.yc, sa.rc),
+      total: graded ? String(row.actual) : shown(sum(sh.yc, sa.yc), sum(sh.rc, sa.rc)),
+      pre: row ? n1(loggedCards(reply.matches, L.code, fx)) : '\u2013',
+      note: reply === undefined ? 'Looking for the pre-match card number.'
+        : !reply || !reply.matches ? 'The pre-match card number could not be loaded.'
+        : !row ? 'No pre-match card number is available for this match.'
+        : graded ? 'The card total is for players only, not staff. A second yellow counts as one red. It can differ from the club counts.'
+        : ''
+    };
+  }
+
+  /* The whole page for one address, before any match record has arrived. */
+  function matchHTML(q) {
     var today = '<p><a href="/">See today&rsquo;s matches</a></p>';
     var byCode = function (list) { return list.filter(function (x) { return x.code === q.lg; })[0]; };
     var L = q && byCode(LEAGUES);
@@ -1258,8 +1293,10 @@
     var p = off || done ? null : price(L, fx);
     var home = esc(clubName(L, fx.h)), away = esc(clubName(L, fx.a));
 
+    var tbc = C.kickoffTbc(L.fixtures).has(String(fx.id));
+    var started = !tbc && Date.parse(fx.d) <= Date.now();
     var when = !fx.d ? 'Time to be confirmed'
-      : C.kickoffTbc(L.fixtures).has(String(fx.id)) ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
+      : tbc ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
       : fmtWhen(fx.d);
     var ref = !fx.ref ? 'Referee not named' : 'Referee: ' + fx.ref
       + (!p ? '' : !p.ref.ref ? ' (no card record yet, so the league rate is used)'
@@ -1270,8 +1307,9 @@
       + '<div class="fx-when"><span class="lg ' + esc(L.code) + '">' + esc(L.code) + '</span> ' + esc(when) + '</div>'
       + '<div class="fx-when">' + esc(ref) + '</div>'
       + (off || done ? '<div class="fx-when"><b>' + esc(off || 'Finished') + '</b></div>'
-         : '<div class="fx-when">' + (p && p.m.xi ? 'Line-ups confirmed' : 'Line-ups not confirmed') + '</div>')
-      + '</div></div>';
+         : '<div class="fx-when">' + (p && p.m.xi ? 'Line-ups confirmed' : 'Line-ups not confirmed') + '</div>'
+           + (started ? '<div class="fx-when"><b>Kicked off.</b> These are pre-match numbers.</div>' : ''))
+      + '</div></div><h2 class="mt-sr">Cards and corners</h2>';
 
     /* A fault in the corners code costs this page its corners and no more. */
     var corners, pre = null;
@@ -1287,29 +1325,19 @@
       cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">' + esc(off) + '. No card chances.</p></section>';
     } else if (done) {
       var st = (L.fxstats || {})[fx.id] || {}, sh = st[fx.h] || {}, sa = st[fx.a] || {};
-      var rated = loggedCards(logged.matches, L.code, fx);
-      var sum = function (h, a) { return h == null || a == null ? null : Number(h) + Number(a); };
-      /* Yellows and reds side by side, never one total: the feed can
-         count a second yellow as a yellow and as a red. */
-      var shown = function (yellow, red) {
-        return yellow == null ? null : yellow + '\u00a0yellow' + (red ? ', ' + red + '\u00a0red' : '');
-      };
-      var line = function (label, h, a, total, before) {
-        return '<tr><th scope="row">' + label + '</th>' + [h, a, total, before].map(function (v) {
-          return '<td>' + (v == null ? '\u2013' : esc(v)) + '</td>';
-        }).join('') + '</tr>';
-      };
-      cards = '<section class="cn-panel"><h3>Result</h3><div class="bk-scroll"><table class="cn-table">'
+      var cell = resultCells(L, fx);
+      var num = function (v) { return '<td>' + (v == null ? '\u2013' : esc(v)) + '</td>'; };
+      cards = '<section class="cn-panel"><h3>Result</h3><div class="bk-scroll"><table class="cn-table" aria-label="Cards and corners in this match, with the pre-match numbers">'
         + '<thead><tr><th scope="col">Count</th><th scope="col">' + home + '</th><th scope="col">' + away + '</th>'
         + '<th scope="col">Total</th><th scope="col">Pre-match</th></tr></thead><tbody>'
-        + line('Cards', shown(sh.yc, sh.rc), shown(sa.yc, sa.rc), shown(sum(sh.yc, sa.yc), sum(sh.rc, sa.rc)),
-               rated == null ? null : n1(rated))
-        + line('Corners', sh.corners, sa.corners, sum(sh.corners, sa.corners), pre ? n1(pre.exp.total) : null) + '</tbody></table></div>'
+        + '<tr><th scope="row">Cards</th><td>' + esc(cell.home) + '</td><td>' + esc(cell.away) + '</td>'
+        + '<td id="matchTotal">' + esc(cell.total) + '</td><td id="matchPre">' + esc(cell.pre) + '</td></tr>'
+        + '<tr><th scope="row">Corners</th>' + num(sh.corners) + num(sa.corners)
+        + num(sh.corners == null || sa.corners == null ? null : Number(sh.corners) + Number(sa.corners))
+        + num(pre ? n1(pre.exp.total) : null) + '</tr></tbody></table></div>'
         + (sh.yc == null || sa.yc == null || sh.corners == null || sa.corners == null
            ? '<p class="note">Some counts for this match could not be loaded.</p>' : '')
-        + (rated != null ? '' : '<p class="note">' + (logged.state === 'loading' ? 'Looking for the pre-match card number.'
-           : logged.state === 'failed' ? 'No pre-match card number was saved, or it could not be loaded.'
-           : 'No pre-match card number was saved.') + '</p>')
+        + '<p class="note" id="matchNote" role="status">' + esc(cell.note) + '</p>'
         + (pre ? '<p class="note">The corner numbers below use only matches played before this one.</p>' : '') + '</section>';
     } else if (!p) {
       cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">Not enough player records to price cards for this match.</p></section>';
@@ -1348,16 +1376,20 @@
     var q = matchFromQuery(location.search);
     var L = q && LEAGUES.filter(function (x) { return x.code === q.lg; })[0];
     var fx = L && L.fixtures.filter(function (f) { return String(f.id) === q.id; })[0];
-    var draw = function (logged) { $('#matchBody').innerHTML = matchHTML(q, logged); };
-    draw({ state: 'loading', matches: null });
+    $('#matchBody').innerHTML = matchHTML(q);
     if (!fx) return;
     document.title = clubName(L, fx.h) + ' v ' + clubName(L, fx.a) + ' · Bookings Desk';
     if (!C.isPlayed(fx)) return;
+    /* Only what the record adds is changed, so the reader keeps their place. */
+    var fill = function (reply) {
+      var cell = resultCells(L, fx, reply);
+      $('#matchTotal').textContent = cell.total;
+      $('#matchPre').textContent = cell.pre;
+      $('#matchNote').textContent = cell.note;
+    };
     fetch('/api/match-record').then(function (r) {
       return r.ok ? r.json() : null;
-    }).then(function (d) {
-      draw(d && d.configured ? { state: 'done', matches: d.matches || [] } : { state: 'failed', matches: null });
-    }).catch(function () { draw({ state: 'failed', matches: null }); });
+    }).then(fill, function () { fill(null); });
   }
 
   /* PLDCore.refShort — one implementation across four pages. This was a local
@@ -3574,7 +3606,6 @@
   });
 
   function loadTrack() {
-    if (onRoute('match')) return;
     var h = { apikey: SUPA.key, Authorization: 'Bearer ' + SUPA.key };
     var q = '?select=*&order=kickoff_first.desc&limit=40';
     fetch(SUPA.url + '/rest/v1/plb_accas' + q, { headers: h })
