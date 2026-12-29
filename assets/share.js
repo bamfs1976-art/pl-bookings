@@ -1434,13 +1434,52 @@
     };
   }
 
+  /* One to three matches, a block each: the teams across the card with the two
+     numbers under them, sized so that the blocks fill the space ten rows do. A
+     match on its own has a line for each team. */
+  function quietDay(x, th, rows, top, bottom) {
+    var n = rows.length, gap = 16, wide = W - 2 * P, bw = (wide - gap) / 2, between = 36;
+    var h = (bottom - top - (n - 1) * between) / n, head = n === 1 ? 72 : n === 2 ? 60 : 48;
+    var lines = rows.map(function (r) {
+      var cut = r.teams.indexOf(' v ') + 2;
+      return n === 1 ? [r.teams.slice(0, cut), r.teams.slice(cut + 1)] : [r.teams];
+    });
+    var size = n === 1 ? 84 : n === 2 ? 54 : 46;
+    var fits = function (t) { x.font = '700 ' + size + 'px ' + BODY; return x.measureText(t).width <= wide; };
+    while (size > 30 && !lines.every(function (l) { return l.every(fits); })) size--;
+    var small = n === 1 ? 38 : n === 2 ? 30 : 26;
+    rows.forEach(function (r, i) {
+      var y = top + i * (h + between);
+      if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, y - between / 2 - 1, wide, 2); }
+      x.fillStyle = '#0c1322';
+      lines[i].forEach(function (t) { y += size; x.fillText(fitFont(x, t, wide, '700', [size, 28, 26, 24], BODY), P, y); y += Math.round(size * 0.1); });
+      x.fillStyle = '#586275';
+      y += Math.round(small * 1.2);
+      x.fillText(fitFont(x, r.when, wide, '600', [small, 24, 22, 20], BODY), P, y);
+      y += Math.round(small * 0.7);
+      var box = top + i * (h + between) + h - y;
+      [{ t: 'CARDS', key: 'cards', ink: th.ink }, { t: 'CORNERS', key: 'corners', ink: CORNERS_INK }].forEach(function (c, j) {
+        var left = P + j * (bw + gap), big = Math.round(Math.min(230, (box - head) * 0.86));
+        x.fillStyle = '#f4f6fa'; roundRect(x, left, y, bw, box, 16); x.fill();
+        x.fillStyle = c.ink; roundRect(x, left, y, bw, head, 16); x.fill();
+        x.fillRect(left, y + head / 2, bw, head / 2);
+        x.textAlign = 'center';
+        x.fillStyle = '#ffffff'; x.font = '800 ' + Math.round(head * 0.54) + 'px ' + DISP;
+        x.fillText(c.t, left + bw / 2, y + Math.round(head * 0.69));
+        x.fillStyle = r[c.key] === NONE ? '#586275' : c.ink; x.font = '800 ' + big + 'px ' + DISP;
+        x.fillText(r[c.key], left + bw / 2, y + head + (box - head) / 2 + Math.round(big * 0.35));
+        x.textAlign = 'left';
+      });
+    });
+  }
+
   function matchdayCard(spec) {
     return ready().then(function () {
       var th = theme(spec.league), k = canvas(), x = k.x;
       brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34]);
 
       var under = (spec.count ? [spec.count] : []).concat(spec.notes);
-      var top = 304, n = spec.rows.length, cw = n > 4 ? 144 : 190, gap = 16;
+      var top = 304, n = spec.rows.length, cw = n > 4 ? 144 : 190, gap = 16, quiet = n > 0 && n < 4;
       /* Ten rows fill the card. Fewer get taller rows and larger type. */
       var rh = Math.min(230, (1186 - under.length * 30 - top) / Math.max(1, n));
       var big = Math.max(1, Math.min(1.7, rh / 86)), px = function (v) { return Math.round(v * big); };
@@ -1456,7 +1495,10 @@
 
       x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
       x.fillText('Expected totals \u00b7 UK time', P, 278);
-      cols.forEach(function (c) {
+      if (quiet) {
+        rh = (1180 - under.length * 30 - top) / n;
+        quietDay(x, th, spec.rows, top, top + n * rh);
+      } else cols.forEach(function (c) {
         x.fillStyle = '#f4f6fa'; roundRect(x, c.x, 240, cw, top + n * rh - 240, 16); x.fill();
         x.fillStyle = c.ink; roundRect(x, c.x, 240, cw, 56, 16); x.fill();
         x.fillRect(c.x, 268, cw, 28);
@@ -1464,7 +1506,7 @@
         x.fillText(c.t, c.x + cw / 2, 277); x.textAlign = 'left';
       });
 
-      spec.rows.forEach(function (r, i) {
+      if (!quiet) spec.rows.forEach(function (r, i) {
         var y = top + i * rh, mid = y + rh / 2;
         if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, y - 1, W - 2 * P, 2); }
         x.fillStyle = '#0c1322';

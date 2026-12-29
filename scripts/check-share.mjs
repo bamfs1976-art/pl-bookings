@@ -2074,14 +2074,35 @@ for (const [page, needle] of [
     }));
     assert.ok(!text.some((t) => /ACCA|BUILDER|—|undefined|null|NaN/i.test(t)), `a stray value on the matchday card: ${text.join(' | ')}`);
     /* The picture as a table: whatever stands nearest each pair of teams, under
-       the heading it is under. */
-    const head = (t) => at.find((r) => r.t === t), mid = (r) => (r.x0 + r.x1) / 2;
-    const teams = at.filter((r) => / v /.test(r.t)), first = teams[0].y, step = teams[1] ? teams[1].y - first : 200;
-    const table = teams.map((t) => {
-      const band = at.filter((r) => r !== t && r.y > t.y - step * 0.4 && r.y < t.y + step * 0.6);
-      const under = (h) => band.filter((r) => Math.abs(mid(r) - mid(head(h))) < 30).map((r) => r.t).join(' ');
-      return { teams: t.t, cards: under('CARDS'), corners: under('CORNERS'), when: band.filter((r) => r.x0 === t.x0).map((r) => r.t).join(' ') };
+       the heading it is under. One to three matches get a block each, with its
+       own headings under the teams, and a lone match has its teams on two lines. */
+    const mid = (r) => (r.x0 + r.x1) / 2, quiet = rows.length < 4;
+    const teams = at.filter((r) => / v( |$)/.test(r.t)).map((r) => {
+      const rest = / v$/.test(r.t) ? at.find((q) => q.x0 === r.x0 && q.y > r.y) : null;
+      return { ...r, t: rest ? `${r.t} ${rest.t}` : r.t, y: rest ? rest.y : r.y, top: r.y };
     });
+    const step = teams[1] ? teams[1].y - teams[0].y : 200, floor = 1190;
+    const table = teams.map((t, i) => {
+      const band = quiet ? at.filter((r) => r.y > t.y && r.y < (teams[i + 1] ? teams[i + 1].top : floor))
+        : at.filter((r) => r.y !== t.y && r.y > t.y - step * 0.4 && r.y < t.y + step * 0.6);
+      const under = (h) => {
+        const head = (quiet ? band : at).filter((r) => r.t === h);
+        assert.equal(head.length, 1, `${head.length} ${h} headings for ${t.t}`);
+        return band.filter((r) => r !== head[0] && r.x0 !== t.x0 && Math.abs(mid(r) - mid(head[0])) < 30 && (!quiet || r.y > head[0].y)).map((r) => r.t).join(' ');
+      };
+      return { teams: t.t, cards: under('CARDS'), corners: under('CORNERS'),
+        when: band.filter((r) => r.x0 === t.x0).slice(0, quiet ? 1 : 9).map((r) => r.t).join(' ') };
+    });
+    if (quiet) { // Large type, down to the foot of the card, and evenly spaced.
+      const nums = at.filter((r) => /^(\d+\.\d|\u2013)$/.test(r.t));
+      assert.equal(nums.length, rows.length * 2);
+      nums.forEach((r) => assert.ok(size(r.f) >= [0, 200, 120, 80][rows.length], `${rows.length} matches: a number at ${size(r.f)}px leaves the card empty`));
+      teams.forEach((r) => assert.ok(size(r.f) >= 30, `${rows.length} matches: teams at ${size(r.f)}px`));
+      const last = Math.max(...nums.map((r) => r.y));
+      assert.ok(last > 900 - spec.notes.length * 30 && last < floor, `${rows.length} matches: the last number is at ${last}, so the card is empty below it`);
+      const gaps = teams.slice(1).map((t, i) => t.top - teams[i].top);
+      gaps.forEach((g) => assert.ok(Math.abs(g - gaps[0]) < 2, 'the matches are not evenly spaced'));
+    }
     return { spec, text, table, all: text.join('\n') };
   };
 
@@ -2089,7 +2110,7 @@ for (const [page, needle] of [
   const wants = (rows) => rows.slice(0, 10).map((r) => ({ teams: `${r.home} v ${r.away}`, cards: r.cards.toFixed(1), corners: Views.one(r.corners) }));
   const seen = (card) => card.table.map(({ teams, cards, corners }) => ({ teams, cards, corners }));
 
-  for (const n of [1, 2, 3, 5, 9, 10, 11, 22, 30]) {
+  for (const n of [1, 2, 3, 4, 5, 9, 10, 11, 22, 30]) {
     const rows = many(n), card = await draw(rows);
     assert.deepEqual(seen(card), wants(rows), `${n} matches: a row does not carry its own numbers`);
     card.table.forEach((r, i) => assert.ok(r.when.startsWith(rows[i].time) && r.when.includes({ PL: 'Premier League', LL: 'La Liga', SA: 'Serie A' }[rows[i].tag]), `row ${i}: ${r.when}`));
@@ -2117,6 +2138,17 @@ for (const [page, needle] of [
     for (const t of table) assert.equal(t.teams, 'West Bromwich Albion v Wolverhampton Wanderers', 'a team name is cut');
     for (const need of ['Championship corners: not tested', 'Finished matches: no card number. Order uses today\u2019s ratings.',
       'A dash under corners means there is no number for that match.', 'Kicked off: these numbers do not use the live match.', '10 of 22 matches']) assert.ok(text.includes(need), `missing: ${need}`);
+  }
+  for (const n of [1, 2, 3]) { // The longest names and every note, on a quiet day.
+    const rows = many(n).map((r) => ({ ...r, home: 'West Bromwich Albion', away: 'Wolverhampton Wanderers' }));
+    Object.assign(rows[0], { tag: 'EFLC', corners: null, state: 'finished', time: 'TBC' });
+    if (rows[1]) Object.assign(rows[1], { state: 'live' });
+    if (rows[2]) Object.assign(rows[2], { corners: null });
+    const { table, text } = await draw(rows);
+    assert.deepEqual([table[0].cards, table[0].corners], [NONE, NONE]);
+    for (const t of table) assert.equal(t.teams, 'West Bromwich Albion v Wolverhampton Wanderers', 'a team name is cut');
+    assert.ok(text.includes('Championship corners: not tested') && text.some((t) => /^TBC.*Championship.*Finished$/.test(t)));
+    if (n > 1) assert.ok(text.includes('Kicked off: these numbers do not use the live match.') && /Kicked off$/.test(table[1].when));
   }
   { // Sorted by corners, the order owes nothing to today's card ratings.
     const rows = many(3); rows[1].state = 'finished';
