@@ -1384,6 +1384,110 @@
     });
   }
 
+  /* ---- the matchday card -------------------------------------------------- */
+  /*
+   * One date: each match with its expected cards and corners, in the order the
+   * page has them. Up to ten rows, then "10 of 22 matches".
+   *
+   * spec = matchdaySpec(rows, meta). rows are all the date's matches that are
+   * on, in order: { time, tag, home, away, cards, corners, state }, where time
+   * is UK time or 'TBC', tag is the league's code, cards and corners are numbers
+   * or null, and state is 'finished', 'live' or null.
+   * meta = { key: 'YYYY-MM-DD', sort: 'cards' or 'corners', total, resultsTo,
+   * madeAt }; the last two are for jointFooter.
+   */
+  var DAY_ROWS = 10;
+  var LEAGUE_NAME = { PL: 'Premier League', EFLC: 'Championship', LL: 'La Liga', SA: 'Serie A' };
+
+  function matchdaySpec(rows, meta) {
+    var shown = rows.slice(0, DAY_ROWS), total = meta.total == null ? rows.length : meta.total;
+    var day = new Date(meta.key + 'T12:00:00Z');
+    var any = function (test) { return shown.some(test); };
+    var untested = function (r) { return r.corners == null && r.tag === 'EFLC'; };
+    return {
+      league: 'ALL',
+      title: isNaN(day) ? String(meta.key) : day.toLocaleDateString('en-GB',
+        { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
+      subtitle: 'Ranked by expected ' + (meta.sort === 'corners' ? 'corners' : 'cards'),
+      rows: shown.map(function (r) {
+        return {
+          teams: r.home + ' v ' + r.away,
+          when: [r.time || 'TBC', LEAGUE_NAME[r.tag] || r.tag,
+            r.state === 'finished' ? 'Finished' : r.state === 'live' ? 'Kicked off' : null].filter(Boolean).join(' \u00b7 '),
+          /* The model prices a finished match with today's ratings, which is
+             not what it said before the match, so there is no number. */
+          cards: r.state === 'finished' ? NONE : n1Text(r.cards),
+          corners: one(r.corners)
+        };
+      }),
+      count: total > shown.length ? shown.length + ' of ' + total + ' matches' : null,
+      notes: [
+        any(untested) ? 'Championship corners: not tested' : null,
+        any(function (r) { return r.corners == null && !untested(r); }) ? 'A dash under corners means there is no number for that match.' : null,
+        any(function (r) { return r.state === 'finished'; }) 
+          ? 'Finished matches: no card number.' + (meta.sort === 'corners' ? '' : ' Order uses today\u2019s ratings.') : null
+      ].filter(Boolean),
+      meta: {
+        resultsTo: meta.resultsTo, madeAt: meta.madeAt, note: 'Research estimates, not a guarantee.',
+        warning: any(function (r) { return r.state === 'live'; }) ? 'Kicked off: these numbers do not use the live match.' : null
+      }
+    };
+  }
+
+  function matchdayCard(spec) {
+    return ready().then(function () {
+      var th = theme(spec.league), k = canvas(), x = k.x;
+      brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34]);
+
+      var under = (spec.count ? [spec.count] : []).concat(spec.notes);
+      var top = 304, n = spec.rows.length, cw = n > 4 ? 144 : 190, gap = 16;
+      /* Ten rows fill the card. Fewer get taller rows and larger type. */
+      var rh = Math.min(230, (1186 - under.length * 30 - top) / Math.max(1, n));
+      var big = Math.max(1, Math.min(1.7, rh / 86)), px = function (v) { return Math.round(v * big); };
+      var cols = [{ t: 'CARDS', key: 'cards', ink: th.ink, x: W - P - 2 * cw - gap },
+                  { t: 'CORNERS', key: 'corners', ink: CORNERS_INK, x: W - P - cw }];
+      var room = cols[0].x - 24 - P;
+      /* One size for every pair of teams, as large as they all fit at. Only
+         very long names go below 24px, and then only their own row does. */
+      var size = px(30);
+      var fits = function (r) { x.font = '700 ' + size + 'px ' + BODY; return x.measureText(r.teams).width <= room; };
+      while (size > 24 && !spec.rows.every(fits)) size--;
+      var small = Math.min(px(23), size - 3);
+
+      x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
+      x.fillText('Expected totals \u00b7 UK time', P, 278);
+      cols.forEach(function (c) {
+        x.fillStyle = '#f4f6fa'; roundRect(x, c.x, 240, cw, top + n * rh - 240, 16); x.fill();
+        x.fillStyle = c.ink; roundRect(x, c.x, 240, cw, 56, 16); x.fill();
+        x.fillRect(c.x, 268, cw, 28);
+        x.fillStyle = '#ffffff'; x.font = '800 ' + (n > 4 ? 24 : 28) + 'px ' + DISP; x.textAlign = 'center';
+        x.fillText(c.t, c.x + cw / 2, 277); x.textAlign = 'left';
+      });
+
+      spec.rows.forEach(function (r, i) {
+        var y = top + i * rh, mid = y + rh / 2;
+        if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, y - 1, W - 2 * P, 2); }
+        x.fillStyle = '#0c1322';
+        x.fillText(fitFont(x, r.teams, room, '700', [size, 23, 22, 21, 20], BODY), P, mid - px(3));
+        x.fillStyle = '#586275';
+        x.fillText(fitFont(x, r.when, room, '600', [small, 21, 20], BODY), P, mid + px(26));
+        x.textAlign = 'center';
+        cols.forEach(function (c) {
+          x.fillStyle = r[c.key] === NONE ? '#586275' : c.ink; x.font = '800 ' + px(42) + 'px ' + DISP;
+          x.fillText(r[c.key], c.x + cw / 2, mid + px(15));
+        });
+        x.textAlign = 'left';
+      });
+
+      under.forEach(function (t, i) {
+        x.fillStyle = spec.count && !i ? '#0c1322' : '#586275';
+        x.fillText(fitFont(x, t, W - 2 * P, spec.count && !i ? '800' : '600', [24, 22, 20], BODY), P, top + n * rh + 30 + i * 30);
+      });
+      jointFooter(x, th, spec.meta);
+      return toBlob(k.c);
+    });
+  }
+
   function roundCard(spec) {
     return ready().then(function () {
       var th = theme(spec.league), k = canvas(), x = k.x;
@@ -2746,6 +2850,7 @@
   root.PLDShare = {
     W: W, H: H, PAD: P,
     THEMES: THEMES, theme: theme,
+    matchdaySpec: matchdaySpec, matchdayCard: matchdayCard,
     jointMatchSpec: jointMatchSpec, jointMatchCard: jointMatchCard, jointFooter: jointFooter, ukTime: ukTime,
     matchCard: matchCard, roundCard: roundCard, calendarCard: calendarCard,
     strongestCard: strongestCard,

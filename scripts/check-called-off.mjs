@@ -51,7 +51,7 @@ function fnSource(src, name, page) {
 const today = read('today.html');
 const DAY = '2026-12-30';
 const NAMES = ['calledOff', 'playable', 'rowsFor', 'dayLegs', 'weekPool', 'mix', 'windowCounts', 'renderCombos',
-  'dayGroupHTML', 'shareDay', 'shareCalendar', 'candidates', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
+  'dayGroupHTML', 'shareDay', 'dayOrder', 'dayRow', 'oldDaySpec', 'clubName', 'kickedOff', 'shareCalendar', 'candidates', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
   'selected', 'leaguesOn', 'dayKey', 'n1', 'esc', 'pct'];
 
 /* Four matches on one day. The called-off one, OFA v OFB, has the most cards
@@ -77,7 +77,7 @@ function page(st, { corners = true, only = null, accas = A } = {}) {
     C, PLDCore: C, ...(accas && { PLDAccas: accas }), CC: corners ? CC : null, CV: corners ? CV : null, WEEK_DAYS: 7, ALL: rows, DAYS: { [DAY]: rows }, DAYKEYS: [DAY],
     LEAGUES: [rows[0].L], ROUTE: 'accas', showPast: true, SORT: 'cards', $: el, document: { querySelectorAll: () => [] }, console,
     PLDProfile: { crest: () => '' }, CORNER_CACHE: {},
-    S: { slug: String, statSheetCard() {}, roundCard: (s) => { specs.day = s; }, calendarCard: (s) => { specs.season = s; } },
+    S: { slug: String, statSheetCard() {}, ukTime: () => '19:00', matchdaySpec: (rows, meta) => ({ rows, ...meta }), matchdayCard: (s) => { specs.day = s; }, roundCard() { assert.fail('the old day card'); }, calendarCard: (s) => { specs.season = s; } },
     onRoute: () => true, sortKey: () => 'cards', sortCopy() {}, cornersOf: () => null, over25: () => 0.8, building() {},
     calendarKeys: () => [DAY], fmtDay: String, shortDay: String, fmtTime: () => '19:00', isFallbackDay: () => false,
     comboBlock: (title, _n, legs) => title + legs.map((l) => ` ${l.p.n}`).join(), refAbbr: String, candHTML: (_p, t) => t.p.n, cornersLine: () => '',
@@ -101,7 +101,7 @@ check('today.html, leagues named', () => {
   const { run, rows, specs } = page('PST');
   rows[0].L = { ...rows[0].L, code: 'SA' };
   assert.equal(run('leaguesOn("2026-12-30").join()'), 'LL', 'a league whose only match is off counts as playing');
-  run('shareDay("2026-12-30")'); assert.match(specs.day.subtitle, /^LL · hottest/);
+  run('shareDay("2026-12-30")'); assert.deepEqual([...specs.day.rows].map((r) => r.tag), ['LL', 'LL', 'LL'], 'the card has a league with no match on');
   const html = run('dayGroupHTML("2026-12-30")');
   assert.ok(!/ leagues</.test(html) && !/>SA /.test(html), 'the calendar gives it a chip');
   assert.match(html, /data-share="/);
@@ -126,7 +126,7 @@ for (const st of OFF) for (const corners of [true, false]) for (const [have, acc
     clean(els['#comboBody'].innerHTML, 'the combos'); assert.match(els['#comboBody'].innerHTML, /AAA v BBB/);
     assert.match(els['#comboSub'].textContent, /^Built from 3 matches/);
   });
-  check(`${at}, the day's share card`, () => { run('shareDay("2026-12-30")'); clean(names(specs.day), 'the card'); assert.equal(specs.day.fixtures.length, 3); });
+  check(`${at}, the day's share card`, () => { run('shareDay("2026-12-30")'); clean(names(specs.day), 'the card'); assert.equal(specs.day.rows.length, 3); assert.equal(specs.day.total, 3, 'the card counts a match that will not be played'); });
   check(`${at}, the season's share card`, () => {
     run('shareCalendar()'); clean(names(specs.season), 'the card');
     assert.equal(specs.season.coverage.matches, 3, 'the card counts a match that will not be played');

@@ -1021,8 +1021,9 @@
 
   /* Every match on a date in the reader's order — the one ordering both views
      use, so a fixture sits in the same place whether you arrived by picking
-     the date or by scrolling the calendar. Anything about cards alone (the
-     share card, the accas) passes 'cards' so the sort does not reach it. */
+     the date or by scrolling the calendar. The day's share card
+     follows it too. Anything about cards alone (the accas) passes 'cards' so
+     the sort does not reach it. */
   function rowsFor(k, by) {
     var rows = DAYS[k] || [];
     var cards = function (p) { return p.m.expected; };
@@ -1034,6 +1035,11 @@
     });
   }
   function selected() { return rowsFor($('#day').value); }
+  /* What a date's rows are really ranked by. A date with no corner number at
+     all is in card order, whatever is picked. */
+  function dayOrder(rows) {
+    return CC && rows.some(function (p) { return !!cornersOf(p); }) ? sortKey() : 'cards';
+  }
 
   function pct(v) { return v == null ? '\u2014' : (v * 100).toFixed(1) + '%'; }
   function n2(v) { return v == null ? '\u2014' : Number(v).toFixed(2); }
@@ -3423,21 +3429,54 @@
     return PLDCore.dateClock(d);
   }
 
+  /* One match on the matchday card: the names and numbers of its row on this
+     page. A finished match goes without its card number, because the row's is
+     today's rating and only the row has space to say so. */
+  function dayRow(p) {
+    var tbc = C.kickoffTbc(p.L.fixtures).has(String(p.fx.id)), d = new Date(p.fx.d || NaN);
+    var done = C.isPlayed(p.fx), corners = cornersOf(p);
+    return {
+      time: tbc || isNaN(d) ? 'TBC' : S.ukTime(d), tag: p.L.code,
+      home: clubName(p.L, p.fx.h), away: clubName(p.L, p.fx.a),
+      cards: done ? null : p.m.expected, corners: corners ? corners.exp.total : null,
+      state: done ? 'finished' : kickedOff(p.L, p.fx) ? 'live' : null
+    };
+  }
+
   /* Takes the date rather than reading the dropdown, because in the calendar
      there is no selected date — every group has its own button and they must
      all produce exactly the card the single-date view would. One function, one
-     card, whichever view you asked from. */
+     card, whichever view you asked from.
+
+     The matchday card: the date's matches that are on, in the order they have
+     on screen. A browser that still holds a share.js from before this card
+     (assets are kept for five minutes) draws the older one. */
   function shareDay(key, btn) {
-    var rows = playable(rowsFor(key, 'cards'));
+    var all = rowsFor(key), rows = playable(all);
     if (!rows.length || !S) return;
+    var card;
+    if (S.matchdaySpec && S.matchdayCard) {
+      card = S.matchdayCard(S.matchdaySpec(rows.map(dayRow), {
+        key: key, sort: dayOrder(all), total: rows.length,
+        /* The newest match in the corner rows, which run oldest first. */
+        resultsTo: rows.reduce(function (to, p) {
+          var played = (p.L.corners && p.L.corners.played) || [], last = played.length ? played[played.length - 1][0] : null;
+          return last && (!to || last > to) ? last : to;
+        }, null),
+        madeAt: new Date().toISOString()
+      }));
+    } else card = S.roundCard(oldDaySpec(key));
+    building(btn || $('#shareBtn'), card, 'bookings-desk-' + S.slug(key) + '.png');
+  }
+  function oldDaySpec(key) {
+    var rows = playable(rowsFor(key, 'cards'));
     var legs = rows.map(function (p) { return candidates(p)[0]; })
       .filter(function (l) { return l && l.prob > 0; })
       .sort(function (a, b) { return b.prob - a.prob; });
-    var codes = leaguesOn(key);
-    var spec = {
+    return {
       league: 'ALL',
       title: fmtDay(key),
-      subtitle: codes.join(' · ') + ' · hottest fixtures first',
+      subtitle: leaguesOn(key).join(' · ') + ' · hottest fixtures first',
       fixtures: rows.map(function (p) {
         var top = candidates(p)[0];
         return {
@@ -3451,8 +3490,6 @@
       note: 'One leg a match across different leagues — closer to independent '
           + 'than a same-match combo · research, not a guarantee'
     };
-    btn = btn || $('#shareBtn');
-    building(btn, S.roundCard(spec), 'bookings-desk-' + S.slug(key) + '.png');
   }
 
   /* ---- the strongest games card -----------------------------------------

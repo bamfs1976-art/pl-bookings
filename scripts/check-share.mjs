@@ -1225,10 +1225,10 @@ assert.ok(/rowsFor/.test(body('dayGroupHTML')) && /rowsFor/.test(body('selected'
 assert.ok(/CornersCore\.sortMatches\(/.test(body('rowsFor')),
   'rowsFor() no longer orders matches through CornersCore.sortMatches, so the ' +
   'corners sort on Today is not the tested one');
-/* The share image, the accas and the combos are about cards. The reader's sort
-   must not reorder them, or a picture titled "hottest fixtures first" would
-   list them by corners. */
-for (const [name, code] of [['shareDay', body('shareDay')], ['dayLegs', body('dayLegs')],
+/* The accas and the combos are about cards, and so is the day card an older
+   share.js draws, titled "hottest fixtures first". The reader's sort must not
+   reorder them. The matchday card follows the sort: see its section below. */
+for (const [name, code] of [['oldDaySpec', body('oldDaySpec')], ['dayLegs', body('dayLegs')],
                             ['renderCombos', body('renderCombos')]]) {
   assert.ok(/rowsFor\([^;]*'cards'\)/.test(code),
     `${name}() follows the reader's sort; it must ask rowsFor() for card order`);
@@ -1255,6 +1255,8 @@ assert.ok(/come last/.test(body('renderAll')),
    downloading successfully, with the wrong day's fixtures on it. */
 assert.equal((todayCode.match(/S\.roundCard\(/g) || []).length, 1,
   'today.html must build the combined card in exactly one place');
+assert.equal((todayCode.match(/S\.matchdayCard\(/g) || []).length, 1,
+  'today.html must build the matchday card in exactly one place');
 const share = /function shareDay\(([^)]*)\)([\s\S]*?)\n  \}/.exec(todayCode);
 assert.ok(share, 'today.html has no shareDay()');
 assert.ok(/^\s*key\b/.test(share[1]),
@@ -2034,6 +2036,176 @@ for (const [page, needle] of [
   }
   for (const st of ['FT', 'AET', 'PEN', 'PST', 'CANC', 'ABD', 'AWD', 'WO']) assert.deepEqual(await click(st), [], `a match card is offered for a match that is ${st}`);
   assert.equal((await click('1H'))[1], 'new', 'a match in play lost its card');
+}
+
+/* ---- the matchday card ---------------------------------------------------
+ * One date: time, teams, expected cards, expected corners, in the order on
+ * screen. A number on the wrong row still looks right, so each row's teams,
+ * cards and corners are read off the same row of the picture. */
+{
+  assert.equal(typeof S.matchdaySpec, 'function', 'matchdaySpec is not a function');
+  assert.equal(typeof S.matchdayCard, 'function', 'matchdayCard is not a function');
+  const require = createRequire(import.meta.url);
+  const Core = require('../assets/corners.js'), Views = require('../assets/cornersviews.js'), PC = require('../assets/core.js');
+  const size = (font) => Number((/(\d+)px/.exec(font || '') || [0, 20])[1]);
+  const SITE = 'bookingsdesk.netlify.app', NONE = '\u2013';
+  const META = { key: '2026-12-29', sort: 'cards', resultsTo: '2026-12-28', madeAt: '2026-12-29T14:05:00Z' };
+
+  const draw = async (rows, over) => {
+    glyph = (font) => size(font) * 0.58;
+    const text = [], at = [], sizes = [], box = makeSandbox(text, at), make = box.document.createElement;
+    box.document.createElement = () => {
+      const cv = make();
+      cv.toBlob = (cb) => { sizes.push([cv.width, cv.height]); cb({ __blob: true }); };
+      return cv;
+    };
+    const spec = box.PLDShare.matchdaySpec(rows, { ...META, total: rows.length, ...over });
+    assert.ok((await box.PLDShare.matchdayCard(spec)).__blob, 'the matchday card did not produce a blob');
+    glyph = () => 11;
+    assert.deepEqual(sizes, [[1080, 1350]], 'the matchday card is not 1080 by 1350');
+    for (const need of ['18+ · begambleaware.org', SITE, 'CARDS', 'CORNERS', 'Tuesday 29 December 2026',
+      'Results to 28 Dec 2026 · made 29 Dec 2026, 14:05 UK time', 'Research estimates, not a guarantee.', 'Expected totals · UK time']) {
+      assert.ok(text.map((t) => t.replace(/^(\w+day),/, '$1')).includes(need), `the matchday card never drew ${JSON.stringify(need)} whole: ${text.join(' | ')}`);
+    }
+    for (const r of at) assert.ok(r.x0 >= 0 && r.x1 <= 1080, `"${r.t}" runs off the matchday card (${r.x0} to ${r.x1})`);
+    at.forEach((a, i) => at.slice(i + 1).forEach((b) => {
+      const clash = a.x0 < b.x1 && b.x0 < a.x1 && a.y - size(a.f) * 0.7 < b.y && b.y - size(b.f) * 0.7 < a.y;
+      assert.ok(!clash, `"${a.t}" and "${b.t}" overlap on the matchday card`);
+    }));
+    assert.ok(!text.some((t) => /ACCA|BUILDER|—|undefined|null|NaN/i.test(t)), `a stray value on the matchday card: ${text.join(' | ')}`);
+    /* The picture as a table: whatever stands nearest each pair of teams, under
+       the heading it is under. */
+    const head = (t) => at.find((r) => r.t === t), mid = (r) => (r.x0 + r.x1) / 2;
+    const teams = at.filter((r) => / v /.test(r.t)), first = teams[0].y, step = teams[1] ? teams[1].y - first : 200;
+    const table = teams.map((t) => {
+      const band = at.filter((r) => r !== t && r.y > t.y - step * 0.4 && r.y < t.y + step * 0.6);
+      const under = (h) => band.filter((r) => Math.abs(mid(r) - mid(head(h))) < 30).map((r) => r.t).join(' ');
+      return { teams: t.t, cards: under('CARDS'), corners: under('CORNERS'), when: band.filter((r) => r.x0 === t.x0).map((r) => r.t).join(' ') };
+    });
+    return { spec, text, table, all: text.join('\n') };
+  };
+
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ time: `${12 + (i % 9)}:0${i % 6}`, tag: ['PL', 'LL', 'SA'][i % 3], home: `Home ${i}`, away: `Away ${i}`, cards: 6.04 - i / 7, corners: 8.03 + i / 6 }));
+  const wants = (rows) => rows.slice(0, 10).map((r) => ({ teams: `${r.home} v ${r.away}`, cards: r.cards.toFixed(1), corners: Views.one(r.corners) }));
+  const seen = (card) => card.table.map(({ teams, cards, corners }) => ({ teams, cards, corners }));
+
+  for (const n of [1, 2, 3, 5, 9, 10, 11, 22, 30]) {
+    const rows = many(n), card = await draw(rows);
+    assert.deepEqual(seen(card), wants(rows), `${n} matches: a row does not carry its own numbers`);
+    card.table.forEach((r, i) => assert.ok(r.when.startsWith(rows[i].time) && r.when.includes({ PL: 'Premier League', LL: 'La Liga', SA: 'Serie A' }[rows[i].tag]), `row ${i}: ${r.when}`));
+    assert.deepEqual(card.text.filter((t) => /\d+ of \d+/.test(t)), n > 10 ? [`10 of ${n} matches`] : [], `${n} matches: the count is wrong`);
+    assert.ok(!/not tested|dash|Finished|Kicked/.test(card.all), 'a note about something that is not on the card');
+  }
+  assert.ok((await draw(many(3))).text.includes('Ranked by expected cards'), 'the card does not name the cards order');
+  const byCorners = await draw(many(3), { sort: 'corners' });
+  assert.ok(byCorners.text.includes('Ranked by expected corners') && !byCorners.text.includes('Ranked by expected cards'), 'the card does not name the corners order');
+
+  { // The longest names, every note at once, on a full card.
+    const rows = many(22).map((r) => ({ ...r, home: 'West Bromwich Albion', away: 'Wolverhampton Wanderers' }));
+    Object.assign(rows[0], { tag: 'EFLC', corners: null, time: 'TBC' });
+    Object.assign(rows[1], { state: 'finished' });
+    Object.assign(rows[2], { state: 'live' });
+    Object.assign(rows[3], { corners: null });
+    const { table, text } = await draw(rows);
+    assert.deepEqual([table[0].cards, table[0].corners], ['6.0', NONE]);
+    assert.match(table[0].when, /^TBC.*Championship/);
+    /* The page prices a finished match with today's ratings. No row that says
+       Finished may carry that number, even if a page sends it. */
+    assert.deepEqual([table[1].cards, table[1].corners], [NONE, Views.one(rows[1].corners)], 'a finished match shows a card number');
+    assert.match(table[1].when, /Finished/); assert.match(table[2].when, /Kicked off/);
+    assert.deepEqual([table[2].cards, table[3].corners], [rows[2].cards.toFixed(1), NONE]);
+    for (const t of table) assert.equal(t.teams, 'West Bromwich Albion v Wolverhampton Wanderers', 'a team name is cut');
+    for (const need of ['Championship corners: not tested', 'Finished matches: no card number. Order uses today\u2019s ratings.',
+      'A dash under corners means there is no number for that match.', 'Kicked off: these numbers do not use the live match.', '10 of 22 matches']) assert.ok(text.includes(need), `missing: ${need}`);
+  }
+  { // Sorted by corners, the order owes nothing to today's card ratings.
+    const rows = many(3); rows[1].state = 'finished';
+    assert.ok((await draw(rows, { sort: 'corners' })).text.includes('Finished matches: no card number.'));
+  }
+  { // A note is about the ten rows drawn, not the ones left off.
+    const rows = many(12); Object.assign(rows[11], { tag: 'EFLC', corners: null, state: 'live' });
+    assert.ok(!/not tested|Kicked/.test((await draw(rows)).all), 'a note about a match that is not on the card');
+  }
+
+  /* today.html, run: the rows on screen and the rows on the card, together. */
+  const page = readFileSync(join(root, 'today.html'), 'utf8');
+  const fn = (name) => {
+    const at = page.indexOf(`function ${name}(`);
+    assert.ok(at >= 0, `today.html has no ${name}()`);
+    for (let i = page.indexOf('{', at), depth = 0; i < page.length; i++) {
+      if (page[i] === '{') depth++;
+      else if (page[i] === '}' && --depth === 0) return page.slice(at, i + 1);
+    }
+  };
+  const KEY = '2026-12-29', NOW = Date.parse('2026-12-29T14:05:00Z');
+  const press = async ({ sort = 'cards', lose = [], cc = true, edit = () => {} } = {}) => {
+    const got = {}, league = (code, last) => ({ code, name: code, fixtures: [], clubBy: { A1: { name: `${code} First` } }, corners: { code, tested: code !== 'EFLC', played: [['2026-08-20', 'X', 'Y', 5, 5], [last, 'X', 'Y', 5, 5]] } });
+    const Ls = { PL: league('PL', '2026-12-27'), SA: league('SA', '2026-12-28'), EFLC: league('EFLC', '2026-12-26') };
+    /* Cards fall as the number rises; corners do not follow them. */
+    const rows = [['PL', 9.1], ['EFLC', null], ['SA', 12.26], ['PL', 7.7], ['SA', null], ['EFLC', null], ['PL', 10.4], ['SA', 8.8], ['PL', 11.3], ['SA', 9.9], ['PL', 10.9], ['SA', 7.2]]
+      .map(([code, c], i) => ({ L: Ls[code], c, fx: { id: i + 1, h: i ? `H${i}` : 'A1', a: `W${i}`, st: 'NS', d: `${KEY}T${15 + (i % 6)}:30:00+00:00` }, m: { expected: 6.3 - i * 0.31 }, home: {}, away: {} }));
+    edit(rows, Ls);
+    for (const r of rows) r.L.fixtures.push(r.fx);
+    const share = { ukTime: S.ukTime, slug: S.slug, download() {}, matchdaySpec: (...a) => (got.args = a, S.matchdaySpec(...a)), matchdayCard: async (x) => { got.spec = x; }, roundCard: async (x) => { got.old = x; } };
+    for (const k of lose) delete share[k];
+    const box = { S: share, C: PC, PLDCore: PC, CC: cc ? Core : null, CV: Views, window: { CornersCore: Core }, DAYS: { [KEY]: rows, '2026-12-30': [] }, SORT: sort, console,
+      $: (q) => assert.fail(`shareDay reads ${q}`), CORNER_CACHE: {}, building: (_b, p, f) => { got.file = f; got.p = p; },
+      candidates: (p) => [{ name: `Man ${p.fx.id}`, prob: 0.4 }], cornersOf: (p) => (cc && p.c != null ? { exp: { total: p.c } } : null),
+      Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } } };
+    vm.runInNewContext(`${['sortKey', 'rowsFor', 'calledOff', 'playable', 'leaguesOn', 'fmtDay', 'dayKey', 'clubName', 'kickedOff', 'dayOrder', 'dayRow', 'oldDaySpec', 'shareDay'].map(fn).join('\n')}
+      shareDay('${KEY}', {}); order = rowsFor('${KEY}').map(function (p) { return p; });`, box);
+    await got.p;
+    got.screen = box.order;
+    return got;
+  };
+  const expects = (list) => list.map((p) => ({ home: p.L.clubBy[p.fx.h]?.name || p.fx.h, away: p.fx.a, tag: p.L.code, cards: p.m.expected, corners: p.c }));
+  const plain = (rows) => rows.map(({ home, away, tag, cards, corners }) => ({ home, away, tag, cards, corners }));
+  for (const sort of ['cards', 'corners']) {
+    const g = await press({ sort });
+    assert.deepEqual(plain(g.args[0]), expects(g.screen), `sorted by ${sort}, the card is not the list on screen`);
+    assert.equal(g.args[1].sort, sort); assert.equal(g.args[1].total, 12); assert.equal(g.args[1].key, KEY);
+    assert.equal(g.args[1].resultsTo, '2026-12-28', 'the data time is not the newest match'); assert.equal(Date.parse(g.args[1].madeAt), NOW);
+    assert.equal(g.file, `bookings-desk-${KEY}.png`);
+    const drawnRows = seen(await draw(g.args[0], g.args[1]));
+    assert.deepEqual(drawnRows, g.screen.slice(0, 10).map((p) => ({ teams: `${p.L.clubBy[p.fx.h]?.name || p.fx.h} v ${p.fx.a}`, cards: p.m.expected.toFixed(1), corners: p.c == null ? NONE : Views.one(p.c) })));
+  }
+  assert.notDeepEqual((await press({ sort: 'corners' })).screen.map((p) => p.fx.id), (await press()).screen.map((p) => p.fx.id), 'the two orders are the same, so this proves nothing');
+  /* No corner number on the date: the page puts it in card order and says so. */
+  assert.equal((await press({ sort: 'corners', edit: (rows) => rows.forEach((r) => { r.c = null; }) })).args[1].sort, 'cards', 'a date in card order is called corners order');
+  assert.equal((await press({ sort: 'corners', cc: false })).args[1].sort, 'cards');
+  { // Called off: not on the card and not in the count.
+    const g = await press({ edit: (rows) => { rows[0].fx.st = 'PST'; rows[3].fx.st = 'CANC'; rows[5].fx.st = 'ABD'; } });
+    assert.equal(g.args[1].total, 9); assert.equal(g.args[0].length, 9);
+    assert.ok(!g.args[0].some((r) => ['PL First', 'H3', 'H5'].includes(r.home)), 'a called-off match is on the card');
+    assert.equal((await press({ edit: (rows) => rows.forEach((r) => { r.fx.st = 'PST'; }) })).p, undefined, 'a card of a day with nothing on');
+  }
+  { // Finished and in play.
+    const g = await press({ edit: (rows) => { rows[0].fx.st = 'FT'; rows[1].fx.st = 'PEN'; rows[2].fx.st = '1H'; rows[2].fx.d = `${KEY}T13:30:00+00:00`; rows[3].fx.d = `${KEY}T12:00:00+00:00`; } });
+    assert.deepEqual([...g.args[0].slice(0, 5).map((r) => [r.cards, r.state].join())], [',finished', ',finished', `${6.3 - 2 * 0.31},live`, `${6.3 - 3 * 0.31},live`, `${6.3 - 4 * 0.31},`]);
+    assert.equal(g.args[0][0].corners, 9.1, 'a finished match loses the corner number its row shows');
+  }
+  { // UK time on any device, and never a placeholder.
+    const zone = process.env.TZ;
+    for (const tz of ['Pacific/Auckland', 'America/Los_Angeles']) {
+      process.env.TZ = tz;
+      assert.equal((await press()).args[0][0].time, '15:30', tz);
+      assert.equal((await press({ edit: (rows) => { rows[0].fx.d = '2026-07-04T15:30:00+00:00'; } })).args[0][0].time, '16:30', tz);
+    }
+    if (zone == null) delete process.env.TZ; else process.env.TZ = zone;
+    const tbc = (await press({ edit: (rows, Ls) => {
+      const d = `${KEY}T15:00:00+00:00`;
+      for (const r of rows) if (r.L.code === 'PL') { r.fx.d = d; r.fx.r = 19; }
+      for (const r of [30, 31, 32]) Ls.PL.fixtures.push({ id: 900 + r, r, d: '2027-05-01T15:00:00+00:00', h: 'Q', a: 'R', st: 'NS' });
+    } })).args[0];
+    assert.ok(tbc.some((r) => r.tag === 'PL') && tbc.every((r) => (r.time === 'TBC') === (r.tag === 'PL')), `an unconfirmed time is shown: ${tbc.map((r) => r.tag + r.time)}`);
+  }
+  /* A browser that kept an older share.js gets the older card, in its order. */
+  for (const lose of [['matchdaySpec'], ['matchdayCard'], ['matchdaySpec', 'matchdayCard', 'ukTime']]) {
+    const g = await press({ sort: 'corners', lose });
+    assert.equal(g.args && g.spec, undefined);
+    assert.ok(g.old && /hottest fixtures first$/.test(g.old.subtitle) && g.old.legs.length === 12, `with an older share.js (no ${lose}) the button does not give the old card`);
+    assert.deepEqual([...g.old.fixtures.map((f) => f.heat)], [...g.old.fixtures.map((f) => f.heat)].sort((a, b) => b - a), 'the old card is not in card order');
+  }
 }
 
 /* ---- the booking streaks card ------------------------------------------- */

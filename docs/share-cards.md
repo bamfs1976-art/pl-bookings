@@ -23,6 +23,13 @@ side by side, and three booking risks a side, from `jointMatchSpec` and
 `/match` lists: a confirmed team sheet beats the injury feed. Times are UK time. A finished or called-off match offers none. The league pages
 keep the card above.
 
+**The matchday card** (29 December 2026) is one date from Today or the season
+calendar: teams, UK time, expected cards and expected corners, in the order on
+screen, up to ten rows and then "10 of 22 matches". It comes from
+`matchdaySpec` and `matchdayCard`. A finished match keeps its row but not its
+card number, which would be today's rating. It has no acca strip: the accas have
+their own cards on `/accas`.
+
 **`/today` combines them.** One date, every league that plays on it, ranked by
 heat, with a single share card across the lot — and because each leg is a
 different match in a different competition, the acca legs there are far closer
@@ -76,7 +83,7 @@ as the whole season, are pinned by `check-share`.
 
 The two date views are two renderings of one set of priced rows, and
 `check-share` pins the seams where they could silently diverge — one `rowHTML`, one
-`rowsFor` ordering, one `S.roundCard` call site, and a `shareDay` that takes
+`rowsFor` ordering, one `S.matchdayCard` call site, and a `shareDay` that takes
 the date as an **argument**. That last one is the reason the guard exists: a
 `shareDay` reading the `#day` dropdown instead would leave all 128 calendar
 buttons downloading successfully, each with the wrong day's fixtures on it.
