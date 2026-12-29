@@ -666,3 +666,6 @@ jobs:
 
       - name: Results graded on players' cards only
         run: node tests/test-grading.mjs
+
+      - name: Called-off matches never enter the record as new rows
+        run: node tests/test-called-off-record.mjs
