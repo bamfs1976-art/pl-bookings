@@ -139,7 +139,7 @@ def run(fixtures, evs, key="made-up-key", fail_league=None):
             except SystemExit as e:
                 code = e.code
             except OSError as e:
-                code = str(e)
+                code = str(e)  # the write itself
             text = path.read_text(encoding="utf-8")
     finally:
         F.get, F.load_desk = real[0], real[1]
@@ -164,7 +164,8 @@ code, text, log, _ = run(three, {1: events[:1]})
 t("under half joined keeps the old file and fails", code not in (0, None) and text == "old", (code, log))
 
 code, text, log, _ = run({**two, "SA": [fx(9, KO)]}, {1: events[:1], 4: events[:1]}, fail_league=4)
-t("one league failing leaves the old file", code == "down" and text == "old", (code, text))
+t("one league failing leaves the old file",
+  code == "ERROR: request failed (OSError); the old file is kept." and text == "old", (code, text))
 
 code, text, log, calls = run({"PL": [fx(7, KO, st="FT")]}, {})
 t("nothing due: nothing written, one line, no request, exit 0",
@@ -172,5 +173,90 @@ t("nothing due: nothing written, one line, no request, exit 0",
 
 code, text, log, calls = run(two, {}, key="")
 t("no key: nothing written, exit 0", code == 0 and text == "old" and calls == [] and "BZZOIRO_API_KEY" in log, log)
+
+# ---- nothing priced, a league that joins nothing, and the write itself ------
+keep = ODDS[11]
+ODDS[11] = []
+code, text, log, _ = run(two, {1: events})
+ODDS[11] = keep
+t("no match priced: the old file is kept and the log says so",
+  code == 0 and text == "old" and "no match has a price" in log.lower(), (code, log))
+
+both = [fx(1, KO), fx(2, "2026-12-30T17:30:00+00:00", "CCC", "DDD")]
+code, text, log, _ = run({"PL": both, "SA": [fx(9, KO, "CCC", "DDD")]}, {1: events})
+t("a league with matches due that joins none is warned about",
+  code == 0 and text != "old" and "WARNING: SA: none of 1 due fixtures joined" in log, (code, log))
+t("and a league that joins is not", "WARNING: PL" not in log, log)
+
+real_replace = os.replace
+seen = []
+
+
+def broken_replace(src, dst):
+    seen.append((Path(src).name, Path(dst).name, Path(src).read_text(encoding="utf-8")[:2], Path(dst).read_text()))
+    raise OSError("disc")
+
+
+os.replace = broken_replace
+try:
+    code, text, log, _ = run(two, {1: events})
+finally:
+    os.replace = real_replace
+t("written to a temporary file, then moved over the old one",
+  seen == [("corner_odds.js.tmp", "corner_odds.js", "//", "old")] and text == "old", (seen, text))
+
+
+# ---- nothing from the service or the key is ever echoed -------------------
+SECRET, PRICE = "made-up-key-123", "7.77"
+
+
+def run_url(error, key=SECRET):
+    """main() with urlopen raising. Returns (exit, all output, calls, old file kept)."""
+    calls = []
+
+    def fake_urlopen(req, timeout=None):
+        calls.append(req)
+        raise error
+
+    desk_now = {c: {"fixtures": two.get(c, []), "clubs": CLUBS} for c in ("PL", "LL", "SA")}
+    real = F.urllib.request.urlopen, F.load_desk, F.time.sleep, os.environ.get("BZZOIRO_API_KEY")
+    F.urllib.request.urlopen, F.load_desk, F.time.sleep = fake_urlopen, lambda: desk_now, lambda s: None
+    os.environ["BZZOIRO_API_KEY"] = key
+    log, code = io.StringIO(), 0
+    try:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+            path = Path(tmp) / "corner_odds.js"
+            path.write_text("old", encoding="utf-8")
+            try:
+                F.main([str(path)], NOW)
+            except SystemExit as e:
+                code = e.code
+            except Exception as e:  # noqa: BLE001 - what a traceback would show
+                code = f"traceback {type(e).__name__}: {e}"
+            kept = path.read_text(encoding="utf-8") == "old"
+    finally:
+        F.urllib.request.urlopen, F.load_desk, F.time.sleep = real[:3]
+        os.environ.pop("BZZOIRO_API_KEY", None)
+        if real[3] is not None:
+            os.environ["BZZOIRO_API_KEY"] = real[3]
+    return code, log.getvalue() + str(code), calls, kept
+
+
+message = f"bad header Token {SECRET} price {PRICE}"
+code, out, calls, kept = run_url(ValueError(message))
+t("a failed request: neither the key nor a price is echoed", SECRET not in out and PRICE not in out, out)
+t("the type is named on the retries and the failure", out.count("ValueError") == 3, out)
+t("a clean exit, the old file kept",
+  isinstance(code, str) and code.startswith("ERROR: request failed (ValueError)") and kept, code)
+
+code, out, _, _ = run_url(F.urllib.error.HTTPError("http://x/?k=" + SECRET, 401, message, {}, None))
+t("an HTTP error gives its status and nothing else",
+  out.count("HTTPError 401") == 3 and SECRET not in out and PRICE not in out, out)
+
+for bad in ("abc def", "abc\ndef", "abc\tdef"):
+    code, out, calls, kept = run_url(ValueError("unused"), key=bad)
+    t(f"a key with whitespace ({bad!r}) is refused before any request",
+      calls == [] and kept and code == "ERROR: BZZOIRO_API_KEY contains whitespace: no request made."
+      and "abc" not in out, (code, out))
 
 print(f"test_corner_odds OK: {passed} checks")

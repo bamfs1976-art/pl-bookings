@@ -10,16 +10,16 @@ games) x the opponent's corners conceded. Totals are scored with a negative
 binomial (dispersion r) because corners spread a little wider than Poisson.
 K and r are fitted on 2018/19-2022/23; 2023/24-2025/26 are the unseen test.
 
-RESULT (9 December 2026, first run K=20; the committed grid now picks K=30, a
-little better again): model beats the league-average baseline on the
-unseen seasons in all three leagues, but modestly: Brier on the 8.5-11.5 lines
-0.2281 -> 0.2256 (about 1.1%), log-likelihood +24.5 over 2,967 matches
-(PL +4.2, LL +13.6, SA +6.6); calibration good (45% said, 46.5% happened);
-predictions slightly too spread (8.6 -> 8.9 actual, 11.0 -> 10.7); "which side
-wins more corners" right 65.4% v 60.6% for always-home (that figure was
-without the 0.25 threshold the site applies). Team strength (goal
-difference) adds nothing. The asserts below fail if a rebuilt record changes
-that picture, so the sister site's claims stay true.
+RESULT (current, K=30, as in result.json): the model beats the league-average
+baseline on the unseen seasons in all three leagues, but modestly: Brier on the
+8.5-11.5 lines 0.2281 -> 0.2255 (about 1.1%), log-likelihood +26.4 over 2,967
+matches (PL +5.3, LL +13.1, SA +7.9); "which side wins more corners", naming a
+side only when the expected gap is at least 0.25, right 66.4% v 60.6% for
+always-home. The first run (9 December 2026, K=20) is superseded: it found
+calibration good (45% said, 46.5% happened) and predictions slightly too spread
+(8.6 -> 8.9 actual, 11.0 -> 10.7). Team strength (goal difference) added
+nothing. The asserts below fail if a rebuilt record changes that picture, so
+the sister site's claims stay true.
 """
 import datetime, json, math, sys
 from pathlib import Path

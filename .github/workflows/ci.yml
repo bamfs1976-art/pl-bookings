@@ -640,7 +640,7 @@ jobs:
       # upcoming ones are priced, the Championship never is, and no match is
       # priced from its own result.
       - name: Corners numbers on the desk's own data
-        run: node scripts/check-corners.mjs
+        run: node scripts/check-corners.mjs --strict
 
       # No price reaches the file or the log, only the chance with the margin
       # removed; a run that joins under half the due matches keeps the old file.

@@ -5,21 +5,26 @@
  * the way data-frame.html does and checks what the adapter in assets/corners.js
  * makes of them:
  *   1. finished Premier League, La Liga and Serie A matches have corner counts.
- *      Matches over three days old without them are named; a league fails when
- *      there are more than 10 of them and more than 5% of its finished ones;
+ *      Matches over three days old without them are named, as a warning. With
+ *      --strict (the CI step) a league also fails when there are more than 10
+ *      of them and more than 5% of its finished ones;
  *   2. every club in the fixtures has a name;
  *   3. every upcoming match in those leagues is priced, unless the league or a
  *      club has too few games (the start of a season);
  *   4. the Championship is never priced;
  *   5. a finished match's own corners do not change its expected total;
- *   6. each league's share card agrees with the prices and the raw rows.
+ *   6. each league's share card agrees with the prices and the raw rows;
+ *   7. data/corner_odds.js, when there is one, holds a build time and over
+ *      chances on half lines, and nothing else. Its age is not checked here:
+ *      the site hides an old file.
  *
- * It runs in every workflow before data is pushed, so a small gap in the feed
- * warns rather than blocks. check-all.mjs shows only the last line of a passing
- * guard, so the warning goes in that line.
+ * Every workflow runs it, through check-all.mjs, before data is pushed. A gap
+ * in the corner counts must not stop that push (team sheets included), so
+ * there it only warns. check-all.mjs shows only the last line of a passing
+ * guard, so the warnings are printed first and again in that line.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -33,6 +38,7 @@ const C = require('../assets/corners.js');
 const LEAGUES = [['PL', 'pl', 'PL'], ['EFLC', 'eflc', 'EFLC'], ['LL', 'laliga', 'LALIGA'], ['SA', 'seriea', 'SERIEA']];
 const MAX_GAP = 0.05, MIN_GAPS = 10, LATE = 3 * 864e5, SHOWN = 5;
 const now = Date.now();
+const STRICT = process.argv.includes('--strict');
 
 function load(file, prefix) {
   const c = vm.createContext({ window: {} });
@@ -42,9 +48,45 @@ function load(file, prefix) {
   return vm.runInContext(`({ CLUBS: CLUBS, fixtures: ${prefix}_FIXTURES, fxstats: ${prefix}_FXSTATS })`, c);
 }
 
-const summary = [], warnings = [];
-for (const [code, file, prefix] of LEAGUES) {
-  const data = load(file, prefix);
+// Corner counts on finished matches, for every league before anything can fail.
+const summary = [], warnings = [], tooMany = [];
+const loaded = LEAGUES.map(([code, file, prefix]) => [code, load(file, prefix)]);
+for (const [code, data] of loaded) {
+  if (code === 'EFLC') continue;
+  const due = data.fixtures.filter((f) => ['FT', 'AET', 'PEN'].includes(f.st) && Date.parse(f.d) < now - LATE);
+  const gaps = due.filter((f) => !C.rowsFrom([f], data.fxstats).length);
+  if (!gaps.length) continue;
+  const names = gaps.map((f) => `${f.d.slice(0, 10)} ${f.h} v ${f.a} (${f.id})`);
+  const more = gaps.length > SHOWN ? ` and ${gaps.length - SHOWN} more` : '';
+  warnings.push(`WARNING ${code} no corners for ${gaps.length}: ${names.slice(0, SHOWN).join(', ')}${more}`);
+  console.log(warnings[warnings.length - 1]);
+  if (gaps.length > Math.max(MIN_GAPS, MAX_GAP * due.length)) {
+    tooMany.push(`${code}: ${gaps.length} of ${due.length} finished matches have no corners: ${names.join(', ')}`);
+  }
+}
+if (STRICT) assert.ok(!tooMany.length, tooMany.join('; '));
+
+// Market chances: derived numbers only.
+const oddsFile = join(root, 'data', 'corner_odds.js');
+if (existsSync(oddsFile)) {
+  const c = vm.createContext({});
+  vm.runInContext(readFileSync(oddsFile, 'utf8'), c);
+  const odds = JSON.parse(vm.runInContext('JSON.stringify(CORNER_ODDS)', c));
+  assert.deepEqual(Object.keys(odds).sort(), ['built', 'fixtures'], 'corner_odds.js: only built and fixtures');
+  assert.ok(/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(odds.built) && Number.isFinite(Date.parse(odds.built)),
+    'corner_odds.js: built is not a time');
+  for (const [id, lines] of Object.entries(odds.fixtures)) {
+    assert.ok(/^\d+$/.test(id) && lines && typeof lines === 'object' && !Array.isArray(lines),
+      `corner_odds.js: ${id} is not a match with its lines`);
+    for (const [line, p] of Object.entries(lines)) {
+      assert.ok(/^\d+\.5$/.test(line), `corner_odds.js: ${id} has ${line}, which is not a half line`);
+      assert.ok(typeof p === 'number' && p > 0 && p < 1, `corner_odds.js: ${id} at ${line} is not a chance between 0 and 1`);
+    }
+  }
+  summary.push(`${Object.keys(odds.fixtures).length} market chances sound`);
+}
+
+for (const [code, data] of loaded) {
   const L = C.league(code, data, now);
   assert.ok(L && data.fixtures.length, `${code}: no fixtures`);
 
@@ -57,17 +99,6 @@ for (const [code, file, prefix] of LEAGUES) {
     assert.equal(C.shareCard(L, now), null, `${code}: a share card for an untested league`);
     summary.push(`${code} never priced`);
     continue;
-  }
-
-  // Corner counts on finished matches.
-  const due = data.fixtures.filter((f) => ['FT', 'AET', 'PEN'].includes(f.st) && Date.parse(f.d) < now - LATE);
-  const gaps = due.filter((f) => !C.rowsFrom([f], data.fxstats).length);
-  const names = gaps.map((f) => `${f.d.slice(0, 10)} ${f.h} v ${f.a} (${f.id})`);
-  assert.ok(gaps.length <= Math.max(MIN_GAPS, MAX_GAP * due.length),
-    `${code}: ${gaps.length} of ${due.length} finished matches have no corners: ${names.join(', ')}`);
-  if (gaps.length) {
-    const more = gaps.length > SHOWN ? ` and ${gaps.length - SHOWN} more` : '';
-    warnings.push(`WARNING ${code} no corners for ${gaps.length}: ${names.slice(0, SHOWN).join(', ')}${more}`);
   }
 
   // Upcoming matches.
