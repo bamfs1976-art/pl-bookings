@@ -17,12 +17,36 @@ The Championship and La Liga cards additionally carry the **team card markets**
 strip (home/away expected, over 3.5/4.5/5.5, both teams carded) that those desks
 show on screen and the Premier League one does not.
 
-**`/today` combines them.** One date, every league that plays on it, ranked by
-heat, with a single share card across the lot — and because each leg is a
-different match in a different competition, the acca legs there are far closer
-to genuinely independent than a same-match combo. The heat numbers are computed
+**Today and `/match` share a joint card** (29 December 2026): cards and corners
+side by side, and three booking risks a side, from `jointMatchSpec` and
+`jointMatchCard`. The players and their OUT, DOUBT or SUB marks are the ones
+`/match` lists: a confirmed team sheet beats the injury feed. Times are UK time. A finished or called-off match offers none. The league pages
+keep the card above.
+
+**The matchday card** (29 December 2026) is one date from Today or the season
+calendar: teams, UK time, expected cards and expected corners, in the order on
+screen, up to ten rows and then "10 of 22 matches". It comes from
+`matchdaySpec` and `matchdayCard`. A finished match keeps its row but not its
+card number, which would be today's rating. It has no acca strip: the accas have
+their own cards on `/accas`.
+
+**Today combines them.** One date, every league that plays on it, ranked by
+expected cards or, if the reader picks it, expected corners, with the matchday
+card across the lot. Finished matches keep their row, and a date whose card
+would be nothing but dashes has no Share button. The card numbers are computed
 by the same `PLDCore` calls each desk makes, and are verified equal to the
-desks' own: a fixture must never carry two prices.
+desks' own: a fixture must never carry two prices. A browser still holding a
+`share.js` from before the matchday card draws the older one, ranked by
+expected cards, without the finished matches.
+
+**One cheat sheet per league, 1080 by 1920.** `/corners` has a button each for
+the Premier League, La Liga and Serie A. They open `/today?sheet=PL`, `LL` or
+`SA`, because the picture needs the card numbers and `/corners` does not load
+them. It shows the league's next round, most expected corners first, with
+expected cards, the referee, and each club's corners at that venue. The round
+is three or more matches with one round number inside four days, so a
+rearranged match or two never stands in for it. The Championship has none: its
+corners are not tested.
 
 **And the same consolidated list for every date, not one at a time.** The
 segmented control at the top switches between a single date and a calendar of
@@ -70,7 +94,7 @@ as the whole season, are pinned by `check-share`.
 
 The two date views are two renderings of one set of priced rows, and
 `check-share` pins the seams where they could silently diverge — one `rowHTML`, one
-`rowsFor` ordering, one `S.roundCard` call site, and a `shareDay` that takes
+`rowsFor` ordering, one `S.matchdayCard` call site, and a `shareDay` that takes
 the date as an **argument**. That last one is the reason the guard exists: a
 `shareDay` reading the `#day` dropdown instead would leave all 128 calendar
 buttons downloading successfully, each with the wrong day's fixtures on it.

@@ -134,6 +134,26 @@ const lone = [up('2026-12-01', 9, 'A', 'B'), up('2026-12-02', 14, 'C', 'D'), up(
 ok(C.nextRound(lone, '2026-11-30T00:00:00Z').map((x) => x.h).join('') === 'CEG', 'a lone rearranged game does not take the card');
 ok(C.nextRound(lone, '2026-12-02T16:00:00Z').map((x) => x.h).join('') === 'G', 'matches already kicked off drop out');
 ok(C.nextRound(lone, '2027-01-01T00:00:00Z').length === 0, 'nothing due, nothing on the card');
+// The real next round, whatever has been moved out of it or into the gap before it.
+const playing = (d, r, k, m = 0) => Array.from({ length: k }, (_, i) => up(d, r, `H${r}${m + i}`, `V${r}${m + i}`));
+const nextUp = (list, at) => { const got = C.nextRound(list, at); return got.map((f) => `${f.r}:${f.d.slice(8, 10)}`).reduce((o, k) => ({ ...o, [k]: (o[k] || 0) + 1 }), {}); };
+const MON = '2027-02-01T09:00:00Z';
+assert.deepEqual(nextUp([up('2027-02-02', 20, 'P', 'Q'), ...playing('2027-02-07', 25, 10)], MON), { '25:07': 10 }, 'a lone rearranged match five days before the round takes the sheet');
+assert.deepEqual(nextUp([up('2027-02-02', 20, 'P', 'Q'), up('2027-02-03', 21, 'R', 'S'), ...playing('2027-02-08', 25, 10)], MON), { '25:08': 10 }, 'two rearranged matches take the sheet');
+assert.deepEqual(nextUp([up('2027-02-02', 25, 'P', 'Q'), ...playing('2027-02-06', 25, 5), ...playing('2027-02-07', 25, 4, 5)], MON), { '25:06': 5, '25:07': 4 }, 'a match brought forward cuts the round short');
+assert.deepEqual(nextUp([...playing('2027-02-02', 24, 2), ...playing('2027-02-05', 25, 1), ...playing('2027-02-06', 25, 8, 1), ...playing('2027-02-08', 25, 1, 9)], MON), { '25:05': 1, '25:06': 8, '25:08': 1 }, 'the last match of a round is left off');
+assert.deepEqual(nextUp([...playing('2027-02-06', 25, 4), ...playing('2027-03-10', 25, 6, 4)], MON), { '25:06': 4 }, 'matches of the round moved to March');
+assert.deepEqual(nextUp([...playing('2027-02-08', 25, 1), ...playing('2027-02-10', 25, 9, 1)], MON), { '25:08': 1, '25:10': 9 }, 'a round is shown before all of it is within eight days');
+assert.deepEqual(nextUp(playing('2027-02-20', 26, 10), MON), {}, 'a round almost three weeks away is not due');
+assert.deepEqual(nextUp([...playing('2027-02-05', 25, 1), ...playing('2027-02-07', 25, 8, 1), ...playing('2027-02-09', 25, 1, 9)], MON), { '25:05': 1, '25:07': 8, '25:09': 1 }, 'a Friday to Tuesday round loses its last match');
+assert.deepEqual(nextUp([...playing('2027-02-05', 25, 9), ...playing('2027-02-10', 25, 1, 9)], MON), { '25:05': 9 }, 'a match five days on is in the round');
+n += 9;
+{ // shareCard sees the whole round, and the list /corners shows does not change.
+  const list = [...playing('2027-02-08', 25, 1), ...playing('2027-02-10', 25, 9, 1)].map((f, i) => ({ id: i + 1, st: 'NS', ...f }));
+  const lg = C.league('PL', { CLUBS: [], fixtures: list, fxstats: {} }, MON);
+  assert.equal(lg.upcoming.length, 1, '/corners lists eight days'); assert.equal(lg.ahead.length, 10); n += 2;
+  ok(/nextRound\(L\.ahead \|\| L\.upcoming, now\)/.test(C.shareCard.toString()), 'shareCard works from the part round /corners has loaded');
+}
 const seq = [['2026-09-01', 'AAA', 'BBB', 1, 4], ['2026-09-08', 'CCC', 'AAA', 5, 2], ['2026-09-15', 'AAA', 'DDD', 3, 7]];
 ok(C.run(seq, 'AAA', C.RUNS[0]).map((g) => g.conceded).join() === '5,7', 'a run stops at the first miss, latest last');
 
@@ -370,7 +390,7 @@ for (const [name, h] of [['matches', V.matches({ PL: badPl }, null, NOW)], ['pan
 // every view: the old name, em dashes and tipping words stay out
 const everything = [mv, onlyE, ac, six, clubA, idx, meth, V.method(null), panelP, lineP].join(' ');
 ok(!/Corners Desk|\u2014|\btips?\b|\bbanker|\block(ed)?\b|guaranteed/i.test(everything), 'plain copy');
-ok(!/href="(?!\/corners|https:)/.test(everything), 'links are root-absolute');
+ok(!/href="(?!\/corners|\/today\?sheet=(?:PL|LL|SA)"|https:)/.test(everything), 'links are root-absolute');
 
 // ---- the cross-check against the Python backtest -------------------------
 const rec = JSON.parse(readFileSync(join(root, 'research', 'corners', 'record.json'), 'utf8'));

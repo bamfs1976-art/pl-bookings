@@ -199,7 +199,7 @@
      its own band and its own footer — would have put a second copy of the 18+
      line on the page. That line is the one piece of text on a share card that
      is not allowed to drift, so there is still exactly one of it. */
-  function brandBand(x, th, title, subtitle, w, pill) {
+  function brandBand(x, th, title, subtitle, w, pill, sizes) {
     w = w || W;
     var g = x.createLinearGradient(0, 0, w, 0);
     g.addColorStop(0, th.from); g.addColorStop(1, th.to);
@@ -208,7 +208,9 @@
     x.fillStyle = 'rgba(255,255,255,.82)'; x.font = '700 22px ' + BODY;
     x.fillText(th.strap, P, 66);
     x.fillStyle = '#ffffff'; x.font = '800 46px ' + DISP;
-    x.fillText(fit(x, title, w - P - 150), P, 126);
+    /* `sizes` lets a card shrink a title of two full club names before cutting it. */
+    x.fillText(sizes ? fitFont(x, title, w - P - 150, '800', sizes, DISP)
+                     : fit(x, title, w - P - 150), P, 126);
     x.fillStyle = '#586275'; x.font = '600 22px ' + BODY;
     /* FITTED, like the title above it. This was a bare fillText, so a subtitle
        wider than the card ran off the right edge and simply vanished: no
@@ -557,6 +559,205 @@
     });
   }
 
+
+  /* ---- cards and corners for one match ----------------------------------- */
+  var CORNERS_INK = '#0b6e4f', SITE = 'bookingsdesk.netlify.app', NONE = '\u2013';
+
+  /* An expected number or a chance as the match page prints it. one() is
+     CornersViews.one, and check-share.mjs holds the two together. */
+  function one(v) { return v == null ? NONE : (Math.round(v * 10) / 10).toFixed(1); }
+  function n1Text(v) { return v == null ? NONE : Number(v).toFixed(1); }
+  function chance(v) { return v == null ? NONE : Math.round(v * 100) + '%'; }
+
+  /* "28 Dec 2026". The time a card was made is UK time on every device, and
+     says so: whoever reads the card cannot know where it was made. */
+  var UK = 'Europe/London';
+  function longDate(d, zone) {
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: zone });
+  }
+  function ukTime(d) {
+    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: UK });
+  }
+  function dataTime(meta) {
+    var to = meta.resultsTo ? new Date(meta.resultsTo + 'T12:00:00Z') : null, made = new Date(meta.madeAt || NaN);
+    return (to && !isNaN(to) ? 'Results to ' + longDate(to, 'UTC') : 'Results date not available')
+      + (isNaN(made) ? '' : ' · made ' + longDate(made, UK) + ', ' + ukTime(made) + ' UK time');
+  }
+
+  /* Text broken at spaces to fit, as a list of lines. */
+  function wrapLines(x, text, max) {
+    return String(text).split(' ').reduce(function (out, word) {
+      var last = out[out.length - 1], longer = last ? last + ' ' + word : word;
+      if (last && x.measureText(longer).width <= max) out[out.length - 1] = longer;
+      else out.push(word);
+      return out;
+    }, []);
+  }
+
+  /* The foot of every card that carries corners. meta = { resultsTo:
+     'YYYY-MM-DD', madeAt: ISO time, note, and warning for a
+     sentence on the line above it }. The 18+ line and the address have
+     the last line to themselves, so neither can be cut. */
+  function jointFooter(x, th, meta, w, h) {
+    w = w || W; h = h || H;
+    x.fillStyle = '#586275';
+    [meta.warning, meta.note].filter(Boolean).forEach(function (n, i, all) {
+      x.fillText(fitFont(x, n, w - 2 * P, '600', [24, 22, 20], BODY), P, h - (i === all.length - 1 ? 102 : 130));
+    });
+    x.font = '600 24px ' + BODY;
+    x.fillText(dataTime(meta), P, h - 70);
+    x.fillStyle = '#0c1322'; x.font = '700 26px ' + BODY;
+    x.fillText('18+ · begambleaware.org', P, h - 32);
+    x.fillStyle = th.ink; x.font = '800 26px ' + DISP;
+    x.textAlign = 'right'; x.fillText(SITE, w - P, h - 32); x.textAlign = 'left';
+  }
+
+  /* One of the two equal panels: a total, each side's share of it, then either
+     the chances or the reason there are none. */
+  function jointPanel(x, pn, sides, left, top, w, h) {
+    var in1 = left + 24, in2 = left + w - 24, room = w - 48;
+    x.fillStyle = '#f4f6fa'; roundRect(x, left, top, w, h, 16); x.fill();
+    x.fillStyle = pn.ink; roundRect(x, left, top, w, 60, 16); x.fill();
+    x.fillRect(left, top + 30, w, 30);
+    x.fillStyle = '#ffffff'; x.font = '800 28px ' + DISP;
+    x.fillText(pn.title, in1, top + 40);
+
+    var line = function (label, value, y) {
+      x.font = '800 28px ' + DISP;
+      var vw = x.measureText(value).width;
+      x.fillStyle = '#0c1322'; x.textAlign = 'right'; x.fillText(value, in2, y); x.textAlign = 'left';
+      x.fillStyle = '#334155';
+      x.fillText(fitFont(x, label, room - vw - 16, '600', [26, 24, 22], BODY), in1, y);
+    };
+    x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
+    x.fillText('Expected total', in1, top + 104);
+    x.fillStyle = pn.ink; x.font = '800 84px ' + DISP;
+    x.fillText(pn.total, in1, top + 186);
+    line(sides[0].name, pn.home, top + 236);
+    line(sides[1].name, pn.away, top + 276);
+    x.fillStyle = '#c2c8d4'; x.fillRect(in1, top + 298, room, 2);
+    if (pn.rows.length) {
+      pn.rows.forEach(function (r, i) { line(r.label, r.value, top + 338 + i * 40); });
+    } else {
+      x.fillStyle = '#334155'; x.font = '600 26px ' + BODY;
+      wrapLines(x, pn.note, room).slice(0, 4).forEach(function (t, i) { x.fillText(t, in1, top + 342 + i * 36); });
+    }
+  }
+
+  /*
+   * spec = jointMatchSpec(p, corners, ctx). p is a priced fixture, corners is
+   * what CornersCore.priceIn() gave for it or null, and ctx is what
+   * deskMatchSpec takes plus
+   *   resultsTo, madeAt   the data time (see jointFooter)
+   *   cornersNote         why corners is null
+   *   cardNote            a warning about this match, before the usual note
+   *   risks               { SHORT: [{ name, prob, mark }] }, the players the
+   *                       page lists, mark being OUT, DOUBT, SUB or null. A
+   *                       page that sends none gets the likeliest three.
+   */
+  function jointMatchSpec(p, corners, ctx) {
+    var base = deskMatchSpec(p, ctx), f = p.fx, m = p.m || {}, over = m.over || {}, r = p.ref || {};
+    var name = function (short) { return ((ctx.clubBy && ctx.clubBy[short]) || {}).name || short; };
+    var risks = function (short) {
+      return ((ctx.risks && ctx.risks[short]) || base.candidates.filter(function (c) { return c.club === short; })).slice(0, 3);
+    };
+    var refName = r.name || (r.ref && r.ref.n), exp = (corners && corners.exp) || {};
+    return {
+      league: ctx.league, title: base.title, palette: ctx.palette, filename: base.filename,
+      subtitle: [ctx.seasonLabel, f.r ? (ctx.roundWord || 'Matchday') + ' ' + f.r : null].filter(Boolean).join(' · '),
+      when: (ctx.whenText && ctx.whenText(f.d)) || 'Time to be confirmed',
+      lineup: ctx.pricedOffXI ? { on: true, text: 'Line-ups confirmed' } : { on: false, text: 'Line-ups not confirmed' },
+      /* In parts, because they are not cut in the order they are read. */
+      ref: !refName ? { name: 'Referee not named', rate: '', note: '' } : {
+        name: 'Referee: ' + refDisplay(refName, ctx.league),
+        rate: r.ref && r.ref.ypg != null ? ' · ' + Number(r.ref.ypg).toFixed(2) + ' yellows a game' : '',
+        note: !r.ref ? ' (no card record yet, so the league rate is used)'
+          : r.ref.borrowed ? ' (card record from another league)' : ''
+      },
+      sides: [f.h, f.a].map(function (s) { return { short: s, name: name(s), risks: risks(s) }; }),
+      cards: {
+        total: n1Text(m.expected), home: n1Text(m.expectedHome), away: n1Text(m.expectedAway),
+        rows: [3.5, 4.5, 5.5].map(function (n) { return { label: 'Over ' + n, value: chance(over[n]) }; })
+          .concat([{ label: 'Both carded', value: chance(m.bothCarded) }])
+      },
+      corners: {
+        total: one(exp.total), home: one(exp.home), away: one(exp.away),
+        rows: ((corners && corners.lines) || []).map(function (l) { return { label: 'Over ' + l.line, value: chance(l.ours) }; }),
+        note: ctx.cornersNote || 'Corners: no data for this match.'
+      },
+      meta: { resultsTo: ctx.resultsTo, madeAt: ctx.madeAt,  warning: ctx.cardNote || null, note: 'Research estimates, not a guarantee.' }
+    };
+  }
+
+  /* The referee line, with the font it fits in left set. Too long at the
+     smallest size, it loses the rate, then the end of the name, and never the
+     note, which says whose record the match is priced on. */
+  function refereeLine(x, r, max) {
+    var sizes = [26, 24, 22, 20], whole = fitFont(x, r.name + r.rate + r.note, max, '600', sizes, BODY);
+    if (whole === r.name + r.rate + r.note) return whole;
+    var noRate = fitFont(x, r.name + r.note, max, '600', sizes, BODY);
+    return noRate === r.name + r.note ? noRate : fit(x, r.name, max - x.measureText(r.note).width) + r.note;
+  }
+
+  /* Each word is on the card, so the colour is only an extra. */
+  var MARK_INK = { OUT: '#b91c1c', DOUBT: '#92400e' };
+
+  function jointMatchCard(spec) {
+    return ready().then(function () {
+      var th = theme(spec.league), k = canvas(), x = k.x;
+      var gap = 24, pw = (W - 2 * P - gap) / 2, right = P + pw + gap;
+      brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34, 30, 27, 24]);
+
+      x.font = '800 24px ' + BODY;
+      var lw = x.measureText(spec.lineup.text).width + 40;
+      x.fillStyle = spec.lineup.on ? '#15803d' : '#b45309';
+      roundRect(x, W - P - lw, 234, lw, 46, 23); x.fill();
+      x.fillStyle = '#ffffff'; x.textAlign = 'center';
+      x.fillText(spec.lineup.text, W - P - lw / 2, 265); x.textAlign = 'left';
+      x.fillStyle = '#0c1322';
+      x.fillText(fitFont(x, spec.when, W - 2 * P - lw - 20, '800', [30, 27, 24], DISP), P, 266);
+      x.fillStyle = '#334155';
+      x.fillText(refereeLine(x, spec.ref, W - 2 * P), P, 312);
+
+      var c = spec.cards, n = spec.corners;
+      jointPanel(x, { title: 'CARDS', ink: th.ink, total: c.total, home: c.home, away: c.away, rows: c.rows },
+                 spec.sides, P, 340, pw, 480);
+      jointPanel(x, { title: 'CORNERS', ink: CORNERS_INK, total: n.total, home: n.home, away: n.away, rows: n.rows, note: n.note },
+                 spec.sides, right, 340, pw, 480);
+
+      x.fillStyle = '#0c1322'; x.font = '800 30px ' + DISP;
+      x.fillText('Most likely to be booked', P, 872);
+      spec.sides.forEach(function (s, i) {
+        var box = i ? right : P, left = box + 24, room = pw - 48;
+        /* Outlined, not filled: the amber chance needs white behind it. */
+        x.strokeStyle = '#d5dae3'; x.lineWidth = 2;
+        roundRect(x, box + 1, 892, pw - 2, 298, 16); x.stroke();
+        badge(x, left, 934, s.short, spec.palette, th, 72, 44);
+        x.fillStyle = '#0c1322';
+        x.fillText(fitFont(x, s.name, room - 88, '700', [26, 24, 22], BODY), left + 88, 943);
+        if (!s.risks.length) {
+          x.fillStyle = '#586275'; x.font = '600 26px ' + BODY;
+          x.fillText('No rated players.', left, 1010);
+        }
+        s.risks.forEach(function (r, j) {
+          var y = 1010 + j * 72, value = chance(r.prob);
+          x.fillStyle = '#e3e7ee'; x.fillRect(left, y - 46, room, 2);
+          x.font = '800 40px ' + DISP;
+          var vw = x.measureText(value).width;
+          x.fillStyle = probHex(r.prob); x.textAlign = 'right';
+          x.fillText(value, left + room, y + 4); x.textAlign = 'left';
+          x.fillStyle = '#0c1322';
+          x.fillText(fitFont(x, r.name, room - vw - 20, '700', [30, 27, 24], BODY), left, r.mark ? y - 13 : y);
+          if (r.mark) {
+            x.fillStyle = MARK_INK[r.mark] || '#334155'; x.font = '800 24px ' + BODY;
+            x.fillText(r.mark, left, y + 16);
+          }
+        });
+      });
+      jointFooter(x, th, spec.meta);
+      return toBlob(k.c);
+    });
+  }
 
   /* ---- the stat sheet --------------------------------------------------- */
   /*
@@ -1179,6 +1380,305 @@
 
       footer(x, th, spec.note || 'Cards shown \u00b7 a second yellow counts once',
              w, h);
+      return toBlob(k.c);
+    });
+  }
+
+  /* ---- the matchday card -------------------------------------------------- */
+  /*
+   * One date: each match with its expected cards and corners, in the order the
+   * page has them. Up to ten rows, then "10 of 22 matches".
+   *
+   * spec = matchdaySpec(rows, meta). rows are all the date's matches that are
+   * on, in order: { time, tag, home, away, cards, corners, state }, where time
+   * is UK time or 'TBC', tag is the league's code, cards and corners are numbers
+   * or null, and state is 'finished', 'live' or null.
+   * meta = { key: 'YYYY-MM-DD', sort: 'cards' or 'corners', total, resultsTo,
+   * madeAt }; the last two are for jointFooter.
+   */
+  var DAY_ROWS = 10;
+  var LEAGUE_NAME = { PL: 'Premier League', EFLC: 'Championship', LL: 'La Liga', SA: 'Serie A' };
+
+  function matchdaySpec(rows, meta) {
+    var shown = rows.slice(0, DAY_ROWS), total = meta.total == null ? rows.length : meta.total;
+    var day = new Date(meta.key + 'T12:00:00Z');
+    var any = function (test) { return shown.some(test); };
+    /* The model is not tested on the Championship, so nothing a page sends for
+       it is printed. */
+    var untested = function (r) { return r.tag === 'EFLC'; };
+    var corner = function (r) { return untested(r) ? null : r.corners; };
+    return {
+      league: 'ALL',
+      title: isNaN(day) ? String(meta.key) : day.toLocaleDateString('en-GB',
+        { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
+      subtitle: 'Ranked by expected ' + (meta.sort === 'corners' ? 'corners' : 'cards'),
+      rows: shown.map(function (r) {
+        return {
+          teams: r.home + ' v ' + r.away,
+          when: [r.time || 'TBC', LEAGUE_NAME[r.tag] || r.tag,
+            r.state === 'finished' ? 'Finished' : r.state === 'live' ? 'Kicked off' : null].filter(Boolean).join(' \u00b7 '),
+          /* The model prices a finished match with today's ratings, which is
+             not what it said before the match, so there is no number. */
+          cards: r.state === 'finished' ? NONE : n1Text(r.cards),
+          corners: one(corner(r))
+        };
+      }),
+      count: total > shown.length ? shown.length + ' of ' + total + ' matches' : null,
+      notes: [
+        any(untested) ? 'Championship corners: not tested' : null,
+        any(function (r) { return r.corners == null && !untested(r); }) ? 'A dash under corners means there is no number for that match.' : null,
+        meta.sort === 'corners' && any(function (r) { return corner(r) == null; }) ? 'Matches with no corner number come last.' : null,
+        any(function (r) { return r.state === 'finished'; }) 
+          ? 'Finished matches: no card number.' + (meta.sort === 'corners' ? '' : ' Order uses today\u2019s ratings.') : null
+      ].filter(Boolean),
+      meta: {
+        resultsTo: meta.resultsTo, madeAt: meta.madeAt, note: 'Research estimates, not a guarantee.',
+        warning: any(function (r) { return r.state === 'live'; }) ? 'Kicked off: these numbers do not use the live match.' : null
+      }
+    };
+  }
+
+  /* One to three matches, a block each: the teams across the card with the two
+     numbers under them, sized so that the blocks fill the space ten rows do. A
+     match on its own has a line for each team. */
+  function quietDay(x, th, rows, top, bottom) {
+    var n = rows.length, gap = 16, wide = W - 2 * P, bw = (wide - gap) / 2, between = 36;
+    var h = (bottom - top - (n - 1) * between) / n, head = n === 1 ? 72 : n === 2 ? 60 : 48;
+    var lines = rows.map(function (r) {
+      var cut = r.teams.indexOf(' v ') + 2;
+      return n === 1 ? [r.teams.slice(0, cut), r.teams.slice(cut + 1)] : [r.teams];
+    });
+    var size = n === 1 ? 84 : n === 2 ? 54 : 46;
+    var fits = function (t) { x.font = '700 ' + size + 'px ' + BODY; return x.measureText(t).width <= wide; };
+    while (size > 30 && !lines.every(function (l) { return l.every(fits); })) size--;
+    var small = n === 1 ? 38 : n === 2 ? 30 : 26;
+    rows.forEach(function (r, i) {
+      var y = top + i * (h + between);
+      if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, y - between / 2 - 1, wide, 2); }
+      x.fillStyle = '#0c1322';
+      lines[i].forEach(function (t) { y += size; x.fillText(fitFont(x, t, wide, '700', [size, 28, 26, 24], BODY), P, y); y += Math.round(size * 0.1); });
+      x.fillStyle = '#586275';
+      y += Math.round(small * 1.2);
+      x.fillText(fitFont(x, r.when, wide, '600', [small, 24, 22, 20], BODY), P, y);
+      y += Math.round(small * 0.7);
+      var box = top + i * (h + between) + h - y;
+      [{ t: 'CARDS', key: 'cards', ink: th.ink }, { t: 'CORNERS', key: 'corners', ink: CORNERS_INK }].forEach(function (c, j) {
+        var left = P + j * (bw + gap), big = Math.round(Math.min(230, (box - head) * 0.86));
+        x.fillStyle = '#f4f6fa'; roundRect(x, left, y, bw, box, 16); x.fill();
+        x.fillStyle = c.ink; roundRect(x, left, y, bw, head, 16); x.fill();
+        x.fillRect(left, y + head / 2, bw, head / 2);
+        x.textAlign = 'center';
+        x.fillStyle = '#ffffff'; x.font = '800 ' + Math.round(head * 0.54) + 'px ' + DISP;
+        x.fillText(c.t, left + bw / 2, y + Math.round(head * 0.69));
+        x.fillStyle = r[c.key] === NONE ? '#586275' : c.ink; x.font = '800 ' + big + 'px ' + DISP;
+        x.fillText(r[c.key], left + bw / 2, y + head + (box - head) / 2 + Math.round(big * 0.35));
+        x.textAlign = 'left';
+      });
+    });
+  }
+
+  function matchdayCard(spec) {
+    return ready().then(function () {
+      var th = theme(spec.league), k = canvas(), x = k.x;
+      brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34]);
+
+      var under = (spec.count ? [spec.count] : []).concat(spec.notes);
+      var top = 304, n = spec.rows.length, cw = n > 4 ? 144 : 190, gap = 16, quiet = n > 0 && n < 4;
+      /* Ten rows fill the card. Fewer get taller rows and larger type. */
+      var rh = Math.min(230, (1186 - under.length * 30 - top) / Math.max(1, n));
+      var big = Math.max(1, Math.min(1.7, rh / 86)), px = function (v) { return Math.round(v * big); };
+      var cols = [{ t: 'CARDS', key: 'cards', ink: th.ink, x: W - P - 2 * cw - gap },
+                  { t: 'CORNERS', key: 'corners', ink: CORNERS_INK, x: W - P - cw }];
+      var room = cols[0].x - 24 - P;
+      /* One size for every pair of teams, as large as they all fit at. Only
+         very long names go below 24px, and then only their own row does. */
+      var size = px(30);
+      var fits = function (r) { x.font = '700 ' + size + 'px ' + BODY; return x.measureText(r.teams).width <= room; };
+      while (size > 24 && !spec.rows.every(fits)) size--;
+      var small = Math.min(px(23), size - 3);
+
+      x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
+      x.fillText('Expected totals \u00b7 UK time', P, 278);
+      if (quiet) {
+        rh = (1180 - under.length * 30 - top) / n;
+        quietDay(x, th, spec.rows, top, top + n * rh);
+      } else cols.forEach(function (c) {
+        x.fillStyle = '#f4f6fa'; roundRect(x, c.x, 240, cw, top + n * rh - 240, 16); x.fill();
+        x.fillStyle = c.ink; roundRect(x, c.x, 240, cw, 56, 16); x.fill();
+        x.fillRect(c.x, 268, cw, 28);
+        x.fillStyle = '#ffffff'; x.font = '800 ' + (n > 4 ? 24 : 28) + 'px ' + DISP; x.textAlign = 'center';
+        x.fillText(c.t, c.x + cw / 2, 277); x.textAlign = 'left';
+      });
+
+      if (!quiet) spec.rows.forEach(function (r, i) {
+        var y = top + i * rh, mid = y + rh / 2;
+        if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, y - 1, W - 2 * P, 2); }
+        x.fillStyle = '#0c1322';
+        x.fillText(fitFont(x, r.teams, room, '700', [size, 23, 22, 21, 20], BODY), P, mid - px(3));
+        x.fillStyle = '#586275';
+        x.fillText(fitFont(x, r.when, room, '600', [small, 21, 20], BODY), P, mid + px(26));
+        x.textAlign = 'center';
+        cols.forEach(function (c) {
+          x.fillStyle = r[c.key] === NONE ? '#586275' : c.ink; x.font = '800 ' + px(42) + 'px ' + DISP;
+          x.fillText(r[c.key], c.x + cw / 2, mid + px(15));
+        });
+        x.textAlign = 'left';
+      });
+
+      under.forEach(function (t, i) {
+        x.fillStyle = spec.count && !i ? '#0c1322' : '#586275';
+        x.fillText(fitFont(x, t, W - 2 * P, spec.count && !i ? '800' : '600', [24, 22, 20], BODY), P, top + n * rh + 30 + i * 30);
+      });
+      jointFooter(x, th, spec.meta);
+      return toBlob(k.c);
+    });
+  }
+
+  /* ---- the league cheat sheet --------------------------------------------
+   * One league's next round on a tall picture, for a phone screen. Every corner
+   * figure comes from CornersCore.shareCard and every card figure from the page
+   * that asked, so nothing is worked out here.
+   *
+   * L is the league's corner data, cardsById[match id] = { cards, time, state,
+   * referee }, and ctx = { roundWord, total, resultsTo, madeAt, palette }. */
+  var CS_H = 1920;
+
+  function cheatSheetSpec(L, card, cardsById, ctx) {
+    var club = function (c) { return (L.clubs[c] && L.clubs[c].name) || c; };
+    var img = function (c) { return (L.clubs[c] && L.clubs[c].img) || null; };
+    var day = function (d) {
+      return new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: UK });
+    };
+    var fixtures = card.fixtures, dates = fixtures.map(function (f) { return f.fx.d; }).sort();
+    var first = day(dates[0]), last = day(dates[dates.length - 1]), round = fixtures[0].fx.r;
+    var oneRound = round != null && fixtures.every(function (f) { return f.fx.r === round; });
+    var rows = fixtures.map(function (f) {
+      var c = cardsById[f.fx.id] || {};
+      var side = function (code, avg) {
+        return { code: code, name: club(code), img: img(code), won: one(avg.won), conceded: one(avg.conceded) };
+      };
+      return {
+        home: side(f.fx.h, f.home), away: side(f.fx.a, f.away), state: c.state || null,
+        line: [day(f.fx.d), c.time || 'TBC', c.state === 'finished' ? 'Finished' : c.state === 'live' ? 'Kicked off' : null,
+          c.referee ? 'Referee: ' + c.referee : 'Referee not named'].filter(Boolean).join(' \u00b7 '),
+        /* No card number for a finished match, as on the matchday card. */
+        cards: c.state === 'finished' || c.cards == null ? NONE : n1Text(c.cards),
+        corners: one(f.exp.total)
+      };
+    });
+    var leaders = function (list, key) { return list.map(function (c) { return { name: club(c.code), value: one(c[key]) }; }); };
+    var share = function (v) { return Math.round(v * 100) + '%'; };
+    return {
+      league: L.code, palette: ctx.palette || {},
+      title: L.name + ' cheat sheet',
+      subtitle: [oneRound ? (ctx.roundWord || 'Matchday') + ' ' + round : null,
+        first === last ? first : first + ' to ' + last, 'UK time'].filter(Boolean).join(' \u00b7 '),
+      tiles: [
+        { value: one(card.average), label: 'Corners a game', sub: card.games + ' games' },
+        { value: share(card.over95), label: 'Games over 9.5', sub: share(card.over105) + ' over 10.5' },
+        { value: one(card.won[0].won), label: club(card.won[0].code), sub: 'most won a game' },
+        { value: one(card.conceded[0].conceded), label: club(card.conceded[0].code), sub: 'most conceded' }
+      ],
+      rows: rows,
+      count: ctx.total > rows.length ? rows.length + ' of ' + ctx.total + ' matches' : null,
+      notes: [
+        rows.some(function (r) { return r.cards === NONE && r.state !== 'finished'; }) ? 'A dash under cards means there is no number for that match.' : null,
+        rows.some(function (r) { return r.state === 'finished'; }) ? 'Finished matches: no card number.' : null
+      ].filter(Boolean),
+      won: leaders(card.won, 'won'), conceded: leaders(card.conceded, 'conceded'),
+      runs: card.runs.map(function (r) { return { name: club(r.code), text: r.text, n: r.n + ' in a row' }; }),
+      meta: {
+        resultsTo: ctx.resultsTo, madeAt: ctx.madeAt, note: 'Research estimates, not a guarantee.',
+        warning: rows.some(function (r) { return r.state === 'live'; }) ? 'Kicked off: these numbers do not use the live match.' : null
+      },
+      filename: 'bookings-desk-' + slug(L.name) + '-cheat-sheet-' + new Date(dates[0]).toLocaleDateString('en-CA', { timeZone: UK }) + '.png'
+    };
+  }
+
+  function cheatSheetCard(spec) {
+    var rows = spec.rows, sides = rows.reduce(function (a, r) { return a.concat(r.home, r.away); }, []);
+    return Promise.all([ready(), loadAll(sides.map(function (s) { return s.img; }))]).then(function (got) {
+      var pics = got[1], th = theme(spec.league), k = canvas(W, CS_H), x = k.x, wide = W - 2 * P;
+      var text = function (t, left, y, font, ink, align) {
+        x.font = font; x.fillStyle = ink; x.textAlign = align || 'left'; x.fillText(t, left, y); x.textAlign = 'left';
+      };
+      var fitted = function (t, left, y, max, weight, sizes, family, ink) {
+        x.fillStyle = ink; x.fillText(fitFont(x, t, max, weight, sizes, family), left, y);
+      };
+      var INK = '#0c1322', DIM = '#586275';
+      brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38]);
+
+      /* Four figures for the league. */
+      var tw = (wide - 36) / 4;
+      spec.tiles.forEach(function (t, i) {
+        var left = P + i * (tw + 12);
+        x.fillStyle = '#f4f6fa'; roundRect(x, left, 234, tw, 112, 14); x.fill();
+        text(t.value, left + 14, 276, '800 38px ' + DISP, CORNERS_INK);
+        fitted(t.label, left + 14, 306, tw - 24, '700', [22, 21, 20], BODY, INK);
+        fitted(t.sub, left + 14, 332, tw - 24, '600', [20], BODY, DIM);
+      });
+
+      /* From the foot of the picture up, so the matches get what is left. */
+      var few = rows.length > 8 ? 3 : 5, runs = spec.runs.slice(0, rows.length > 8 ? 3 : 4);
+      var y = CS_H - (spec.meta.warning ? 168 : 142);
+      var runsTop = runs.length ? y - 40 - runs.length * 34 : y;
+      var listTop = (runs.length ? runsTop - 26 : runsTop) - 40 - few * 34;
+      x.font = '600 20px ' + BODY;
+      var notes = ['Cards and corners: expected totals. Won and conceded: corners a game this season, at home for the home side and away for the away side.']
+        .concat(spec.notes).reduce(function (a, n) { return a.concat(wrapLines(x, n, wide)); }, []);
+      var notesTop = listTop - 30 - notes.length * 26;
+
+      /* Every match, most corners first. */
+      var top = 432, rh = Math.min(240, (notesTop - 8 - top) / rows.length);
+      var s = Math.floor(Math.min(44, (rh - 34) / 2.4)), lh = s * 1.2, small = rh > 120 ? 24 : 20;
+      var col = { won: 640, conc: 722, cards: 828, corners: 952 };
+      text('Most expected corners first', P, spec.count ? 390 : 412, '700 22px ' + BODY, INK);
+      if (spec.count) text(spec.count, P, 418, '600 20px ' + BODY, DIM);
+      text('WON', col.won, 412, '700 20px ' + BODY, DIM, 'center');
+      text('CONC.', col.conc, 412, '700 20px ' + BODY, DIM, 'center');
+      [{ t: 'CARDS', at: col.cards, w: 112, ink: th.ink }, { t: 'CORNERS', at: col.corners, w: 128, ink: CORNERS_INK }].forEach(function (c) {
+        x.fillStyle = '#f4f6fa'; x.fillRect(c.at - c.w / 2, 400, c.w, top - 400 + rh * rows.length);
+        x.fillStyle = c.ink; roundRect(x, c.at - c.w / 2, 372, c.w, 48, 12); x.fill();
+        x.fillRect(c.at - c.w / 2, 400, c.w, 20);
+        text(c.t, c.at, 404, '800 22px ' + DISP, '#ffffff', 'center');
+      });
+      rows.forEach(function (r, i) {
+        var at = top + i * rh, base = at + (rh - 2 * lh - small - 8) / 2 + s;
+        if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, at, wide, 2); }
+        [r.home, r.away].forEach(function (t, j) {
+          var b = base + j * lh, d = Math.round(s * 1.1);
+          crestOn(x, t.img ? pics[t.img] : null, t.code, spec.palette, th, P, b - s * 0.36 - d / 2, d);
+          fitted(t.name, P + d + 12, b, col.won - 40 - P - d - 12, '700', [s, s - 2, s - 4, 22, 20], BODY, INK);
+          text(t.won, col.won, b, '700 ' + (s - 2) + 'px ' + BODY, INK, 'center');
+          text(t.conceded, col.conc, b, '700 ' + (s - 2) + 'px ' + BODY, INK, 'center');
+        });
+        fitted(r.line, P, base + lh + small + 8, col.cards - 64 - P, '600', [small, 22, 20], BODY, DIM);
+        var big = Math.round(Math.min(54, s * 1.5)), mid = at + rh / 2 + big * 0.35;
+        text(r.cards, col.cards, mid, '800 ' + big + 'px ' + DISP, r.cards === NONE ? DIM : th.ink, 'center');
+        text(r.corners, col.corners, mid, '800 ' + big + 'px ' + DISP, r.corners === NONE ? DIM : CORNERS_INK, 'center');
+      });
+      notes.forEach(function (n, i) { text(n, P, notesTop + 22 + i * 26, '600 20px ' + BODY, DIM); });
+
+      /* The league's leaders, then runs among the clubs above. */
+      var half = (wide - 40) / 2;
+      [['MOST WON', spec.won], ['MOST CONCEDED', spec.conceded]].forEach(function (l, i) {
+        var left = P + i * (half + 40);
+        text(l[0], left, listTop + 24, '800 22px ' + DISP, CORNERS_INK);
+        text('corners a game', left + half, listTop + 24, '600 20px ' + BODY, DIM, 'right');
+        l[1].slice(0, few).forEach(function (c, j) {
+          var b = listTop + 62 + j * 34;
+          fitted(c.name, left, b, half - 70, '700', [24, 22, 20], BODY, INK);
+          text(c.value, left + half, b, '800 24px ' + DISP, INK, 'right');
+        });
+      });
+      if (runs.length) text('CURRENT RUNS', P, runsTop + 24, '800 22px ' + DISP, CORNERS_INK);
+      runs.forEach(function (r, j) {
+        var b = runsTop + 62 + j * 34;
+        fitted(r.name, P, b, 400, '700', [24, 22, 20], BODY, INK);
+        text(r.text, P + 420, b, '600 22px ' + BODY, DIM);
+        text(r.n, W - P, b, '800 24px ' + DISP, INK, 'right');
+      });
+      jointFooter(x, th, spec.meta, W, CS_H);
       return toBlob(k.c);
     });
   }
@@ -2545,6 +3045,9 @@
   root.PLDShare = {
     W: W, H: H, PAD: P,
     THEMES: THEMES, theme: theme,
+    matchdaySpec: matchdaySpec, matchdayCard: matchdayCard,
+    cheatSheetSpec: cheatSheetSpec, cheatSheetCard: cheatSheetCard,
+    jointMatchSpec: jointMatchSpec, jointMatchCard: jointMatchCard, jointFooter: jointFooter, ukTime: ukTime,
     matchCard: matchCard, roundCard: roundCard, calendarCard: calendarCard,
     strongestCard: strongestCard,
     statSheetCard: statSheetCard, SHEET_W: SW, SHEET_H: SH,

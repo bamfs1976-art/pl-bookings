@@ -98,6 +98,22 @@
     border-bottom:1px solid var(--border)}
   .btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:700}
   .when{font-size:12.5px;color:var(--text-2);flex:none;font-family:var(--mono)}
+  /* The cheat sheet preview. The buttons stay in view and the picture scrolls. */
+  .cs-dlg{width:min(540px,calc(100vw - 20px));max-width:none;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);
+    padding:0;border:1px solid var(--border-2);border-radius:14px;background:var(--surface);color:var(--text);overflow:hidden}
+  .cs-dlg[open]{display:flex;flex-direction:column}
+  /* The page behind stays still. It follows the open attribute, so it ends
+     however the preview is closed. */
+  html:has(.cs-dlg[open]){overflow:hidden}
+  .cs-dlg::backdrop{background:rgba(8,10,20,.6)}
+  .cs-head,.cs-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;flex:none}
+  .cs-head h2{font-size:17px;margin:0;flex:1;min-width:0}
+  .cs-body{overflow:auto;overscroll-behavior:contain;padding:0 14px;min-height:0}
+  .cs-body p{margin:6px 0 10px;font-size:15px;line-height:1.5}
+  .cs-body img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:8px}
+  .cs-dlg .btn{min-height:44px;min-width:44px;justify-content:center}
+  #csAgain{margin-bottom:14px}
+  .cs-dlg [hidden]{display:none}
   /* The segmented control picks between one date and the whole calendar.
      Radios rather than buttons so the mode is keyboard-reachable and reads as
      a single-choice group to a screen reader. */
@@ -555,6 +571,11 @@
 <script src="assets/accas.js"></script>
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
+<dialog class="cs-dlg" id="csDlg" aria-labelledby="csTitle">
+  <div class="cs-head"><h2 id="csTitle">Cheat sheet</h2><button class="btn" id="csClose" type="button">Close</button></div>
+  <div class="cs-body"><p id="csSay" role="status"></p><button class="btn" id="csAgain" type="button" hidden>Try again</button><img id="csImg" alt="" hidden></div>
+  <div class="cs-foot" id="csFoot" hidden><button class="btn primary" id="csSave" type="button">Save</button><button class="btn" id="csShare" type="button">Share</button></div>
+</dialog>
 <!-- The corners model and its one-line view. After core.js, which it reads. -->
 <script src="assets/corners.js"></script>
 <script src="assets/cornersviews.js"></script>
@@ -1021,8 +1042,9 @@
 
   /* Every match on a date in the reader's order — the one ordering both views
      use, so a fixture sits in the same place whether you arrived by picking
-     the date or by scrolling the calendar. Anything about cards alone (the
-     share card, the accas) passes 'cards' so the sort does not reach it. */
+     the date or by scrolling the calendar. The day's share card
+     follows it too. Anything about cards alone (the accas) passes 'cards' so
+     the sort does not reach it. */
   function rowsFor(k, by) {
     var rows = DAYS[k] || [];
     var cards = function (p) { return p.m.expected; };
@@ -1034,6 +1056,11 @@
     });
   }
   function selected() { return rowsFor($('#day').value); }
+  /* What a date's rows are really ranked by. A date with no corner number at
+     all is in card order, whatever is picked. */
+  function dayOrder(rows) {
+    return CC && rows.some(function (p) { return !!cornersOf(p); }) ? sortKey() : 'cards';
+  }
 
   function pct(v) { return v == null ? '\u2014' : (v * 100).toFixed(1) + '%'; }
   function n2(v) { return v == null ? '\u2014' : Number(v).toFixed(2); }
@@ -1094,23 +1121,85 @@
     });
   }
 
-  /* The availability chip, from the one join in core.js — the same rule the
-     team sheets use, because the injury feed and the squads spell a player
-     differently and this repository has been bitten by that join more than
-     any other. Absent for every division until the first extra-feeds run
-     lands, which is why L.injuries is allowed to be null. */
+  /* What the injury feed says about a player for one match, from the one join
+     in core.js: the same rule the team sheets use, because the feed and the
+     squads spell a player differently and this repository has been bitten by
+     that join more than any other. Null when the feed says nothing, or when the
+     league has no injuries file yet. */
+  function injuryMark(L, pl, fxId) {
+    if (!L || !L.injuries) return null;
+    /* THIS fixture's rows only: the file is every absence of the season. */
+    var lab = C.availabilityLabel(C.unavailable(pl.n, pl.c, L.injuries, fxId));
+    return lab && { text: lab.text, cls: lab.out ? 'avail-out' : 'avail-doubt', title: lab.title };
+  }
+  function markHTML(mark) {
+    return !mark ? '' : ' <span class="avail ' + mark.cls + '" title="' + esc(mark.title) + '">' + esc(mark.text) + '</span>';
+  }
   function availFlag(L, pl, fxId) {
     if (!L || !L.injuries) return '';
-    /* THIS fixture's rows only: the file is every absence of the season. */
-    var rec = C.unavailable(pl.n, pl.c, L.injuries, fxId);
-    var lab = C.availabilityLabel(rec);
-    if (!lab) return '';
-    return ' <span class="avail ' + (lab.out ? 'avail-out' : 'avail-doubt')
-      + '" title="' + esc(lab.title) + '">' + esc(lab.text) + '</span>';
+    return markHTML(injuryMark(L, pl, fxId));
   }
 
-  /* One player's booking risk, on a Today row and on the match page. */
-  function candHTML(p, t) {
+  /* WHO IS LISTED FOR ONE SIDE, for the match page and its card. Returns a
+     function from a player to { listed, mark }.
+     No usable team sheet for the side: everyone is listed, marked by the feed.
+     With one, the sheet wins: a starter has no mark, a substitute is SUB, and a
+     player who is not in the squad is not listed.
+     "Not in the squad" has to be certain. rolesFor has already found all eleven
+     starters, but it skips a bench name it cannot place, and that name may be
+     this player. So he stays, marked by the feed, when
+       the sheet has no bench;
+       a name on the sheet would match him by the usual rule; or
+       a name nobody was matched to shares a part with his, or starts its first
+       two parts with the same letters (Yarmoliuk is Yarmolyuk on some sheets),
+       or either of the two is a single word, which could be anybody's
+       nickname. */
+  function playerStatus(L, fx, short) {
+    var roles = rolesFor(L, fx, short);
+    var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id) }; };
+    if (!roles) return feed;
+    var sheet = XI_SHEETS[String(fx.id)][short], bench = sheet.sub || [], on = sheet.start.concat(bench);
+    var squad = L.players.filter(function (q) { return q.c === short; }).map(function (q) { return q.n; });
+    var parts = function (n) { return ((C.playerKeys(n) || {}).full || '').split(' '); };
+    var taken = {};
+    var unplaced = on.filter(function (n) {
+      var hit = C.matchSquadName(n, squad), fresh = hit && !taken[hit];
+      if (hit) taken[hit] = true;
+      return !fresh;
+    }).map(parts);
+    var maybeHim = function (pl) {
+      var his = parts(pl.n);
+      return !bench.length
+        || on.some(function (n) { return C.matchSquadName(n, [pl.n]); })
+        || unplaced.some(function (theirs) {
+          return his.length < 2 || theirs.length < 2
+            || (his[0][0] === theirs[0][0] && his[1][0] === theirs[1][0])
+            || theirs.some(function (w) { return w.length > 1 && his.indexOf(w) >= 0; });
+        });
+    };
+    return function (pl) {
+      var role = roles[pl.n];
+      if (role === 'start') return { listed: true, mark: null };
+      if (role === 'sub') {
+        return { listed: true, mark: { text: 'SUB', cls: 'avail-sub', title: 'Named as a substitute. This does not change the card price.' } };
+      }
+      return maybeHim(pl) ? feed(pl) : { listed: false, mark: null };
+    };
+  }
+
+  /* The three likeliest players to be booked on one side ('home' or 'away'),
+     with their marks. New rows: the priced ones are shared and stay as they are. */
+  function riskList(p, k) {
+    var status = playerStatus(p.L, p.fx, p.fx[k === 'home' ? 'h' : 'a']);
+    return (p[k].all || p[k].top || []).slice().sort(function (a, b) { return b.prob - a.prob; })
+      .map(function (t) { var s = status(t.p); return { p: t.p, prob: t.prob, listed: s.listed, mark: s.mark }; })
+      .filter(function (t) { return t.listed; }).slice(0, 3);
+  }
+
+  /* One player's booking risk, on a Today row and on the match page. The
+     match page passes the player's mark, or null; a Today row passes nothing and
+     gets the injury feed's. */
+  function candHTML(p, t, mark) {
     var b = band(t.prob), club = p.L.clubBy[t.p.c] || { short: t.p.c };
     /* A BUTTON, not a div. Every other page in this app opens a player
        card when you tap a player; this one listed them and did nothing,
@@ -1122,7 +1211,7 @@
       + ' data-pk="' + esc(t.p.c) + '|' + esc(t.p.n) + '"'
       + ' data-prob="' + (t.prob || 0) + '"'
       + ' aria-label="' + esc(t.p.n) + ', ' + pct(t.prob) + ' to be booked'
-      + ' — open player card">'
+      + (mark ? ', ' + esc(mark.text) : '') + ' — open player card">'
       + PLDProfile.crest({ short: t.p.c, name: club.name, img: t.p.ph || null })
       + '<span class="cbadge">' + esc(t.p.c) + '</span>'
       + '<span class="nm">' + esc(t.p.n)
@@ -1133,7 +1222,7 @@
          probability: the feed says "Questionable" as readily as
          "Missing Fixture", and dropping a doubtful player would be the
          desk making the selection call the reader came here to make. */
-      + availFlag(p.L, t.p, p.fx.id)
+      + (mark === undefined ? availFlag(p.L, t.p, p.fx.id) : markHTML(mark))
       + pipMeter(t.p) + '</span>'
       + '<span class="pc-wrap"><span class="pc band ' + b[0] + '">' + pct(t.prob) + '</span>'
       + (b[1] ? '<span class="sev">' + esc(b[1]) + '</span>' : '') + '</span>'
@@ -1202,16 +1291,17 @@
       + '<span class="faint">v</span>'
       + PLDProfile.crest(ca) + '<b>' + esc(p.fx.a) + '</b>'
       + '</a>'
-      + '<div class="fx-when">' + esc(fmtTime(p.fx.d))
+      + '<div class="fx-when">' + (unconfirmed(p.L, p.fx) ? 'Time to be confirmed' : esc(fmtTime(p.fx.d)))
       + ' <a class="fx-match" href="/match?lg=' + esc(p.L.code) + '&amp;id=' + esc(p.fx.id) + '"'
       + ' aria-label="Match page for ' + esc(p.fx.h) + ' versus ' + esc(p.fx.a) + '">Match</a></div>'
       + '</div>'
       + '<div class="fx-topr">'
       + '<div class="fx-refline">' + refLine + '</div>'
-      /* THE MATCH CARD, per fixture, exactly as the three desks export it —
-         same S.deskMatchSpec, same S.matchCard. This page could already share
-         a whole DAY, which is the wrong grain for posting one fixture. */
-      + (S && !off ? '<button class="fx-shareico" type="button"'
+      /* THE MATCH CARD, cards and corners together, for a match still to
+         finish: today's ratings are not what was said before an old one.
+         This page could already share a whole DAY, which is the wrong grain
+         for posting one fixture. */
+      + (S && !off && !C.isPlayed(p.fx) ? '<button class="fx-shareico" type="button"'
            + ' data-share-fx="' + esc(String(p.fx.id)) + '"'
            + ' data-lg="' + esc(p.L.code) + '"'
            + ' title="Download a shareable card of this match"'
@@ -1297,6 +1387,33 @@
     };
   }
 
+  /* When a match starts, in words, for the match page. */
+  function kickoffText(L, fx) {
+    return !fx.d ? 'Time to be confirmed'
+      : C.kickoffTbc(L.fixtures).has(String(fx.id)) ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
+      : fmtWhen(fx.d);
+  }
+  /* The same for its card, in UK time and in English on every device, because
+     a card is read far from the phone that made it. */
+  function kickoffUK(L, fx) {
+    var tbc = C.kickoffTbc(L.fixtures).has(String(fx.id));
+    var d = new Date(tbc ? dayKey(fx.d) + 'T12:00:00Z' : fx.d || NaN);
+    if (isNaN(d)) return 'Time to be confirmed';
+    var day = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' };
+    if (tbc) day.year = 'numeric';
+    return d.toLocaleDateString('en-GB', day) + ', ' + (tbc ? 'time to be confirmed' : S.ukTime(d));
+  }
+  /* The kick-off is the fixture list's placeholder. Kept a league at a time,
+     because the calendar asks for every match of the season. */
+  function unconfirmed(L, fx) {
+    if (!L.tbc) L.tbc = C.kickoffTbc(L.fixtures);
+    return L.tbc.has(String(fx.id));
+  }
+  /* Past its kick-off time, when that time is known. */
+  function kickedOff(L, fx) {
+    return !C.kickoffTbc(L.fixtures).has(String(fx.id)) && Date.parse(fx.d) <= Date.now();
+  }
+
   /* The whole page for one address, before any match record has arrived. */
   function matchHTML(q) {
     var today = '<p><a href="/">See today&rsquo;s matches</a></p>';
@@ -1316,11 +1433,8 @@
     var p = off || done ? null : price(L, fx);
     var home = esc(clubName(L, fx.h)), away = esc(clubName(L, fx.a));
 
-    var tbc = C.kickoffTbc(L.fixtures).has(String(fx.id));
-    var started = !tbc && Date.parse(fx.d) <= Date.now();
-    var when = !fx.d ? 'Time to be confirmed'
-      : tbc ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
-      : fmtWhen(fx.d);
+    var started = kickedOff(L, fx);
+    var when = kickoffText(L, fx);
     var ref = !fx.ref ? 'Referee not named' : 'Referee: ' + fx.ref
       + (!p ? '' : !p.ref.ref ? ' (no card record yet, so the league rate is used)'
          : p.ref.ref.borrowed ? ' (card record from another league)' : '');
@@ -1366,9 +1480,9 @@
       cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">Not enough player records to price cards for this match.</p></section>';
     } else {
       var side = function (name, k) {
-        var top = p[k].top || [];
+        var top = riskList(p, k);
         return '<div class="fx-side"><h4>' + name + '</h4>' + (top.length
-          ? top.slice(0, 3).map(function (t) { return candHTML(p, t); }).join('')
+          ? top.map(function (t) { return candHTML(p, t, t.mark); }).join('')
           : '<p class="note">No rated players.</p>') + '</div>';
       };
       cards = '<section class="cn-panel"><h3>Cards</h3><div class="cn-sum">'
@@ -1437,6 +1551,7 @@
     }
     empty.hidden = true;
     $('#shareBtn').disabled = !playable(rows).length;
+    $('#shareBtn').hidden = !S || !dayShares(rows);
     /* SAY SO WHEN THIS IS NOT TODAY. The home page is named for today, and
        showing the next matchday under that heading without a word is the kind
        of quiet substitution a reader only catches by checking the date on
@@ -1524,7 +1639,7 @@
       + '<span class="daymeta">' + rows.length + ' match' + (rows.length === 1 ? '' : 'es')
       + (off ? ', ' + off + ' called off' : '') + ' · ' + n1(cards) + ' cards expected</span>'
       + '<span class="spacer"></span>'
-      + (on.length ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
+      + (dayShares(rows) ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
       + '</div>'
       + '<div class="fx-grid">' + rows.map(rowHTML).join('') + '</div>'
       + '</section>';
@@ -3157,9 +3272,8 @@
 
   /* ---- the combined card ------------------------------------------------ */
   /* ONE FIXTURE'S CARD, through the desks' own adapter.
-     S.deskMatchSpec is what eflc.html and laliga.html call, so a match shared
-     from here and the same match shared from its own desk are the same card
-     rather than two builders that agree until one of them changes.
+     S.jointMatchSpec reads the same priced row as S.deskMatchSpec, which the
+     league pages call, and adds the corners this page shows for the match.
      The season label and round word come from the league the fixture belongs
      to — a La Liga match must not be captioned "EFL Championship" because the
      page it was shared from lists three divisions. */
@@ -3241,25 +3355,51 @@
       .then(function () { if (btn) { btn.disabled = false; if (label) btn.setAttribute('aria-label', label); } });
   }
 
+  /* Why a match has no corner numbers, in the match page's words. */
+  function cornersNote(L) {
+    return !L.corners ? 'Corners: no data for this match.'
+      : !L.corners.tested ? (L.code === 'EFLC' ? 'Championship' : L.name) + ' corners: not tested'
+      : 'Not enough games yet to price this match.';
+  }
+
+  /* The joint card, or the cards-only one when the browser still holds a
+     share.js from before it (assets are kept for five minutes). */
   function shareFixture(fid, code, btn) {
     if (!S) return;
     var p = pricedFor(fid, code);
-    if (!p) return;
+    if (!p || calledOff(p.fx) || C.isPlayed(p.fx)) return;
     var meta = SHARE_META[code] || {};
-    var spec = S.deskMatchSpec(p, {
+    var joint = !!(S.jointMatchSpec && S.jointMatchCard);
+    var ctx = {
       league: code,
       seasonLabel: meta.seasonLabel || p.L.name,
       roundWord: meta.roundWord || 'Matchday',
       clubBy: p.L.clubBy,
-      whenText: fmtWhen,
+      whenText: function () { return (joint ? kickoffUK : kickoffText)(p.L, p.fx); },
       /* The basis the price was computed on, from the pricing rather than from
          a reader's mark — see the note in share.js. */
       pricedOffXI: !!(p.m && p.m.xi),
       palette: paletteFor(code)
-    });
+    };
+    if (joint) {
+      /* The corner rows run oldest first, so the last one dates the data. */
+      var played = (p.L.corners && p.L.corners.played) || [];
+      ctx.resultsTo = played.length ? played[played.length - 1][0] : null;
+      ctx.madeAt = new Date().toISOString();
+      ctx.cornersNote = cornersNote(p.L);
+      /* The match page's own list, so the two name the same players. */
+      ctx.risks = {};
+      ['home', 'away'].forEach(function (k) {
+        ctx.risks[p.fx[k === 'home' ? 'h' : 'a']] = riskList(p, k).map(function (t) {
+          return { name: t.p.n, prob: t.prob, mark: t.mark ? t.mark.text : null };
+        });
+      });
+      ctx.cardNote = kickedOff(p.L, p.fx) ? 'Kicked off. These numbers do not use the live match.' : null;
+    }
+    var spec = joint ? S.jointMatchSpec(p, cornersOf(p), ctx) : S.deskMatchSpec(p, ctx);
     var label = btn ? btn.getAttribute('aria-label') : null;
     if (btn) { btn.disabled = true; }
-    S.matchCard(spec)
+    (joint ? S.jointMatchCard(spec) : S.matchCard(spec))
       .then(function (b) { S.download(b, spec.filename); })
       .catch(function (e) { if (window.console) console.error(e); })
       .then(function () { if (btn) { btn.disabled = false; if (label) btn.setAttribute('aria-label', label); } });
@@ -3320,21 +3460,62 @@
     return PLDCore.dateClock(d);
   }
 
+  /* One match on the matchday card: the names and numbers of its row on this
+     page. A finished match goes without its card number, because the row's is
+     today's rating and only the row has space to say so. */
+  function dayRow(p) {
+    var tbc = C.kickoffTbc(p.L.fixtures).has(String(p.fx.id)), d = new Date(p.fx.d || NaN);
+    var done = C.isPlayed(p.fx), corners = cornersOf(p);
+    return {
+      time: tbc || isNaN(d) ? 'TBC' : S.ukTime(d), tag: p.L.code,
+      home: clubName(p.L, p.fx.h), away: clubName(p.L, p.fx.a),
+      cards: done ? null : p.m.expected, corners: corners ? corners.exp.total : null,
+      state: done ? 'finished' : kickedOff(p.L, p.fx) ? 'live' : null
+    };
+  }
+
+  /* Whether a date's card would have a number on it. A finished match has only
+     its corners to show, and the older card has no corners. */
+  function dayShares(rows) {
+    var joint = !!(S && S.matchdaySpec && S.matchdayCard);
+    return playable(rows).some(function (p) { return !C.isPlayed(p.fx) || (joint && !!cornersOf(p)); });
+  }
+
   /* Takes the date rather than reading the dropdown, because in the calendar
      there is no selected date — every group has its own button and they must
      all produce exactly the card the single-date view would. One function, one
-     card, whichever view you asked from. */
+     card, whichever view you asked from.
+
+     The matchday card: the date's matches that are on, in the order they have
+     on screen. A browser that still holds a share.js from before this card
+     (assets are kept for five minutes) draws the older one. */
   function shareDay(key, btn) {
-    var rows = playable(rowsFor(key, 'cards'));
-    if (!rows.length || !S) return;
+    var all = rowsFor(key), rows = playable(all);
+    if (!S || !dayShares(all)) return;
+    var card;
+    if (S.matchdaySpec && S.matchdayCard) {
+      card = S.matchdayCard(S.matchdaySpec(rows.map(dayRow), {
+        key: key, sort: dayOrder(all), total: rows.length,
+        /* The newest match in the corner rows, which run oldest first. */
+        resultsTo: rows.reduce(function (to, p) {
+          var played = (p.L.corners && p.L.corners.played) || [], last = played.length ? played[played.length - 1][0] : null;
+          return last && (!to || last > to) ? last : to;
+        }, null),
+        madeAt: new Date().toISOString()
+      }));
+    } else card = S.roundCard(oldDaySpec(key));
+    building(btn || $('#shareBtn'), card, 'bookings-desk-' + S.slug(key) + '.png');
+  }
+  function oldDaySpec(key) {
+    /* No finished matches: this card has nowhere to say what their number is. */
+    var rows = playable(rowsFor(key, 'cards')).filter(function (p) { return !C.isPlayed(p.fx); });
     var legs = rows.map(function (p) { return candidates(p)[0]; })
       .filter(function (l) { return l && l.prob > 0; })
       .sort(function (a, b) { return b.prob - a.prob; });
-    var codes = leaguesOn(key);
-    var spec = {
+    return {
       league: 'ALL',
       title: fmtDay(key),
-      subtitle: codes.join(' · ') + ' · hottest fixtures first',
+      subtitle: leaguesOn(key).join(' · ') + ' · hottest fixtures first',
       fixtures: rows.map(function (p) {
         var top = candidates(p)[0];
         return {
@@ -3348,8 +3529,6 @@
       note: 'One leg a match across different leagues — closer to independent '
           + 'than a same-match combo · research, not a guarantee'
     };
-    btn = btn || $('#shareBtn');
-    building(btn, S.roundCard(spec), 'bookings-desk-' + S.slug(key) + '.png');
   }
 
   /* ---- the strongest games card -----------------------------------------
@@ -3398,12 +3577,16 @@
   /* Shared so the two cards cannot disagree about what a button does while it
      is working, or forget to re-enable it when a render throws. */
   function building(btn, promise, filename) {
+    /* A change of date can enable a button that is still building, and its
+       label then is not its own. */
+    if (btn.isBuilding) return;
     var label = btn.textContent;
+    btn.isBuilding = true;
     btn.disabled = true; btn.textContent = 'Building…';
     promise
       .then(function (b) { S.download(b, filename); })
       .catch(function (e) { console.error(e); })
-      .then(function () { btn.disabled = false; btn.textContent = label; });
+      .then(function () { btn.isBuilding = false; btn.disabled = false; btn.textContent = label; });
   }
 
   /* ---- the card for the whole calendar ---------------------------------- */
@@ -3651,6 +3834,184 @@
       .catch(function () { $('#trackCard').hidden = true; });
   }
 
+  /* ---- the league cheat sheets: /today?sheet=PL ---------------------------
+   * /corners has a button for each league. That page carries no card numbers,
+   * so its buttons come here. The preview opens at once and says what it is
+   * waiting for, because the prices take a moment and may not come. */
+  var SHEET_LEAGUES = { PL: 'Premier League', LL: 'La Liga', SA: 'Serie A' };
+  var SHEET_WAIT = 20000;
+  /* turn counts the drawings, so a late one cannot replace a newer one. day and
+     start are the UK date it was drawn on and its first kick-off. */
+  var SHEET = { code: null, blob: null, name: '', turn: 0, day: null, start: null, busy: 0, missed: false };
+
+  /* The league the address asks for. Only these three get through, and it is
+     the code from this list that is used from here on, never the address. */
+  function sheetAsked() {
+    var m = /[?&]sheet=([A-Z]{2})(?:&|$)/.exec(location.search);
+    return ROUTE === 'season' && m && Object.prototype.hasOwnProperty.call(SHEET_LEAGUES, m[1]) ? m[1] : null;
+  }
+  function sheetSay(text, again) {
+    $('#csSay').textContent = text; $('#csSay').hidden = !text;
+    $('#csAgain').hidden = !again;
+  }
+  function sheetOpen(code) {
+    var d = $('#csDlg');
+    SHEET.code = code;
+    $('#csTitle').textContent = SHEET_LEAGUES[code] + ' cheat sheet';
+    sheetSay('Getting the numbers ready.');
+    $('#csClose').addEventListener('click', sheetClose);
+    $('#csAgain').addEventListener('click', function () { location.reload(); });
+    $('#csSave').addEventListener('click', function () { sheetSend(false); });
+    $('#csShare').addEventListener('click', function () { sheetSend(true); });
+    d.addEventListener('close', sheetClosed);
+    document.addEventListener('visibilitychange', sheetFresh);
+    if (d.showModal) d.showModal();
+    else {
+      d.setAttribute('open', '');
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && SHEET.code) sheetClose(); });
+    }
+    $('#csClose').focus();
+  }
+  function sheetClose() {
+    var d = $('#csDlg');
+    if (d.close) d.close(); else { d.removeAttribute('open'); sheetClosed(); }
+  }
+  /* Back to the normal page: its own address, and focus on its heading. */
+  function sheetClosed() {
+    if (!SHEET.code) return;
+    SHEET.code = null;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* the page still works */ }
+    var h = document.querySelector('.hero[data-for="season"] h1');
+    h.setAttribute('tabindex', '-1'); h.focus();
+  }
+  /* Runs once the page has started, or has failed to. A league still on its way
+     gets more time than the page itself waits. */
+  function sheetFill() {
+    var code = SHEET.code, from = Date.now();
+    if (!code) return;
+    (function look() {
+      if (SHEET.code !== code) return;
+      var is = function (L) { return L.code === code; }, L = LEAGUES.filter(is)[0], src = SOURCES.filter(is)[0];
+      if (L) { sheetDraw(L); return; }
+      var done = false;
+      try { done = !!document.getElementById(src.frame).contentWindow.__ready; } catch (e) { done = true; }
+      if (done) {
+        L = readFrames().filter(is)[0];
+        try { if (L) prepare(L); } catch (e) { L = null; }
+        if (L) { sheetDraw(L); return; }
+      }
+      if (done || Date.now() - from > SHEET_WAIT) {
+        sheetSay('The numbers for this league did not load. Check your connection and try again.', true);
+        return;
+      }
+      setTimeout(look, 250);
+    })();
+  }
+  /* YYYY-MM-DD in the UK. */
+  function sheetDay(at) {
+    return new Date(at).toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/London' });
+  }
+  /* A sheet left open goes out of date once its first match has started or the
+     day has changed. Looked at when the page is seen again. Never during a Share
+     or Save tap: sharing hides and shows the page itself, and the picture must
+     be sent straight from the tap. sheetSend looks again when it is done. */
+  function sheetFresh() {
+    if (document.visibilityState !== 'visible' || !SHEET.code || !SHEET.day) return;
+    if (SHEET.busy) { SHEET.missed = true; return; }
+    var now = Date.now();
+    if (sheetDay(now) === SHEET.day && !(SHEET.start && now >= SHEET.start)) return;
+    SHEET.blob = null;
+    if ($('#csFoot').contains(document.activeElement)) $('#csClose').focus();
+    $('#csImg').hidden = true; $('#csFoot').hidden = true;
+    sheetSay('Getting the numbers ready.');
+    sheetFill();
+  }
+  /* What goes on the sheet, or the words to show when there is nothing to draw.
+     The card number, time and state of each match come from dayRow, as they do
+     on the matchday card. */
+  function sheetSpec(L) {
+    var now = new Date(), at = now.toISOString(), due = CC.nextRound(L.corners.ahead || L.corners.upcoming, at);
+    /* One or two matches are not a round, and nor are parts of two. */
+    if (due.length < 3 || due.some(function (f) { return f.r !== due[0].r; })) return 'No round to share yet';
+    var card = CC.shareCard(L.corners, at);
+    if (!card || card.fixtures.length < 3) return 'Not enough games yet to price this round.';
+    var byId = {}, rounds = {}, played = L.corners.played;
+    card.fixtures.forEach(function (f) {
+      var fx = L.fixtures.filter(function (g) { return g.id === f.fx.id; })[0];
+      var d = dayRow(pricedFor(fx.id, L.code) || price(L, fx));
+      d.referee = fx.ref ? S.refDisplay(fx.ref, L.code) : null;
+      byId[fx.id] = d; rounds[fx.r] = true;
+    });
+    SHEET.start = Math.min.apply(null, due.map(function (f) { return new Date(f.d).getTime(); }));
+    return S.cheatSheetSpec(L.corners, card, byId, {
+      roundWord: (SHARE_META[L.code] || {}).roundWord, palette: paletteFor(L.code),
+      /* The size of the round, without the called-off matches. */
+      total: L.fixtures.filter(function (f) { return rounds[f.r] && CC.CALLED_OFF.indexOf(f.st) < 0; }).length,
+      resultsTo: played.length ? played[played.length - 1][0] : null, madeAt: now.toISOString()
+    });
+  }
+  function sheetDraw(L) {
+    var turn = ++SHEET.turn;
+    SHEET.day = sheetDay(Date.now()); SHEET.start = null;
+    var bad = function (e) {
+      if (SHEET.turn !== turn) return;
+      if (window.console && console.error) console.error(e);
+      sheetSay('The cheat sheet could not be drawn. Try again.', true);
+    };
+    if (!S || !S.cheatSheetSpec || !S.cheatSheetCard) {
+      sheetSay('Part of this page is out of date or did not load. Wait five minutes, then try again.', true);
+      return Promise.resolve();
+    }
+    if (!CC || !CC.shareCard || !L.corners) {
+      sheetSay('The corner numbers for this league did not load. Check your connection and try again.', true);
+      return Promise.resolve();
+    }
+    var spec;
+    try { spec = sheetSpec(L); } catch (e) { bad(e); return Promise.resolve(); }
+    if (typeof spec === 'string') { sheetSay(spec); return Promise.resolve(); }
+    return S.cheatSheetCard(spec).then(function (blob) {
+      if (!blob) throw new Error('no picture');
+      return sheetShow(blob, spec, turn);
+    }).catch(bad);
+  }
+  /* The picture as a data address, because the page's security policy does not
+     allow blob addresses. */
+  function sheetShow(blob, spec, turn) {
+    return new Promise(function (ok, no) {
+      var r = new FileReader();
+      r.onerror = no;
+      r.onload = function () {
+        /* Closed, or drawn again, while this was being read. */
+        if (!SHEET.code || SHEET.turn !== turn) { ok(); return; }
+        var img = $('#csImg');
+        img.src = r.result;
+        img.alt = spec.title + ', ' + spec.subtitle + '. ' + spec.rows.map(function (m) {
+          return m.home.name + ' v ' + m.away.name + ': ' + m.cards + ' cards, ' + m.corners + ' corners';
+        }).join('. ') + '.';
+        img.hidden = false; $('#csFoot').hidden = false;
+        SHEET.blob = blob; SHEET.name = spec.filename;
+        sheetSay('');
+        ok();
+      };
+      r.readAsDataURL(blob);
+    });
+  }
+  /* Save puts the file on the device. An iPhone or iPad saves from its share
+     sheet, see assets/save.js. Share falls back to saving. */
+  function sheetSend(share) {
+    if (!SHEET.blob || SHEET.busy) return;
+    var P = window.PLDSave, ua = navigator.userAgent;
+    var apple = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    SHEET.busy = 1; sheetSay('');
+    Promise.resolve(P && !share && !apple ? P.anchor(SHEET.blob, SHEET.name) : S.download(SHEET.blob, SHEET.name)).then(function (how) {
+      if (share && how !== 'share' && how !== 'cancelled') sheetSay('This browser cannot share pictures, so the cheat sheet was saved.');
+    }).catch(function () { sheetSay('The cheat sheet could not be saved. Try again.'); })
+      .then(function () {
+        SHEET.busy = 0;
+        if (SHEET.missed) { SHEET.missed = false; sheetFresh(); }
+      });
+  }
+
   /* ---- boot ------------------------------------------------------------ */
   /* WHY THIS IS WRAPPED. Reported from an iPad: the page rendered its heading
      and controls, the date picker offered "No Options", and there were no
@@ -3680,6 +4041,7 @@
     } catch (e) { /* the DOM itself is gone; nothing useful left to do */ }
   }
 
+  if (sheetAsked()) sheetOpen(sheetAsked());
   whenReady(function () {
   try {
   /* BEFORE ANYTHING RENDERS. The crest fallback is a delegated `error`
@@ -3943,6 +4305,7 @@
     bootFailed(err);
     if (window.console && console.error) console.error('today boot failed', err);
   }
+  sheetFill();
   });
 })();
 </script>

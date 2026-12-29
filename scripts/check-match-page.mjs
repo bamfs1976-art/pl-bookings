@@ -86,9 +86,10 @@ function makeLeague(code, over) {
    Error for a request that fails. The match record must change three elements
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
-const HELPERS = ['calledOff', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'cornerOdds',
+const HELPERS = ['calledOff', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
+  'rolesFor', 'injuryMark', 'markHTML', 'availFlag', 'playerStatus', 'riskList', 'candHTML', 'shareFixture',
   'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'].map(fnSource).join('\n');
-async function draw(search, leagues, reply, now = NOW) {
+async function draw(search, leagues, reply, now = NOW, { sheets = null, share = null, tops = null } = {}) {
   const priced = [], page = { html: '', draws: 0 };
   class Clock extends Date {
     constructor(...a) { if (a.length) super(...a); else super(now); }
@@ -103,17 +104,19 @@ async function draw(search, leagues, reply, now = NOW) {
     } };
   const player = (c, n, prob) => ({ prob, p: { n: `${c} player ${n}`, c, p: 'MID' } });
   const context = {
-    URLSearchParams, C, PLDCore: C, CC, CV, S: {}, LEAGUES: leagues,
+    URLSearchParams, C, PLDCore: C, CC, CV, S: share || {}, LEAGUES: leagues, XI_SHEETS: sheets, SHARE_META: {}, console,
     SOURCES: ['PL', 'EFLC', 'LL', 'SA'].map((code) => ({ code, name: code })),
     PLDProfile: { crest: () => '' },
-    candHTML: (p, t) => `<div class="cand cand-open">${t.p.n}</div>`,
+    pipMeter: () => '', paletteFor: () => ({}), cornersOf: () => null,
     price: (L, fx) => {
       priced.push(fx.id);
+      if (tops) return tops(L, fx);
       return { L, fx, ref: { ref: null, name: fx.ref, appointed: !!fx.ref },
         home: { top: [1, 2, 3, 4].map((n) => player('AAA', n, 0.4)) }, away: { top: [1, 2, 3, 4].map((n) => player('BBB', n, 0.3)) },
         m: { expected: 4.3, expectedHome: 1.9, expectedAway: 2.4, over: { 3.5: 0.61, 4.5: 0.42, 5.5: 0.23 }, bothCarded: 0.71, xi: false } };
     }
   };
+  context.pricedFor = () => context.price(leagues[0], leagues[0].fixtures[0]);
   Object.assign(context, {
     $, Date: Clock, document: {}, location: { search },
     fetch: async () => {
@@ -121,7 +124,7 @@ async function draw(search, leagues, reply, now = NOW) {
       return { ok: true, json: async () => reply };
     }
   });
-  vm.runInNewContext(`${HELPERS}\nrenderMatch()`, context);
+  vm.runInNewContext(`${HELPERS}\nrenderMatch()${share ? "\nshareFixture('1', 'PL', null)" : ''}`, context);
   const first = page.html;
   await new Promise((done) => setTimeout(done, 5));
   assert.equal(page.draws, 1, 'the page is drawn again when the match record arrives, which loses the reader\'s place');
@@ -166,6 +169,79 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   has(html.replace(/<\/?b>/g, ''), 'Kicked off. These numbers do not use the live match.', 'a match being played');
   for (const text of ['Over 4.5', 'cand-open', 'data-share-fx', 'Line-ups not confirmed']) has(html, text, 'a match being played');
   lacks((await draw('?lg=PL&id=4', all, null, Date.parse('2026-12-30T15:20:00Z'))).html, /Kicked off/, 'a postponed match is called kicked off');
+}
+
+/* ---- 2b. who is listed, and how they are marked --------------------------
+   A team sheet that is out beats the injury feed: the feed had men OUT who
+   were starting. /match and its card must give the same names, in order, with
+   the same marks. Names below are from 29 December 2026, prices made up. */
+{
+  const XI = (c) => Array.from({ length: 11 }, (_, i) => `${c} ${'abcdefghijk'[i]}son`);
+  /* Every name here is in the squad; `prob` is only for the rated ones. */
+  async function lists(rated, { sheet, injuries = [], awaySheet } = {}) {
+    const L = makeLeague('PL'), squad = [...rated.map(([n]) => n), ...XI('AAA'), 'A. Reserve'];
+    L.players = squad.map((n) => ({ c: 'AAA', n, p: 'MID' })).concat(XI('BBB').map((n) => ({ c: 'BBB', n, p: 'MID' })));
+    L.injuries = injuries.map(([n, type, fx = 1]) => ({ c: 'AAA', n, type, reason: 'Knock', fx }));
+    const sheets = sheet || awaySheet ? { 1: { ...(sheet && { AAA: sheet }), ...(awaySheet && { BBB: awaySheet }) } } : null;
+    const row = (c) => ([n, prob]) => ({ prob, p: L.players.find((p) => p.c === c && p.n === n) });
+    /* Out of order, as the squad-order leagues send it. */
+    const all = rated.map(row('AAA')).reverse(), away = XI('BBB').slice(0, 4).map((n, i) => row('BBB')([n, 0.2 - i / 100]));
+    const before = JSON.stringify(all);
+    const tops = (_, fx) => ({ L, fx, ref: { ref: null, name: null }, home: { all, top: rated.map(row('AAA')).slice(0, 4) }, away: { all: away, top: away },
+      m: { expected: 4, expectedHome: 2, expectedAway: 2, over: {}, bothCarded: 0.5, xi: false } });
+    let ctx = null;
+    const share = { deskMatchSpec() {}, matchCard() {}, download() {}, jointMatchSpec: (_p, _c, x) => { ctx = x; return {}; }, jointMatchCard: async () => {} };
+    const { html } = await draw('?lg=PL&id=1', [L], null, NOW, { sheets, share, tops });
+    const page = html.split('class="cand ').slice(1).map((r) => ({
+      name: /data-pk="AAA\|([^"]*)"/.exec(r), prob: Number(/data-prob="([^"]*)"/.exec(r)[1]),
+      mark: (/class="avail [^>]*>([^<]*)</.exec(r) || [])[1] || null, label: /aria-label="([^"]*)"/.exec(r)[1]
+    })).filter((r) => r.name).map((r) => ({ ...r, name: r.name[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'") }));
+    lacks(html, /<i>/, 'a player\'s name reaches the page as HTML');
+    assert.deepEqual(page.map(({ name, prob, mark }) => ({ name, prob, mark })), JSON.parse(JSON.stringify(ctx.risks.AAA)), 'the page and its card list different players or marks');
+    for (const r of page) assert.equal(new RegExp(`, ${r.mark}\\b`).test(r.label), !!r.mark, `the mark on ${r.name} is not read out`);
+    assert.equal(JSON.stringify(all), before, 'listing the players changed the priced rows');
+    return page.map((r) => r.name + (r.mark ? ` ${r.mark}` : ''));
+  }
+  const sheet = (start, sub, rest = 'AAA') => ({ start: [...start, ...XI(rest)].slice(0, 11), sub });
+  const bench = ['A. Reserve'];
+  const hull = [['T. Iroegbunam', 0.31], ['B. Norton-Cuffy', 0.29], ['R. Slater', 0.25], ['J. Egan', 0.21], ['M. Crooks', 0.18]];
+  const out = [['T. Iroegbunam', 'Missing Fixture'], ['B. Norton-Cuffy', 'Missing Fixture'], ['R. Slater', 'Questionable']];
+
+  assert.deepEqual(await lists(hull), ['T. Iroegbunam', 'B. Norton-Cuffy', 'R. Slater']);
+  assert.deepEqual(await lists(hull, { injuries: out }), ['T. Iroegbunam OUT', 'B. Norton-Cuffy OUT', 'R. Slater DOUBT'], 'no sheet: the feed marks, and nobody is dropped');
+  assert.deepEqual(await lists(hull, { injuries: [['T. Iroegbunam', 'Missing Fixture', 99]] }), ['T. Iroegbunam', 'B. Norton-Cuffy', 'R. Slater'], 'another match\'s absence is shown');
+  assert.deepEqual(await lists(hull, { injuries: out, awaySheet: { start: XI('BBB'), sub: ['X'] } }), ['T. Iroegbunam OUT', 'B. Norton-Cuffy OUT', 'R. Slater DOUBT'], 'the other side\'s sheet was used');
+  // Out of the squad: left out, and the next rated players move up.
+  assert.deepEqual(await lists(hull, { injuries: out, sheet: sheet(['R. Slater', 'J. Egan', 'M. Crooks'], bench) }), ['R. Slater', 'J. Egan', 'M. Crooks']);
+  // Hull's real bench names a boy our squad list does not have. He is plainly neither man.
+  assert.deepEqual(await lists(hull, { injuries: out, sheet: sheet(['R. Slater', 'J. Egan', 'M. Crooks'], [...bench, 'Ben Robinson']) }), ['R. Slater', 'J. Egan', 'M. Crooks']);
+  const spurs = [['K. Danso', 0.4], ['R. Bentancur', 0.35], ['O. Boscagli', 0.3], ['J. Maddison', 0.25], ['M. Wieffer', 0.2]];
+  assert.deepEqual(await lists(spurs, { sheet: sheet(['K. Danso'], ['R. Bentancur', 'J. Maddison', 'M. Wieffer']) }), ['K. Danso', 'R. Bentancur SUB', 'J. Maddison SUB'], 'not in the squad, with no injury flag');
+  // The feed says OUT and the sheet says he starts.
+  for (const name of ['Gady Beyuku', 'M. Kvistgaarden']) {
+    assert.deepEqual(await lists([[name, 0.3], ['A. Other', 0.2]], { injuries: [[name, 'Missing Fixture'], ['A. Other', 'Missing Fixture']], sheet: sheet([name], ['A. Other']) }), [name, 'A. Other SUB']);
+  }
+  // Not sure he is missing: he stays, and the feed speaks for him.
+  const lawal = [['Bosun Lawal', 0.3], ['Zed Unrelated', 0.2]];
+  const feed = [['Bosun Lawal', 'Questionable']];
+  assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet([], [...bench, 'Mohammed Olabosun Lawal']) }), ['Bosun Lawal DOUBT'], 'a bench name that may be his was read as his absence');
+  assert.deepEqual(await lists([['Jack Smith', 0.3], ['James Smith', 0.2]], { sheet: sheet([], [...bench, 'J. Smith']) }), ['Jack Smith', 'James Smith'], 'one bench name that fits two men');
+  assert.deepEqual(await lists([['Jack Smith', 0.3], ['J. Smith', 0.2]], { sheet: sheet([], [...bench, 'J. Smith']) }), ['Jack Smith', 'J. Smith SUB'], 'a short bench name that fits a second man');
+  assert.deepEqual(await lists([['Pepinho', 0.3]], { sheet: sheet([], [...bench, 'Eduardo Costa']) }), ['Pepinho'], 'a one-word name cannot be ruled out against an unknown bench name');
+  assert.deepEqual(await lists([['Eduardo Costa', 0.3]], { sheet: sheet([], [...bench, 'Pepinho']) }), ['Eduardo Costa'], 'nor against a one-word bench name');
+  assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet([], []) }), ['Bosun Lawal DOUBT', 'Zed Unrelated'], 'a sheet with no bench says nothing about who is missing');
+  /* The same man spelled two ways shares no whole word. The first two pairs are
+     our squad list against the feed's spelling. */
+  for (const [squad, onSheet] of [['Yehor Yarmoliuk', 'Y. Yarmolyuk'], ['F. Kadıoğlu', 'F. Kadioglu'], ['I. NDiaye', "I. N'Diaye"],
+    ['T. Müller', 'T. Mueller'], ['M. Ødegaard', 'M. Oedegaard'], ["D. O'Shea", 'D. OShea'], ['S. McDonald', 'S. Mc Donald']]) {
+    const kept = async (name, bencher) => (await lists([[name, 0.3], ['Zed Unrelated', 0.2]], { sheet: sheet([], [...bench, bencher]) })).map((n) => n.replace(/ SUB$/, ''));
+    assert.deepEqual(await kept(squad, onSheet), [squad], `${squad} was read as absent, but the bench has ${onSheet}`);
+    assert.deepEqual(await kept(onSheet, squad), [onSheet], `${onSheet} was read as absent, but the bench has ${squad}`);
+  }
+  assert.deepEqual(await lists([['Yehor Yarmoliuk', 0.3]], { sheet: sheet([], [...bench, 'Tom Yates', 'Yan Tielemans']) }), [], 'one matching first letter is not enough');
+  // Eleven starters that do not all resolve: no sheet at all.
+  assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet(['Who Isthis'], bench) }), ['Bosun Lawal DOUBT', 'Zed Unrelated']);
+  assert.deepEqual(await lists([['Bad <i>Man', 0.3]], { sheet: sheet([], ['Bad <i>Man']) }), ['Bad <i>Man SUB']);
 }
 
 /* The function's own replies, so a change there is a change here. */
@@ -230,17 +306,23 @@ for (const q of ['?lg=PL&id=999', '?lg=PL&id=1%3Cimg%20src=x%20onerror=alert(1)%
 const row = fnSource('rowHTML');
 /* A Today or calendar row is always priced with today's model, so a match that
    is over, or was called off, has to say what its numbers are not. */
-function drawRow(st) {
+function drawRow(st, S = null, tbc = false) {
   const L = makeLeague('PL');
   const player = (c) => ({ prob: 0.4, p: { n: `${c} player`, c } });
   const p = { L, fx: fixture(9, { st }), ref: { ref: null, name: null, appointed: false },
     home: { top: [player('AAA')] }, away: { top: [player('BBB')] },
     m: { expected: 4.3, over: { 3.5: 0.6, 4.5: 0.4 }, bothCarded: 0.7, bothTwo: 0.3 } };
-  return vm.runInNewContext(`${['esc', 'n1', 'pct', 'calledOff', 'rowHTML'].map(fnSource).join('\n')}\nrowHTML(p)`, {
-    p, C, CV, S: null, PLDProfile: { crest: () => '' }, refAbbr: (n) => n, fmtTime: () => '15:00',
+  /* A placeholder is a whole round at one time, with later rounds still to come. */
+  L.fixtures = [p.fx, ...[21, 22, 23, 24, 25].map((id) => fixture(id, { d: tbc ? p.fx.d : `2027-01-0${id - 20}T15:00:00+00:00` })), fixture(99, { r: 60, d: '2027-05-30T15:00:00+00:00' })];
+  return vm.runInNewContext(`${['esc', 'n1', 'pct', 'calledOff', 'unconfirmed', 'rowHTML'].map(fnSource).join('\n')}\nrowHTML(p)`, {
+    p, C, CV, S, PLDProfile: { crest: () => '' }, refAbbr: (n) => n, fmtTime: () => '15:00',
     candHTML: (_, t) => `<div class="cand">${t.p.n}</div>`, cornersLine: () => ''
   }).replace(/&rsquo;/g, "'").replace(/<\/?b>/g, '');
 }
+has(drawRow('NS'), '15:00', 'a row with its time');
+lacks(drawRow('NS'), /to be confirmed/i, 'a confirmed time is called unconfirmed');
+has(drawRow('NS', null, true), 'Time to be confirmed', 'a row with a placeholder time');
+lacks(drawRow('NS', null, true), /15:00/, 'a placeholder is shown as a kick-off time');
 const AFTER = "Finished. These card numbers are today's ratings, not the pre-match ones.";
 for (const st of ['FT', 'AET', 'PEN']) has(drawRow(st), AFTER, `a finished row (${st})`);
 for (const [st, word] of Object.entries(CV.off)) {
@@ -248,6 +330,14 @@ for (const [st, word] of Object.entries(CV.off)) {
   lacks(drawRow(st), /Finished\./, `a called-off row (${st}) is called finished`);
 }
 for (const st of ['NS', '1H', 'TBD']) lacks(drawRow(st), /fx-note/, `a row still to finish (${st}) carries a note about a finished or called-off match`);
+/* A finished match is priced with today's model, so its card would pass that off
+   as a pre-match number. Its stat sheet stays. A match in play keeps both. */
+const cards = { statSheetCard() {} };
+for (const st of ['FT', 'AET', 'PEN']) {
+  lacks(drawRow(st, cards), /data-share-fx/, `a finished row (${st}) offers a match card`);
+  has(drawRow(st, cards), 'data-sheet-fx', `a finished row (${st})`);
+}
+for (const st of ['NS', '1H']) has(drawRow(st, cards), 'data-share-fx', `a row still to finish (${st})`);
 assert.match(row, /href="\/match\?lg='/, 'a Today row has no link to its match page');
 assert.match(row, /class="fx-teams" href="' \+ esc\(p\.L\.href/, 'the team link no longer opens the league page');
 assert.match(fnSource('bootFailed'), /matchBody/, 'a page that fails to start says nothing on /match');

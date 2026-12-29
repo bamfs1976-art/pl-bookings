@@ -1789,6 +1789,8 @@ tr[data-club]:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
   cursor:help}
 .avail-out{background:var(--danger-bg,#fee2e2);color:var(--danger-ink,#b91c1c)}
 .avail-doubt{background:var(--warn-bg,#fef3c7);color:var(--warn-ink,#92400e)}
+/* On the bench, from the team sheet. A role, not a warning, so no colour. */
+.avail-sub{background:var(--surface-3);color:var(--text)}
 
 /* The live chip. Deliberately not the loudest thing on the card: it reports
    what has happened beside a forecast that is still worth reading, and a
