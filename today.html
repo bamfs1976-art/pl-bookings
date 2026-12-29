@@ -102,10 +102,13 @@
   .cs-dlg{width:min(540px,calc(100vw - 20px));max-width:none;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);
     padding:0;border:1px solid var(--border-2);border-radius:14px;background:var(--surface);color:var(--text);overflow:hidden}
   .cs-dlg[open]{display:flex;flex-direction:column}
+  /* The page behind stays still. It follows the open attribute, so it ends
+     however the preview is closed. */
+  html:has(.cs-dlg[open]){overflow:hidden}
   .cs-dlg::backdrop{background:rgba(8,10,20,.6)}
   .cs-head,.cs-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;flex:none}
   .cs-head h2{font-size:17px;margin:0;flex:1;min-width:0}
-  .cs-body{overflow:auto;padding:0 14px;min-height:0}
+  .cs-body{overflow:auto;overscroll-behavior:contain;padding:0 14px;min-height:0}
   .cs-body p{margin:6px 0 10px;font-size:15px;line-height:1.5}
   .cs-body img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:8px}
   .cs-dlg .btn{min-height:44px;min-width:44px;justify-content:center}
@@ -568,12 +571,12 @@
 <script src="assets/accas.js"></script>
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
-<!-- The corners model and its one-line view. After core.js, which it reads. -->
 <dialog class="cs-dlg" id="csDlg" aria-labelledby="csTitle">
   <div class="cs-head"><h2 id="csTitle">Cheat sheet</h2><button class="btn" id="csClose" type="button">Close</button></div>
   <div class="cs-body"><p id="csSay" role="status"></p><button class="btn" id="csAgain" type="button" hidden>Try again</button><img id="csImg" alt="" hidden></div>
   <div class="cs-foot" id="csFoot" hidden><button class="btn primary" id="csSave" type="button">Save</button><button class="btn" id="csShare" type="button">Share</button></div>
 </dialog>
+<!-- The corners model and its one-line view. After core.js, which it reads. -->
 <script src="assets/corners.js"></script>
 <script src="assets/cornersviews.js"></script>
 <script src="assets/save.js"></script>
@@ -3831,24 +3834,15 @@
       .catch(function () { $('#trackCard').hidden = true; });
   }
 
-  /* ---- boot ------------------------------------------------------------ */
-  /* WHY THIS IS WRAPPED. Reported from an iPad: the page rendered its heading
-     and controls, the date picker offered "No Options", and there were no
-     fixtures, no stats and no empty-state message — the last of which is the
-     tell. Both branches below write something visible, so reaching NEITHER
-     means this function threw partway. An exception here leaves exactly that
-     page: a shell that looks deliberate and is simply empty.
-     It could not be reproduced in Chromium or from this sandbox, and there is
-     no WebKit here to try it in, so rather than guess at the cause the failure
-     is made to announce itself. A blank page tells nobody anything; a blank
-     page that names the error can be read out over a phone. */
   /* ---- the league cheat sheets: /today?sheet=PL ---------------------------
    * /corners has a button for each league. That page carries no card numbers,
    * so its buttons come here. The preview opens at once and says what it is
    * waiting for, because the prices take a moment and may not come. */
   var SHEET_LEAGUES = { PL: 'Premier League', LL: 'La Liga', SA: 'Serie A' };
   var SHEET_WAIT = 20000;
-  var SHEET = { code: null, blob: null, name: '' };
+  /* turn counts the drawings, so a late one cannot replace a newer one. day and
+     start are the UK date it was drawn on and its first kick-off. */
+  var SHEET = { code: null, blob: null, name: '', turn: 0, day: null, start: null, busy: 0, missed: false };
 
   /* The league the address asks for. Only these three get through, and it is
      the code from this list that is used from here on, never the address. */
@@ -3867,9 +3861,10 @@
     sheetSay('Getting the numbers ready.');
     $('#csClose').addEventListener('click', sheetClose);
     $('#csAgain').addEventListener('click', function () { location.reload(); });
-    $('#csSave').addEventListener('click', function () { sheetSend(this, false); });
-    $('#csShare').addEventListener('click', function () { sheetSend(this, true); });
+    $('#csSave').addEventListener('click', function () { sheetSend(false); });
+    $('#csShare').addEventListener('click', function () { sheetSend(true); });
     d.addEventListener('close', sheetClosed);
+    document.addEventListener('visibilitychange', sheetFresh);
     if (d.showModal) d.showModal();
     else {
       d.setAttribute('open', '');
@@ -3912,12 +3907,34 @@
       setTimeout(look, 250);
     })();
   }
-  /* What goes on the sheet, or null when no round is due. The card number, time
-     and state of each match come from dayRow, as they do on the matchday card. */
+  /* YYYY-MM-DD in the UK. */
+  function sheetDay(at) {
+    return new Date(at).toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/London' });
+  }
+  /* A sheet left open goes out of date once its first match has started or the
+     day has changed. Looked at when the page is seen again. Never during a Share
+     or Save tap: sharing hides and shows the page itself, and the picture must
+     be sent straight from the tap. sheetSend looks again when it is done. */
+  function sheetFresh() {
+    if (document.visibilityState !== 'visible' || !SHEET.code || !SHEET.day) return;
+    if (SHEET.busy) { SHEET.missed = true; return; }
+    var now = Date.now();
+    if (sheetDay(now) === SHEET.day && !(SHEET.start && now >= SHEET.start)) return;
+    SHEET.blob = null;
+    if ($('#csFoot').contains(document.activeElement)) $('#csClose').focus();
+    $('#csImg').hidden = true; $('#csFoot').hidden = true;
+    sheetSay('Getting the numbers ready.');
+    sheetFill();
+  }
+  /* What goes on the sheet, or the words to show when there is nothing to draw.
+     The card number, time and state of each match come from dayRow, as they do
+     on the matchday card. */
   function sheetSpec(L) {
-    var now = new Date(), card = CC.shareCard(L.corners, now.toISOString());
-    /* One or two matches are not a round. */
-    if (!card || card.fixtures.length < 3) return null;
+    var now = new Date(), at = now.toISOString(), due = CC.nextRound(L.corners.ahead || L.corners.upcoming, at);
+    /* One or two matches are not a round, and nor are parts of two. */
+    if (due.length < 3 || due.some(function (f) { return f.r !== due[0].r; })) return 'No round to share yet';
+    var card = CC.shareCard(L.corners, at);
+    if (!card || card.fixtures.length < 3) return 'Not enough games yet to price this round.';
     var byId = {}, rounds = {}, played = L.corners.played;
     card.fixtures.forEach(function (f) {
       var fx = L.fixtures.filter(function (g) { return g.id === f.fx.id; })[0];
@@ -3925,6 +3942,7 @@
       d.referee = fx.ref ? S.refDisplay(fx.ref, L.code) : null;
       byId[fx.id] = d; rounds[fx.r] = true;
     });
+    SHEET.start = Math.min.apply(null, due.map(function (f) { return new Date(f.d).getTime(); }));
     return S.cheatSheetSpec(L.corners, card, byId, {
       roundWord: (SHARE_META[L.code] || {}).roundWord, palette: paletteFor(L.code),
       /* The size of the round, without the called-off matches. */
@@ -3933,7 +3951,10 @@
     });
   }
   function sheetDraw(L) {
+    var turn = ++SHEET.turn;
+    SHEET.day = sheetDay(Date.now()); SHEET.start = null;
     var bad = function (e) {
+      if (SHEET.turn !== turn) return;
       if (window.console && console.error) console.error(e);
       sheetSay('The cheat sheet could not be drawn. Try again.', true);
     };
@@ -3947,19 +3968,21 @@
     }
     var spec;
     try { spec = sheetSpec(L); } catch (e) { bad(e); return Promise.resolve(); }
-    if (!spec) { sheetSay('No round to share yet'); return Promise.resolve(); }
+    if (typeof spec === 'string') { sheetSay(spec); return Promise.resolve(); }
     return S.cheatSheetCard(spec).then(function (blob) {
       if (!blob) throw new Error('no picture');
-      return sheetShow(blob, spec);
+      return sheetShow(blob, spec, turn);
     }).catch(bad);
   }
   /* The picture as a data address, because the page's security policy does not
      allow blob addresses. */
-  function sheetShow(blob, spec) {
+  function sheetShow(blob, spec, turn) {
     return new Promise(function (ok, no) {
       var r = new FileReader();
       r.onerror = no;
       r.onload = function () {
+        /* Closed, or drawn again, while this was being read. */
+        if (!SHEET.code || SHEET.turn !== turn) { ok(); return; }
         var img = $('#csImg');
         img.src = r.result;
         img.alt = spec.title + ', ' + spec.subtitle + '. ' + spec.rows.map(function (m) {
@@ -3975,17 +3998,31 @@
   }
   /* Save puts the file on the device. An iPhone or iPad saves from its share
      sheet, see assets/save.js. Share falls back to saving. */
-  function sheetSend(btn, share) {
-    if (!SHEET.blob || btn.isBuilding) return;
+  function sheetSend(share) {
+    if (!SHEET.blob || SHEET.busy) return;
     var P = window.PLDSave, ua = navigator.userAgent;
     var apple = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    btn.isBuilding = true; sheetSay('');
+    SHEET.busy = 1; sheetSay('');
     Promise.resolve(P && !share && !apple ? P.anchor(SHEET.blob, SHEET.name) : S.download(SHEET.blob, SHEET.name)).then(function (how) {
       if (share && how !== 'share' && how !== 'cancelled') sheetSay('This browser cannot share pictures, so the cheat sheet was saved.');
     }).catch(function () { sheetSay('The cheat sheet could not be saved. Try again.'); })
-      .then(function () { btn.isBuilding = false; });
+      .then(function () {
+        SHEET.busy = 0;
+        if (SHEET.missed) { SHEET.missed = false; sheetFresh(); }
+      });
   }
 
+  /* ---- boot ------------------------------------------------------------ */
+  /* WHY THIS IS WRAPPED. Reported from an iPad: the page rendered its heading
+     and controls, the date picker offered "No Options", and there were no
+     fixtures, no stats and no empty-state message — the last of which is the
+     tell. Both branches below write something visible, so reaching NEITHER
+     means this function threw partway. An exception here leaves exactly that
+     page: a shell that looks deliberate and is simply empty.
+     It could not be reproduced in Chromium or from this sandbox, and there is
+     no WebKit here to try it in, so rather than guess at the cause the failure
+     is made to announce itself. A blank page tells nobody anything; a blank
+     page that names the error can be read out over a phone. */
   function bootFailed(err) {
     try {
       $('#stats').innerHTML = '';

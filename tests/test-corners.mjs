@@ -145,7 +145,9 @@ assert.deepEqual(nextUp([...playing('2027-02-02', 24, 2), ...playing('2027-02-05
 assert.deepEqual(nextUp([...playing('2027-02-06', 25, 4), ...playing('2027-03-10', 25, 6, 4)], MON), { '25:06': 4 }, 'matches of the round moved to March');
 assert.deepEqual(nextUp([...playing('2027-02-08', 25, 1), ...playing('2027-02-10', 25, 9, 1)], MON), { '25:08': 1, '25:10': 9 }, 'a round is shown before all of it is within eight days');
 assert.deepEqual(nextUp(playing('2027-02-20', 26, 10), MON), {}, 'a round almost three weeks away is not due');
-n += 7;
+assert.deepEqual(nextUp([...playing('2027-02-05', 25, 1), ...playing('2027-02-07', 25, 8, 1), ...playing('2027-02-09', 25, 1, 9)], MON), { '25:05': 1, '25:07': 8, '25:09': 1 }, 'a Friday to Tuesday round loses its last match');
+assert.deepEqual(nextUp([...playing('2027-02-05', 25, 9), ...playing('2027-02-10', 25, 1, 9)], MON), { '25:05': 9 }, 'a match five days on is in the round');
+n += 9;
 { // shareCard sees the whole round, and the list /corners shows does not change.
   const list = [...playing('2027-02-08', 25, 1), ...playing('2027-02-10', 25, 9, 1)].map((f, i) => ({ id: i + 1, st: 'NS', ...f }));
   const lg = C.league('PL', { CLUBS: [], fixtures: list, fxstats: {} }, MON);

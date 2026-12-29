@@ -2312,7 +2312,7 @@ for (const [page, needle] of [
       const h = (i * 2 + r) % 20, a = (i * 2 + r + 1 + 2 * (r % 9)) % 20;
       if (h === a) continue;
       fixtures.push({ id: ++id, r, h: code(h), a: code(a), st: 'FT', d: `2026-${String(8 + Math.floor(r / 4)).padStart(2, '0')}-${10 + r}T15:00:00+00:00` });
-      fxstats[id] = { [code(h)]: { corners: 3 + (h * 7) % 6 }, [code(a)]: { corners: 2 + (a * 5) % 5 } };
+      fxstats[id] = { [code(h)]: { corners: 3 + (h * 7) % 6 + (h === 5 ? 6 : 0) }, [code(a)]: { corners: 2 + (a * 3) % 7 } };
     }
     for (let i = 0; i < n; i++) fixtures.push({ id: 900 + i, r: 20, h: code(i), a: code(10 + i), st: 'NS', d: `2027-01-0${2 + (i % 3)}T${12 + i}:30:00+00:00`, ref: i % 3 ? `Official ${code(i)}` : null });
     return { CLUBS, fixtures, fxstats };
@@ -2352,7 +2352,20 @@ for (const [page, needle] of [
       return { teams: band.filter((r) => /Club|Wolverhampton/.test(r.t)).sort((a, b) => a.y - b.y).map((r) => r.t), won: under(band, 'WON'), conceded: under(band, 'CONC.'),
         cards: under(band, 'CARDS').join(), corners: under(band, 'CORNERS').join(), line: ref.t };
     });
-    return { spec, text, all: text.join('\n'), table, card, byId, L, at };
+    return { spec, text, all: text.join('\n'), table, card, byId, L, at, data };
+  };
+  /* The league's own figures, counted here from the raw rows. Asking shareCard
+     what it got would only prove that it agrees with itself. */
+  const recount = (data) => {
+    const rows = data.fixtures.filter((f) => f.st === 'FT').map((f) => ({ ...f, hc: data.fxstats[f.id][f.h].corners, ac: data.fxstats[f.id][f.a].corners }));
+    const name = Object.fromEntries(data.CLUBS.map((c) => [c.short, c.name])), games = {};
+    for (const f of rows) { (games[f.h] ||= []).push([f.hc, f.ac]); (games[f.a] ||= []).push([f.ac, f.hc]); }
+    const mean = (code, k) => games[code].reduce((t, g) => t + g[k], 0) / games[code].length;
+    const top = (k) => Object.keys(games).sort((a, b) => mean(b, k) - mean(a, k) || a.localeCompare(b)).map((c) => [name[c], mean(c, k).toFixed(1)]);
+    const kinds = { 'conceding 5+ corners': (w, c) => c >= 5, 'winning 6+ corners': (w) => w >= 6, 'winning the corner count': (w, c) => w > c, 'games with 11+ corners': (w, c) => w + c >= 11, 'games with 8 or fewer': (w, c) => w + c <= 8 };
+    const run = (code, kind) => { const last = [...games[code]].reverse(), stop = last.findIndex((g) => !kinds[kind](...g)); return stop < 0 ? last.length : stop; };
+    const over = (line) => `${Math.round(rows.filter((f) => f.hc + f.ac > line).length / rows.length * 100)}%`;
+    return { average: (rows.reduce((t, f) => t + f.hc + f.ac, 0) / rows.length).toFixed(1), games: rows.length, over, won: top(0), conceded: top(1), kinds, run, code: Object.fromEntries(data.CLUBS.map((c) => [c.name, c.short])) };
   };
   const day = (d) => new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
   for (const n of [3, 5, 9, 10]) for (const code of ['PL', 'LL', 'SA']) {
@@ -2365,10 +2378,24 @@ for (const [page, needle] of [
       line: `${day(f.fx.d)} · ${s.byId[f.fx.id].time} · ${s.byId[f.fx.id].referee ? 'Referee: ' + s.byId[f.fx.id].referee : 'Referee not named'}`
     })), `${n} matches: a row on the cheat sheet is not its match`);
     assert.equal(s.text.includes(`${n} of 10 matches`), n < 10);
-    const top = s.card.won[0], low = s.card.conceded[0];
-    for (const c of [top, low]) assert.ok(s.text.includes(s.L.clubs[c.code].name), 'a leader is not named');
-    assert.ok(s.text.includes(Views.one(s.card.average)) && s.text.includes(`${Math.round(s.card.over95 * 100)}%`), 'the league figures are not the ones worked out');
-    if (s.card.runs.length) assert.ok(s.all.includes(`${s.card.runs[0].n} in a row`), 'the longest run is missing');
+    const raw = recount(s.data), find = (t) => { const hit = s.at.filter((r) => r.t === t); assert.equal(hit.length, 1, `${hit.length} of "${t}"`); return hit[0]; };
+    for (const k of ['won', 'conceded']) assert.ok(raw[k][0][1] !== raw[k][1][1], `the top two for ${k} are level, so a swap would not show`);
+    /* A tile is a value, its name and a line under it, from the same left edge. */
+    const tiles = s.at.filter((r) => r.y > 234 && r.y < 346).reduce((o, r) => { (o[r.x0] ||= []).push(r); return o; }, {});
+    assert.deepEqual(Object.keys(tiles).map(Number).sort((x, y) => x - y).map((x) => tiles[x].sort((p, q) => p.y - q.y).map((r) => r.t)), [
+      [raw.average, 'Corners a game', `${raw.games} games`], [raw.over(9.5), 'Games over 9.5', `${raw.over(10.5)} over 10.5`],
+      [raw.won[0][1], raw.won[0][0], 'most won a game'], [raw.conceded[0][1], raw.conceded[0][0], 'most conceded']], 'a tile is not what the results add up to');
+    /* Each list as the pairs drawn on one line under its heading. */
+    const few = n > 8 ? 3 : 5, foot = s.at.find((r) => r.t === 'CURRENT RUNS')?.y ?? find('Research estimates, not a guarantee.').y;
+    for (const [head, key] of [['MOST WON', 'won'], ['MOST CONCEDED', 'conceded']]) {
+      const h = find(head), side = s.at.filter((r) => r.y > h.y && r.y < foot && (r.x0 < 540) === (h.x0 < 540));
+      const pairs = side.filter((r) => r.x0 === h.x0).sort((p, q) => p.y - q.y).map((r) => [r.t, ...side.filter((q) => q !== r && q.y === r.y).map((q) => q.t)]);
+      assert.deepEqual(pairs, raw[key].slice(0, few), `${head} is not what the results add up to`);
+    }
+    if (n > 3) assert.ok(s.card.runs.length > 1, 'the test league has no runs, so this proves nothing');
+    const drawnRuns = s.at.filter((r) => raw.kinds[r.t]).map((r) => ({ kind: r.t, line: s.at.filter((q) => q !== r && q.y === r.y).sort((p, q) => p.x0 - q.x0).map((q) => q.t) }));
+    assert.equal(drawnRuns.length, Math.min(s.card.runs.length, n > 8 ? 3 : 4));
+    for (const { kind, line } of drawnRuns) assert.equal(line[1], `${raw.run(raw.code[line[0]], kind)} in a row`, `${line[0]}, ${kind}: the run is not the one in the results`);
   }
   assert.ok((await draw({ n: 10, long: true })).table.every((r) => r.teams.length === 2), 'long names lose a team');
   { // In play, finished, no time, no number: the matchday card's own words.
@@ -2378,6 +2405,12 @@ for (const [page, needle] of [
     assert.match(row(901).line, / · Kicked off · /); assert.ok(s.text.includes('Kicked off: these numbers do not use the live match.'));
     assert.match(row(902).line, / · TBC · Referee/); assert.equal(row(903).cards, NONE); assert.match(row(903).line, /Referee not named$/);
     assert.ok(s.text.includes('A dash under cards means there is no number for that match.'));
+  }
+  { // After midnight in the UK is still the day before in UTC, all summer.
+    const s = await draw({ n: 3, edit: (by, card) => card.fixtures.forEach((f, i) => { f.fx.d = `2026-08-2${1 + i}T23:30:00+00:00`; }) });
+    assert.ok(s.text.includes('Gameweek 20 · Sat 22 Aug to Mon 24 Aug · UK time'), `the dates are not UK dates: ${s.spec.subtitle}`);
+    assert.deepEqual(s.table.map((r) => r.line.slice(0, 10)), ['Sat 22 Aug', 'Sun 23 Aug', 'Mon 24 Aug']);
+    assert.match(s.spec.filename, /-2026-08-22\.png$/);
   }
   /* A referee's name, a club's name and a run come from feeds. A canvas is safe
      with any of them, so the page is where they are checked, below. */
@@ -2392,35 +2425,83 @@ for (const [page, needle] of [
     assert.equal(asked(q), want, `${q || 'no query'} asks for ${asked(q)}`);
   }
   assert.equal(asked('?sheet=PL', 'home'), null, 'a sheet opens on a page that has no way back to it');
-  assert.ok(!/innerHTML/.test(['sheetOpen', 'sheetSay', 'sheetFill', 'sheetDraw', 'sheetSpec', 'sheetClosed', 'sheetClose', 'sheetShow', 'sheetSend'].map(fn).join('')), 'the preview writes HTML');
+  assert.ok(!/innerHTML/.test(['sheetOpen', 'sheetSay', 'sheetFill', 'sheetFresh', 'sheetDay', 'sheetDraw', 'sheetSpec', 'sheetClosed', 'sheetClose', 'sheetShow', 'sheetSend'].map(fn).join('')), 'the preview writes HTML');
 
   /* Its states, run. */
-  const run = ({ lose = [], share = {}, noCorners = false, due = 10, fail = false, edit = () => {} } = {}) => {
-    const data = league(due), L = { code: 'PL', name: 'Premier League', fixtures: data.fixtures, clubBy: Object.fromEntries(data.CLUBS.map((c) => [c.short, c])), corners: noCorners ? null : Core.league('PL', data, NOW) };
-    edit(L); if (!noCorners) L.corners = Core.league('PL', { ...data, fixtures: L.fixtures }, NOW);
-    const said = [], S2 = { ukTime: S.ukTime, refDisplay: S.refDisplay, slug: S.slug, cheatSheetSpec: (...a) => { said.args = a; return S.cheatSheetSpec(...a); },
+  const run = ({ lose = [], share = {}, noCorners = false, due = 10, now = NOW, fail = false, edit = () => {} } = {}) => {
+    const data = league(due), L = { code: 'PL', name: 'Premier League', fixtures: data.fixtures, clubBy: Object.fromEntries(data.CLUBS.map((c) => [c.short, c])), corners: noCorners ? null : Core.league('PL', data, now) };
+    edit(L); if (!noCorners) L.corners = Core.league('PL', { ...data, fixtures: L.fixtures }, now);
+    const said = [], SHEET = { code: 'PL', turn: 1 }, S2 = { ukTime: S.ukTime, refDisplay: S.refDisplay, slug: S.slug, cheatSheetSpec: (...a) => { said.args = a; return S.cheatSheetSpec(...a); },
       cheatSheetCard: async () => { if (fail) throw new Error('no canvas'); return { size: 1 }; }, ...share };
     for (const k of lose) delete S2[k];
-    const box = { S: lose.includes('S') ? undefined : S2, C: PC, CC: Core, console: { error() {} }, window: { console: { error() {} } }, SHARE_META: { PL: { roundWord: 'Gameweek' } }, sheetSay: (t, again) => said.push([t, !!again]),
+    const box = { SHEET, S: lose.includes('S') ? undefined : S2, C: PC, CC: Core, console: { error() {} }, window: { console: { error() {} } }, SHARE_META: { PL: { roundWord: 'Gameweek' } }, sheetSay: (t, again) => said.push([t, !!again]),
       sheetShow: (b, spec) => { said.blob = b; said.spec = spec; }, paletteFor: () => ({}), pricedFor: (id) => { const fx = L.fixtures.find((f) => f.id === id); return { L, fx, m: { expected: id / 200 } }; },
       cornersOf: (p) => Core.priceIn(L.corners, p.fx, null), price: () => assert.fail('priced twice'),
-      Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return Date.parse(NOW); } } };
-    vm.runInNewContext(`${['clubName', 'kickedOff', 'unconfirmed', 'dayRow', 'sheetSpec', 'sheetDraw'].map(fn).join('\n')}`, box);
-    said.done = box.sheetDraw(L);
+      Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return Date.parse(now); } } };
+    vm.runInNewContext(`${['clubName', 'sheetDay', 'kickedOff', 'unconfirmed', 'dayRow', 'sheetSpec', 'sheetDraw'].map(fn).join('\n')}`, box);
+    said.done = box.sheetDraw(L); said.sheet = SHEET;
     return said;
   };
   const NO_ROUND = 'No round to share yet';
   { const g = run(); await g.done; assert.ok(g.blob, 'no picture for a round that is due'); assert.equal(g.spec.rows.length, 10);
     const [, card, by, ctx] = g.args; assert.equal(ctx.total, 10); assert.equal(ctx.resultsTo, g.args[0].played.at(-1)[0]);
-    for (const f of card.fixtures) { assert.equal(by[f.fx.id].cards, f.fx.id / 200, 'the card number is not the one Today shows'); assert.equal(by[f.fx.id].corners, f.exp.total, 'the corner number is not the one Today shows'); } }
+    for (const f of card.fixtures) { assert.equal(by[f.fx.id].cards, f.fx.id / 200, 'the card number is not the one Today shows'); assert.equal(by[f.fx.id].corners, f.exp.total, 'the corner number is not the one Today shows');
+      assert.equal(by[f.fx.id].referee, f.fx.h ? league(10).fixtures.find((x) => x.id === f.fx.id).ref : 0, 'a match has another match\'s referee'); }
+    assert.ok(new Set(card.fixtures.map((f) => by[f.fx.id].referee)).size > 5, 'the test round has one referee, so this proves nothing'); }
   for (const [why, o] of [['two matches are not a round', { due: 2 }], ['nothing due', { due: 0 }],
     ['every match called off', { edit: (L) => { L.fixtures.filter((f) => f.id >= 900).forEach((f) => { f.st = 'PST'; }); } }]]) {
     const g = run(o); await g.done; assert.equal(g[0]?.[0], NO_ROUND, why); assert.ok(!g.blob, why);
   }
+  { // Four matches in four days, two each from two rounds, are not a round.
+    const g = run({ due: 4, edit: (L) => { L.fixtures.filter((f) => f.id > 901).forEach((f) => { f.r = 19; }); } });
+    await g.done; assert.equal(g[0]?.[0], NO_ROUND, 'two part rounds are drawn as one'); assert.ok(!g.blob);
+  }
+  for (const keep of [0, 2]) { // A round is due, and the season is too young to price it.
+    const g = run({ edit: (L) => { L.fixtures = L.fixtures.filter((f) => f.id >= 900 || f.r <= keep); } });
+    await g.done; assert.deepEqual([...g[0] || []], ['Not enough games yet to price this round.', false], `${keep} rounds played`); assert.ok(!g.blob);
+  }
+  { // Three due, but one club has no games yet, so only two can be priced.
+    const g = run({ due: 3, edit: (L) => { const h = L.fixtures.find((f) => f.id === 900).h; L.fixtures = L.fixtures.filter((f) => f.id >= 900 || (f.h !== h && f.a !== h)); } });
+    await g.done; assert.equal(g[0]?.[0], 'Not enough games yet to price this round.'); assert.ok(!g.blob);
+  }
+  { // An open sheet is drawn again once a match on it has started, or at midnight.
+    const g = run(); await g.done;
+    const fresh = (now, over = {}) => {
+      const did = [], box = { SHEET: { ...g.sheet, busy: 0, missed: false, blob: {}, ...over }, document: { visibilityState: over.state || 'visible', activeElement: null }, sheetFill: () => did.push('fill'), sheetSay: () => {},
+        $: () => ({ hidden: false, focus() {}, contains: () => false, removeAttribute() {} }), Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return Date.parse(now); } } };
+      vm.runInNewContext(`${fn('sheetDay')}\n${fn('sheetFresh')}\nsheetFresh()`, box);
+      return { drew: did.length, box };
+    };
+    assert.equal(fresh('2026-12-29T23:00:00Z').drew, 0, 'drawn again with nothing changed');
+    assert.equal(fresh('2026-12-30T00:01:00Z').drew, 1, 'still up the next day');
+    assert.equal(fresh('2027-01-02T12:29:00Z', { day: '2027-01-02' }).drew, 0, 'the round has not started');
+    assert.equal(fresh('2027-01-02T12:30:00Z', { day: '2027-01-02' }).drew, 1, 'still up after the first kick-off');
+    assert.equal(fresh('2026-07-01T23:01:00Z', { day: '2026-07-01' }).drew, 1, 'the day is not the UK day'); assert.equal(fresh('2026-07-01T22:59:00Z', { day: '2026-07-01' }).drew, 0);
+    assert.equal(fresh('2026-12-30T00:01:00Z', { state: 'hidden' }).drew, 0); assert.equal(fresh('2026-12-30T00:01:00Z', { code: null }).drew, 0, 'a closed sheet is drawn');
+    assert.equal(fresh('2026-12-30T00:01:00Z').box.SHEET.blob, null, 'the old picture can still be sent');
+    const tap = fresh('2026-12-30T00:01:00Z', { busy: 1 }); assert.equal(tap.drew, 0, 'drawn again inside a Share tap'); assert.equal(tap.box.SHEET.missed, true, 'and forgotten afterwards');
+  }
+  { // Sharing: sent straight from the tap, and only then looked at again.
+    const order = [], box = { SHEET: { code: 'PL', blob: {}, name: 'a.png', busy: 0, missed: false }, window: {}, navigator: { userAgent: '' }, sheetSay() {}, sheetFresh: () => order.push('fresh'),
+      S: { download: () => { order.push('send'); box.SHEET.missed = true; return Promise.resolve('share'); } } };
+    vm.runInNewContext(fn('sheetSend'), box); box.sheetSend(true);
+    assert.deepEqual(order, ['send'], 'the picture is not sent inside the tap'); assert.equal(box.SHEET.busy, 1);
+    await new Promise((res) => setTimeout(res, 5)); assert.deepEqual(order, ['send', 'fresh']); assert.equal(box.SHEET.busy, 0); assert.equal(box.SHEET.missed, false);
+  }
+  for (const [why, late, shows] of [['open', () => {}, true], ['closed', (sheet) => { sheet.code = null; }, false], ['drawn again since', (sheet) => { sheet.turn++; }, false]]) {
+    const el = {}, box = { SHEET: { code: 'PL', turn: 1, blob: null }, sheetSay() {}, $: (q) => (el[q] ||= { hidden: true }), FileReader: function () { this.readAsDataURL = () => { late(box.SHEET); this.result = 'data:x'; this.onload(); }; } };
+    vm.runInNewContext(fn('sheetShow'), box);
+    await box.sheetShow({}, { title: 't', subtitle: 's', rows: [], filename: 'f' }, 1);
+    assert.equal(!!el['#csImg']?.src, shows, `${why}: the picture`); assert.equal(!!box.SHEET.blob, shows, `${why}: the file`);
+  }
+  assert.match(page, /html:has\(\.cs-dlg\[open\]\)\{overflow:hidden\}/, 'the page scrolls behind the preview');
+  assert.match(page, /\.cs-body\{[^}]*overscroll-behavior:contain/, 'the preview scrolls the page at its ends');
+  assert.match(page, /addEventListener\('visibilitychange', sheetFresh\)/);
   { const g = run({ edit: (L) => { L.fixtures.find((f) => f.id === 904).st = 'PST'; } }); await g.done; assert.equal(g.spec.rows.length, 9, 'a called-off match is on the sheet'); assert.equal(g.args[3].total, 9, 'a called-off match is in the count'); }
   for (const [why, o] of [['no corner data', { noCorners: true }], ['an old share.js', { lose: ['cheatSheetSpec', 'cheatSheetCard'] }], ['no share.js', { lose: ['S'] }], ['a drawing fault', { fail: true }]]) {
     const g = run(o); await g.done; assert.ok(!g.blob && g.length === 1 && g[0][0].length > 20 && g[0][1], `${why}: ${JSON.stringify(g)}`); assert.notEqual(g[0][0], NO_ROUND, why);
     assert.equal(/out of date/.test(g[0][0]), /share\.js/.test(why), `${why}: the wrong reason is given`);
+    assert.equal(/corner numbers/.test(g[0][0]), why === 'no corner data', `${why}: the wrong reason is given`);
   }
 
   /* The way in: a button for each tested league and none for the Championship. */
