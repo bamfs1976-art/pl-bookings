@@ -48,6 +48,17 @@ ok(a3.market === null, 'acca market needs a price on every leg');
 near(C.acca([{ d: '1', ours: 0.5, market: 0.4 }, { d: '2', ours: 0.9, market: 0.8 }], 2).market, 0.32, 1e-12, 'acca market multiplied');
 ok(C.acca([{ d: '1', ours: 0.5 }], 2) === null, 'too few matches: no acca');
 
+// ---- market chances: margin already removed by data/fetch_corner_odds.py ---
+// The same pair and figure as data/test_corner_odds.py, so the two cannot differ.
+near(C.marketOver(1.647, 2.143), 0.565435, 5e-7, 'marketOver matches margin_free in Python');
+const O = { built: '2026-12-29T14:05Z', fixtures: { 7: { '9.5': 0.548 } } };
+ok(C.marketFor(O, 7, '2026-12-30T14:00:00Z')['9.5'] === 0.548, 'a price under 24 hours old shows');
+ok(C.marketFor(O, 7, '2026-12-30T14:06:00Z') === null, 'a price over 24 hours old is hidden');
+ok(C.marketFor({ fixtures: O.fixtures }, 7, '2026-12-29T15:00:00Z') === null, 'no build time, no price');
+ok(C.marketFor(undefined, 7, '2026-12-29T15:00:00Z') === null, 'no file, no price');
+ok(C.marketFor(O, 8, '2026-12-29T15:00:00Z') === null && C.marketFor(O, 'toString', '2026-12-29T15:00:00Z') === null, 'no price for this match');
+ok(C.marketFor(O, 7) === null, 'no time now, no price');
+
 // ---- tested leagues, and no peeking at the match being priced --------------
 ok(C.isTested('PL') && C.isTested('LL') && C.isTested('SA') && !C.isTested('EFLC') && !C.isTested(undefined), 'tested leagues');
 // A finished match must not help to price itself, even with a full kick-off time.
@@ -57,6 +68,10 @@ ok(C.priceFixture(rows, fxOwn, null).exp.total === C.priceFixture(own, fxOwn, nu
 ok(C.before(own, fxOwn.d).length === rows.length, 'before() drops the match day itself');
 
 ok(C.before(own, undefined).length === 0 && C.before(own, '').length === 0 && C.before(own).length === 0, 'before() with no date lets nothing through');
+const priced = C.priceFixture(rows, fxOwn, { '9.5': 0.548 }).lines;
+const at95 = priced.find((l) => l.line === 9.5);
+ok(at95.market === 0.548 && at95.diff === at95.ours - 0.548, 'the market chance is read as it is');
+ok(priced.find((l) => l.line === 8.5).market === null, 'a line with no price has no market');
 ok(C.priceFixture(own, { h: 'AAA', a: 'BBB' }, null) === null, 'a match with no date is never priced');
 ok(C.buildTable(own, fxOwn.d).n === rows.length, 'buildTable drops the match day, even given a full kick-off time');
 ok(C.buildTable(own).n === own.length, 'buildTable with no date counts every row');

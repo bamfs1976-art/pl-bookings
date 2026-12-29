@@ -34,6 +34,7 @@
   var CALLED_OFF = ['PST', 'CANC', 'ABD', 'AWD', 'WO'];   // never listed as upcoming
   var SINCE = 3 * 36e5;   // a match stays listed for three hours after kick-off
   var AHEAD = 8 * 864e5;  // and appears eight days before it
+  var FRESH = 24 * 36e5;  // a market chance older than this is not shown
 
   function isTested(code) { return TESTED.indexOf(code) !== -1; }
 
@@ -112,6 +113,16 @@
     return po / (po + pu);
   }
 
+  /* One match's market chances, {line: over chance}, from data/corner_odds.js
+     (margin already removed). null with no file, no build time, a file over
+     24 hours old or nothing for this match. */
+  function marketFor(odds, fixtureId, now) {
+    if (!odds || !odds.fixtures) return null;
+    var age = new Date(now).getTime() - Date.parse(odds.built);
+    if (!(age <= FRESH)) return null;
+    return Object.prototype.hasOwnProperty.call(odds.fixtures, fixtureId) ? odds.fixtures[fixtureId] : null;
+  }
+
   /* Which side is expected to win more corners. Tested in the backtest as
      a direction only (the side with more expected corners), never as a
      probability. */
@@ -139,7 +150,8 @@
              conceded: games.length ? c / games.length : null };
   }
 
-  /* One fixture, priced end to end: what the pages show. */
+  /* One fixture, priced end to end: what the pages show. odds, if any, is
+     what marketFor() returned. */
   function priceFixture(rows, fx, odds) {
     var table = buildTable(before(rows, fx.d));
     var exp = expected(table, fx.h, fx.a);
@@ -147,7 +159,7 @@
     var lines = LINES.map(function (line) {
       var ours = pOver(line, exp.total);
       var q = odds && odds[String(line)];
-      var mkt = q ? marketOver(q.over, q.under) : null;
+      var mkt = typeof q === 'number' ? q : null;
       return { line: line, ours: ours, market: mkt, diff: mkt == null ? null : ours - mkt };
     });
     return { exp: exp, lines: lines, lean: lean(exp) };
@@ -303,7 +315,7 @@
     K: K, R: R, MIN_LEAGUE: MIN_LEAGUE, MIN_TEAM: MIN_TEAM, LINES: LINES,
     ACCA_LINES: ACCA_LINES, ACCA_FOLDS: ACCA_FOLDS, acca: acca,
     buildTable: buildTable, expected: expected, nbLogPmf: nbLogPmf, pOver: pOver,
-    marketOver: marketOver, lean: lean, form: form, priceFixture: priceFixture,
+    marketOver: marketOver, marketFor: marketFor, lean: lean, form: form, priceFixture: priceFixture,
     lgamma: lgamma, TESTED: TESTED, isTested: isTested, before: before,
     rowsFrom: rowsFrom, league: league, priceIn: priceIn
   };

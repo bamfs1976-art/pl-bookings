@@ -7,3 +7,7 @@
 Player and club form via ScoutingStats (Sportmonks). Referee data from public sources. Built for research, not a betting guarantee.
 
 Permitted data sources are: the MIT-licensed [epldata](https://github.com/pssguy/epldata) package, the [DataHub English Premier League mirror](https://github.com/datasets/football-datasets) of football-data.co.uk (PDDL), [openfootball](https://github.com/openfootball) (CC0), and the official FPL API through this site's own proxy. **Nothing here is fetched, scraped or derived from FBref, WhoScored, FootyStats, Understat or any bookmaker.** Where a feature needs data only those carry, it takes the number by hand and says so — the promoted clubs' fouls-drawn figure goes in through the Import view, and the per-player backtest simply does not run. The full position is in the app's **Sources & licences** view.
+
+## Corner market chances
+
+`data/corner_odds.js` comes from [Bzzoiro](https://sports.bzzoiro.com)'s free API (`data/fetch_corner_odds.py`), which gives a consensus total-corners price read from bookmakers. Its licence allows derived outputs and no raw redistribution (`research/bzzoiro-probe.md`). So only the over chance with the margin removed is stored: never a price, a bookmaker's name or a link. The note above says nothing here comes from a bookmaker; that is older than this file and the card lines in `data/*_odds.js`, which both do.
