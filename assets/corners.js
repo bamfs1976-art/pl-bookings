@@ -31,6 +31,7 @@
   var TESTED = ['PL', 'LL', 'SA'];   // leagues the backtest covers
   var NAMES = { PL: 'Premier League', EFLC: 'EFL Championship', LL: 'La Liga', SA: 'Serie A' };
   var FINISHED = ['FT', 'AET', 'PEN'];
+  var CALLED_OFF = ['PST', 'CANC', 'ABD', 'AWD', 'WO'];   // never listed as upcoming
   var SINCE = 3 * 36e5;   // a match stays listed for three hours after kick-off
   var AHEAD = 8 * 864e5;  // and appears eight days before it
 
@@ -176,7 +177,7 @@
     (data.CLUBS || []).forEach(function (c) { clubs[c.short] = { name: c.name, img: c.img }; });
     var upcoming = data.fixtures.filter(function (f) {
       var t = Date.parse(f.d);
-      return FINISHED.indexOf(f.st) === -1 && t >= at - SINCE && t <= at + AHEAD;
+      return FINISHED.indexOf(f.st) === -1 && CALLED_OFF.indexOf(f.st) === -1 && t >= at - SINCE && t <= at + AHEAD;
     }).sort(byKickOff).map(function (f) {
       return { id: f.id, d: f.d, r: f.r, h: f.h, a: f.a, tbc: !!(tbc && tbc.has(String(f.id))) };
     });
