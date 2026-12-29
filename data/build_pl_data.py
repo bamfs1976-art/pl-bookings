@@ -698,17 +698,30 @@ def _reconcile_against_feed(rows, squads=None, *,
     # asks the feeds instead:
     #   - the same provider id, read off the photograph address, on names that
     #     agree (a photograph can be filled by initial and surname, so the id
-    #     alone could be another man's face); or
+    #     alone could be another man's face). Id 0 is a blank picture, and one
+    #     worn anywhere on names that disagree is a placeholder; or
     #   - FPL's own entry: one row is its shirt name exactly, the other its
     #     full name exactly, neither row fits anybody else in the feed, nobody
     #     else in the division wears that name, and no two ids disagree.
+    # Two rows the feed gives to two different players are never joined.
+    wearers = {}
+    for r in out:
+        if provider_id(r.get("ph")):
+            wearers.setdefault(provider_id(r["ph"]), []).append(name_tokens(r.get("n")))
+    shared = {i for i, names in wearers.items()
+              if any(not same_tokens(x, y) for x in names for y in names)}
+
     def same_record(a, z):
         ia, iz = provider_id(a.get("ph")), provider_id(z.get("ph"))
         ta, tz = name_tokens(a.get("n")), name_tokens(z.get("n"))
-        if ia and iz:
-            return ia == iz and same_tokens(ta, tz)
-        f = claims.get(id(a))
-        if f is None or claims.get(id(z)) is not f or not f.get("wtoks"):
+        f, fz = claims.get(id(a)), claims.get(id(z))
+        if f is not None and fz is not None and f is not fz:
+            return False
+        if ia and iz and ia != iz:
+            return False
+        if ia and iz and ia not in shared and same_tokens(ta, tz):
+            return True
+        if f is None or fz is not f or not f.get("wtoks"):
             return False
         return (len(shirts[f["wtoks"]]) == 1
                 and sorted((ta, tz)) == sorted((f["wtoks"], f["toks"])))
@@ -719,8 +732,15 @@ def _reconcile_against_feed(rows, squads=None, *,
                   if k["c"] == r["c"] and same_record(k, r)), None)
         if i is None:
             same_man.append(r)
-        elif evidence(r) > evidence(same_man[i]):
-            same_man[i] = r
+            continue
+        stays, goes = same_man[i], r
+        if evidence(r) > evidence(stays):
+            stays, goes = r, stays
+        # HIS PHOTOGRAPH STAYS WITH HIM, unless it is only a placeholder.
+        face = provider_id(goes.get("ph"))
+        if not stays.get("ph") and face and face not in shared:
+            stays["ph"] = goes["ph"]
+        same_man[i] = stays
     if len(same_man) < len(out):
         print(f"    {len(out) - len(same_man)} row(s) for a player already "
               "listed under another form of his name collapsed")
@@ -1021,9 +1041,10 @@ def name_tokens(name):
 
 
 def provider_id(photo):
-    """API-Football's player id, which is the file name of his photograph."""
-    m = re.search(r"api-sports\.io/football/players/(\d+)\.", photo or "")
-    return m.group(1) if m else None
+    """API-Football's player id, which is the file name of his photograph.
+    None for id 0, which is a blank face and nobody's."""
+    m = re.search(r"api-sports\.io/football/players/0*(\d+)\.", photo or "")
+    return m.group(1) if m and m.group(1) != "0" else None
 
 
 def _covers(small, big):
