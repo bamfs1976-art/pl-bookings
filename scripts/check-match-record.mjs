@@ -123,11 +123,20 @@ for (const code of ['EFLC', 'LL', 'PL']) {
 /* ---- 3. the record itself, on the real data ---------------------------- */
 let checked = 0;
 for (const L of A.LEAGUES) {
-  const { round, rows } = A.matchesFor(L);
-  if (round == null || !rows.length) continue;      // no open round is not a failure
+  const { rows } = A.matchesFor(L);
+  if (!rows.length) continue;                       // nothing open is not a failure
+  const inFile = new Map(A.loadConsts(L.fixtures, [L.fx])[L.fx].map((f) => [f.id, f]));
+  assert.equal(new Set(rows.map((r) => r.fixture_id)).size, rows.length, `${L.code}: a match is in the record twice`);
   for (const r of rows) {
     checked++;
     const where = `${L.code} ${r.home} v ${r.away}`;
+
+    /* A rearranged match sits beside the next round's rows, so each row is
+       held to its own fixture and not to the round being logged. */
+    const f = inFile.get(r.fixture_id);
+    assert.ok(f, `${where}: not in the fixture file`);
+    assert.deepEqual([r.matchday, r.kickoff, r.referee], [f.r, f.d, f.ref || null],
+      `${where}: the round, date or referee is not the fixture file's`);
 
     for (const k of ['p_over_3_5', 'p_over_4_5', 'p_over_5_5', 'p_both_carded', 'p_both_two',
       'p_points_over_35_5', 'p_points_over_45_5', 'p_points_over_55_5']) {
@@ -180,18 +189,21 @@ const eflcFx = load('data/eflc_fixtures.js', 'EFLC_FIXTURES');
 const eflc = A.matchesFor(A.LEAGUES.find((l) => l.code === 'EFLC'));
 if (eflc.rows.length) {
   /* THE ROUND THE RECORD WAS ACTUALLY BUILT FOR, which is not necessarily the
-     one currentRound names. matchesFor builds rows for nextRound — the first
-     round with a fixture still unplayed — while this counted appointments in
-     currentRound. The two agree for most of a week and diverge the moment the
-     last fixture of a round kicks off: nextRound rolls forward to a round the
-     EFL has not published officials for yet, currentRound stays put, and the
+     one currentRound names. matchesFor builds rows for the round openMatches
+     names — the first with a match in turn still unplayed — while this counted
+     appointments in currentRound. The two agree for most of a week and diverge
+     the moment the last fixture of a round kicks off: the record rolls forward
+     to a round the EFL has not published officials for yet, currentRound stays put, and the
      guard compared twelve appointments in one round against zero referees in
      another. It failed on a mid-morning rollover, for the world being in an
      ordinary state — the exact failure the note above says this was rewritten
-     to stop. Comparing like with like is the whole fix. */
+     to stop. Comparing like with like is the whole fix. That is also why only
+     this round's own rows are counted: a rearranged match with a referee must
+     not stand in for a round whose appointments were lost. */
   const openRound = eflc.round;
   const appointedInFile = eflcFx.filter((f) => f.r === openRound && f.ref).length;
-  const withRef = eflc.rows.filter((r) => r.referee).length;
+  const own = eflc.rows.filter((r) => r.matchday === openRound);
+  const withRef = own.filter((r) => r.referee).length;
   if (appointedInFile > 0) {
     assert.ok(withRef > 0,
       `${appointedInFile} fixture(s) in Championship round ${openRound} carry a ` +
@@ -201,7 +213,7 @@ if (eflc.rows.length) {
     console.log(`  note: Championship round ${openRound} has no published ` +
       'appointments yet — nothing for the match record to carry');
   }
-  const priced = eflc.rows.filter((r) => r.referee && r.ref_carded).length;
+  const priced = own.filter((r) => r.referee && r.ref_carded).length;
   assert.ok(priced * 2 >= withRef,
     `${priced} of ${withRef} appointed officials have a card record — the name ` +
     'join is broken, and those fixtures are recorded as priced at a neutral referee');
