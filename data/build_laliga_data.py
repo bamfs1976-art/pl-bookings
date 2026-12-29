@@ -113,7 +113,6 @@ DESKS = {
 }
 
 LEAGUE = OUT = STATUS = D = CODE = None
-MATCHES = 38          # a 20-club season, for the per-game team rates
 MIN_VENUE = 6         # below this a venue split is noise
 
 # WHICH SEASON EACH BASIS IS IN, measured by build_players from the stamp on
@@ -468,16 +467,15 @@ def build_players(clubs, continuing, promoted, resolve):
     return deduped, unmapped
 
 
-def build_clubs(players, rates, clubs, promoted):
+def build_clubs(players, rates, clubs, promoted, fouls):
     by = {}
     for p in players:
         d = by.setdefault(p["c"], {"short": p["c"], "img": None, "bases": [],
-                                   "fouls": 0.0, "players": 0})
+                                   "players": 0})
         # First NON-NULL crest — see build_pl_data.build_clubs.
         if d["img"] is None and p["_img"]:
             d["img"] = p["_img"]
         d["bases"].append(p["b"])
-        d["fouls"] += p["_fouls"]
         d["players"] += 1
     name_by_short = {d["short"]: n for n, d in clubs.items()}
     out = []
@@ -491,7 +489,8 @@ def build_clubs(players, rates, clubs, promoted):
             "short": short,
             "name": leagues.display_name(CODE, short, name_by_short.get(short, short)),
             "img": d["img"], "basis": basis, "ca": ca, "caH": ca_h, "caA": ca_a,
-            "fm": round(d["fouls"] / MATCHES, 1) if ca is not None else None,
+            # This season's, off the match records: build_pl_data.club_fouls_pg.
+            "fm": fouls.get(short),
             "squad": d["players"],
         })
     out.sort(key=lambda x: (x["ca"] is None, -(x["ca"] or 0)))
@@ -609,7 +608,8 @@ def main():
 
     players, unmapped = build_players(clubs, continuing, promoted, resolve)
     rates = club_card_rates(match_rows, resolve) if match_rows else {}
-    club_rows = build_clubs(players, rates, clubs, promoted)
+    club_rows = build_clubs(players, rates, clubs, promoted,
+                            P.club_fouls_pg(OUT.name.removesuffix("_data.js")))
 
     if unmapped:
         print("Club names that resolved to nothing (NOT dropped silently):")
@@ -629,6 +629,8 @@ def main():
             for b, s in sorted(_FORM_SEASONS.items())),
         f"clubs with players: {len({p['c'] for p in players})} of {len(shorts)}",
         f"club rates from match records: {len(rates)} of {len(shorts)}",
+        "club fouls a game from match records: "
+        f"{sum(1 for c in club_rows if c['fm'] is not None)} of {len(club_rows)}",
         "season cautions (2026-27): "
         + (f"{sum(1 for p in players if p.get('_sc') is not None)} players"
            if any(p.get("_sc") is not None for p in players)

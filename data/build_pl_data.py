@@ -1419,6 +1419,51 @@ def club_games(season=None):
     return games
 
 
+# Below this many counted matches a fouls-a-game average is noise. Six is also
+# the round at which the player form flips to the season being played.
+MIN_FOUL_MATCHES = 6
+
+
+def club_fouls_pg(stem, folder=None):
+    """{short: fouls a game this season} for one desk, off its match records.
+
+    For the Championship, La Liga and Serie A. They summed their players' fouls
+    and divided by a full season, 46 or 38, which was right while the form was
+    a completed season. Once it became the season being played, half a season
+    over a full one halved the column on all three desks. The player rows are
+    also the wrong thing to add up: they follow a player to his new club, and
+    at a promoted club they hold last season's fouls.
+
+    So count what each side committed in each finished match, from the fixture
+    file and the match stats this repository already ships. Both halves of the
+    division come from the same matches, so a match with no count yet, or one
+    left over from another season, cannot skew it. A club with too few counted
+    matches is absent, and a missing or unreadable file gives {}: that costs
+    the column, not the build."""
+    folder = Path(folder or DATA)
+    const = stem.upper()
+    fx_path, st_path = folder / f"{stem}_fixtures.js", folder / f"{stem}_fxstats.js"
+    try:
+        fixtures = js_array(fx_path.read_text(encoding="utf-8"), f"{const}_FIXTURES",
+                            label=fx_path.name)
+        text, mark = st_path.read_text(encoding="utf-8"), f"const {const}_FXSTATS = "
+        stats, _ = json.JSONDecoder().raw_decode(text, text.index(mark) + len(mark))
+        total, played = Counter(), Counter()
+        for f in fixtures:
+            if f.get("st") != "FT":
+                continue
+            sides = stats.get(str(f["id"])) or {}
+            for club in (f["h"], f["a"]):
+                n = (sides.get(club) or {}).get("fouls")
+                if n is not None:
+                    total[club] += n
+                    played[club] += 1
+    except (OSError, ValueError, SystemExit, AttributeError, KeyError, TypeError) as e:
+        print(f"WARNING: no club fouls a game for {const}: {e!r}")
+        return {}
+    return {c: round(total[c] / n, 1) for c, n in played.items() if n >= MIN_FOUL_MATCHES}
+
+
 def build_clubs(players, games=None):
     by = {}
     for p in players:
