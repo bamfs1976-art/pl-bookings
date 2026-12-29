@@ -4,7 +4,7 @@
      of this file is that every number in it came out of a real run. -->
 
 **Premier League** · 4006 out-of-sample predictions over 17 rounds
-· source `data/match_history.json` · generated 2026-12-28T13:00:18.359Z
+· source `data/match_history.json` · generated 2026-12-29T12:25:37.898Z
 
 ## Headline
 
@@ -23,8 +23,8 @@ is what a live model would have known at the time.
 
 ## Is the difference real?
 
-- fit vs base: **BEATS** — mean Brier difference -0.00109 ± 0.00064 (2 s.e.)
-- fit vs prior: **is WORSE than** — mean Brier difference 0.00037 ± 0.00030 (2 s.e.)
+- fit vs base: **BEATS** — mean Brier difference -0.00108 ± 0.00064 (2 s.e.)
+- fit vs prior: **is WORSE than** — mean Brier difference 0.00038 ± 0.00030 (2 s.e.)
 
 The predictions are paired — same rows, same order — so the difference in
 squared error has a standard error of its own, and an interval spanning zero
@@ -41,7 +41,7 @@ score suggests.
 |---|---:|---:|---:|---:|
 | 0–10% | 548 | 6.3% | 7.3% | +1.0pp |
 | 10–20% | 3407 | 13.7% | 14.1% | +0.5pp |
-| 20–30% | 51 | 22.9% | 23.5% | +0.7pp |
+| 20–30% | 51 | 22.8% | 23.5% | +0.7pp |
 | 30–40% | 0 | — | — | — |
 | 40–50% | 0 | — | — | — |
 | 50–60% | 0 | — | — | — |
