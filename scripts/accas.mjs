@@ -782,7 +782,7 @@ async function cmdSettle() {
     if (!lost && !allIn) continue;
     /* `every` is true of an empty list, so an acca whose legs never landed would
        settle as a WIN. A win needs every leg it was logged with. */
-    if (!lost && legs.length !== Number(a.legs)) {
+    if (!lost && (!legs.length || legs.length !== Number(a.legs))) {
       console.log(`::error::${a.id} has ${legs.length} of its ${a.legs} legs. Left open for a human to resolve.`);
       continue;
     }

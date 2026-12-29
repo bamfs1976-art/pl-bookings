@@ -207,6 +207,14 @@ t('every match in a round off: the next round is logged, and the round when it i
   assert.ok(accaIds(d).includes('LL:2026-27:19'));
 });
 
+t('a lone match is not logged two days early, before the team news', () => {
+  const L = move(S, MOVED, { d: iso('2027-01-28T19:45') });
+  let d = walk(['2027-01-27T03:45'], L);
+  assert.ok(!players(d, MOVED).length, 'logged 40 hours ahead');
+  d = walk(['2027-01-27T08:45'], L);
+  assert.ok(players(d, MOVED).length, 'not logged 35 hours ahead');
+});
+
 t('a finished season logs nothing', () => {
   const d = walk(['2027-06-01T09:25'], S);
   assert.equal(d.plb_accas.length + d.plb_card_predictions.length + d.plb_match_predictions.length, 0);

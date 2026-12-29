@@ -96,11 +96,11 @@ t('an acca whose legs failed to write is named by the next run, and not filled i
 t('an acca is only a win when every leg it was logged with is there and booked', () => {
   const acca = (id) => ({ id, legs: 3, stake: 0.5, priced_odds: 30, status: 'open' });
   const legs = (id, carded) => carded.map((c, i) => ({ acca_id: id, leg: i + 1, player: 'Someone', fixture_id: 9, carded: c }));
-  set({ plb_accas: ['none', 'two', 'won', 'lost', 'wait'].map(acca),
+  set({ plb_accas: [...['none', 'two', 'won', 'lost', 'wait'].map(acca), { ...acca('blank'), legs: null }],
     plb_acca_legs: [...legs('two', [true, true]), ...legs('won', [true, true, true]), ...legs('lost', [true, false]), ...legs('wait', [true, true, null])] });
   const r = run('settle'); assert.equal(r.code, 0, r.out);
   assert.deepEqual(Object.fromEntries(db().plb_accas.map((a) => [a.id, a.status])),
-    { none: 'open', two: 'open', won: 'won', lost: 'lost', wait: 'open' });
+    { none: 'open', two: 'open', won: 'won', lost: 'lost', wait: 'open', blank: 'open' });
   assert.match(r.out, /::error::none .*0 of its 3 legs/);
 });
 console.log(`${n} checks: a logged acca is never overwritten, and a half-written one is named`);
