@@ -28,6 +28,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import assert from 'node:assert';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,7 +47,9 @@ const NO_RULE_NEEDED = new Set([
   'linklike', 'pk-status', 'pk-del', 'ref-sel', 'fx-simrow', 'mk-h2h'
 ]);
 
-const PAGES = ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html'];
+const PAGES = ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html', 'corners.html'];
+/* Scripts that write a page's markup for it. Their classes count as the page's. */
+const MARKUP = { 'corners.html': ['assets/cornersviews.js'] };
 let checked = 0;
 
 for (const page of PAGES) {
@@ -59,7 +62,8 @@ for (const page of PAGES) {
   /* Only literal class="..." values — no ${...} or ' + x + ' interpolation,
      which cannot be resolved without running the page. */
   const used = new Set();
-  for (const m of src.matchAll(/class="([^"$<>]*)"/g)) {
+  const markup = [src, ...(MARKUP[page] || []).map(read)].join('\n');
+  for (const m of markup.matchAll(/class="([^"$<>]*)"/g)) {
     for (const c of m[1].split(/\s+/)) {
       if (c && /^[a-zA-Z][\w-]*$/.test(c)) used.add(c);
     }
@@ -77,6 +81,36 @@ for (const page of PAGES) {
     '(shared sheet if more than one page needs it) or, if it is a script-only ' +
     'hook, add it to NO_RULE_NEEDED with a reason.');
   checked += used.size;
+}
+
+/* THE CORNERS PANEL AND LINE ARE DRAWN ON TWO PAGES, the corners area and
+   Today, so their classes live in the shared sheet. Read off the markup the
+   two functions really return, with every branch that adds a class. */
+{
+  const require = createRequire(import.meta.url);
+  const C = require('../assets/corners.js');
+  const V = require('../assets/cornersviews.js');
+  const clubs = Object.fromEntries('ABCDEF'.split('').map((c) => [c, { name: c }]));
+  const played = [];
+  for (let r = 0; r < 14; r++) {
+    for (const [h, a] of [['A', 'B'], ['C', 'D'], ['E', 'F']]) {
+      played.push([`2026-10-${String(r + 1).padStart(2, '0')}`, r % 2 ? h : a, r % 2 ? a : h, 7, 4]);
+    }
+  }
+  const fx = { id: 9, d: '2026-12-30T15:00:00+00:00', h: 'A', a: 'B' };
+  const L = { code: 'PL', name: 'Premier League', tested: true, clubs, played, upcoming: [fx] };
+  const now = '2026-12-29T12:00:00Z';
+  const odds = { built: '2026-12-29T11:00Z', fixtures: { 9: { 8.5: 0.05, 9.5: 0.95, 10.5: 0.4, 11.5: 0.4 } } };
+  assert.ok(C.priceIn(L, fx, null), 'the made-up corners match is not priced, so this checks nothing');
+  const html = V.panel(L, fx, odds, now) + V.line(L, fx, odds, now);
+  const cls = new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)));
+  for (const c of ['cn-panel', 'cn-line', 'cn-table', 'cn-up', 'cn-down']) {
+    assert.ok(cls.has(c), `the corners panel no longer emits ${c}, so this check has gone stale`);
+  }
+  const absent = [...cls].filter((c) => !new RegExp('\\.' + c + '(?![\\w-])').test(shared));
+  assert.deepStrictEqual(absent, [],
+    `assets/tw.css has no rule for ${absent.join(', ')}. The corners panel and line are drawn ` +
+    'on more than one page, so a rule in one page leaves the others unstyled');
 }
 
 /* .btn.primary must stay in the SHARED sheet. It was ported to two desks
@@ -184,7 +218,8 @@ assert.ok(!/\.fx-sides\s*\{[^}]*grid-template-columns:\s*1fr 1fr/.test(shared),
  * added tomorrow is covered without anyone remembering to add it here. */
 for (const page of PAGES) {
   const src = read(page);
-  if (!/PLDProfile\.crest\(/.test(src)) continue;
+  const drawn = [src, ...(MARKUP[page] || []).map(read)].join('\n');
+  if (!/(?:PLDProfile|P)\.crest\(/.test(drawn)) continue;
   assert.ok(/PLDProfile\.wire\(\)/.test(src),
     `${page} draws crests through PLDProfile.crest but never calls ` +
     'PLDProfile.wire(), so the error listener that swaps a dead image for a ' +
@@ -288,7 +323,7 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
 }
 
 /* Skip link, on every page that has a shell to skip past. */
-for (const page of ['eflc.html', 'laliga.html', 'seriea.html', 'today.html']) {
+for (const page of ['eflc.html', 'laliga.html', 'seriea.html', 'today.html', 'corners.html']) {
   const src = read(page);
   assert.ok(/<a href="#main" class="skip">/.test(src), `${page} has no skip link`);
   assert.ok(/id="main"/.test(src), `${page} skip link points at #main, which does not exist`);
@@ -419,7 +454,7 @@ assert.ok(/BEGIN:VALARM/.test(prof), 'the calendar event carries no reminder');
     'the [hidden] override sits before preflight\'s own rule');
 }
 
-/* ---- every route today.html stamps is swept ----------------------------- */
+/* ---- every route a page stamps is swept ----------------------------- */
 /* THE BUG THIS IS FOR. today.html serves seven routes off one file and hides
    the blocks that do not belong to the current one with a rule per route in
    tw.css. Adding a route means adding a line there, and forgetting it does not
@@ -432,14 +467,14 @@ assert.ok(/BEGIN:VALARM/.test(prof), 'the calendar event carries no reminder');
    many routes there are is a guard that goes stale the next time one is added.
    The route names come from the head script, which is the only place they are
    decided. */
-{
-  const src = readFileSync(join(root, 'today.html'), 'utf8');
+for (const page of ['today.html', 'corners.html']) {
+  const src = readFileSync(join(root, page), 'utf8');
   const css = readFileSync(join(root, 'assets', 'tw.css'), 'utf8');
   const stamp = /var route = ([\s\S]*?);\s*\n/.exec(src);
-  assert.ok(stamp, 'today.html no longer stamps a route in its head');
+  assert.ok(stamp, `${page} no longer stamps a route in its head`);
   const routes = [...new Set([...stamp[1].matchAll(/'([a-z][a-z-]*)'/g)]
     .map((m) => m[1]))];
-  assert.ok(routes.length >= 2, `today.html stamps ${routes.length} route(s)`);
+  assert.ok(routes.length >= 2, `${page} stamps ${routes.length} route(s)`);
   const unswept = routes.filter((r) =>
     !css.includes(`[data-route="${r}"] [data-for]:not([data-for~="${r}"])`));
   assert.deepStrictEqual(unswept, [],
@@ -457,7 +492,7 @@ assert.ok(/BEGIN:VALARM/.test(prof), 'the calendar event carries no reminder');
   }
   const unknown = [...claimed].filter((r) => !routes.includes(r));
   assert.deepStrictEqual(unknown, [],
-    `today.html has blocks tagged for ${unknown.join(', ')}, which the head ` +
+    `${page} has blocks tagged for ${unknown.join(', ')}, which the head ` +
     'script never stamps, so they are hidden on every route');
 }
 

@@ -28,7 +28,7 @@ const codeOnly = (src) => src
 /* file -> the public URL it is served at, and the label that must be current
    on it. The redirects are what make the pretty URLs work, so they are checked
    too: a bar full of links to /eflc is worth nothing if /eflc 404s. */
-/* EIGHT ENTRIES ACROSS FIVE FILES. today.html serves five of them: `/` is
+/* TEN ENTRIES ACROSS SIX FILES. today.html serves five of them: `/` is
    today's matches, /today is the season calendar, /record is the graded
    record, /booked the cards actually shown and /europe the Champions League
    ties both desks hold (plus /accas and /derbies,
@@ -60,8 +60,21 @@ const LINKS = [
      datasets this page loads, one per side, so a europe.html would have had
      to load all three again and keep its own copy of the pricing in step
      with this one. */
-  { file: 'today.html', url: '/europe', label: 'Champions League', runtime: true }
+  { file: 'today.html', url: '/europe', label: 'Champions League', runtime: true },
+  /* /corners is one area with four tabs, all served from corners.html. Every
+     tab belongs to the same league-bar item, so its mark is in the markup. The
+     child routes are named in CHILD_ROUTES below. */
+  { file: 'corners.html', url: '/corners', label: 'Corners' }
 ];
+/* THE ONE EXCEPTION TO "ONE MARK PER ROUTE", BY NAME. A tab inside an area
+   marks its parent's league-bar item. Only the routes listed here may, and only
+   from the file they are listed under. */
+const CHILD_ROUTES = {
+  'corners.html': {
+    parent: 'corners', mark: '.lb-corners',
+    children: { accas: '/corners/accas', clubs: '/corners/clubs', method: '/corners/method' }
+  }
+};
 /* The distinct files, for the per-page checks. */
 const DESKS = LINKS.filter((d, i) => LINKS.findIndex((x) => x.file === d.file) === i);
 
@@ -192,6 +205,7 @@ for (const d of LINKS) {
    why every local run looked clean while production threw. */
 {
   const optional = [...read('today.html').matchAll(/src="(data\/[^"]+)"[^>]*onerror/g)]
+    .concat([...read('corners.html').matchAll(/src="\/(data\/[^"]+)"[^>]*onerror/g)])
     .concat([...read('index.html').matchAll(/src="(data\/[^"]+)"[^>]*onerror/g)])
     .concat([...read('eflc.html').matchAll(/src="(data\/[^"]+)"[^>]*onerror/g)])
     .concat([...read('laliga.html').matchAll(/src="(data\/[^"]+)"[^>]*onerror/g)])
@@ -210,6 +224,66 @@ for (const d of LINKS) {
   assert.ok(/\s404\s*$/.test(lines[i]),
     `the /data/* rule does not return 404 (${lines[i]}) — any 2xx leaves the ` +
     'onerror guards dead');
+}
+
+/* ---- 2c. the corners area: four tabs, one file --------------------------- */
+for (const [file, area] of Object.entries(CHILD_ROUTES)) {
+  const src = read(file);
+  const code = codeOnly(src);
+  const stamp = /var route = ([\s\S]*?);\s*\n/.exec(code);
+  assert.ok(stamp, `${file} does not stamp a route in its head`);
+  assert.ok(src.indexOf('var route =') < src.indexOf('</head>'),
+    `${file} stamps its route after the head, so the first paint shows every tab`);
+  const routes = [...new Set([...stamp[1].matchAll(/'([a-z][a-z-]*)'/g)].map((m) => m[1]))].sort();
+  assert.deepStrictEqual(routes, [area.parent, ...Object.keys(area.children)].sort(),
+    `${file} stamps routes that CHILD_ROUTES does not name. A new tab has to be ` +
+    'added there, or be given a league-bar item of its own');
+  const bar = /<nav class="leaguebar"[\s\S]*?<\/nav>/.exec(src)[0];
+  const marked = /<a class="([^"]*)"[^>]*aria-current="page"/.exec(bar);
+  assert.ok(marked && marked[1].split(/\s+/).includes(area.mark.slice(1)),
+    `${file} must mark ${area.mark} as current: every one of its tabs belongs to it`);
+  const tabs = /<nav class="cn-tabs"[\s\S]*?<\/nav>/.exec(src);
+  assert.ok(tabs, `${file} has no tabs, so its child pages are linked from nowhere`);
+  const parentUrl = LINKS.find((d) => d.file === file).url;
+  for (const url of [parentUrl, ...Object.values(area.children)]) {
+    assert.ok(tabs[0].includes(`href="${url}"`), `${file}'s tabs do not link to ${url}`);
+    const i = lines.findIndex((l) => l.split(/\s+/)[0] === url);
+    assert.ok(i > -1 && i < catchAll, `_redirects has no rule for ${url} before the catch-all`);
+    assert.deepStrictEqual(lines[i].split(/\s+/).slice(1), ['/' + file, '200'],
+      `${url} does not route to ${file} with a 200`);
+  }
+  /* /corners/clubs is one level down, so "assets/core.js" there would ask for
+     /corners/assets/core.js and get index.html back from the catch-all. */
+  const relative = [...src.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\s(?:src|href)="([^"]*)"/g)]
+    .map((m) => m[1]).filter((u) => !/^(?:\/(?!\/)|https:\/\/|tel:|#)/.test(u));
+  assert.deepStrictEqual(relative, [],
+    `${file} has relative links (${relative.join(', ')}). It is also served at ` +
+    `${area.children.clubs}, where they point at nothing`);
+  /* corners.js asks PLDCore which kick-off times are not confirmed. Without it
+     every unset time prints as a real one. */
+  for (const s of ['core.js', 'corners.js', 'cornersviews.js']) {
+    assert.ok(new RegExp(`<script src="/assets/${s.replace('.', '\\.')}"`).test(src),
+      `${file} does not load /assets/${s}`);
+  }
+  const at = (s) => src.indexOf(`src="/assets/${s}"`);
+  assert.ok(at('core.js') < at('corners.js') && at('corners.js') < at('cornersviews.js'),
+    `${file} loads the corners scripts out of order`);
+  /* Each league's frame carries that league's files and nothing else. */
+  const frame = read('data-frame.html');
+  for (const lg of ['pl', 'eflc', 'laliga', 'seriea']) {
+    assert.ok(src.includes(`src="/data-frame.html#corners-${lg}"`), `${file} has no corners-${lg} frame`);
+    const m = new RegExp(`'corners-${lg}': \\[([^\\]]*)\\]`).exec(frame);
+    assert.ok(m, `data-frame.html does not allow corners-${lg}`);
+    assert.deepStrictEqual([...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]),
+      ['data', 'fixtures', 'fxstats'].map((n) => `data/${lg}_${n}.js`),
+      `the corners-${lg} frame must load that league's data, fixtures and fixture stats only`);
+  }
+  /* The 18+ line is outside every tab's own block, so no tab can lose it. */
+  const age = /<p class="deskline"([^>]*)>([\s\S]*?)<\/p>/.exec(src);
+  assert.ok(age && !/data-for|hidden/.test(age[1]) && /18\+/.test(age[2]) && /begambleaware\.org/.test(age[2]),
+    `${file} must show the 18+ and BeGambleAware line on every tab`);
+  assert.ok(src.indexOf('class="deskline"') < src.indexOf('id="view"'),
+    `${file} shows chances above the 18+ line`);
 }
 
 /* ---- 3. the switcher's styles ship --------------------------------------- */
@@ -254,7 +328,7 @@ for (const d of DESKS) {
     'leaguebar.js no longer leaves a bar that already fits alone — scrolling ' +
     'one shifts a row the reader can see all of');
   for (const d of DESKS) {
-    assert.ok(/src="assets\/leaguebar\.js"/.test(read(d.file)),
+    assert.ok(/src="\/?assets\/leaguebar\.js"/.test(read(d.file)),
       `${d.file} does not load leaguebar.js, so its current item stays off ` +
       'screen on a phone');
   }

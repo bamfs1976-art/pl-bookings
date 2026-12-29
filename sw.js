@@ -3,7 +3,7 @@
    cache-first. Live FPL data (/api/fpl/*) and Supabase calls are never
    touched here — the app's own data layer decides what is fresh vs cached. */
 
-const VERSION = 'plb-v39';
+const VERSION = 'plb-v40';
 /* Every desk, not just the Premier League one. The shell decides what opens
    with no connection: installed on a phone, a page missing from here is a
    blank screen on the Underground even though it works perfectly on wifi.
@@ -37,11 +37,17 @@ const SHELL = [
   /* Europe. The route, because the Champions League ties are a view of
      today.html and `caches.match` matches on URL. */
   '/europe',
+  /* The corners area and its three other tabs, one file behind all four. */
+  '/corners',
+  '/corners/accas',
+  '/corners/clubs',
+  '/corners/method',
   '/index.html',
   '/today.html',
   '/eflc.html',
   '/laliga.html',
   '/seriea.html',
+  '/corners.html',
   '/data-frame.html',
   '/data/pl_data.js',
   '/data/ref_history.js',
@@ -58,12 +64,12 @@ const SHELL = [
   '/data/laliga_data.js',
   '/data/laliga_fixtures.js',
   '/data/laliga_fxstats.js',
-  /* Serie A. Its fxstats file is written by extra-feeds.yml and is not
-     precached until it exists, for the same reason as every other
-     optional feed: addAll is atomic and one missing file empties the
-     whole shell. */
   '/data/seriea_data.js',
   '/data/seriea_fixtures.js',
+  '/data/seriea_fxstats.js',
+  /* Corner chances from the market, and the test figures the corners pages quote. */
+  '/data/corner_odds.js',
+  '/research/corners/result.json',
   /* The Champions League tie list, written once a day by data/harvest_ucl.py.
      Added only now the file exists, for the same reason as every other
      optional feed: addAll is atomic and one missing file empties the whole
@@ -78,6 +84,8 @@ const SHELL = [
   '/assets/clubcolours.js',
   '/assets/rotation.js',
   '/assets/core.js',
+  '/assets/corners.js',
+  '/assets/cornersviews.js',
   '/assets/save.js',
   '/assets/leaguebar.js',
   '/assets/profile.js',
@@ -163,12 +171,12 @@ self.addEventListener('fetch', (e) => {
   /* Code and data (the page, the scripts, the dataset, the model, the CSS):
      network-first so a deploy reaches the app immediately and index.html can
      never end up newer than the core.js it depends on. Falls back to cache
-     when offline. Everything under /data or /assets, plus .js/.css/.html and
+     when offline. Everything under /data, /assets or /research, plus .js/.css/.html and
      the manifest, is treated as code. */
   const p = url.pathname;
   const isCode = req.mode === 'navigate' ||
     p === '/' || p === '/manifest.webmanifest' ||
-    p.startsWith('/data/') || p.startsWith('/assets/') ||
+    p.startsWith('/data/') || p.startsWith('/assets/') || p.startsWith('/research/') ||
     /\.(?:js|css|html|webmanifest)$/.test(p);
 
   if (isCode) {

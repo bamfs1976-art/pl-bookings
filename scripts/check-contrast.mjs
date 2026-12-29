@@ -39,7 +39,7 @@ function block(sel) {
 
 const LIGHT = block(':root');
 const DARK = block('html[data-theme="dark"]');
-const LEAGUES = ['lg-pl', 'lg-eflc', 'lg-ll', 'lg-sa', 'lg-all'];
+const LEAGUES = ['lg-pl', 'lg-eflc', 'lg-ll', 'lg-sa', 'lg-all', 'lg-corners'];
 
 /* Resolve a token to a hex, following var() indirection. */
 function hex(token, theme, leagueTokens) {
@@ -77,6 +77,8 @@ const INKS = [
   ['--danger-ink', false], ['--warn-ink', false], ['--good-ink', false],
   ['--accent', false], ['--accent-ink', false],
   ['--pl-ink', false], ['--eflc-ink', false], ['--ll-ink', false], ['--sa-ink', false], ['--all-ink', false],
+  /* Text as well as the dot: the higher chances and the current tab. */
+  ['--corners', false],
 ];
 
 const AA_BODY = 4.5, AA_LARGE = 3.0;
@@ -152,7 +154,7 @@ assert.ok(/sev\.icon/.test(index),
    for fills only" the brief asks for. --accent-ink exists so the two uses do
    not share a value; this stops them sharing one again. */
 {
-  const pages = ['index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'today.html'];
+  const pages = ['index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'today.html', 'corners.html'];
   const offenders = [];
   for (const page of pages) {
     const src = readFileSync(join(root, page), 'utf8');

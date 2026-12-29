@@ -210,8 +210,8 @@
 
   function matchCard(L, fx, odds, now) {
     return '<article class="fx cn-match" aria-label="' + esc(clubName(L, fx.h) + ' v ' + clubName(L, fx.a)) + '"><div class="fx-top"><div class="fx-topl">' +
-      '<div class="fx-teams">' + crest(L, fx.h) + clubLink(L, fx.h) + ' <span class="faint">v</span> ' +
-      crest(L, fx.a) + clubLink(L, fx.a) + '</div>' +
+      '<div class="fx-teams"><span class="cn-side">' + crest(L, fx.h) + clubLink(L, fx.h) + '</span> <span class="faint">v</span> ' +
+      '<span class="cn-side">' + crest(L, fx.a) + clubLink(L, fx.a) + '</span></div>' +
       '<div class="fx-when">' + (fx.tbc ? 'time TBC' : esc(clock(fx.d))) + '</div></div>' +
       '<div class="fx-topr">' + badge(L.code) + '</div></div>' +
       numbers(L, fx, odds, now) + lastFive(L, fx, false) + '</article>';

@@ -115,7 +115,7 @@ for (const lg of ['pl', 'eflc', 'laliga', 'seriea']) {
     OUTPUTS.push(`data/${lg}_${n}.js`);
   }
 }
-for (const page of ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html',
+for (const page of ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html', 'corners.html',
                     'data-frame.html']) {
   const html = read(page);
   for (const f of OUTPUTS) {
@@ -227,7 +227,7 @@ for (const f of OUTPUTS) {
   /* AND THE KEY STAYS ON THE SERVER. */
   assert.ok(/process\.env\.API_FOOTBALL_KEY/.test(fn),
     'live-cards.js does not read the key from the environment');
-  for (const page of ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html',
+  for (const page of ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html', 'corners.html',
                       'assets/livecards.js']) {
     assert.ok(!/API_FOOTBALL_KEY|x-apisports-key/.test(read(page)),
       `${page} mentions the API-Football key. It is a metered credential and ` +

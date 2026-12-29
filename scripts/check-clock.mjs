@@ -105,7 +105,7 @@ ok(C.clock(new Date(KO), 'en-GB') === '16:30',
   'a Date object passed directly must still format');
 
 /* ── 4. no page keeps a clock of its own ───────────────────────────────── */
-for (const page of PAGES) {
+for (const page of [...PAGES, 'corners.html']) {
   const src = codeOnly(read(page));
   for (const [re, what] of [
     [/toLocaleTimeString/, 'toLocaleTimeString'],
@@ -126,6 +126,27 @@ for (const page of PAGES) {
   ok(/PLDCore\.(clock|dayClock|dateClock)\(/.test(src),
     `${page} renders no time through PLDCore. Either it lost its kick-offs or ` +
     'it found another way to print one');
+}
+
+/* ── 5b. the corners pages, whose times come from assets/cornersviews.js ── */
+/* Those views print UK time for every reader, which PLDCore.clock does not do,
+   so they have a clock of their own. It is held to the same rule by running
+   it: 16:30 and 00:05, 24-hour, in winter and in British Summer Time. */
+{
+  require_(join(root, 'assets', 'corners.js'));
+  const V = require_(join(root, 'assets', 'cornersviews.js'));
+  const at = (d, now) => V.matches({ EFLC: {
+    code: 'EFLC', name: 'EFL Championship', tested: false, clubs: { AAA: { name: 'Alpha' }, BBB: { name: 'Beta' } },
+    played: [], upcoming: [{ id: 1, d, h: 'AAA', a: 'BBB' }]
+  } }, null, now);
+  for (const [d, now, want] of [
+    ['2026-12-30T16:30:00+00:00', '2026-12-29T12:00:00Z', '16:30'],
+    ['2026-12-30T00:05:00+00:00', '2026-12-29T12:00:00Z', '00:05'],
+    ['2026-08-30T15:30:00+00:00', '2026-08-29T12:00:00Z', '16:30'],
+  ]) {
+    const got = (/<div class="fx-when">([^<]*)</.exec(at(d, now)) || [])[1];
+    ok(got === want, `the corners page prints a ${d} kick-off as "${got}", expected "${want}" UK time`);
+  }
 }
 
 /* ── 6. the rule is stated where it is decided ─────────────────────────── */

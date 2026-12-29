@@ -41,7 +41,8 @@ const PAGES = {
   'eflc.html': 'lg-eflc',
   'laliga.html': 'lg-ll',
   'seriea.html': 'lg-sa',
-  'today.html': 'lg-all'
+  'today.html': 'lg-all',
+  'corners.html': 'lg-corners'
 };
 
 /* ---- the token blocks in tw.css ----------------------------------------- */
@@ -223,7 +224,10 @@ for (const [code, [mark, cls]] of Object.entries(DESKS)) {
    share card's deep end so the splash, the status bar and the card that gets
    posted are one family. */
 const FROM = {
-  'index.html': 'PL', 'eflc.html': 'EFLC', 'laliga.html': 'LL', 'seriea.html': 'SA', 'today.html': 'ALL'
+  'index.html': 'PL', 'eflc.html': 'EFLC', 'laliga.html': 'LL', 'seriea.html': 'SA', 'today.html': 'ALL',
+  /* The corners pages have no share theme of their own yet, so they wear the
+     combined one, like the page they sit beside. */
+  'corners.html': 'ALL'
 };
 for (const [page, code] of Object.entries(FROM)) {
   const src = read(page);
@@ -248,6 +252,17 @@ for (const [, [mark, cls]] of Object.entries(DESKS)) {
   assert.strictEqual(m[1].trim(), `var(${mark})`,
     `.${bar} .lb-dot is painted "${m[1].trim()}" rather than var(${mark}) — a ` +
     'literal here is a copy of the palette that no rebrand will ever reach');
+}
+
+/* The corners area is not a league and has no share theme, so it is not in
+   DESKS. Its dot and its page read the one token all the same. */
+{
+  assert.ok(LIGHT.get('--corners') && DARK.get('--corners'),
+    'assets/tw.css must define --corners in both themes');
+  assert.ok(/\.lb-corners \.lb-dot\{background:var\(--corners\)\}/.test(css),
+    '.lb-corners .lb-dot must be painted var(--corners)');
+  assert.strictEqual(tokensIn(block('html.lg-corners')).get('--accent'), 'var(--corners)',
+    'the corners pages must run on --corners, the colour of their league-bar dot');
 }
 
 /* ---- 4: every token a page uses actually exists ------------------------- */

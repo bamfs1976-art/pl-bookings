@@ -598,7 +598,7 @@ for (const page of DESKS_WITH_A_TOUR) {
  * in this repo passed while three of four desks shipped without one, because
  * every check asked about the desk it was pointed at. */
 {
-  const ALL = ['index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'today.html'];
+  const ALL = ['index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'today.html', 'corners.html'];
   const GROUPS = ['About &amp; method', 'Data sources', 'Responsible gambling'];
   /* Every one of these must sit INSIDE the responsible-gambling group. A search
      of the page would be answered by the sidebar's own BeGambleAware link on

@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en" class="lg-corners" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://media.api-sports.io; connect-src 'self'">
+<title>Corners · Bookings Desk</title>
+<!-- One file, four tabs. The path decides which one, before anything paints.
+     EVERY src AND href HERE STARTS WITH A SLASH: this file is also served at
+     /corners/clubs, where "assets/core.js" would point at nothing. -->
+<script>
+  (function () {
+    var p = location.pathname.replace(/\/+$/, '');
+    var route = p === '/corners/accas' ? 'accas'
+      : p === '/corners/clubs' ? 'clubs'
+      : p === '/corners/method' ? 'method'
+      : 'corners';
+    document.documentElement.setAttribute('data-route', route);
+    document.title = { accas: 'Corner accas', clubs: 'Corners by club', method: 'How the corners model works',
+      corners: 'Corners' }[route] + ' · Bookings Desk';
+  })();
+</script>
+<meta name="description" content="Expected corners and the chance of each total for Premier League, La Liga and Serie A matches, with corners won and conceded for every club, the Championship included.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bookings Desk">
+<link rel="stylesheet" href="/assets/tw.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Colours live in assets/tw.css, and so do the styles for the match panel
+     and line, which Today draws as well. Only this page's own are here. */
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:'Hanken Grotesk',system-ui,sans-serif;margin:0;-webkit-font-smoothing:antialiased;
+    padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;
+    padding-top:env(safe-area-inset-top);height:calc(60px + env(safe-area-inset-top));
+    background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border)}
+  .hero p{margin:8px 0 0;max-width:70ch}
+
+  .cn-tabs{display:flex;flex-wrap:wrap;gap:4px 6px;margin:14px 0;border-bottom:1px solid var(--border-2)}
+  .cn-tabs a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:14px;font-weight:600;
+    color:var(--text-2);border-bottom:2.5px solid transparent;margin-bottom:-1px}
+  .cn-tabs a:hover{color:var(--text)}
+  .cn-tabs a[aria-current="page"]{color:var(--text);font-weight:800;border-bottom-color:var(--accent)}
+
+  .cn-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+  .cn-chip[aria-pressed="true"],.cn-chip[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .cn-day{font-size:16px;margin:22px 0 10px}
+  .cn-match .fx-teams a:hover{color:var(--accent-ink)}
+  .cn-side{display:inline-flex;align-items:center;gap:7px}
+  .cn-match .fx-when{font-size:12.5px;color:var(--text-2);margin-top:2px}
+  .cn-acca{margin-top:14px}
+  .cn-acca h2{font-size:18px}
+  .cn-leg th{white-space:normal;min-width:130px}
+  .cn-warn{margin:12px 0 0;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5;
+    background:color-mix(in srgb,var(--warn) 12%,transparent);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent)}
+  /* The clubs and method tabs are one block each. The other two draw cards. */
+  [data-route="clubs"] #view,[data-route="method"] #view{background:var(--surface);border:1px solid var(--border);
+    border-radius:14px;padding:16px}
+  #view h2{line-height:1.25}
+  [data-route="clubs"] #view h2{font-size:20px;display:flex;align-items:center;gap:8px}
+  [data-route="clubs"] #view .bk-scroll{margin-top:14px}
+  #view .note a{text-decoration:underline;text-underline-offset:2px}
+  .combined-note{margin:18px 0}
+  .cn-prose{max-width:70ch;font-size:15px;line-height:1.6}
+  .cn-prose h2{font-size:18px;margin:22px 0 6px}
+  .cn-prose p{margin:0 0 10px}
+  .cn-prose ul{list-style:disc;padding-left:1.2em;margin:0 0 10px}
+  .cn-prose li{margin:0 0 6px}
+
+  button,select,label,input{touch-action:manipulation}
+  /* 44px targets, and 16px controls so iOS does not zoom when one takes focus. */
+  @media (pointer: coarse){
+    select{max-width:100%}
+    .btn,select,input{min-height:44px;font-size:16px}
+    .cn-match .fx-teams a{display:inline-flex;align-items:center;min-height:44px}
+  }
+</style>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<header class="topbar">
+  <div class="wrap" style="display:flex;align-items:center;width:100%">
+    <div class="brand"><svg class="bd-mark" aria-hidden="true" focusable="false"><use href="/icons/brand.svg#bd-mark-small"/></svg><span class="brand-lockup"><svg class="bd-word" role="img" aria-label="Bookings Desk" focusable="false"><use href="/icons/brand.svg#bd-word"/></svg><span class="btag">Corners</span></span></div>
+    <span class="spacer"></span>
+    <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
+  </div>
+</header>
+
+<!-- Corners is current in the markup because every tab here belongs to it. -->
+<nav class="leaguebar" aria-label="Leagues">
+  <div class="leaguebar-in">
+    <a class="lb-item lb-today" href="/"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-accas" href="/accas"><span class="lb-dot"></span><span class="lb-full">Accas</span><span class="lb-abbr">Accas</span></a>
+    <a class="lb-item lb-derbies" href="/derbies"><span class="lb-dot"></span><span class="lb-full">Derbies</span><span class="lb-abbr">Derbies</span></a>
+    <a class="lb-item lb-record" href="/record"><span class="lb-dot"></span><span class="lb-full">Track record</span><span class="lb-abbr">Record</span></a>
+    <a class="lb-item lb-booked" href="/booked"><span class="lb-dot"></span><span class="lb-full">Most booked</span><span class="lb-abbr">Booked</span></a>
+    <a class="lb-item lb-corners" href="/corners" aria-current="page"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
+    <a class="lb-item lb-pl" href="/pl"><span class="lb-dot"></span><span class="lb-full">Premier League</span><span class="lb-abbr">PL</span></a>
+    <a class="lb-item lb-eflc" href="/eflc"><span class="lb-dot"></span><span class="lb-full">Championship</span><span class="lb-abbr">Championship</span></a>
+    <a class="lb-item lb-ll" href="/laliga"><span class="lb-dot"></span><span class="lb-full">La Liga</span><span class="lb-abbr">La Liga</span></a>
+    <a class="lb-item lb-sa" href="/seriea"><span class="lb-dot"></span><span class="lb-full">Serie A</span><span class="lb-abbr">Serie A</span></a>
+    <a class="lb-item lb-europe" href="/europe"><span class="lb-dot"></span><span class="lb-full">Champions League</span><span class="lb-abbr">Europe</span></a>
+    <a class="lb-item lb-season" href="/today"><span class="lb-dot"></span><span class="lb-full">Season calendar</span><span class="lb-abbr">Season</span></a>
+  </div>
+</nav>
+
+<main class="wrap" id="main">
+  <section class="hero" data-for="corners">
+    <h1>Corners, match by match</h1>
+    <p class="muted">How many corners to expect in each match over the next eight days, and the chance of
+      each total. Championship matches show each club&rsquo;s own corners only.</p>
+  </section>
+  <section class="hero" data-for="accas">
+    <h1>Corner accas</h1>
+    <p class="muted">The matches this weekend most likely to go over a corners line, combined, next to how
+      often the same method landed in testing.</p>
+  </section>
+  <section class="hero" data-for="clubs">
+    <h1>Corners by club</h1>
+    <p class="muted">Corners won and conceded this season, home and away, for every club in the four
+      divisions.</p>
+  </section>
+  <section class="hero" data-for="method">
+    <h1>How the corners model works</h1>
+    <p class="muted">What goes into the numbers, how they were tested, and what they leave out.</p>
+  </section>
+
+  <nav class="cn-tabs" aria-label="Corners pages">
+    <a href="/corners" data-tab="corners">Matches</a>
+    <a href="/corners/accas" data-tab="accas">Accas</a>
+    <a href="/corners/clubs" data-tab="clubs">Clubs</a>
+    <a href="/corners/method" data-tab="method">Method</a>
+  </nav>
+
+  <!-- On every tab, above the numbers. Not inside a data-for block. -->
+  <p class="deskline"><span class="rg-18" aria-hidden="true">18+</span>
+    <span><b>Research, not betting advice.</b> Over 18s only. These are estimates and no result is certain.
+    Help and support: <a href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer">BeGambleAware</a></span></p>
+
+  <div id="view" aria-busy="true"><p class="empty">Loading corners&hellip;</p></div>
+  <noscript><p class="empty">This page needs JavaScript to work out its numbers.</p></noscript>
+
+  <p class="combined-note">
+    <span class="cn-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span>Looking for cards? See <a href="/">today&rsquo;s matches</a> or the
+    <a href="/today">season calendar</a>.</span>
+  </p>
+
+  <footer class="wrap" style="padding-left:0;padding-right:0">
+    <div class="ft">
+      <section class="ft-col" aria-labelledby="ftAbout">
+        <h2 class="ft-h" id="ftAbout">About &amp; method</h2>
+        <p>Expected corners from each club&rsquo;s own record this season, for the Premier League, La Liga and Serie A. Championship corners are not tested, so they are shown as averages only. Corners and cards are priced separately and never combined. <a href="/corners/method">Read the method</a>.</p>
+      </section>
+      <section class="ft-col" aria-labelledby="ftData">
+        <h2 class="ft-h" id="ftData">Data sources</h2>
+        <ul class="ft-list">
+          <li><span class="ft-src">Fixtures and corner counts</span>: API-Football, this season</li>
+          <li><span class="ft-src">Past seasons, for testing</span>: public-domain <a href="https://www.football-data.co.uk/" target="_blank" rel="noopener noreferrer">football-data.co.uk</a>, through the DataHub mirror</li>
+          <li><span class="ft-src">Market chances</span>: derived from Bzzoiro&rsquo;s consensus prices</li>
+        </ul>
+      </section>
+      <section class="ft-col" aria-labelledby="ftRG">
+        <h2 class="ft-h" id="ftRG">Responsible gambling</h2>
+        <div class="rg" role="note">
+          <span class="rg-18" aria-hidden="true">18+</span>
+          <span><strong>Over 18s only.</strong> Research, not betting advice — no result is guaranteed. Never stake more than you can afford to lose.
+            <br><a href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer">BeGambleAware</a>
+            <span class="rg-sep" aria-hidden="true">·</span>
+            <a href="https://www.gamcare.org.uk/" target="_blank" rel="noopener noreferrer">GamCare</a>
+            <span class="rg-sep" aria-hidden="true">·</span>
+            <a href="https://www.gamstop.co.uk/" target="_blank" rel="noopener noreferrer">GAMSTOP</a>
+            <br>National Gambling Helpline <a href="tel:08088020133">0808 8020 133</a> (free, 24/7)</span>
+        </div>
+      </section>
+    </div>
+  </footer>
+</main>
+
+<script src="/assets/core.js"></script>
+<script src="/assets/corners.js"></script>
+<script src="/assets/cornersviews.js"></script>
+<script src="/assets/save.js"></script>
+<script src="/assets/leaguebar.js"></script>
+<script src="/assets/clubcolours.js"></script>
+<script src="/assets/profile.js"></script>
+<!-- The market's chances. Optional: without the file there is no market column. -->
+<script src="/data/corner_odds.js" onerror="void 0"></script>
+<!-- One frame a league, because every data file declares the same CLUBS. See
+     data-frame.html. -->
+<iframe id="f-pl"     src="/data-frame.html#corners-pl"     hidden title="Premier League corners data"></iframe>
+<iframe id="f-eflc"   src="/data-frame.html#corners-eflc"   hidden title="Championship corners data"></iframe>
+<iframe id="f-laliga" src="/data-frame.html#corners-laliga" hidden title="La Liga corners data"></iframe>
+<iframe id="f-seriea" src="/data-frame.html#corners-seriea" hidden title="Serie A corners data"></iframe>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var page = document.documentElement;
+  var ROUTE = page.getAttribute('data-route');
+  var view = $('#view');
+
+  /* ---- theme, shared with Today ---------------------------------------- */
+  var THEME_KEY = 'today_desk_theme';
+  function themeLabel() { $('#themeBtn').textContent = page.dataset.theme === 'dark' ? 'Light' : 'Dark'; }
+  try {
+    var saved = localStorage.getItem(THEME_KEY);
+    if (saved) page.dataset.theme = saved;
+  } catch (e) { /* private mode */ }
+  themeLabel();
+  $('#themeBtn').addEventListener('click', function () {
+    page.dataset.theme = page.dataset.theme === 'dark' ? 'light' : 'dark';
+    themeLabel();
+    try { localStorage.setItem(THEME_KEY, page.dataset.theme); } catch (e) { /* private mode */ }
+  });
+
+  $('.cn-tabs [data-tab="' + ROUTE + '"]').setAttribute('aria-current', 'page');
+
+  /* ---- data ------------------------------------------------------------ */
+  var SOURCES = [
+    { code: 'PL', frame: 'f-pl' }, { code: 'EFLC', frame: 'f-eflc' },
+    { code: 'LL', frame: 'f-laliga' }, { code: 'SA', frame: 'f-seriea' }
+  ];
+
+  /* {PL: league, ...}, with null for a league that did not load. The read of
+     __data is inside the try: on a blocked frame that is the line that throws. */
+  function readFrames(now) {
+    var Ls = {};
+    SOURCES.forEach(function (s) {
+      Ls[s.code] = null;
+      try {
+        var d = document.getElementById(s.frame).contentWindow.__data;
+        if (d && d.CLUBS && d.fixtures && d.fxstats) Ls[s.code] = window.CornersCore.league(s.code, d, now);
+      } catch (e) { /* this league is missing, and the page says so */ }
+    });
+    return Ls;
+  }
+  function framesReady() {
+    return SOURCES.every(function (s) {
+      try { return !!document.getElementById(s.frame).contentWindow.__ready; }
+      catch (e) { return true; }   // cannot see it, so stop waiting for it
+    });
+  }
+  /* Waits up to three seconds, then goes on without what is missing. */
+  function whenReady(fn) {
+    var tries = 0;
+    (function poll() {
+      if (framesReady() || ++tries > 60) { fn(); return; }
+      setTimeout(poll, 50);
+    })();
+  }
+
+  /* The test figures, or null. Only two tabs quote them. */
+  function getResult(fn) {
+    if (ROUTE !== 'method' && ROUTE !== 'accas') { fn(null); return; }
+    var done = false;
+    var finish = function (r) { if (!done) { done = true; fn(r); } };
+    setTimeout(function () { finish(null); }, 5000);
+    fetch('/research/corners/result.json')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(finish, function () { finish(null); });
+  }
+
+  /* ---- the view -------------------------------------------------------- */
+  var data = { Ls: null, result: null };
+  function odds() { return typeof CORNER_ODDS !== 'undefined' ? CORNER_ODDS : null; }
+
+  function html() {
+    var V = window.CornersViews, q = new URLSearchParams(location.search), now = new Date().toISOString();
+    var lg = q.get('lg'), c = q.get('c'), Ls = data.Ls;
+    if (ROUTE === 'method') return V.method(data.result);
+    if (ROUTE === 'accas') {
+      return V.accas(Ls, odds(), now, { line: q.get('line'), folds: q.get('folds'), result: data.result });
+    }
+    if (ROUTE === 'clubs') {
+      return c && Object.prototype.hasOwnProperty.call(Ls, lg) && Ls[lg] ? V.club(Ls[lg], c, now) : V.clubIndex(Ls, lg);
+    }
+    return V.matches(Ls, odds(), now, { lg: lg });
+  }
+  function failed(err) {
+    view.innerHTML = '<p class="empty">Something went wrong putting this page together, so it is empty rather than '
+      + 'wrong. <a href="/">Today&rsquo;s matches</a> and the league pages are not affected.</p>';
+    if (window.console && console.error) console.error('corners page failed', err);
+  }
+  function render() {
+    try { view.innerHTML = html(); } catch (err) { failed(err); }
+    view.removeAttribute('aria-busy');
+  }
+
+  /* The league, line and legs buttons. The choice goes in the address, so a
+     reload or a shared link keeps it. */
+  view.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button[aria-pressed]');
+    if (!b) return;
+    ['lg', 'line', 'folds'].forEach(function (key) {
+      var value = b.getAttribute('data-cn-' + key);
+      if (value == null) return;
+      var q = new URLSearchParams(location.search);
+      q.set(key, value);
+      history.replaceState(null, '', location.pathname + '?' + q);
+      render();
+      var again = view.querySelector('[data-cn-' + key + '="' + value + '"]');
+      if (again) again.focus({ preventScroll: true });   // the old button was replaced
+    });
+  });
+
+  /* Before the first render: an image's error event does not fire twice. */
+  if (window.PLDProfile) {
+    if (window.PLDClubColours) PLDProfile.colours(window.PLDClubColours.merged());
+    PLDProfile.wire();
+  }
+
+  getResult(function (result) {
+    data.result = result;
+    if (ROUTE === 'method') { render(); return; }
+    whenReady(function () {
+      data.Ls = readFrames(new Date().toISOString());
+      render();
+    });
+  });
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+}
+</script>
+</body>
+</html>
