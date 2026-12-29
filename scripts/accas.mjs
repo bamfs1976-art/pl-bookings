@@ -774,12 +774,18 @@ async function cmdSettle() {
   /* Close any acca whose legs are all in. A single lost leg settles it
      immediately — the rest cannot rescue it — which is also why a lost acca
      must not wait on a fixture that never reports. */
-  const accas = await (await fetch(`${rest('plb_accas')}?status=eq.open&select=id,stake,priced_odds`, { headers: H })).json();
+  const accas = await (await fetch(`${rest('plb_accas')}?status=eq.open&select=id,legs,stake,priced_odds`, { headers: H })).json();
   for (const a of accas) {
     const legs = await (await fetch(`${rest('plb_acca_legs')}?acca_id=eq.${encodeURIComponent(a.id)}&select=carded`, { headers: H })).json();
     const lost = legs.some((l) => l.carded === false);
     const allIn = legs.every((l) => l.carded !== null);
     if (!lost && !allIn) continue;
+    /* `every` is true of an empty list, so an acca whose legs never landed would
+       settle as a WIN. A win needs every leg it was logged with. */
+    if (!lost && legs.length !== Number(a.legs)) {
+      console.log(`::error::${a.id} has ${legs.length} of its ${a.legs} legs. Left open for a human to resolve.`);
+      continue;
+    }
     const won = !lost && allIn;
     const returns = won ? Number(a.stake) * Number(a.priced_odds) : 0;
     await fetch(`${rest('plb_accas')}?id=eq.${encodeURIComponent(a.id)}`, {
