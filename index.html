@@ -2466,8 +2466,13 @@ function cpfCell(r){
 }
 function renderRefs(){
   const tb=$("refRows"); tb.innerHTML="";
-  [...REFS].sort((a,b)=>(b.ypg||0)-(a.ypg||0)).forEach(r=>{
-    const col=r.ypg>=4?"var(--danger)":r.ypg>=3.5?"var(--warn)":r.ypg>=3?"var(--good)":"var(--text-2)";
+  /* The shown cards/game is blended out of a thin season (PLDCore.shownYpg), so
+     the column, its colour and the sort all read the same figure a referee seen
+     once or twice does not top the table on a rate two afternoons cannot carry,
+     and the model's raw ypg is untouched beside it in matches. */
+  [...REFS].sort((a,b)=>(PLDCore.shownYpg(b)||0)-(PLDCore.shownYpg(a)||0)).forEach(r=>{
+    const sy=PLDCore.shownYpg(r), bl=PLDCore.ypgBlended(r);
+    const col=sy>=4?"var(--danger)":sy>=3.5?"var(--warn)":sy>=3?"var(--good)":"var(--text-2)";
     const h=REF_HIST_MAP[refHistKey(r.n)];
     const hist=h?`<span class="num" title="${h.matches} matches, ${h.first}–${h.last} (epldata, yellows only)">${h.ypg.toFixed(2)}</span> <span class="faint" style="font-size:.72rem">${h.matches}g</span>`:'<span class="faint">—</span>';
     const bn=PLDCore.refBorrowNote(r);
@@ -2477,7 +2482,7 @@ function renderRefs(){
          as N Premier League matches for a man who has refereed none. */
       `<td style="padding:.55rem .7rem"${bn?` title="${esc(bn.title)}"`:''}>${esc(r.n)}${bn?`<span class="ref-borrowed">${bn.mark}</span>`:''}${r.region?` <span class="faint" style="font-size:.72rem">${esc(r.region)}</span>`:''}</td>`+
       `<td style="text-align:right" class="num muted">${r.matches==null?'—':r.matches}</td>`+
-      `<td style="text-align:right"><span class="display num" style="font-size:1.05rem;color:${col}">${r.ypg==null?'—':r.ypg.toFixed(2)}</span></td>`+
+      `<td style="text-align:right"><span class="display num" style="font-size:1.05rem;color:${col}"${bl?` title="Blended with last season — ${r.matches==null?0:r.matches} this season, too few to state a rate on their own"`:''}>${sy==null?'—':sy.toFixed(2)}${bl?'<span class="faint" style="font-size:.62rem;vertical-align:super" aria-hidden="true">~</span>':''}</span></td>`+
       `<td style="text-align:right" class="num muted">${r.fpg==null?'<span class="faint">—</span>':r.fpg.toFixed(1)}</td>`+
       `<td style="text-align:right" class="num">${cpfCell(r)}</td>`+
       `<td style="text-align:right" class="num muted">${r.red==null?'—':r.red.toFixed(2)}</td>`+
@@ -2999,10 +3004,13 @@ async function exportRefsToWatchPNG(){
   LIVE.fixtures.filter(f=>f.event===gw).forEach(f=>{
     const M=fixtureMeta(f); if(!M||!M.ref||!M.ref.n||M.ref.ypg==null) return;
     if(seen[M.ref.n]) return; seen[M.ref.n]=1;
-    refs.push({n:M.ref.n,ypg:M.ref.ypg,rf:M.rf,fx:M.h+" v "+M.a});
+    refs.push({n:M.ref.n,ypg:PLDCore.shownYpg(M.ref),rf:M.rf,fx:M.h+" v "+M.a});
   });
   if(!refs.length){ toast("Referee appointments for this round aren't published yet"); return; }
-  refs.sort((p,q)=>q.ypg-p.ypg);
+  /* Ranked by the ×factor, not the shown rate: the factor already shrinks a
+     thin record toward neutral, so a referee seen twice does not top the card
+     on a rate two games cannot carry. Matches the sister desks' shared card. */
+  refs.sort((p,q)=>((q.rf||1)-(p.rf||1))||((q.ypg||0)-(p.ypg||0)));
   const list=refs.slice(0,10);
   try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
   const W=1080,H=1350,P=64, c=document.createElement("canvas"); c.width=W;c.height=H;
@@ -3010,7 +3018,7 @@ async function exportRefsToWatchPNG(){
   const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
   x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
   const ev=LIVE.bootstrap.events.find(e=>e.id===gw)||{};
-  shareBrandBand(x,W,P,body,disp,"Refs to Watch",`${ev.name||("GW"+gw)} · the round's referees by card record`);
+  shareBrandBand(x,W,P,body,disp,"Refs to Watch",`${ev.name||("GW"+gw)} · the round's referees by strictness factor`);
   const top=300;
   x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`; x.fillText("REFEREE · FIXTURE",P,top-16);
   x.textAlign="right"; x.fillText("YEL/GAME · FACTOR",W-P,top-16); x.textAlign="left";
@@ -3023,8 +3031,8 @@ async function exportRefsToWatchPNG(){
     let nm=r.n; while(x.measureText(nm).width>W-P-470&&nm.length>3) nm=nm.slice(0,-1);
     x.fillText(nm+(nm!==r.n?"…":""),P+36,mid-2);
     x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText(r.fx,P+36,mid+24);
-    const col=r.ypg>=4.5?"#dc2626":r.ypg>=4.0?"#d97706":"#64748b";
-    x.fillStyle=col; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText(r.ypg.toFixed(2),W-P,mid-4);
+    const col=(r.rf||1)>=1.08?"#dc2626":(r.rf||1)<=0.94?"#64748b":"#d97706";
+    x.fillStyle=col; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText((r.ypg==null?0:r.ypg).toFixed(2),W-P,mid-4);
     x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("×"+(r.rf||1).toFixed(2),W-P,mid+24); x.textAlign="left";
   });
   shareFooter(x,W,P,H,body,disp,"Season card record · a second yellow counts once · appointments as published");

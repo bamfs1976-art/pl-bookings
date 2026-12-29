@@ -197,6 +197,29 @@ assert.ok(/too few to rely on/.test(thinSel),
   'a thin-sample referee is listed without saying how little is behind the number');
 ctx.REFS.pop();
 
+/* ---- shownYpg: the DISPLAYED rate blends a thin season, prices do not ---- */
+/* The number a reader sees for a referee with one or two games should not be a
+   rate two afternoons cannot carry; it is filled out from his own prior. The
+   model's raw ypg (and so every price) is untouched — this is display only. */
+const CORE = coreOf();
+/* A full season stands unchanged — the desk keeps its current-season read. */
+assert.equal(CORE.shownYpg({ ypg: 4.4, matches: 10, lypg: 3.0, lmatches: 20, sl: 4.09 }), 4.4,
+  'shownYpg moved a well-sampled referee off his current-season rate');
+/* Two games blend toward last season: (2·5 + 4·3)/6 = 3.667, between the two. */
+const blended = CORE.shownYpg({ ypg: 5.0, matches: 2, lypg: 3.0, lmatches: 20, sl: 4.09 });
+assert.ok(Math.abs(blended - 22 / 6) < 1e-9,
+  `shownYpg did not blend a two-game 5.0 toward its prior (got ${blended})`);
+assert.ok(blended < 5.0 && blended > 3.0, `blended rate ${blended} is not between rate and prior`);
+/* No last season: blend toward the league average sl instead. */
+assert.ok(Math.abs(CORE.shownYpg({ ypg: 2.0, matches: 1, sl: 4.0 }) - 22 / 6) < 1e-9,
+  'shownYpg did not fall back to the league average when there is no prior');
+/* No record this season stays null — never a borrowed number as this season. */
+assert.equal(CORE.shownYpg({ ypg: null, matches: 0, lypg: 4.0, lmatches: 20 }), null,
+  'shownYpg invented a rate for a referee with no games this season');
+assert.ok(CORE.ypgBlended({ ypg: 5.0, matches: 2 }) === true
+  && CORE.ypgBlended({ ypg: 4.4, matches: 10 }) === false,
+  'ypgBlended does not flag exactly the thin seasons shownYpg rewrites');
+
 /* ---- the cache cannot outlive the fixture list it was built from -------- */
 assert.ok(/APPOINTED=null;/.test(index.slice(index.indexOf('LIVE={bootstrap:bs'))),
   'the appointment cache is not reset when LIVE is rebuilt, so it would keep ' +

@@ -1883,10 +1883,17 @@
       var name = r.ref.n;
       if (seen[name]) return;
       seen[name] = 1;
+      /* The DISPLAYED rate is blended for a thin season when the page hands in
+         a shownYpg (PLDCore.shownYpg): a referee seen once or twice does not
+         show a rate two games cannot carry. The gate above still reads the raw
+         record, and the ranking is the model ×factor, so neither depends on
+         this. Without the function (older callers) the raw rate is shown. */
+      var disp = (typeof ctx.shownYpg === 'function') ? ctx.shownYpg(r.ref) : r.ref.ypg;
       rows.push({
         name: refDisplay(name, ctx.league),
         fixture: p.fx.h + ' v ' + p.fx.a,
-        ypg: r.ref.ypg, matches: r.ref.matches || 0, factor: p.factor
+        ypg: disp != null ? disp : r.ref.ypg,
+        matches: r.ref.matches || 0, factor: p.factor
       });
     });
     /* RANKED BY THE DESK'S ×FACTOR, not the raw cards/game. The factor is the

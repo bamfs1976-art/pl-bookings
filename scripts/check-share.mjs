@@ -682,6 +682,18 @@ assert.equal(refOrder.rows[0].ypg, 4.5,
   'it is ranking on the raw rate, not the shrunk strictness factor');
 assert.ok(refOrder.rows[0].factor > refOrder.rows[1].factor,
   'refs to watch is not ordered by the strictness factor');
+
+/* DISPLAYED RATE COMES FROM THE INJECTED shownYpg. The page hands in
+   PLDCore.shownYpg so a thin season shows a blended rate; deskRefsSpec must use
+   it for the display figure (the gate and the factor ranking are unaffected). */
+const refsBlend = S.deskRefsSpec([priced], {
+  ...ctx, round: 1, shownYpg: function () { return 2.0; }
+});
+assert.equal(refsBlend.rows[0].ypg, 2.0,
+  'deskRefsSpec ignored the injected shownYpg and showed the raw rate');
+/* Without the function the raw rate still shows (older callers unaffected). */
+assert.equal(refs.rows[0].ypg, 4.86,
+  'deskRefsSpec changed the displayed rate with no shownYpg injected');
 /* GATING: a round whose fixtures have no appointed referee with a record
    yields no rows — the page refuses to invent a list. */
 const refsNone = S.deskRefsSpec(

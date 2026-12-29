@@ -1077,7 +1077,7 @@
         + '<td' + (bn ? ' title="' + esc(bn.title) + '"' : '') + '>' + esc(r.n)
         + (bn ? '<span class="ref-borrowed">' + bn.mark + '</span>' : '') + '</td>'
         + '<td class="num">' + (r.matches || 0) + '</td>'
-        + '<td class="num">' + n2(r.ypg) + '</td>'
+        + '<td class="num">' + n2(C.shownYpg(r)) + (C.ypgBlended(r) ? '<span class="faint" style="font-size:.62rem;vertical-align:super">~</span>' : '') + '</td>'
         + '<td class="num">' + n1(r.fpg) + '</td>'
         + '<td class="num">' + (r.cpf == null ? '—' : r.cpf.toFixed(3)) + '</td>'
         + '<td class="num">' + (r.red == null ? '—' : r.red.toFixed(2)) + '</td>'
@@ -1732,6 +1732,7 @@
      a share card can never disagree with the page that produced it. */
   var SHARE_CTX = {
     formOf: formOf,
+    shownYpg: C.shownYpg,  /* blend a thin season for display only; see PLDCore.shownYpg */
     foulsOf: function (p) { return C.foulForm(LEDGER, p.c, p.n); },
     /* This season's record for the stat sheet's referee box, from the
        fixture list and the feed's cards per fixture. */

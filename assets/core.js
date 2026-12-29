@@ -1672,6 +1672,37 @@
     else return 1;
     return Math.min(hi, Math.max(lo, f));
   }
+
+  /* The cards-per-game figure to SHOW, with a thin current-season sample
+     filled out from the referee's own prior. It changes no price: the model
+     already pulls a referee seen only a handful of times toward the league
+     (refCardFactor's shrink, and cardmodel's pivot below MIN_REF_MATCHES), and
+     those read ref.ypg, not this. refpicker's MIN_MATCHES (10) decides when a
+     record is thin enough to demote and annotate in the picker; this is
+     narrower on purpose. It rewrites the number only when the season is too
+     short to state a rate at all — fewer than SHOWN_FULL games — and fills the
+     games it is missing with last season's rate (even one borrowed from
+     another competition, which is what `lborrowed` marks) or, failing that,
+     the league average `sl`. At SHOWN_FULL games and above the season figure
+     stands untouched, so every referee with a real sample keeps the desk's
+     current-season read. A referee with no games this season (ypg null) stays
+     null — "no record yet", never a borrowed number dressed as this season's. */
+  const SHOWN_FULL = 6;
+  function shownYpg(ref) {
+    if (!ref || ref.ypg == null || !isFinite(Number(ref.ypg))) return null;
+    const n = Math.max(0, Number(ref.matches) || 0), y = Number(ref.ypg);
+    if (n >= SHOWN_FULL) return y;
+    const prior = (ref.lypg != null && Number(ref.lmatches) > 0) ? Number(ref.lypg)
+      : (ref.sl != null && isFinite(Number(ref.sl)) ? Number(ref.sl) : null);
+    if (prior == null) return y;
+    return (n * y + (SHOWN_FULL - n) * prior) / SHOWN_FULL;
+  }
+  /* True when shownYpg filled out a short season — the number on screen is not
+     this season's rate alone, so the surfaces that show it say so. */
+  function ypgBlended(ref) {
+    return !!(ref && ref.ypg != null && (Math.max(0, Number(ref.matches) || 0) < SHOWN_FULL));
+  }
+
   /* Exponential recency weight for a match `gwsAgo` gameweeks in the past
      (0 = the most recent). `decay` is the per-gameweek retention (0.97 keeps
      97% of the weight each week back), matching the match-model recency
@@ -3226,7 +3257,7 @@
     rotationRisk, rotationBand,
     restDays, restBucket, previousMatch, euroAway72h,
     isDerby, derbyName, derbyPairs, DERBIES, DERBIES_BY_LEAGUE,
-    riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, availabilityLabel, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
+    riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, shownYpg, ypgBlended, SHOWN_FULL, leagueRates, unavailable, availabilityLabel, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
     per90, liveRate, joinLooksRight, foldLetters, MIN_LIVE_MINUTES,
     lineupMinutes, xiWeights, SUBS_USED, SUB_MINUTES,
     playerKeys, matchSquadName, lineupRoles, currentRound, isPlayed, PLAYED_STATUS,
