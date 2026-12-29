@@ -669,3 +669,9 @@ jobs:
 
       - name: Called-off matches never enter the record as new rows
         run: node tests/test-called-off-record.mjs
+
+      - name: A rearranged match is logged once and holds nothing back
+        run: node tests/test-rearranged-round.mjs
+
+      - name: A logged acca is never overwritten, and a half-written one is named
+        run: node tests/test-acca-writes.mjs

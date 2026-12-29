@@ -234,29 +234,95 @@ function sideTop(players, short, refFactor, opponent, code, round) {
     .sort((a, b) => b.prob - a.prob);
 }
 
-function nextRound(fixtures) {
-  const rounds = [...new Set(fixtures.map((f) => f.r).filter((r) => r != null))].sort((a, b) => a - b);
-  for (const r of rounds) {
-    const inRound = fixtures.filter((f) => f.r === r);
-    if (inRound.some((f) => f.st === 'NS' || !f.st)) return r;
+/* WHICH MATCHES THE RECORD TAKES NOW: the next round, plus any rearranged match
+ * whose day has come.
+ *
+ * This was the lowest round with a match not started, so one match moved to
+ * March held its league's record on that round until March. PLDCore.currentRound
+ * answers a different question (which matchday a page opens on) and names one
+ * round only, so on a shared day it would leave the rearranged match out.
+ *
+ * A round's MIDDLE is the kick-off of its middle match, which a few moved
+ * matches cannot shift. A match is IN TURN when it kicks off before the middle
+ * of the following round. The next round is the first with an in-turn match not
+ * started, so a round opens when the in-turn matches of the one before it have
+ * kicked off. In an ordinary week that is the same hour as before. When a
+ * round's last matches have been moved away it finishes sooner, and the round
+ * after it opens sooner: about a week sooner if most of the round has moved.
+ *
+ * Any other match not started (moved back, or brought forward) is logged on its
+ * own, under its own round, once its day is no later than the last day of the
+ * next round, or it is within ALONE_MS of kick-off. It is never a leg in another
+ * round's acca.
+ *
+ * The FOLLOWING round opens in its own time. If the next round is still being
+ * held when one of its matches comes round (a match moved in among them, or a
+ * feed that is behind), that match is logged on its own once it is within
+ * ALONE_MS, and the rest of its round still waits.
+ *
+ * A match still marked not started after its kick-off keeps holding its round,
+ * as it always has: the feed is a few hours behind, and must not open the
+ * following round early. It lets go a day after kick-off, so one the feed never
+ * corrects cannot hold on for good. A match with no date waits for one. */
+const DAY_MS = 24 * 3600000;
+/* HOW LONG BEFORE KICK-OFF A MATCH IS LOGGED ON ITS OWN. It has to outlast the
+   longest wait between two runs, or the match kicks off unlogged. The job is
+   set for every hour but GitHub starts it far less often: in December 2026 the
+   runs were 7.1 hours apart at the median and 24.8 at the longest. Replayed over
+   the season with matches moved about, 24 hours missed some and 36 missed none,
+   even with runs 35 hours apart.
+   IT HAS A PRICE. When a round starts within 36 hours of the last kick-off
+   before it, its first matches are logged some hours sooner than the rest.
+   A longer window would do that to more of them. */
+const ALONE_MS = 36 * 3600000;
+const unstarted = (f) => f.st === 'NS' || !f.st;
+const kick = (f) => (f.d ? Date.parse(f.d) : NaN);
+const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
+
+function openMatches(fixtures, now = Date.now()) {
+  const kicks = new Map();
+  for (const f of fixtures) {
+    if (f.r == null || !Number.isFinite(kick(f))) continue;
+    if (!kicks.has(f.r)) kicks.set(f.r, []);
+    kicks.get(f.r).push(kick(f));
   }
-  return null;
+  const rounds = [...kicks].map(([r, ks]) => ({ r, mid: ks.sort((a, b) => a - b)[(ks.length - 1) >> 1] }))
+    .sort((a, b) => a.mid - b.mid || a.r - b.r);
+  for (const o of rounds) o.until = (rounds.find((x) => x.mid > o.mid) || { mid: Infinity }).mid;
+  const inTurn = (f, o) => f.r === o.r && kick(f) < o.until;
+  const holds = (f, o) => unstarted(f) && inTurn(f, o) && now < kick(f) + DAY_MS;
+
+  const next = rounds.find((o) => fixtures.some((f) => holds(f, o))) || null;
+  const following = next && rounds[rounds.indexOf(next) + 1];
+  const last = next ? dayOf(Math.max(...fixtures.filter((f) => holds(f, next)).map(kick))) : '';
+  const inRound = (f) => !!next && inTurn(f, next);
+  const upcoming = (f) => unstarted(f) && kick(f) > now;
+  const due = (f) => {
+    if (f.r == null || !upcoming(f)) return false;
+    if (kick(f) - now <= ALONE_MS) return true;
+    return !(following && inTurn(f, following)) && dayOf(kick(f)) <= last;
+  };
+  return {
+    round: next ? next.r : null, inRound, upcoming,
+    matches: fixtures.filter((f) => !calledOff(f) && (inRound(f) || due(f)))
+  };
 }
 
 /* One candidate per fixture, ranked. At most one leg per match: legs from the
    same game share a referee and a flashpoint, so treating them as independent
-   multiplies a correlation the model does not carry. */
-function candidatesFor(league) {
+   multiplies a correlation the model does not carry.
+   `cands` is the round's own matches; `open` holds the ids of those that can
+   still be a new leg. `pool` also has any rearranged match that is due. */
+function candidatesFor(league, now = Date.now()) {
   const d = loadConsts(league.data, [league.players, 'REFS']);
   const f = loadConsts(league.fixtures, [league.fx]);
   const players = d[league.players] || [];
   const fixtures = f[league.fx] || [];
-  if (!players.length || !fixtures.length) return { round: null, cands: [] };
+  if (!players.length || !fixtures.length) return { round: null, cands: [], pool: [], open: new Set() };
   const pr = priors(players);
   for (const p of players) p._y90 = shrunk(p, pr);
 
-  const round = nextRound(fixtures);
-  if (round == null) return { round: null, cands: [] };
+  const { round, matches, inRound, upcoming } = openMatches(fixtures, now);
 
   const refs = d.REFS || [];
   const avgs = leagueAverages(refs);
@@ -276,7 +342,7 @@ function candidatesFor(league) {
 
   const cands = [];
   const pool = [];
-  for (const fx of fixtures.filter((x) => x.r === round && !calledOff(x))) {
+  for (const fx of matches) {
     /* An appointed official we have no card record for gets factor 1 and is
        still RECORDED. "Priced without a referee" and "priced with a referee we
        know nothing about" are different failures, and the settled record has
@@ -292,7 +358,7 @@ function candidatesFor(league) {
     for (const c of [...home.slice(0, 8), ...away.slice(0, 8)]) {
       if (!(c.prob > 0)) continue;
       pool.push({
-        season: SEASON, league: league.code, md: round,
+        season: SEASON, league: league.code, md: fx.r,
         fixture_id: fx.id, kickoff: fx.d,
         player: c.p.n, club: c.p.c,
         prob: Math.round(c.prob * 10000) / 10000,
@@ -301,7 +367,7 @@ function candidatesFor(league) {
       });
     }
     const best = [...home, ...away].sort((a, b) => b.prob - a.prob)[0];
-    if (best && best.prob > 0) {
+    if (inRound(fx) && best && best.prob > 0) {
       cands.push({
         league: league.code, player: best.p.n, club: best.p.c,
         fixture_id: fx.id, kickoff: fx.d, prob: best.prob,
@@ -310,7 +376,7 @@ function candidatesFor(league) {
     }
   }
   cands.sort((a, b) => b.prob - a.prob);
-  return { round, cands, pool };
+  return { round, cands, pool, open: new Set(matches.filter(upcoming).map((fx) => fx.id)) };
 }
 
 /* ---- the MATCH-level record -------------------------------------------
@@ -347,9 +413,10 @@ function derbySet(code) {
   return new Set(pairs.map((p) => [p.a, p.b].sort().join('|')));
 }
 
-/* One forecast row per fixture in the next round, in the shape the table
-   stores. Pure: no network, no writes — `matches` prints exactly this. */
-function matchesFor(league) {
+/* One forecast row per fixture in the next round, and per rearranged match
+   that is due (its own `matchday` says which round it is from), in the shape
+   the table stores. Pure: no network, no writes — `matches` prints exactly this. */
+function matchesFor(league, now = Date.now()) {
   const d = loadConsts(league.data, [league.players, 'REFS']);
   const f = loadConsts(league.fixtures, [league.fx]);
   const players = d[league.players] || [];
@@ -358,8 +425,7 @@ function matchesFor(league) {
   const pr = priors(players);
   for (const p of players) p._y90 = shrunk(p, pr);
 
-  const round = nextRound(fixtures);
-  if (round == null) return { round: null, rows: [] };
+  const { round, matches } = openMatches(fixtures, now);
 
   const refs = d.REFS || [];
   const avgs = leagueAverages(refs);
@@ -368,7 +434,7 @@ function matchesFor(league) {
   const boost = DERBY_BOOST[league.code] || 1;
 
   const rows = [];
-  for (const fx of fixtures.filter((x) => x.r === round && !calledOff(x))) {
+  for (const fx of matches) {
     const hit = fx.ref ? C.matchRefName(fx.ref, refs.map((r) => r.n)) : null;
     const ref = hit ? refs.find((r) => r.n === hit) || null : null;
     /* An official appointed but absent from the card table prices at 1 — the
@@ -391,7 +457,7 @@ function matchesFor(league) {
     const lamRed = (ref && ref.red != null) ? Number(ref.red) : leagueRed;
     const bp = C.bookingPointsMarkets(home, away, lamRed, [35.5, 45.5, 55.5]);
     rows.push({
-      season: SEASON, league: league.code, fixture_id: fx.id, matchday: round,
+      season: SEASON, league: league.code, fixture_id: fx.id, matchday: fx.r,
       kickoff: fx.d || null, home: fx.h, away: fx.a,
       exp_cards: m.expected, exp_cards_home: m.expectedHome, exp_cards_away: m.expectedAway,
       p_over_3_5: r4(m.over[3.5]), p_over_4_5: r4(m.over[4.5]), p_over_5_5: r4(m.over[5.5]),
@@ -518,15 +584,17 @@ function buildAcca(id, code, round, cands) {
   };
 }
 
-function collect() {
+/* A LEG IS A MATCH STILL TO COME: `open` leaves out any that is finished, in
+   play, or past its kick-off on a feed that has not caught up. */
+function collect(now = Date.now()) {
   const out = [];
   const all = [];
   for (const L of LEAGUES) {
-    const { round, cands } = candidatesFor(L);
+    const { round, cands, open } = candidatesFor(L, now);
     if (round == null || !cands.length) continue;
-    const a = buildAcca(`${L.code}:${SEASON}:${round}`, L.code, round, cands);
+    const a = buildAcca(`${L.code}:${SEASON}:${round}`, L.code, round, cands.filter((c) => open.has(c.fixture_id)));
     if (a) out.push(a);
-    all.push(...cands);
+    all.push(...cands.map((c) => ({ ...c, open: open.has(c.fixture_id) })));
   }
   /* The cross-league acca: the best legs on ONE DATE, not the best legs
      anywhere. Taking the three highest probabilities across all three
@@ -536,7 +604,10 @@ function collect() {
      round 1 is a week after the Championship's), so the cross-league acca is
      keyed by date and built only from a date where more than one league
      plays. If no such date exists in the upcoming rounds, there is no
-     cross-league acca that week, and none is invented. */
+     cross-league acca that week, and none is invented.
+     THE DAY IS CHOSEN FROM THE WHOLE ROUND, played matches included. Choosing
+     it from what is left would name a new day, and so log another acca, each
+     time a day's matches kicked off. */
   const byDay = new Map();
   for (const c of all) {
     const day = String(c.kickoff || '').slice(0, 10);
@@ -548,9 +619,9 @@ function collect() {
     .filter(([, cs]) => new Set(cs.map((c) => c.league)).size > 1)
     .sort((a, b) => a[0].localeCompare(b[0]));
   if (days.length) {
-    const [day, cs] = days[0];
-    cs.sort((a, b) => b.prob - a.prob);
-    const a = buildAcca(`ALL:${SEASON}:${day}`, 'ALL', null, cs);
+    const [day, whole] = days[0];
+    const cs = whole.filter((c) => c.open).sort((a, b) => b.prob - a.prob);
+    const a = new Set(cs.map((c) => c.league)).size > 1 ? buildAcca(`ALL:${SEASON}:${day}`, 'ALL', null, cs) : null;
     if (a) out.push(a);
   }
   return out;
@@ -563,16 +634,27 @@ const H = {
   'Content-Type': 'application/json'
 };
 
-async function upsert(table, rows, onConflict) {
+/* INSERT ONLY. A row already there is left exactly as it is, whatever this run
+   thinks: the last line of defence for a record that is never rewritten. */
+async function insertNew(table, rows, onConflict) {
   if (!rows.length) return 0;
   const res = await fetch(`${rest(table)}?on_conflict=${onConflict}`, {
     method: 'POST',
-    headers: { ...H, Prefer: 'resolution=merge-duplicates,return=minimal' },
+    headers: { ...H, Prefer: 'resolution=ignore-duplicates,return=minimal' },
     body: JSON.stringify(rows)
   });
   if (!res.ok) throw new Error(`${table}: ${res.status} ${await res.text()}`);
   return rows.length;
 }
+
+/* A read that fails must stop the run. Taken as "nothing there", it would have
+   the job treat accas already logged as new. */
+async function readRows(query) {
+  const res = await fetch(rest(query), { headers: H });
+  if (!res.ok) throw new Error(`${query.split('?')[0]}: could not read (${res.status}), nothing written`);
+  return res.json();
+}
+const inIds = (ids) => `in.(${ids.map((id) => `"${id}"`).join(',')})`;
 
 async function cmdBuild() {
   const built = collect();
@@ -585,12 +667,21 @@ async function cmdBuild() {
   /* Accas first: the legs reference them. And ONLY new ones — an acca already
      written is the record of what was advised, and rewriting it after some of
      its matches have kicked off would be revising the prediction. */
-  const have = await fetch(`${rest('plb_accas')}?select=id&id=in.(${built.map((b) => `"${b.acca.id}"`).join(',')})`, { headers: H });
-  const existing = new Set((have.ok ? await have.json() : []).map((r) => r.id));
+  const existing = new Set((await readRows(`plb_accas?select=id&id=${inIds(built.map((b) => b.acca.id))}`)).map((r) => r.id));
+  /* The two inserts below are separate requests, so a run can die between them
+     and leave an acca with no legs. It is named here and not repaired: legs
+     priced now are not the ones that were advised. */
+  const open = (await readRows('plb_accas?select=id&status=eq.open')).map((r) => r.id);
+  if (open.length) {
+    const withLegs = new Set((await readRows(`plb_acca_legs?select=acca_id&acca_id=${inIds(open)}`)).map((r) => r.acca_id));
+    for (const id of open.filter((i) => !withLegs.has(i))) {
+      console.log(`::error::${id} is logged with no legs. An earlier run stopped half way. Resolve it by hand before it is settled.`);
+    }
+  }
   const fresh = built.filter((b) => !existing.has(b.acca.id));
   if (!fresh.length) { console.log('\nAlready logged; not rewritten.'); return; }
-  await upsert('plb_accas', fresh.map((b) => b.acca), 'id');
-  await upsert('plb_acca_legs', fresh.flatMap((b) => b.legs), 'acca_id,leg');
+  await insertNew('plb_accas', fresh.map((b) => b.acca), 'id');
+  await insertNew('plb_acca_legs', fresh.flatMap((b) => b.legs), 'acca_id,leg');
   console.log(`\nLogged ${fresh.length} acca(s).`);
 }
 
@@ -683,12 +774,18 @@ async function cmdSettle() {
   /* Close any acca whose legs are all in. A single lost leg settles it
      immediately — the rest cannot rescue it — which is also why a lost acca
      must not wait on a fixture that never reports. */
-  const accas = await (await fetch(`${rest('plb_accas')}?status=eq.open&select=id,stake,priced_odds`, { headers: H })).json();
+  const accas = await (await fetch(`${rest('plb_accas')}?status=eq.open&select=id,legs,stake,priced_odds`, { headers: H })).json();
   for (const a of accas) {
     const legs = await (await fetch(`${rest('plb_acca_legs')}?acca_id=eq.${encodeURIComponent(a.id)}&select=carded`, { headers: H })).json();
     const lost = legs.some((l) => l.carded === false);
     const allIn = legs.every((l) => l.carded !== null);
     if (!lost && !allIn) continue;
+    /* `every` is true of an empty list, so an acca whose legs never landed would
+       settle as a WIN. A win needs every leg it was logged with. */
+    if (!lost && (!legs.length || legs.length !== Number(a.legs))) {
+      console.log(`::error::${a.id} has ${legs.length} of its ${a.legs} legs. Left open for a human to resolve.`);
+      continue;
+    }
     const won = !lost && allIn;
     const returns = won ? Number(a.stake) * Number(a.priced_odds) : 0;
     await fetch(`${rest('plb_accas')}?id=eq.${encodeURIComponent(a.id)}`, {
@@ -754,14 +851,14 @@ async function cmdPredict() {
   let total = 0;
   for (const L of LEAGUES) {
     const { round, pool } = candidatesFor(L);
-    if (round == null || !pool.length) { console.log(`${L.code}: no open round.`); continue; }
+    if (!pool.length) { console.log(`${L.code}: no open round.`); continue; }
     /* Never log a fixture that has already kicked off. The round stays "next"
        until every match in it is finished, so without this a Sunday job would
        log a Saturday match as a forecast. */
     const now = Date.now();
     const fresh = pool.filter((r) => !r.kickoff || new Date(r.kickoff).getTime() > now);
     const late = pool.length - fresh.length;
-    if (!fresh.length) { console.log(`${L.code}: round ${round} has all kicked off.`); continue; }
+    if (!fresh.length) { console.log(`${L.code}: round ${round ?? '-'} has all kicked off.`); continue; }
     const res = await fetch(`${rest('plb_card_predictions')}?on_conflict=season,league,fixture_id,player`, {
       method: 'POST',
       headers: { ...H, Prefer: 'resolution=ignore-duplicates,return=minimal' },
@@ -769,7 +866,7 @@ async function cmdPredict() {
     });
     if (!res.ok) throw new Error(`plb_card_predictions: ${res.status} ${await res.text()}`);
     total += fresh.length;
-    console.log(`${L.code}: round ${round} — ${fresh.length} forecasts logged`
+    console.log(`${L.code}: round ${round ?? '-'} — ${fresh.length} forecasts logged`
       + (late ? ` (${late} skipped, already kicked off)` : ''));
   }
   console.log(`\n${total} forecast(s) offered.`);
@@ -830,7 +927,7 @@ async function cmdMatchPredict() {
   let total = 0;
   for (const L of LEAGUES) {
     const { round, rows } = matchesFor(L);
-    if (round == null || !rows.length) { console.log(`${L.code}: no open round.`); continue; }
+    if (!rows.length) { console.log(`${L.code}: no open round.`); continue; }
     const now = Date.now();
     /* WAIT FOR THE OFFICIAL, THEN FREEZE. The row is written once and never
        revised, which is right — but it was written the first hour the round
@@ -854,7 +951,7 @@ async function cmdMatchPredict() {
     const late = rows.filter((r) => r.kickoff && new Date(r.kickoff).getTime() <= now).length;
     const waiting = rows.length - fresh.length - late;
     if (!fresh.length) {
-      console.log(`${L.code}: round ${round} — nothing due yet`
+      console.log(`${L.code}: round ${round ?? '-'} — nothing due yet`
         + `${waiting ? ` (${waiting} waiting on an official)` : ''}`
         + `${late ? `, ${late} already kicked off` : ''}.`);
       continue;
@@ -866,7 +963,7 @@ async function cmdMatchPredict() {
     });
     if (!res.ok) throw new Error(`plb_match_predictions: ${res.status} ${await res.text()}`);
     total += fresh.length;
-    console.log(`${L.code}: round ${round} — ${fresh.length} match forecast(s) logged`
+    console.log(`${L.code}: round ${round ?? '-'} — ${fresh.length} match forecast(s) logged`
       + ` (${fresh.filter((r) => r.ref_carded).length} with a rated official)`
       + (waiting ? `, ${waiting} waiting on one` : '')
       + (late ? `, ${late} already kicked off` : ''));
@@ -913,8 +1010,8 @@ async function cmdMatchGrade() {
 function cmdMatches() {
   for (const L of LEAGUES) {
     const { round, rows } = matchesFor(L);
-    if (round == null || !rows.length) { console.log(`${L.code}: no open round.\n`); continue; }
-    console.log(`${L.code} — matchday ${round}, ${rows.length} fixtures`);
+    if (!rows.length) { console.log(`${L.code}: no open round.\n`); continue; }
+    console.log(`${L.code} — matchday ${round ?? '-'}, ${rows.length} fixtures`);
     for (const r of rows) {
       console.log(`  ${r.home} v ${r.away.padEnd(4)} heat ${String(r.exp_cards).padStart(5)}  `
         + `o3.5 ${pctStr(r.p_over_3_5)}  o4.5 ${pctStr(r.p_over_4_5)}  BTC ${pctStr(r.p_both_carded)}  `
@@ -932,7 +1029,7 @@ const pctStr = (p) => (p * 100).toFixed(0).padStart(3) + '%';
    text; executing the real function is the only way that cannot happen. */
 export {
   candidatesFor, collect, buildAcca, wasBooked, LEAGUES, MODEL_VERSION, modelVersion, SHRINK_MATCHES,
-  matchesFor, outcomeTotals, cardCountsFromFixture, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts, findRoot
+  matchesFor, openMatches, outcomeTotals, cardCountsFromFixture, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts, findRoot
 };
 /* Exported as a lookup rather than the object, so a guard has to ask about a
    league that exists instead of reading `undefined` off a typo and passing. */

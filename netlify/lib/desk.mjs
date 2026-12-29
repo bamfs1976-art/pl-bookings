@@ -8,11 +8,11 @@
    is wrong.
 
    Two choices that differ from the acca logger, both on purpose:
-   - THE ROUND. The logger takes the first round with any unplayed fixture,
-     which for a whole weekend can be a round whose one straggler is all that
-     is left. A reader asking for "this round" means the next real one, so
-     pickRound takes the earliest round with at least half its fixtures
-     unstarted, and finished fixtures are never offered.
+   - THE ROUND. The logger stays on a round until its last match in turn has
+     kicked off (openMatches in scripts/accas.mjs), which for a whole weekend
+     can be a round with one match left. A reader asking for "this round" means
+     the next real one, so pickRound takes the earliest round with at least half
+     its fixtures unstarted, and finished fixtures are never offered.
    - THE DERBY BOOST. The pages apply it to every player in a derby (and
      matchesFor does too); the acca logger does not. The connector answers
      for the pages. */
