@@ -5,7 +5,7 @@
 // through PLDCore.matchSquadName. A fixture absent from here prices off
 // squad minute-weights exactly as it always has — that is the normal
 // state until about an hour before kick-off, not a failure.
-// Fetched 2026-12-29T17:52Z.
+// Fetched 2026-12-29T19:10Z.
 //
 // THE GLOBAL IS NOT CALLED `LINEUPS`, and that is deliberate. index.html
 // already declares a top-level `const LINEUPS` for assets/lineup.js (the
@@ -14,6 +14,8 @@
 // a parse error, not a shadow: the whole inline script fails and the desk
 // renders blank. Read `window.LINEUP_SHEETS`.
 var __LINEUP_SHEETS = {
+  "1557542":{"HUL":{start:["K. Tzolakis", "J. Egan", "S. Ajayi", "P. McNair", "R. Giles", "M. Crooks", "R. Slater", "J. Gelhardt", "M. Belloumi", "S. Thomas", "Ilyas  Ansah"],sub:["A. Ömür", "J. Hjertø-Dahl", "C. Mouzakitis", "M. Cho", "L. Herrington", "C. Hughes", "D. Phillips", "J. Butland", "Ben Robinson"]},"LEE":{start:["J. Trafford", "J. Rodon", "N. Elvedi", "T. Muharemović", "J. Bogle", "E. Ampadu", "A. Tanaka", "J. Justin", "S. Longstaff", "N. Okafor", "D. Calvert-Lewin"],sub:["M. Zetterer", "M. Bard", "J. Bijol", "G. Gudmundsson", "I. Gruev", "A. Stach", "H. Wilson", "D. James", "L. Nmecha"]}},
+  "1557546":{"BHA":{start:["B. Verbruggen", "F. Kadıoğlu", "L. Vušković", "P. Struijk", "J. Hadjam", "P. Groß", "José María Andrés Baixauli", "D. Gómez", "J. Hinshelwood", "M. De Cuyper", "C. Kostoulas"],sub:["G. Rutter", "I. Osman", "Y. Minteh", "M. O'Riley", "Y. Ayari", "M. Wieffer", "M. Svoboda", "Costinha", "J. Steele"]},"TOT":{start:["A. Kinský", "Pedro Porro", "J. van Hecke", "M. van de Ven", "A. Robertson", "C. Gallagher", "Mateus Fernandes", "A. Gray", "L. Bergvall", "M. Tel", "Omar Marmoush"],sub:["L. Williams-Barnett", "D. Solanke", "Luca Gunter", "M. Senesi", "D. Udogie", "B. Davies", "J. Maddison", "D. Kulusevski", "R. Bentancur"]}},
   "1563370":{"BLB":{start:["A. Pears", "Gady Beyuku", "H. Carter", "S. McLoughlin", "Yuri Ribeiro", "Kristi Montgomery", "Sam Morsy", "J. Fevrier", "M. Baradji", "O. Afolayan", "A. Guðjohnsen"],sub:["H. Pickering", "I. Dunn", "M. Decandia", "D. De Neve", "J. Garrett", "Felix Goddard", "A. Kargbo", "M. Litherland", "Y. Ohashi"]},"WRE":{start:["A. Patterson", "D. Hyam", "C. Doyle", "J. Worrall", "Daniel Edward Peter Imray", "G. Dobson", "B. Whiteman", "G. Thomason", "J. Ekomié", "N. Broadhead", "K. Moore"],sub:["L. Cacace", "B. Cadamarteri", "A. James", "M. James", "I. Kaboré", "R. Longman", "L. O'Brien", "Z. Vyner", "D. Ward"]}},
 };
 if (typeof module !== "undefined" && module.exports) module.exports = __LINEUP_SHEETS;
