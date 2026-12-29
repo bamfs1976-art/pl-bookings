@@ -1927,7 +1927,7 @@
         x.fillStyle = '#0c1322'; x.font = '700 26px ' + DISP;
         x.fillText(fit(x, r.name, 420), P + 54, mid - 4);
         x.fillStyle = '#8b94a5'; x.font = '600 17px ' + BODY;
-        x.fillText(fit(x, r.fixture + (r.matches ? ' · ' + r.matches + ' games' : ''), 420),
+        x.fillText(fit(x, r.fixture + (r.matches ? ' · ' + r.matches + (r.matches === 1 ? ' game' : ' games') : ''), 420),
                    P + 54, mid + 22);
         var fc = r.factor >= 1.08 ? '#dc2626' : r.factor <= 0.94 ? '#64748b' : '#d97706';
         x.fillStyle = fc; x.font = '800 32px ' + DISP; x.textAlign = 'right';
