@@ -254,6 +254,16 @@ ok(V.accas({ PL: pl }, null, LATE, { result }).includes('No priced matches from 
 const unpriced = { PL: lg('PL', season(6, 4).slice(0, 12), [fix(410, 'AAA', 'BBB', '2027-01-03T16:30:00+00:00')]) };
 ok(V.accas(unpriced, null, '2027-01-03T12:00:00Z', { result }).includes('No priced matches from Fri 1 Jan to Sun 3 Jan'), 'acca: a match still to come on Sunday keeps this weekend');
 ok(V.accas({ PL: pl }, null, '2027-01-02T21:00:00Z', { result }).includes('No priced matches from Fri 1 Jan to Sun 3 Jan'), 'acca: Saturday night is still this weekend');
+// a blank weekend: fixtures load eight days ahead, so on a Friday or Saturday
+// the next weekend is only partly there and must not be picked from
+const nextOnly = { PL: lg('PL', season(6, 4), nextWk) };
+for (const [day, at] of [['Friday', '2027-01-01T09:00:00Z'], ['Saturday', '2027-01-02T23:30:00Z']]) {
+  const blank = V.accas(nextOnly, null, at, { line: 8.5, folds: 6, result });
+  ok(blank.includes('No priced matches from Fri 1 Jan to Sun 3 Jan') && !blank.includes('cn-leg'), `acca: a blank weekend on a ${day} does not roll to a part-loaded one`);
+}
+for (const at of ['2027-01-03T00:30:00Z', LATE]) {
+  ok(V.accas(nextOnly, null, at, { line: 8.5, folds: 6, result }).includes('6 priced matches, Fri 8 Jan to Sun 10 Jan'), `acca: on a Sunday (${at}) all of the next weekend is loaded, so it rolls`);
+}
 ok(/Only 8 priced matches from Fri 1 Jan to Sun 3 Jan, not enough for 10 legs\. Pick fewer legs\./.test(V.accas(accaLs, null, NOW, { folds: 10, result })), 'acca: too few matches, naming the weekend');
 ok(V.accas(accaLs, null, NOW).includes('Over 8.5 corners, 6-fold'), 'acca: no options at all');
 
@@ -263,6 +273,13 @@ ok(meth.includes('2,967') && meth.includes('0.2281') && meth.includes('0.2255') 
 const other = V.method({ ...result, test_matches: 1234, brier_model: 0.2 });
 ok(other.includes('1,234') && other.includes('0.2000') && !other.includes('2,967'), 'method: nothing is typed twice');
 ok(/Test figures could not be loaded/.test(V.method(null)) && !/2,967|0\.2281/.test(V.method(null)), 'method: no figures without the file');
+
+// the address of the clubs tab: ?lg= and ?c=
+ok(/No league found/.test(V.clubs({ PL: pl }, null, 'AAA', NOW)) && !/Alpha/.test(V.clubs({ PL: pl }, null, 'AAA', NOW)), 'clubs: a club with no league is not found');
+ok(/No league found/.test(V.clubs({ PL: pl }, '', 'AAA', NOW)) && /No league found/.test(V.clubs({ PL: pl }, 'constructor', 'AAA', NOW)), 'clubs: an empty or unknown league is not found');
+ok(V.clubs({ PL: pl }, null, null, NOW) === V.clubIndex({ PL: pl }, null), 'clubs: no league and no club is the first table');
+ok(V.clubs({ PL: pl }, 'PL', 'AAA', NOW) === V.club(pl, 'AAA', NOW) && /No club found/.test(V.clubs({ PL: pl }, 'PL', 'ZZZ', NOW)), 'clubs: a league and a club');
+ok(/no data for La Liga/.test(V.clubs({ PL: pl, LL: null }, 'LL', 'AAA', NOW)), 'clubs: a league that did not load says so');
 
 // crests only when the page has loaded profile.js
 ok(!V.club(pl, 'AAA', NOW).includes('[crest'), 'no profile.js, no crest');

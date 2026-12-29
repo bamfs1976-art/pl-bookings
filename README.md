@@ -171,8 +171,8 @@ the whole app offline. Detail: [docs/deploy.md](docs/deploy.md),
   through this site's own proxy, and this season's fouls come from
   FPL-Core-Insights, used with a link back as its README asks. Nothing is
   fetched, scraped or derived from FBref, WhoScored, FootyStats or Understat.
-  Bookmaker prices arrive only through API-Football and Bzzoiro, and no page
-  names a bookmaker. The full position, and the app's own Sources & licences view,
+  Bookmaker price feeds arrive only through API-Football and Bzzoiro, and no
+  page names a bookmaker. The full position, and the app's own Sources & licences view,
   are in [docs/sources.md](docs/sources.md).
 - **Libraries.** Tabulator, jStat, simple-statistics, PapaParse and the
   Supabase client, all MIT, vendored and hash-pinned by

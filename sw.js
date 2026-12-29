@@ -71,9 +71,8 @@ const SHELL = [
   '/data/corner_odds.js',
   '/research/corners/result.json',
   /* The Champions League tie list, written once a day by data/harvest_ucl.py.
-     Added only now the file exists, for the same reason as every other
-     optional feed: addAll is atomic and one missing file empties the whole
-     shell. */
+     Listed only once the file existed. Each entry is cached on its own, so a
+     missing one costs that file and not the whole shell. */
   '/data/ucl_ties.js',
   '/data/pl_fixtures.js',
   '/data/pl_fxstats.js',
@@ -138,7 +137,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  /* Cached one at a time, NOT with addAll. addAll is atomic: a single 404
+  /* Cached one at a time, because the all-in-one call is atomic: a single 404
      rejects the whole promise, the install fails, and the app has no offline
      shell at all — so a renamed data file would take the entire PWA down
      rather than costing it one page. With 28 entries across four desks that

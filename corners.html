@@ -176,7 +176,7 @@
         <h2 class="ft-h" id="ftRG">Responsible gambling</h2>
         <div class="rg" role="note">
           <span class="rg-18" aria-hidden="true">18+</span>
-          <span><strong>Over 18s only.</strong> Research, not betting advice — no result is guaranteed. Never stake more than you can afford to lose.
+          <span><strong>Over 18s only.</strong> Research, not betting advice: no result is guaranteed. Never stake more than you can afford to lose.
             <br><a href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer">BeGambleAware</a>
             <span class="rg-sep" aria-hidden="true">·</span>
             <a href="https://www.gamcare.org.uk/" target="_blank" rel="noopener noreferrer">GamCare</a>
@@ -247,27 +247,35 @@
     });
     return Ls;
   }
+  /* How many of the frames are ready. */
   function framesReady() {
-    return SOURCES.every(function (s) {
+    return SOURCES.filter(function (s) {
       try { return !!document.getElementById(s.frame).contentWindow.__ready; }
       catch (e) { return true; }   // cannot see it, so stop waiting for it
-    });
+    }).length;
   }
-  /* Waits up to three seconds, then goes on without what is missing. */
+  /* Waits up to three seconds, then goes on without what is missing. On a slow
+     phone a league can still arrive after that, so it calls fn again each time
+     one does. A blocked frame counts as ready, so this ends. */
   function whenReady(fn) {
-    var tries = 0;
+    var tries = 0, seen = -1;
     (function poll() {
-      if (framesReady() || ++tries > 60) { fn(); return; }
-      setTimeout(poll, 50);
+      var n = framesReady();
+      if (n === SOURCES.length || ++tries > 60) {
+        if (n > seen) { seen = n; fn(); }
+        if (n === SOURCES.length) return;
+      }
+      setTimeout(poll, tries > 60 ? 250 : 50);
     })();
   }
 
-  /* The test figures, or null. Only two tabs quote them. */
+  /* The test figures, or null. Only two tabs quote them. Null after five
+     seconds, and fn is called again if they arrive later. */
   function getResult(fn) {
     if (ROUTE !== 'method' && ROUTE !== 'accas') { fn(null); return; }
-    var done = false;
-    var finish = function (r) { if (!done) { done = true; fn(r); } };
-    setTimeout(function () { finish(null); }, 5000);
+    var called = false;
+    var finish = function (r) { if (!called || r) { called = true; fn(r); } };
+    setTimeout(function () { if (!called) finish(null); }, 5000);
     fetch('/research/corners/result.json')
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(finish, function () { finish(null); });
@@ -284,9 +292,7 @@
     if (ROUTE === 'accas') {
       return V.accas(Ls, odds(), now, { line: q.get('line'), folds: q.get('folds'), result: data.result });
     }
-    if (ROUTE === 'clubs') {
-      return c && Object.prototype.hasOwnProperty.call(Ls, lg) && Ls[lg] ? V.club(Ls[lg], c, now) : V.clubIndex(Ls, lg);
-    }
+    if (ROUTE === 'clubs') return V.clubs(Ls, lg, c, now);
     return V.matches(Ls, odds(), now, { lg: lg });
   }
   function failed(err) {
@@ -297,6 +303,25 @@
   function render() {
     try { view.innerHTML = html(); } catch (err) { failed(err); }
     view.removeAttribute('aria-busy');
+  }
+
+  /* Draws the view again for data that came late. The reader may be part way
+     through it, so the button or link in focus is found again in the new view
+     and put back where it was on the screen. The choices are in the address. */
+  function redraw() {
+    var was = view.contains(document.activeElement) ? document.activeElement : null;
+    var name = function (el) {
+      return ['href', 'data-cn-lg', 'data-cn-line', 'data-cn-folds'].map(function (a) { return el.getAttribute(a); }).join('|');
+    };
+    var same = function () {
+      return [].filter.call(view.querySelectorAll('a,button'), function (el) { return name(el) === name(was); });
+    };
+    var nth = was ? same().indexOf(was) : -1, top = was ? was.getBoundingClientRect().top : 0;
+    render();
+    var now = nth === -1 ? null : same()[nth];
+    if (!now) return;
+    now.focus({ preventScroll: true });
+    window.scrollBy(0, now.getBoundingClientRect().top - top);
   }
 
   /* The league, line and legs buttons. The choice goes in the address, so a
@@ -322,14 +347,20 @@
     PLDProfile.wire();
   }
 
-  getResult(function (result) {
-    data.result = result;
-    if (ROUTE === 'method') { render(); return; }
-    whenReady(function () {
-      data.Ls = readFrames(new Date().toISOString());
-      render();
+  if (ROUTE === 'method') {
+    getResult(function (result) { data.result = result; redraw(); });
+  } else {
+    var waiting = false;
+    getResult(function (result) {
+      data.result = result;
+      if (waiting) { if (data.Ls) redraw(); return; }
+      waiting = true;
+      whenReady(function () {
+        data.Ls = readFrames(new Date().toISOString());
+        redraw();
+      });
     });
-  });
+  }
 })();
 </script>
 <script>

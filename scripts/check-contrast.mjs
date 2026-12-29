@@ -117,6 +117,28 @@ assert.deepStrictEqual(fails, [],
   'is what it was chosen for — an --*-ink token exists precisely so the two ' +
   'uses do not have to share a value.');
 
+/* THE 18+ BADGE is text on a fill, so none of the pairs above cover it. Its own
+   rule is read here, whatever it uses, because it sits beside every number. */
+{
+  const rule = /^\.rg-18\s*\{([^}]*)\}/m.exec(css);
+  assert.ok(rule, '.rg-18 is not in tw.css, so the 18+ badge is unstyled');
+  for (const [themeName, theme] of [['light', LIGHT], ['dark', DARK]]) {
+    for (const lg of LEAGUES) {
+      const lgTokens = themeName === 'dark'
+        ? new Map([...block('html.' + lg), ...block(`html[data-theme="dark"].${lg}`)])
+        : block('html.' + lg);
+      const colour = (prop) => {
+        const v = (new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([^;]+)`).exec(rule[1]) || [])[1].trim();
+        const t = /^var\((--[\w-]+)\)$/.exec(v);
+        return t ? hex(t[1], theme, lgTokens) : v.replace('#', '').replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3');
+      };
+      const r = ratio(colour('color'), colour('background'));
+      checked.push(1);
+      assert.ok(r >= AA_BODY, `${themeName}/${lg}: the 18+ badge is ${r.toFixed(2)}:1 (needs ${AA_BODY})`);
+    }
+  }
+}
+
 /* The bands must not be carried by colour alone. Someone with deuteranopia
    cannot separate the orange/amber/grey ramp, and "the red one" is then not a
    piece of information they have. */

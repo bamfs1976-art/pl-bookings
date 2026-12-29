@@ -263,8 +263,9 @@
   }
 
   /* Priced matches not yet kicked off, Friday to Sunday UK time: this weekend,
-     or the next when only that one has any. With none in either, it names this
-     weekend, unless it is Sunday and the last match has kicked off. */
+     or the next when only that one has any, or when no match is left in this
+     one. Fixtures load eight days ahead, so the next weekend counts only once
+     its Sunday is wholly inside that. Before then it would be a part list. */
   function weekend(Ls, odds, now) {
     var at = new Date(now).getTime();
     var from = function (fri) {
@@ -283,9 +284,9 @@
       return { fri: fri, sun: sun, cands: out, left: left };
     };
     var w = from(friday(dayKey(at)));
-    if (w.cands.length) return w;
+    if (w.cands.length || dayKey(at + core().AHEAD) <= addDays(w.fri, 9)) return w;
     var next = from(addDays(w.fri, 7));
-    return next.cands.length || (dayKey(at) === w.sun && !w.left) ? next : w;
+    return next.cands.length || !w.left ? next : w;
   }
 
   /* The tested record for this acca, with a warning when it is thin (under 5
@@ -387,6 +388,13 @@
     })) + note('Corners a game this season, sorted by corners won minus conceded. Choose a club for its matches.');
   }
 
+  /* What /corners/clubs shows for ?lg= and ?c=. A club needs its league: two
+     leagues can use the same code. */
+  function clubs(Ls, lg, c, now) {
+    if (!c) return clubIndex(Ls, lg);
+    return has(Ls, lg) && Ls[lg] ? club(Ls[lg], c, now) : clubIndex(Ls, lg || 'none');
+  }
+
   function club(L, code) {
     if (!L) return empty('Corners: no data for this league. Try again shortly.');
     var back = note('<a href="' + clubsUrl(L.code) + '">Back to the ' + esc(L.name) + ' table</a>');
@@ -478,7 +486,7 @@
   }
 
   var api = {
-    matches: matches, accas: accas, clubIndex: clubIndex, club: club, method: method,
+    matches: matches, accas: accas, clubs: clubs, clubIndex: clubIndex, club: club, method: method,
     panel: panel, line: line, one: one, pct: pct, esc: esc
   };
   root.CornersViews = api;

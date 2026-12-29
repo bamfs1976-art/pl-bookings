@@ -1527,7 +1527,7 @@
   <section id="panel-sources" class="page">
     <div class="page-head">
       <h1>Sources &amp; licences</h1>
-      <p>Every dataset behind these numbers, what it is licensed under, and the sources this desk will not take data from.</p>
+      <p>Every dataset behind these numbers, its licence where we have one on record, and the sources this desk will not take data from.</p>
     </div>
     <div class="surface" style="border-radius:12px;padding:1.2rem;line-height:1.6;max-width:860px">
       <h2 style="margin-top:0">Data</h2>
@@ -1549,8 +1549,32 @@
           <p class="src-note">Live squads, minutes, card counts and availability flags, through this site&rsquo;s own proxy. Not redistributed as a dataset.</p>
         </li>
         <li class="src-item">
+          <h4>API-Football<span class="src-lic">Keyed API, under its terms</span></h4>
+          <p class="src-note">Player form, fixtures, results, confirmed line-ups, injuries, this season&rsquo;s referee figures and the bookings ledgers for all four leagues. Also each match&rsquo;s corners, fouls and cards, squads and live card updates outside the Premier League, the Champions League ties and referee figures, and many of the club crests and player photos. <a href="https://www.api-football.com" target="_blank" rel="noopener noreferrer">api-football.com</a></p>
+        </li>
+        <li class="src-item">
+          <h4>football-data.co.uk<span class="src-lic">Public domain</span></h4>
+          <p class="src-note">The same match records as the mirror above, read straight from the site where the mirror does not have them, as for the Championship. Club card rates, head-to-head records and last season&rsquo;s referee figures for the Championship, La Liga and Serie A come from these records. The referees&rsquo; names for La Liga and Serie A come from API-Football. <a href="https://www.football-data.co.uk" target="_blank" rel="noopener noreferrer">football-data.co.uk</a></p>
+        </li>
+        <li class="src-item">
+          <h4>FPL-Core-Insights<span class="src-lic">Free to use with a link back</span></h4>
+          <p class="src-note">Fouls this season for Premier League players, used once a player has 450 minutes. Where it has no figure for a player, the desk uses the fouls figure from API-Football. <a href="https://github.com/olbauday/FPL-Core-Insights" target="_blank" rel="noopener noreferrer">github.com/olbauday/FPL-Core-Insights</a></p>
+        </li>
+        <li class="src-item">
+          <h4>Plsimulator<span class="src-lic">Published ratings</span></h4>
+          <p class="src-note">A match model fitted each week to three seasons of results. Its ratings give the Premier League win chances and the chance of a close match, and they adjust Premier League booking chances. <a href="https://plsimulation.netlify.app" target="_blank" rel="noopener noreferrer">plsimulation.netlify.app</a></p>
+        </li>
+        <li class="src-item">
+          <h4>Referee appointments<span class="src-lic">Published lists</span></h4>
+          <p class="src-note">Who is refereeing each match, from the lists published by the EFL, the Spanish federation (RFEF), the Italian referees&rsquo; association (AIA) and the Premier League. They fill in matches where API-Football has not named a referee yet. A few Championship names were entered by hand from posts on X, because no official list was found.</p>
+        </li>
+        <li class="src-item">
+          <h4>ScoutingStats<span class="src-lic">No longer used</span></h4>
+          <p class="src-note">The first source of player form on this site. API-Football replaced it on 11 October 2026, and no player form shown now comes from ScoutingStats.</p>
+        </li>
+        <li class="src-item">
           <h4>Bzzoiro<span class="src-lic">Derived figures only</span></h4>
-          <p class="src-note">A consensus corners price, read from a few bookmakers. This site only shows it as a chance with the margin removed, in the Market column on <a href="/corners">Corners</a>. No page names or links to a bookmaker, and this site earns no commission. <a href="https://sports.bzzoiro.com" target="_blank" rel="noopener noreferrer">sports.bzzoiro.com</a></p>
+          <p class="src-note">A consensus corners price, read from a few bookmakers. This site shows it only on <a href="/corners">Corners</a>, as a chance with the margin removed and as the gap to our own chance. No page names or links to a bookmaker, and this site earns no commission. <a href="https://sports.bzzoiro.com" target="_blank" rel="noopener noreferrer">sports.bzzoiro.com</a></p>
         </li>
         <li class="src-item src-forbidden">
           <h4>Not used, and will not be</h4>
@@ -2288,7 +2312,7 @@ $("playerRows").addEventListener("input",e=>{
 // A bookmaker price used to live for as long as the row was open and was then
 // thrown away, so every check started from nothing and no comparison across
 // players was possible. They are kept now, which is the only reason the value
-// chart can exist: there is no odds feed in this app and never has been.
+// chart can exist: it has no feed of player card prices and never has had.
 // Local to the browser, because a price you saw is not a fact about the world
 // — it is what one book was showing you at one moment.
 // Players carry no id in the baked data, and a bare surname collides across
@@ -2341,8 +2365,8 @@ function renderValueChart(){
   if(!rows.length){
     host.innerHTML='<p class="beginner-hint">No prices kept yet. Open <b>Season risk</b>, click a '+
       '<b>P(card)</b> cell and type the bookmaker price you have been quoted — every price you '+
-      'check is kept here and plotted against our own number. There is no odds feed in this app, '+
-      'so this chart only ever shows prices you have entered yourself.</p>';
+      'check is kept here and plotted against our own number. This chart has no feed of player '+
+      'card prices, so it only ever shows prices you have entered yourself.</p>';
     return;
   }
   rows.sort((a,b)=>b.v.edge-a.v.edge);
@@ -3174,7 +3198,7 @@ const DK_VIEWS=[
   {id:"all",el:"dkAll",label:"All players",
    desc:"The complete current squad list from the live FPL feed — games played and discipline for every registered player, with fouls where the ScoutingStats data has them."},
   {id:"value",el:"dkValue",label:"Value",
-   desc:"Our booking probability against the bookmaker prices you have checked. There is no odds feed here — the chart plots the prices you type into a P(card) cell, which are now kept instead of thrown away."},
+   desc:"Our booking probability against the bookmaker prices you have checked. This chart has no feed of player card prices. It plots the prices you type into a P(card) cell, which are now kept instead of thrown away."},
   /* The screener is the fourth reading of the same squad: every column at
      once, sortable and filterable, on a virtual renderer so the minutes
      slider stays smooth over 600-odd rows. Built on first view — Tabulator
