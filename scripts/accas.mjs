@@ -943,7 +943,16 @@ async function cmdMatchPredict() {
        below, whichever comes first. Nothing goes ungraded: an unappointed
        fixture still lands, and ref_carded says which it was. Still write-once,
        still never revised, still before kick-off. */
-    const DEADLINE_H = 6;
+    /* TWELVE HOURS, FROM THE RECORD ITSELF. It was six, which assumed a run
+       every hour. GitHub starts this job about every seven hours, so between 10
+       September and 29 December 2026 fifteen matches kicked off with no match
+       forecast at all. Replayed against the real start times, twelve hours
+       catches all fifteen. It logs 7 of 241 forecasts before the referee who
+       was named later, none of them since October. Twenty-four hours catches no
+       more and does that to 40: La Liga and the Championship often name theirs
+       the day before. A wait of more than twelve hours between runs can still
+       miss one. */
+    const DEADLINE_H = 12;
     const due = (r) => !r.kickoff
       || new Date(r.kickoff).getTime() - now <= DEADLINE_H * 3600000;
     const fresh = rows.filter((r) =>
