@@ -14,4 +14,4 @@ The figures in `data/ref_pens.json` are typed in by hand from Betting Village St
 
 ## Corner market chances
 
-`data/corner_odds.js` comes from [Bzzoiro](https://sports.bzzoiro.com)'s free API (`data/fetch_corner_odds.py`), which gives a consensus total-corners price read from bookmakers. Its licence allows derived outputs and no raw redistribution (`research/bzzoiro-probe.md`). So only the over chance with the margin removed is stored: never a price, a bookmaker's name or a link.
+`data/corner_odds.js` comes from [Bzzoiro](https://sports.bzzoiro.com)'s free API (`data/fetch_corner_odds.py`), which gives a consensus total-corners price read from bookmakers. Its licence allows derived outputs and no raw redistribution (`research/bzzoiro-probe.md`). So only the over chance with the margin removed is stored: never a price, a bookmaker's name or a link. The site shows it on Corners and on each match page.

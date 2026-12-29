@@ -498,7 +498,7 @@
 
   var api = {
     matches: matches, accas: accas, clubs: clubs, clubIndex: clubIndex, club: club, method: method,
-    panel: panel, line: line, one: one, pct: pct, esc: esc
+    panel: panel, line: line, off: OFF, one: one, pct: pct, esc: esc
   };
   root.CornersViews = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

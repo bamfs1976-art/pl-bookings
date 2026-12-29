@@ -41,6 +41,7 @@
       : p === '/record' || p === '/record.html' ? 'record'
       : p === '/booked' || p === '/booked.html' ? 'booked'
       : p === '/europe' || p === '/europe.html' ? 'europe'
+      : p === '/match' || p === '/match.html' ? 'match'
       : (p === '/today' || p === '/season' || p === '/today.html') ? 'season'
       : 'home';
     document.documentElement.setAttribute('data-route', route);
@@ -54,6 +55,8 @@
       ? 'Track record — what the desk rated against what turned up — Bookings Desk'
       : route === 'booked'
       ? 'Most booked — every league, every club — Bookings Desk'
+      : route === 'match'
+      ? 'Match · Bookings Desk'
       : route === 'season'
       ? 'Every date, all season — Bookings Desk'
       : "Today's matches — Bookings Desk";
@@ -463,6 +466,12 @@
       suspension strip, because UEFA's accumulation rules are not evidenced here.
     </p>
     <div class="stats" id="statsEurope"></div>
+  </section>
+
+  <!-- ONE MATCH, /match?lg=PL&id=1557540. Drawn by renderMatch(). -->
+  <section id="matchBody" data-for="match">
+    <h1>Match</h1>
+    <p class="note">Loading the match.</p>
   </section>
 
   <section class="card" id="uclCard" data-for="europe" style="margin-top:14px" hidden>
@@ -1099,6 +1108,37 @@
       + '" title="' + esc(lab.title) + '">' + esc(lab.text) + '</span>';
   }
 
+  /* One player's booking risk, on a Today row and on the match page. */
+  function candHTML(p, t) {
+    var b = band(t.prob), club = p.L.clubBy[t.p.c] || { short: t.p.c };
+    /* A BUTTON, not a div. Every other page in this app opens a player
+       card when you tap a player; this one listed them and did nothing,
+       which only became obvious once it was the home page. role and
+       tabindex rather than a real <button> because the row carries a
+       crest, a meter and a percentage, and a button element would flatten
+       all of it into one label for a screen reader. */
+    return '<div class="cand cand-open" role="button" tabindex="0"'
+      + ' data-pk="' + esc(t.p.c) + '|' + esc(t.p.n) + '"'
+      + ' data-prob="' + (t.prob || 0) + '"'
+      + ' aria-label="' + esc(t.p.n) + ', ' + pct(t.prob) + ' to be booked'
+      + ' — open player card">'
+      + PLDProfile.crest({ short: t.p.c, name: club.name, img: t.p.ph || null })
+      + '<span class="cbadge">' + esc(t.p.c) + '</span>'
+      + '<span class="nm">' + esc(t.p.n)
+      + ' <span class="faint">' + esc(t.p.p || '') + '</span>'
+      /* OUT, OR A DOUBT. A player who is not playing cannot be booked,
+         and this board rated him exactly as though he were — a 40% top
+         risk who is not in the squad. The flag does NOT move the
+         probability: the feed says "Questionable" as readily as
+         "Missing Fixture", and dropping a doubtful player would be the
+         desk making the selection call the reader came here to make. */
+      + availFlag(p.L, t.p, p.fx.id)
+      + pipMeter(t.p) + '</span>'
+      + '<span class="pc-wrap"><span class="pc band ' + b[0] + '">' + pct(t.prob) + '</span>'
+      + (b[1] ? '<span class="sev">' + esc(b[1]) + '</span>' : '') + '</span>'
+      + '</div>';
+  }
+
   function rowHTML(p) {
     var ch = p.L.clubBy[p.fx.h] || { short: p.fx.h }, ca = p.L.clubBy[p.fx.a] || { short: p.fx.a };
     var all = [];
@@ -1108,35 +1148,7 @@
     all.sort(function (a, b) { return b.prob - a.prob; });
 
     var cands = all.length
-      ? all.slice(0, 5).map(function (t) {
-          var b = band(t.prob), club = p.L.clubBy[t.p.c] || { short: t.p.c };
-          /* A BUTTON, not a div. Every other page in this app opens a player
-             card when you tap a player; this one listed them and did nothing,
-             which only became obvious once it was the home page. role and
-             tabindex rather than a real <button> because the row carries a
-             crest, a meter and a percentage, and a button element would flatten
-             all of it into one label for a screen reader. */
-          return '<div class="cand cand-open" role="button" tabindex="0"'
-            + ' data-pk="' + esc(t.p.c) + '|' + esc(t.p.n) + '"'
-            + ' data-prob="' + (t.prob || 0) + '"'
-            + ' aria-label="' + esc(t.p.n) + ', ' + pct(t.prob) + ' to be booked'
-            + ' — open player card">'
-            + PLDProfile.crest({ short: t.p.c, name: club.name, img: t.p.ph || null })
-            + '<span class="cbadge">' + esc(t.p.c) + '</span>'
-            + '<span class="nm">' + esc(t.p.n)
-            + ' <span class="faint">' + esc(t.p.p || '') + '</span>'
-            /* OUT, OR A DOUBT. A player who is not playing cannot be booked,
-               and this board rated him exactly as though he were — a 40% top
-               risk who is not in the squad. The flag does NOT move the
-               probability: the feed says "Questionable" as readily as
-               "Missing Fixture", and dropping a doubtful player would be the
-               desk making the selection call the reader came here to make. */
-            + availFlag(p.L, t.p, p.fx.id)
-            + pipMeter(t.p) + '</span>'
-            + '<span class="pc-wrap"><span class="pc band ' + b[0] + '">' + pct(t.prob) + '</span>'
-            + (b[1] ? '<span class="sev">' + esc(b[1]) + '</span>' : '') + '</span>'
-            + '</div>';
-        }).join('')
+      ? all.slice(0, 5).map(function (t) { return candHTML(p, t); }).join('')
       : '<div class="faint" style="font-size:12.5px">No rated players.</div>';
 
     /* THREE STATES, NOT TWO. An official who is appointed and rated, an
@@ -1168,7 +1180,9 @@
       + '<span class="faint">v</span>'
       + PLDProfile.crest(ca) + '<b>' + esc(p.fx.a) + '</b>'
       + '</a>'
-      + '<div class="fx-when">' + esc(fmtTime(p.fx.d)) + '</div>'
+      + '<div class="fx-when">' + esc(fmtTime(p.fx.d))
+      + ' <a class="fx-match" href="/match?lg=' + esc(p.L.code) + '&amp;id=' + esc(p.fx.id) + '"'
+      + ' aria-label="Match page for ' + esc(p.fx.h) + ' versus ' + esc(p.fx.a) + '">Match</a></div>'
       + '</div>'
       + '<div class="fx-topr">'
       + '<div class="fx-refline">' + refLine + '</div>'
@@ -1205,6 +1219,145 @@
       + '</div>'
       + cornersLine(p)
       + '</div>';
+  }
+
+  /* ---- one match, /match?lg=PL&id=1557540 -------------------------------- */
+  /* The league and match an address asks for, or null. Nothing else in the
+     address is read, and only a known league and plain digits get through. */
+  function matchFromQuery(search) {
+    var q = new URLSearchParams(search || ''), lg = q.get('lg') || '', id = q.get('id') || '';
+    return ['PL', 'EFLC', 'LL', 'SA'].indexOf(lg) >= 0 && /^[0-9]+$/.test(id) ? { lg: lg, id: id } : null;
+  }
+
+  /* The card number logged before kick-off, from /api/match-record, or null.
+     A league plays each pairing once at each ground, so home and away find it. */
+  function loggedCards(matches, code, fx) {
+    var hit = (matches || []).filter(function (m) {
+      return m.league === code && m.home === fx.h && m.away === fx.a && m.rated != null;
+    })[0];
+    return hit ? Number(hit.rated) : null;
+  }
+
+  /* The whole page for one address. `logged` is the match record:
+     { state: 'loading' | 'done' | 'failed', matches: [] }. */
+  function matchHTML(q, logged) {
+    var today = '<p><a href="/">See today&rsquo;s matches</a></p>';
+    var byCode = function (list) { return list.filter(function (x) { return x.code === q.lg; })[0]; };
+    var L = q && byCode(LEAGUES);
+    if (q && !L) {
+      return '<h1>Match</h1><p class="note">The ' + esc(byCode(SOURCES).name) + ' data could not be loaded, so this '
+        + 'match cannot be shown. Reload the page to try again.</p>' + today;
+    }
+    var fx = L && L.fixtures.filter(function (f) { return String(f.id) === q.id; })[0];
+    if (!fx) return '<h1>Match not found</h1><p class="note">Check the link, or pick a match from today&rsquo;s list.</p>' + today;
+
+    var off = ((CV && CV.off) || { PST: 'Postponed', CANC: 'Cancelled' })[fx.st];
+    var done = C.isPlayed(fx);
+    /* Only a match still to come is priced. The card model uses the season to
+       date, so pricing an old match now is not what was said before it. */
+    var p = off || done ? null : price(L, fx);
+    var home = esc(clubName(L, fx.h)), away = esc(clubName(L, fx.a));
+
+    var when = !fx.d ? 'Time to be confirmed'
+      : C.kickoffTbc(L.fixtures).has(String(fx.id)) ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
+      : fmtWhen(fx.d);
+    var ref = !fx.ref ? 'Referee not named' : 'Referee: ' + fx.ref
+      + (!p ? '' : !p.ref.ref ? ' (no card record yet, so the league rate is used)'
+         : p.ref.ref.borrowed ? ' (card record from another league)' : '');
+    var head = '<div class="fx-top"><div class="fx-topl">'
+      + '<h1 class="mt-teams"><span>' + PLDProfile.crest(L.clubBy[fx.h] || { short: fx.h }) + home + '</span>'
+      + ' <span class="faint">v</span> <span>' + PLDProfile.crest(L.clubBy[fx.a] || { short: fx.a }) + away + '</span></h1>'
+      + '<div class="fx-when"><span class="lg ' + esc(L.code) + '">' + esc(L.code) + '</span> ' + esc(when) + '</div>'
+      + '<div class="fx-when">' + esc(ref) + '</div>'
+      + (off || done ? '<div class="fx-when"><b>' + esc(off || 'Finished') + '</b></div>'
+         : '<div class="fx-when">' + (p && p.m.xi ? 'Line-ups confirmed' : 'Line-ups not confirmed') + '</div>')
+      + '</div></div>';
+
+    /* A fault in the corners code costs this page its corners and no more. */
+    var corners, pre = null;
+    try {
+      corners = CV.panel(L.corners, fx, done ? null : cornerOdds(), new Date());
+      if (done) pre = CC.priceIn(L.corners, fx, null);
+    } catch (e) {
+      corners = '<section class="cn-panel"><h3>Corners</h3><p class="note">Corners: no data for this match.</p></section>';
+    }
+
+    var cards;
+    if (off) {
+      cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">' + esc(off) + '. No card chances.</p></section>';
+    } else if (done) {
+      var st = (L.fxstats || {})[fx.id] || {}, sh = st[fx.h] || {}, sa = st[fx.a] || {};
+      var rated = loggedCards(logged.matches, L.code, fx);
+      var sum = function (h, a) { return h == null || a == null ? null : Number(h) + Number(a); };
+      /* Yellows and reds side by side, never one total: the feed can
+         count a second yellow as a yellow and as a red. */
+      var shown = function (yellow, red) {
+        return yellow == null ? null : yellow + '\u00a0yellow' + (red ? ', ' + red + '\u00a0red' : '');
+      };
+      var line = function (label, h, a, total, before) {
+        return '<tr><th scope="row">' + label + '</th>' + [h, a, total, before].map(function (v) {
+          return '<td>' + (v == null ? '\u2013' : esc(v)) + '</td>';
+        }).join('') + '</tr>';
+      };
+      cards = '<section class="cn-panel"><h3>Result</h3><div class="bk-scroll"><table class="cn-table">'
+        + '<thead><tr><th scope="col">Count</th><th scope="col">' + home + '</th><th scope="col">' + away + '</th>'
+        + '<th scope="col">Total</th><th scope="col">Pre-match</th></tr></thead><tbody>'
+        + line('Cards', shown(sh.yc, sh.rc), shown(sa.yc, sa.rc), shown(sum(sh.yc, sa.yc), sum(sh.rc, sa.rc)),
+               rated == null ? null : n1(rated))
+        + line('Corners', sh.corners, sa.corners, sum(sh.corners, sa.corners), pre ? n1(pre.exp.total) : null) + '</tbody></table></div>'
+        + (sh.yc == null || sa.yc == null || sh.corners == null || sa.corners == null
+           ? '<p class="note">Some counts for this match could not be loaded.</p>' : '')
+        + (rated != null ? '' : '<p class="note">' + (logged.state === 'loading' ? 'Looking for the pre-match card number.'
+           : logged.state === 'failed' ? 'No pre-match card number was saved, or it could not be loaded.'
+           : 'No pre-match card number was saved.') + '</p>')
+        + (pre ? '<p class="note">The corner numbers below use only matches played before this one.</p>' : '') + '</section>';
+    } else if (!p) {
+      cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">Not enough player records to price cards for this match.</p></section>';
+    } else {
+      var side = function (name, k) {
+        var top = p[k].top || [];
+        return '<div class="fx-side"><h4>' + name + '</h4>' + (top.length
+          ? top.slice(0, 3).map(function (t) { return candHTML(p, t); }).join('')
+          : '<p class="note">No rated players.</p>') + '</div>';
+      };
+      cards = '<section class="cn-panel"><h3>Cards</h3><div class="cn-sum">'
+        + '<span>Expected total <b>' + n1(p.m.expected) + '</b></span>'
+        + '<span>' + home + ' <b>' + n1(p.m.expectedHome) + '</b></span>'
+        + '<span>' + away + ' <b>' + n1(p.m.expectedAway) + '</b></span></div><div class="mkts">'
+        + [3.5, 4.5, 5.5].map(function (n) {
+            return '<span class="mkt">Over ' + n + ' <b>' + pct(p.m.over[n]) + '</b></span>';
+          }).join('')
+        + '<span class="mkt">Both carded <b>' + pct(p.m.bothCarded) + '</b></span></div>'
+        + '<p class="note">Most likely to be booked</p>'
+        + '<div class="fx-sides">' + side(home, 'home') + side(away, 'away') + '</div></section>';
+    }
+
+    var share = function (attr, label, main) {
+      return '<button class="btn' + (main ? ' primary' : '') + '" type="button" ' + attr + '="' + esc(fx.id)
+        + '" data-lg="' + esc(L.code) + '">' + label + '</button>';
+    };
+    var buttons = !p || !S || !fx.d ? '' : '<div class="controls mt-share">'
+      + share('data-share-fx', 'Share match card', true)
+      + (S.statSheetCard ? share('data-sheet-fx', 'Download stat sheet') : '') + '</div>';
+
+    return '<div class="fx" data-lg="' + esc(L.code) + '" data-h="' + esc(fx.h) + '" data-a="' + esc(fx.a) + '">'
+      + head + cards + corners + buttons + '</div>';
+  }
+
+  function renderMatch() {
+    var q = matchFromQuery(location.search);
+    var L = q && LEAGUES.filter(function (x) { return x.code === q.lg; })[0];
+    var fx = L && L.fixtures.filter(function (f) { return String(f.id) === q.id; })[0];
+    var draw = function (logged) { $('#matchBody').innerHTML = matchHTML(q, logged); };
+    draw({ state: 'loading', matches: null });
+    if (!fx) return;
+    document.title = clubName(L, fx.h) + ' v ' + clubName(L, fx.a) + ' · Bookings Desk';
+    if (!C.isPlayed(fx)) return;
+    fetch('/api/match-record').then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (d) {
+      draw(d && d.configured ? { state: 'done', matches: d.matches || [] } : { state: 'failed', matches: null });
+    }).catch(function () { draw({ state: 'failed', matches: null }); });
   }
 
   /* PLDCore.refShort — one implementation across four pages. This was a local
@@ -2889,7 +3042,7 @@
      add a route here is silent: the head stamps data-route correctly, the CSS
      shows the right blocks, and the SCRIPT quietly builds the home page
      underneath them. It cost this route a debugging session. */
-  if (['season', 'accas', 'derbies', 'record', 'booked', 'europe'].indexOf(ROUTE) < 0) ROUTE = 'home';
+  if (['season', 'accas', 'derbies', 'record', 'booked', 'europe', 'match'].indexOf(ROUTE) < 0) ROUTE = 'home';
   /* The accas and derbies routes show no fixture list, so which LIST they
      would have shown is not a question they ask. Both index and price exactly
      as the other two do — the slips and the derby heat are built off the same
@@ -3421,6 +3574,7 @@
   });
 
   function loadTrack() {
+    if (onRoute('match')) return;
     var h = { apikey: SUPA.key, Authorization: 'Bearer ' + SUPA.key };
     var q = '?select=*&order=kickoff_first.desc&limit=40';
     fetch(SUPA.url + '/rest/v1/plb_accas' + q, { headers: h })
@@ -3466,6 +3620,8 @@
         + String((err && (err.message || err)) || 'unknown error') + '</span>';
       $('#shareBtn').disabled = true;
       $('#day').disabled = true;
+      $('#matchBody').innerHTML = '<h1>Match</h1><p class="note">This match could not be loaded. '
+        + 'Reload the page to try again.</p><p><a href="/">See today&rsquo;s matches</a></p>';
     } catch (e) { /* the DOM itself is gone; nothing useful left to do */ }
   }
 
@@ -3491,6 +3647,7 @@
   LEAGUES.forEach(prepare);
   index();
   if (!LEAGUES.length) {
+    if (ROUTE === 'match') renderMatch();
     $('#stats').innerHTML = '';
     $('#list').innerHTML = '';
     $('#empty').hidden = false;
@@ -3598,6 +3755,7 @@
       : ROUTE === 'record' ? '.lb-record'
       : ROUTE === 'booked' ? '.lb-booked'
       : ROUTE === 'europe' ? '.lb-europe'
+      : ROUTE === 'match' ? '.lb-today'
       : '.lb-today');
     if (cur) cur.setAttribute('aria-current', 'page');
     /* Only the derby list redraws — nothing else on the page reads it. */
@@ -3637,6 +3795,23 @@
       if (!ev.target.closest) return;
       var ucb = ev.target.closest('[data-share-ucl]');
       if (ucb) shareTie(ucb.getAttribute('data-share-ucl'), ucb);
+    });
+
+    /* The match page's rows and buttons, which are not under #list. */
+    $('#matchBody').addEventListener('click', function (ev) {
+      if (!ev.target.closest) return;
+      var b = ev.target.closest('[data-share-fx]'), c = ev.target.closest('.cand-open');
+      var sheet = ev.target.closest('[data-sheet-fx]');
+      if (b) shareFixture(b.getAttribute('data-share-fx'), b.getAttribute('data-lg'), b);
+      else if (sheet) shareSheet(sheet.getAttribute('data-sheet-fx'), sheet.getAttribute('data-lg'), sheet);
+      else if (c) openCand(c);
+    });
+    $('#matchBody').addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+      var c = ev.target.closest ? ev.target.closest('.cand-open') : null;
+      if (!c) return;
+      ev.preventDefault();
+      openCand(c);
     });
 
     /* Delegated, because the calendar's buttons are rebuilt by every render
@@ -3686,6 +3861,7 @@
        carry them. #all is the calendar. #accas now has a page of its own —
        sending it to the calendar was the closest thing available when there
        was nowhere better, and there is somewhere better now. */
+    if (ROUTE === 'match') { renderMatch(); return; }
     if (h === 'all' && ROUTE !== 'season') {
       location.replace('/today');
       return;

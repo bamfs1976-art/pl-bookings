@@ -37,6 +37,8 @@ const SHELL = [
   /* Europe. The route, because the Champions League ties are a view of
      today.html and `caches.match` matches on URL. */
   '/europe',
+  /* One match. Its address carries a query, which the offline fallback drops. */
+  '/match',
   /* The corners area and its three other tabs, one file behind all four. */
   '/corners',
   '/corners/accas',
