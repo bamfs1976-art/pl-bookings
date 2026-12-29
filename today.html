@@ -937,12 +937,12 @@
      So: today if anything is on today, otherwise the next date that has
      anything at all. The multi-league preference is gone rather than demoted —
      it would only ever have pulled the page off the date it is named for. */
-  function leaguesIn(rows) {
+  /* A league whose only match that day is off is not playing. */
+  function leaguesOn(k) {
     var s = {};
-    rows.forEach(function (p) { s[p.L.code] = 1; });
+    playable(DAYS[k]).forEach(function (p) { s[p.L.code] = 1; });
     return Object.keys(s);
   }
-  function leaguesOn(k) { return leaguesIn(DAYS[k]); }
   /* Named separately so the hero stats can ask for the date the page will open
      on BEFORE the picker exists to be read. defaultDay() is the same answer. */
   function defaultDayKey() { return defaultDay(); }
@@ -1453,7 +1453,7 @@
     var names = codes.map(function (c) {
       return (LEAGUES.filter(function (L) { return L.code === c; })[0] || {}).name || c;
     });
-    var note = 'Covering ' + names.join(' and ')
+    var note = (names.length ? 'Covering ' + names.join(' and ') : 'Every match on this date is called off')
       + '. Heat is the expected number of cards in the match, both sides added '
       + 'together, with the referee applied where one has been appointed.'
       + (sortKey() !== 'corners' ? ''
@@ -1524,7 +1524,7 @@
       + '<span class="daymeta">' + rows.length + ' match' + (rows.length === 1 ? '' : 'es')
       + (off ? ', ' + off + ' called off' : '') + ' · ' + n1(cards) + ' cards expected</span>'
       + '<span class="spacer"></span>'
-      + '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>'
+      + (on.length ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
       + '</div>'
       + '<div class="fx-grid">' + rows.map(rowHTML).join('') + '</div>'
       + '</section>';
@@ -1673,7 +1673,7 @@
     card.hidden = false;
 
     $('#accaHead').textContent = fmtDay(key) + ' — the day\'s acca';
-    var codes = leaguesIn(all.map(function (l) { return l.p; }));
+    var codes = leaguesOn(key);
     $('#accaSub').textContent = price.legs + ' legs from ' + all.length + ' match'
       + (all.length === 1 ? '' : 'es') + ' across ' + codes.join(', ')
       + ' — the likeliest market in each, one leg a match.';
@@ -3330,7 +3330,7 @@
     var legs = rows.map(function (p) { return candidates(p)[0]; })
       .filter(function (l) { return l && l.prob > 0; })
       .sort(function (a, b) { return b.prob - a.prob; });
-    var codes = leaguesIn(rows);
+    var codes = leaguesOn(key);
     var spec = {
       league: 'ALL',
       title: fmtDay(key),
@@ -3777,7 +3777,7 @@
       var codes = leaguesOn(k);
       return '<option value="' + k + '">' + esc(fmtDay(k)) + ' — '
         + DAYS[k].length + ' match' + (DAYS[k].length === 1 ? '' : 'es')
-        + ' · ' + codes.join('+') + '</option>';
+        + ' · ' + (codes.join('+') || 'called off') + '</option>';
     }).join('');
     $('#day').value = defaultDay();
     $('#day').addEventListener('change', render);

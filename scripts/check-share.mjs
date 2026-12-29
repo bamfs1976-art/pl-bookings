@@ -1545,8 +1545,6 @@ for (const page of ['eflc.html', 'laliga.html']) {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  /* The desks load accas.js first, and ask it which matches are called off. */
-  vm.runInContext(readFileSync(join(root, 'assets', 'accas.js'), 'utf8'), sandbox);
   vm.runInContext(wiring, sandbox);
 
   /* A share button in each grid, exactly as fixtureCard() renders it. */

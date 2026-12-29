@@ -16,7 +16,7 @@ const { CALLED_OFF } = createRequire(import.meta.url)('../assets/accas.js');
 const box = mkdtempSync(join(tmpdir(), 'called-off-'));
 process.on('exit', () => rmSync(box, { recursive: true, force: true }));
 for (const d of ['scripts', 'assets', 'data']) mkdirSync(join(box, d));
-for (const f of ['scripts/accas.mjs', 'assets/core.js', 'assets/accas.js', 'data/laliga_data.js', 'data/seriea_data.js']) cpSync(join(root, f), join(box, f));
+for (const f of ['scripts/accas.mjs', 'assets/core.js', 'assets/accas.js']) cpSync(join(root, f), join(box, f));
 
 /* Stands in for the database and for the results feed. Conflicts are settled
    as PostgREST does: ignore-duplicates keeps the old row, merge replaces it. */
@@ -65,8 +65,18 @@ const logAll = () => ['build', 'predict', 'match-predict'].forEach(run);
 /* Kick-off is hours from now: match forecasts wait for the referee until six
    hours before, and these matches have none. */
 const at = (h) => new Date(Date.now() + h * 36e5).toISOString();
-const LL = [[1, 'ATM', 'VAL'], [2, 'RAY', 'GET'], [3, 'ESP', 'BAR'], [4, 'LEV', 'RSO']];
-const SA = [[11, 'ROM', 'FRO'], [12, 'LEC', 'FIO'], [13, 'BGN', 'NAP'], [14, 'INT', 'JUV']];
+/* Made-up clubs and squads, so a transfer or a relegation cannot break this.
+   Each side has one player well clear of the rest, and no two are level. */
+const LL = [[1, 'LA', 'LB'], [2, 'LC', 'LD'], [3, 'LE', 'LF'], [4, 'LG', 'LH']];
+const SA = [[11, 'TA', 'TB'], [12, 'TC', 'TD'], [13, 'TE', 'TF'], [14, 'TG', 'TH']];
+for (const [file, konst, list] of [['laliga', 'LALIGA_PLAYERS', LL], ['seriea', 'SERIEA_PLAYERS', SA]]) {
+  const players = list.flatMap(([, h, a]) => [h, a]).flatMap((c, k) => Array.from({ length: 14 }, (_, i) => {
+    const min = 1200 - 20 * i, yc = i ? 1 + (i % 3) : 5 + k;
+    return { c, n: `${c} Player ${String.fromCharCode(65 + i)}`, p: ['DF', 'MF', 'FW'][i % 3], min, yc, rc: 0, y: +(yc / (min / 90)).toFixed(3), f: 1.2 };
+  }));
+  const refs = [{ n: 'Made Up Referee', matches: 10, ypg: 4, red: 0.1, pen: null, fpg: 24, cpf: 0.17 }];
+  writeFileSync(join(box, 'data', `${file}_data.js`), `const ${konst} = ${JSON.stringify(players)};\nconst REFS = ${JSON.stringify(refs)};\n`);
+}
 /* `over` changes one match, by id; everything else is not started. */
 function fixtures(over = {}, h = 3) {
   for (const [file, konst, list] of [['laliga', 'LALIGA_FIXTURES', LL], ['seriea', 'SERIEA_FIXTURES', SA]]) {
