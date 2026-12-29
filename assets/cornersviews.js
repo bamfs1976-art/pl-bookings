@@ -104,12 +104,29 @@
   // ---- shared markup -------------------------------------------------------
   function note(html) { return '<p class="note">' + html + '</p>'; }
   function empty(html) { return '<p class="empty">' + html + '</p>'; }
-  function table(head, rows) {
-    return '<div class="bk-scroll"><table class="cn-table"><thead><tr><th>' + head.join('</th><th>') +
-      '</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  /* label and head are plain or already escaped text; a row's first cell is its header. */
+  function table(label, head, rows) {
+    return '<div class="bk-scroll"><table class="cn-table" aria-label="' + label + '"><thead><tr><th scope="col">' +
+      head.join('</th><th scope="col">') + '</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
   }
   function row(cells, cls) {
-    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + cells.join('</td><td>') + '</td></tr>';
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + cells[0] + '</th><td>' +
+      cells.slice(1).join('</td><td>') + '</td></tr>';
+  }
+  /* The newest result behind the numbers, per league, so old data shows. */
+  function resultsTo(leagues) {
+    var out = leagues.map(function (L) {
+      var last = L.played.reduce(function (d, r) { return r[0] > d ? r[0] : d; }, '');
+      return last ? SHORT[L.code] + ' ' + esc(shortDate(last)) : '';
+    }).filter(Boolean);
+    return out.length ? 'Results to: ' + out.join(', ') + '.' : '';
+  }
+  function marketNote(odds) {
+    return 'Market: the chance from consensus total-corners prices with the margin removed, as of ' +
+      esc(shortDay(odds.built) + ', ' + clock(odds.built)) + ' UK time.';
+  }
+  function clubNote(L) {
+    return note('Past corners do not guarantee future ones. This season\'s league matches only. ' + resultsTo([L]));
   }
   function button(attr, value, label, on) {
     return '<button class="btn cn-chip" type="button" ' + attr + '="' + value + '" aria-pressed="' + !!on + '">' + label + '</button>';
@@ -145,9 +162,8 @@
       '<span>' + esc(clubName(L, fx.a)) + ' <b>' + one(p.exp.away) + '</b></span>' +
       '<span>League average total <b>' + one(p.exp.base) + '</b></span>' +
       '<span>More corners: <b>' + lean + '</b></span></div>' +
-      table(['Total corners', 'Our chance'].concat(market ? ['Market', 'Diff.'] : []), rows) +
-      (market ? note('Market: the chance from total-corners prices with the margin removed, as of ' +
-        esc(shortDay(odds.built) + ', ' + clock(odds.built)) + ' UK time. Diff. is in percentage points.') : '');
+      table('Chances for each corners line', ['Total corners', 'Our chance'].concat(market ? ['Market', 'Diff.'] : []), rows) +
+      (market ? note(marketNote(odds) + ' Diff. is in percentage points.') : '');
   }
 
   /* Each club's last five at this venue, from before the day of the match. */
@@ -159,7 +175,7 @@
       if (!n) return '<div><p>' + name + ': no ' + s[1] + ' games yet.</p></div>';
       return '<div><p>' + name + ', last ' + n + ' ' + s[2] + ': won <b>' + one(f.won) + '</b>, conceded <b>' +
         one(f.conceded) + '</b> a game</p>' +
-        (listed ? table(['Date', 'Opponent', 'Won', 'Conceded'], f.games.map(function (g) {
+        (listed ? table(name + ', last ' + n + ' ' + s[2], ['Date', 'Opponent', 'Won', 'Conceded'], f.games.map(function (g) {
           return row([esc(shortDate(g.d)), clubLink(L, g.opp), esc(g.won), esc(g.conceded)]);
         })) : '') + '</div>';
     }).join('') + '</div>';
@@ -193,7 +209,7 @@
   function present(Ls) { return ORDER.filter(function (k) { return has(Ls, k); }); }
 
   function matchCard(L, fx, odds, now) {
-    return '<article class="fx cn-match"><div class="fx-top"><div class="fx-topl">' +
+    return '<article class="fx cn-match" aria-label="' + esc(clubName(L, fx.h) + ' v ' + clubName(L, fx.a)) + '"><div class="fx-top"><div class="fx-topl">' +
       '<div class="fx-teams">' + crest(L, fx.h) + clubLink(L, fx.h) + ' <span class="faint">v</span> ' +
       crest(L, fx.a) + clubLink(L, fx.a) + '</div>' +
       '<div class="fx-when">' + (fx.tbc ? 'time TBC' : esc(clock(fx.d))) + '</div></div>' +
@@ -207,16 +223,17 @@
     var out = chips('League', [button('data-cn-lg', 'ALL', 'All', pick === 'ALL')].concat(codes.map(function (k) {
       return button('data-cn-lg', k, SHORT[k], pick === k);
     })));
-    var list = [], results = [];
+    out += note('The model beats a simple league average in testing, but only by a small margin. Read ' +
+      '<a href="/corners/method">how it works</a> before you rely on it.');
+    var list = [], shown = [];
     codes.forEach(function (k) {
       var L = Ls[k];
       if (pick !== 'ALL' && pick !== k) return;
       if (!L) { out += note(SHORT[k] + ': no data. Try again shortly.'); return; }
-      var last = L.played.reduce(function (d, r) { return r[0] > d ? r[0] : d; }, '');
-      if (last) results.push(SHORT[k] + ' ' + esc(shortDate(last)));
+      shown.push(L);
       L.upcoming.forEach(function (fx) { list.push({ L: L, fx: fx }); });
     });
-    if (results.length) out += note('Results to: ' + results.join(', ') + '. Times are UK time.');
+    out += note(resultsTo(shown) + ' Times are UK time.');
     if (!list.length) return out + empty('No matches in the next eight days.');
     list.sort(function (a, b) {
       return String(a.fx.d).localeCompare(String(b.fx.d)) || ORDER.indexOf(a.L.code) - ORDER.indexOf(b.L.code);
@@ -245,8 +262,8 @@
     return addDays(key, dow === 0 ? -2 : dow === 6 ? -1 : 5 - dow);
   }
 
-  /* Priced matches not yet kicked off, Friday to Sunday UK time: this weekend
-     while it has any, otherwise the next. */
+  /* Priced matches not yet kicked off, Friday to Sunday UK time: this weekend,
+     or the next when only that one has any. */
   function weekend(Ls, odds, now) {
     var at = new Date(now).getTime();
     var from = function (fri) {
@@ -264,7 +281,9 @@
       return { fri: fri, sun: sun, cands: out };
     };
     var w = from(friday(dayKey(at)));
-    return w.cands.length ? w : from(addDays(w.fri, 7));
+    if (w.cands.length) return w;
+    var next = from(addDays(w.fri, 7));
+    return next.cands.length ? next : w;
   }
 
   /* The tested record for this acca, with a warning when it is thin (under 5
@@ -272,7 +291,7 @@
   function record(result, lineNo, folds) {
     var by = result && result.acca && result.acca[String(lineNo)];
     var t = by && by.folds && by.folds[String(folds)];
-    if (!t) {
+    if (!t || !(t.weeks > 0) || !numeric([t.landed, t.predicted, t.leg_won, by.all_rate])) {
       return '<p class="cn-warn"><b>' + NO_RECORD + '</b>, so we cannot say how often an acca like this has landed. ' +
         'Accas lose far more often than they land.</p>';
     }
@@ -300,14 +319,16 @@
       return button('data-cn-line', l, 'Over ' + l, l === lineNo);
     })) + chips('Number of legs', C.ACCA_FOLDS.map(function (f) {
       return button('data-cn-folds', f, f + ' legs', f === folds);
-    }));
+    })) + note('An acca only wins if every leg wins, so the chances multiply. ' +
+      'Six legs at 70% each land about 1 weekend in 8.');
     present(Ls).forEach(function (k) {
       if (!Ls[k] && C.isTested(k)) out += note(SHORT[k] + ' data did not load, so its matches are left out.');
     });
 
     var w = weekend(Ls, odds, now), n = w.cands.length;
-    out += note(matchesWord(n) + ', ' + esc(shortDay(w.fri + 'T12:00:00Z')) + ' to ' +
-      esc(shortDay(w.sun + 'T12:00:00Z')) + '. Times are UK time.');
+    var days = esc(shortDay(w.fri + 'T12:00:00Z')) + ' to ' + esc(shortDay(w.sun + 'T12:00:00Z'));
+    var tested = present(Ls).filter(function (k) { return Ls[k] && C.isTested(k); }).map(function (k) { return Ls[k]; });
+    out += note(matchesWord(n) + ', ' + days + '. ' + resultsTo(tested) + ' Times are UK time.');
     var a = C.acca(w.cands.map(function (c) {
       var l = c.p.lines.filter(function (x) { return x.line === lineNo; })[0];
       return { d: c.fx.d, ours: l.ours, market: l.market, c: c };
@@ -316,12 +337,13 @@
     out += '<article class="fx cn-acca"><h2>Over ' + lineNo + ' corners, ' + folds + '-fold</h2>' +
       note('Each match needs ' + Math.ceil(lineNo) + ' or more corners in total.');
     if (!a) {
-      out += empty('Only ' + matchesWord(n) + ' this weekend, not enough for ' + folds + ' legs.');
+      out += empty((n ? 'Only ' + matchesWord(n) : 'No priced matches') + ' from ' + days + ', not enough for ' + folds +
+        ' legs.' + (n >= C.ACCA_FOLDS[0] ? ' Pick fewer legs.' : ''));
     } else {
       var market = a.legs.some(function (g) { return g.market != null; });
       out += '<div class="cn-sum"><span>Our chance all ' + folds + ' land <b>' + pctFine(a.ours) + '</b> ' + oneIn(a.ours) + '</span>' +
         (a.market != null ? '<span>Market <b>' + pctFine(a.market) + '</b></span>' : '') + '</div>' +
-        table(['Match', 'Kick-off', 'Our chance'].concat(market ? ['Market'] : []), a.legs.map(function (g) {
+        table('The legs, over ' + lineNo + ' corners', ['Match', 'Kick-off', 'Our chance'].concat(market ? ['Market'] : []), a.legs.map(function (g) {
           var c = g.c;
           var cells = [clubLink(c.L, c.fx.h) + ' v ' + clubLink(c.L, c.fx.a) + ' ' + badge(c.L.code),
             esc(shortDay(c.fx.d) + (c.fx.tbc ? ', time TBC' : ' ' + clock(c.fx.d))), pct(g.ours)];
@@ -329,10 +351,11 @@
           return row(cells, 'cn-leg');
         })) +
         (market && a.market == null ? note('No market total: not every leg has a market chance.') : '') +
+        (market ? note(marketNote(odds)) : '') +
         record(opts.result, lineNo, folds);
     }
-    return out + '</article>' + note('How the legs are picked: every Premier League, La Liga and Serie A match this weekend ' +
-      'that has not kicked off, ranked by our chance of going over the line, one leg per match. The combined chance ' +
+    return out + '</article>' + note('How the legs are picked: every Premier League, La Liga and Serie A match that weekend ' +
+      '(Friday to Sunday, UK time) that has not kicked off, ranked by our chance of going over the line, one leg per match. The combined chance ' +
       'treats the matches as independent. Championship matches are never used.');
   }
 
@@ -357,7 +380,7 @@
       .sort(function (a, b) { return (b.all.won - b.all.conceded) - (a.all.won - a.all.conceded) || a.c.localeCompare(b.c); });
     var out = nav + '<h2>' + esc(L.name) + ' corner table</h2>' + (L.tested ? '' : note(untested(L) + '. Averages only.'));
     if (!rows.length) return out + empty('No club table yet: no league matches with corner counts.');
-    return out + table(['Club', 'P', 'Won', 'Conceded', 'Home won', 'Away won'], rows.map(function (r) {
+    return out + clubNote(L) + table(esc(L.name) + ' corner table', ['Club', 'P', 'Won', 'Conceded', 'Home won', 'Away won'], rows.map(function (r) {
       return row([crest(L, r.c) + clubLink(L, r.c), r.all.n, one(r.all.won), one(r.all.conceded), one(r.home.won), one(r.away.won)]);
     })) + note('Corners a game this season, sorted by corners won minus conceded. Choose a club for its matches.');
   }
@@ -368,19 +391,36 @@
     if (!has(L.clubs, code)) return empty('No club found.') + back;
     var games = core().form(L.played, code, 'all', 999).games;
     var out = '<h2>' + crest(L, code) + esc(clubName(L, code)) + '</h2>' +
-      (L.tested ? '' : note(untested(L) + '. Averages only, with no expected total or chances.'));
+      (L.tested ? '' : note(untested(L) + '. Averages only, with no expected total or chances.')) + clubNote(L);
     if (!games.length) return out + empty('No league matches with corner counts yet.') + back;
-    out += table(['', 'Games', 'Won a game', 'Conceded a game'], [['All', 'all'], ['Home', 'home'], ['Away', 'away']].map(function (v) {
+    var name = esc(clubName(L, code));
+    out += table(name + ' averages', ['Venue', 'Games', 'Won a game', 'Conceded a game'], [['All', 'all'], ['Home', 'home'], ['Away', 'away']].map(function (v) {
       var a = averages(L, code, v[1]);
       return row([v[0], a.n, one(a.won), one(a.conceded)]);
     }));
-    out += table(['Date', 'Venue', 'Opponent', 'Won', 'Conceded', 'Total'], games.map(function (g) {
+    out += table(name + ' matches', ['Date', 'Venue', 'Opponent', 'Won', 'Conceded', 'Total'], games.map(function (g) {
       return row([esc(shortDate(g.d)), g.home ? 'Home' : 'Away', clubLink(L, g.opp), esc(g.won), esc(g.conceded), esc(g.won + g.conceded)]);
     }));
     return out + back;
   }
 
   // ---- /corners/method -----------------------------------------------------
+  function numeric(values) { return values.every(function (v) { return typeof v === 'number' && isFinite(v); }); }
+
+  /* Whether result has every field tested() reads. */
+  function complete(r) {
+    var C = core();
+    if (!r || !r.acca || !r.by_league) return false;
+    var leagues = Object.keys(r.by_league);
+    return leagues.length > 0 &&
+      leagues.every(function (k) { return has(SHORT, k) && r.by_league[k] && numeric([r.by_league[k].gain]); }) &&
+      numeric([r.test_matches, r.brier_base, r.brier_model, r.direction_right, r.always_home]) && r.brier_base > 0 &&
+      C.ACCA_LINES.every(function (l) {
+        var by = r.acca[String(l)], t = by && by.folds && by.folds['6'];
+        return !!t && t.weeks > 0 && numeric([t.landed, t.predicted, t.leg_won, by.all_rate]);
+      });
+  }
+
   /* The tested figures, all from research/corners/result.json. */
   function tested(r) {
     var by = r.by_league, leagues = Object.keys(by);
@@ -388,6 +428,7 @@
     var beat = leagues.every(function (k) { return by[k].gain > 0; });
     var six = function (l) { return r.acca[l].folds['6']; };
     var a = six('8.5');
+    var better = core().ACCA_LINES.every(function (l) { return six(String(l)).leg_won > r.acca[String(l)].all_rate; });
     return '<p>The settings were chosen on five seasons (2018/19 to 2022/23) of the Premier League, La Liga and Serie A. ' +
       'The model was then tested on ' + r.test_matches.toLocaleString('en-GB') + ' matches it had never seen ' +
       '(2023/24 to 2025/26), using only what was known before each match day.</p><ul>' +
@@ -401,11 +442,12 @@
       ' for always picking the home side.</li>' +
       '<li>Team strength (goal difference) added nothing beyond corners won and conceded, so it is left out.</li></ul>' +
       '<p>The code behind these pages has to reproduce these figures.</p>' +
-      '<h2>Weekend accas</h2><p>The accas tab takes this weekend\'s matches (Friday to Sunday, UK time) with the highest ' +
+      '<h2>Weekend accas</h2><p>The accas tab takes the coming weekend\'s matches (Friday to Sunday, UK time) with the highest ' +
       'chance of going over 8.5, 9.5 or 10.5 corners, one leg per match, and multiplies their chances. The same method ' +
       'was tested on ' + a.weeks + ' unseen weekends. A 6-fold over 8.5 landed ' + times(a.landed) + ' (' +
       pct(a.landed / a.weeks) + '), and the model said ' + pct(a.predicted) + '. A 6-fold over 9.5 landed ' +
-      times(six('9.5').landed) + ' and over 10.5 ' + times(six('10.5').landed) + '. Most weekends an acca loses. The tab ' +
+      times(six('9.5').landed) + ' and over 10.5 ' + times(six('10.5').landed) + '. ' + (better ? 'The legs it picks go over more often than matches in general, but most ' +
+      'weekends an acca still loses.' : 'Most weekends an acca loses.') + ' The tab ' +
       'warns on any acca that landed fewer than 5 times in testing, or clearly less often than the model said.</p>';
   }
 
@@ -423,13 +465,13 @@
       'binomial spread, tuned on past seasons.</p>' +
       '<p>Championship corners are not tested. Those clubs show corners won and conceded only.</p>' +
       '<h2>How it was tested</h2>' +
-      (result && result.acca && result.by_league ? tested(result) : '<p>' + NO_RECORD + '. Try again shortly.</p>') +
-      '<h2>The market column</h2><p>Where there is one, "Market" is the chance implied by a consensus total-corners price, ' +
-      'with the margin taken out. A figure more than 24 hours old is hidden. "Diff." is our chance minus the market\'s, in ' +
+      (complete(result) ? tested(result) : '<p>' + NO_RECORD + '. Try again shortly.</p>') +
+      '<h2>The market column</h2><p>Where there is one, "Market" is the chance implied by a consensus of a few bookmakers\' ' +
+      'total-corners prices, with the margin taken out. A figure more than 24 hours old is hidden. "Diff." is our chance minus the market\'s, in ' +
       'percentage points. A difference is not a reason to bet. The market knows things this model does not, such as team ' +
       'news.</p>' +
       '<h2>Limits</h2><ul><li>No team news, line-ups, weather or referee. A changed line-up can move corners a lot.</li>' +
-      '<li>Early in a season, each club\'s numbers rest on only a few games.</li>' +
+      '<li>Each club\'s numbers rest on this season only, so a limited number of games.</li>' +
       '<li>Corners are noisy. Even a well judged 60% chance loses 4 times in 10.</li></ul>' +
       '<h2>Data</h2><p>Past seasons: football-data.co.uk through the DataHub mirror (PDDL). This season: this site\'s own ' +
       'match harvest (API-Football). Market chances: derived from Bzzoiro\'s consensus prices.</p></div>';

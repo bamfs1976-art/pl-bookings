@@ -178,7 +178,7 @@ ok(/Corners: no data/.test(V.panel(null, fxP, null, NOW)), 'and so does the pane
 ok(!V.panel(plWithOwnResult, fxDone, null, NOW).includes('30'), 'last five leave out the match itself');
 const panelP = V.panel(pl, fxP, oddsNow, NOW);
 ok(['8.5', '9.5', '10.5', '11.5'].every((l) => panelP.includes(`Over ${l}`)) && /Expected total/.test(panelP), 'panel: total and four lines');
-ok(panelP.includes('<th>Market</th>') && panelP.includes('51%') && /margin removed/.test(panelP), 'a fresh market chance shows');
+ok(panelP.includes('<th scope="col">Market</th>') && panelP.includes('51%') && /margin removed/.test(panelP), 'a fresh market chance shows');
 ok(!/market/i.test(V.panel(pl, fxP, null, NOW)), 'no market chance, no market column or note');
 ok(!/market/i.test(V.panel(pl, fxP, oddsNow, '2026-12-31T12:00:00Z')), 'a stale market chance is hidden');
 for (const [st, word] of [['PST', 'Postponed'], ['CANC', 'Cancelled'], ['ABD', 'Abandoned']]) {
@@ -208,7 +208,7 @@ ok(!/<script>|<b>/.test(V.club(hostile, 'AAA', NOW)), 'names and codes from data
 const all = { PL: pl, EFLC: eflc, LL: null, SA: lg('SA', season(6, 4)) };
 const idx = V.clubIndex(all, 'PL');
 ok(idx.includes('href="/corners/clubs?lg=PL&amp;c=AAA"') && idx.includes('href="/corners/clubs?lg=EFLC"') && idx.includes('aria-current="page"'), 'index: club links and league links');
-ok(/No clubs? (table|data) yet|Corners: no data/.test(V.clubIndex(all, 'LL')), 'index: a league that failed says so');
+ok(V.clubIndex(all, 'LL').includes('Corners: no data for La Liga'), 'index: a league that failed says so');
 ok(V.clubIndex(all, undefined) === idx && V.clubIndex(all, '') === idx, 'index: no lg means the first league');
 for (const bad of ['constructor', evil, 'XX']) ok(/No league found/.test(V.clubIndex(all, bad)) && !V.clubIndex(all, bad).includes('<img'), `index: league ${bad} is not found`);
 ok(!/%/.test(V.clubIndex(all, 'EFLC')), 'Championship table has no percentage');
@@ -243,7 +243,9 @@ ok(dflt.includes('Over 8.5 corners, 6-fold') && !dflt.includes('<i>'), 'acca: ba
 ok(V.accas(accaLs, null, NOW, { line: '10.5', folds: '8', result }).includes('Over 10.5 corners, 8-fold'), 'acca: choices may be strings from data attributes');
 ok(/Test figures could not be loaded/.test(V.accas(accaLs, null, NOW, { line: 8.5, folds: 6 })), 'acca: no record says so');
 ok(/not enough for 10 legs/.test(V.accas(accaLs, null, NOW, { folds: 10, result })), 'acca: too few matches');
-ok(/not enough for 6 legs/.test(V.accas({ PL: pl }, null, '2027-03-01T00:00:00Z', { result })) && !/%/.test(V.accas({ PL: pl }, null, '2027-03-01T00:00:00Z', {})), 'acca: nothing this weekend');
+const none = V.accas({ PL: pl }, null, '2027-03-01T00:00:00Z', { result });
+ok(none.includes('No priced matches from Fri 5 Mar to Sun 7 Mar, not enough for 6 legs.') && !/this weekend|Only 0|Our chance/.test(none), 'acca: nothing this weekend or next names this weekend');
+ok(/Only 8 priced matches from Fri 1 Jan to Sun 3 Jan, not enough for 10 legs\. Pick fewer legs\./.test(V.accas(accaLs, null, NOW, { folds: 10, result })), 'acca: too few matches, naming the weekend');
 ok(V.accas(accaLs, null, NOW).includes('Over 8.5 corners, 6-fold'), 'acca: no options at all');
 
 // method
@@ -258,6 +260,62 @@ ok(!V.club(pl, 'AAA', NOW).includes('[crest'), 'no profile.js, no crest');
 globalThis.PLDProfile = { crest: (c) => `[crest ${c.short} ${c.name}]` };
 ok(V.club(pl, 'AAA', NOW).includes('[crest AAA Alpha]') && V.matches({ PL: pl }, null, NOW).includes('[crest BBB Beta]'), 'crests through PLDProfile');
 delete globalThis.PLDProfile;
+
+// ---- the caveats from the old pages ----------------------------------------
+const MULTIPLY = 'An acca only wins if every leg wins, so the chances multiply. Six legs at 70% each land about 1 weekend in 8.';
+ok([ac, six, none, V.accas(accaLs, null, NOW)].every((h) => h.includes(MULTIPLY)), 'acca: the multiplying warning is always there');
+const mktOdds = { built: '2026-12-29T11:00Z', fixtures: Object.fromEntries(wk.map((f) => [f.id, { '8.5': 0.6 }])) };
+const acMkt = V.accas(accaLs, mktOdds, NOW, { result });
+ok(acMkt.includes('<th scope="col">Market</th>') && /consensus total-corners prices with the margin removed, as of Tue 29 Dec, 11:00 UK time/.test(acMkt), 'acca: the market note and its time');
+ok(!/margin removed/.test(six), 'acca: no market column, no market note');
+ok(/consensus total-corners prices with the margin removed, as of/.test(panelP), 'panel: consensus prices');
+ok(mv.includes('The model beats a simple league average in testing, but only by a small margin. Read <a href="/corners/method">how it works</a> before you rely on it.'), 'matches: the small margin caveat');
+for (const h of [clubA, idx, V.club(eflc, 'AAA', NOW), V.clubIndex(all, 'EFLC')]) {
+  ok(h.includes('Past corners do not guarantee future ones.') && h.includes('This season\'s league matches only.'), 'club pages: past corners caveat');
+}
+ok(/legs it picks go over more often than matches in general/.test(meth) && /rest on this season only/.test(meth) && /consensus of a few bookmakers/.test(meth), 'method: caveats kept');
+
+// ---- Results to, on every data page ----------------------------------------
+ok(six.includes('Results to: Premier League 19 Nov.'), 'accas: results to');
+ok(idx.includes('Results to: Premier League 19 Nov.') && clubA.includes('Results to: Premier League 19 Nov.'), 'club pages: results to');
+
+// ---- incomplete test figures -----------------------------------------------
+const lost = /Test figures could not be loaded/;
+const cut = (fn) => { const r = structuredClone(result); fn(r); return r; };
+const partial = {
+  'no acca or league figures': { acca: {}, by_league: {} },
+  'empty folds': cut((r) => { for (const l of Object.values(r.acca)) l.folds = {}; }),
+  'no brier_base': cut((r) => { delete r.brier_base; }),
+  'no by_league entries': cut((r) => { r.by_league = {}; }),
+  'no 10.5 line': cut((r) => { delete r.acca['10.5']; }),
+  'no weeks': cut((r) => { delete r.acca['8.5'].folds['6'].weeks; }),
+  'no all_rate': cut((r) => { delete r.acca['8.5'].all_rate; }),
+  'empty object': {}
+};
+for (const [name, r] of Object.entries(partial)) {
+  const h = V.method(r);
+  ok(lost.test(h) && !/NaN|undefined|Infinity|2,967/.test(h), `method: ${name}`);
+  ok(!/NaN|undefined|Infinity/.test(V.accas(accaLs, null, NOW, { result: r })), `accas: ${name}`);
+}
+ok(lost.test(V.accas(accaLs, null, NOW, { result: partial['no weeks'] })), 'accas: a partial record is not shown');
+
+// ---- table and card markup -------------------------------------------------
+const tables = [mv, ac, clubA, idx, panelP].join('');
+ok(!/<th>|<th><\/th>|<th [^>]*><\/th>/.test(tables), 'every th has a scope and text');
+ok((tables.match(/<table/g) || []).length === (tables.match(/<table class="cn-table" aria-label="[^"]+"/g) || []).length, 'every table is named');
+ok((tables.match(/<tr[ >]/g) || []).length === (tables.match(/<thead><tr>/g) || []).length + (tables.match(/<th scope="row">/g) || []).length, 'every body row has a row header');
+ok(mv.includes('<article class="fx cn-match" aria-label="Alpha v Beta">'), 'each match card is named');
+
+// ---- hostile names through matches, panel and line -------------------------
+const X = '<img src=x onerror=alert(1)>', Y = '"><script>';
+const badClubs = { [X]: { name: X }, [Y]: { name: Y }, CCC: { name: X }, DDD: { name: Y }, EEE: { name: X }, FFF: { name: Y } };
+const badRows = season(7, 3).map((r) => r.map((v) => (v === 'AAA' ? X : v === 'BBB' ? Y : v)));
+const badFx = fix(400, X, Y);
+const badPl = lg('PL', badRows, [badFx], badClubs);
+ok(C.priceIn(badPl, badFx, null) && C.priceIn(badPl, badFx, null).lean !== 'even', 'the hostile match is priced, with a lean');
+for (const [name, h] of [['matches', V.matches({ PL: badPl }, null, NOW)], ['panel', V.panel(badPl, badFx, null, NOW)], ['line', V.line(badPl, badFx, null, NOW)]]) {
+  ok(!/<img|<script/.test(h) && /&lt;(img|script)/.test(h), `${name}: hostile names are escaped`);
+}
 
 // every view: the old name, em dashes and tipping words stay out
 const everything = [mv, onlyE, ac, six, clubA, idx, meth, V.method(null), panelP, lineP].join(' ');
