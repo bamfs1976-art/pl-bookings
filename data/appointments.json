@@ -2,7 +2,6 @@
  "note": "Referee appointments as published by the competition, laid over the harvested fixture list by data/appointments.py. The harvest wins where it has a value; this fills the nulls.",
  "sources": [
   "RFEF Comité Técnico de Árbitros — designaciones Primera División, jornada 4, 6 September 2026 (supplied as the published sheet; exact PDF URL not captured)",
-  "X posts, 28 December 2026: @MarkOHaire (Refs to Watch) and Ben's Foul & Card Insights (Ref Watch), entered by hand from screenshots. Not official: no EFL list found for 29 December",
   "efl.com — Championship referee appointments, 22-23 August 2026 (supplied as text; exact article URL not captured)",
   "efl.com — Championship referee appointments, 28 August - 2 September 2026 (supplied as text; exact article URL not captured)",
   "efl.com — Sky Bet Championship referee appointments, 5-9 September 2026 (supplied as text; exact article URL not captured)",
@@ -71,6 +70,7 @@
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-14a-giornata-28895/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-15a-giornata-28924/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/",
+  "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-4a-giornata-27632/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-5a-giornata-27667/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-6a-giornata-28755/",
@@ -78,6 +78,7 @@
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-8a-giornata-28785/",
   "https://www.aia-figc.it/news/serie-a-enilive-designazioni-9a-giornata-28800/",
   "https://www.efl.com/news/2026/august/11/referee-appointments--14-20-august/",
+  "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/",
   "https://www.premierleague.com/en/news/4729629/match-officials-for-matchweek-6",
   "https://www.premierleague.com/news/match-officials-matchweek-4",
   "rfef.es — CTA designaciones, Primera División, jornada 4, 7 September 2026 (published sheet supplied; exact PDF URL not captured)",
@@ -1643,7 +1644,18 @@
    "ref": "Tom Reeves",
    "refResolved": "T Reeves",
    "resolvedBy": "initial",
-   "source": "X posts, 28 December 2026: @MarkOHaire (Refs to Watch) and Ben's Foul & Card Insights (Ref Watch), entered by hand from screenshots. Not official: no EFL list found for 29 December"
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2026-12-29",
+   "h": "BRC",
+   "a": "STK",
+   "ko": "19:45",
+   "ref": "James Bell",
+   "refResolved": "J Bell",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
   },
   {
    "league": "EFLC",
@@ -1654,7 +1666,7 @@
    "ref": "Tim Robinson",
    "refResolved": "Tim Robinson",
    "resolvedBy": "exact",
-   "source": "X posts, 28 December 2026: @MarkOHaire (Refs to Watch) and Ben's Foul & Card Insights (Ref Watch), entered by hand from screenshots. Not official: no EFL list found for 29 December"
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
   },
   {
    "league": "EFLC",
@@ -1665,7 +1677,18 @@
    "ref": "Bobby Madley",
    "refResolved": "R Madley",
    "resolvedBy": "alias",
-   "source": "X posts, 28 December 2026: @MarkOHaire (Refs to Watch) and Ben's Foul & Card Insights (Ref Watch), entered by hand from screenshots. Not official: no EFL list found for 29 December"
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2026-12-29",
+   "h": "MID",
+   "a": "BOL",
+   "ko": "19:45",
+   "ref": "Anthony Backhouse",
+   "refResolved": "A Backhouse",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
   },
   {
    "league": "EFLC",
@@ -1673,10 +1696,21 @@
    "h": "MIL",
    "a": "POR",
    "ko": "19:45",
-   "ref": "Matthew Corlett",
+   "ref": "Matt Corlett",
    "refResolved": null,
    "resolvedBy": null,
-   "source": "X posts, 28 December 2026: @MarkOHaire (Refs to Watch) and Ben's Foul & Card Insights (Ref Watch), entered by hand from screenshots. Not official: no EFL list found for 29 December"
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2026-12-29",
+   "h": "NOR",
+   "a": "CHA",
+   "ko": "19:45",
+   "ref": "John Busby",
+   "refResolved": "J Busby",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
   },
   {
    "league": "EFLC",
@@ -1684,10 +1718,21 @@
    "h": "SOU",
    "a": "WHU",
    "ko": "20:15",
-   "ref": "Matthew Donohue",
+   "ref": "Matt Donohue",
    "refResolved": "Matthew Donohue",
-   "resolvedBy": "exact",
-   "source": "X posts, 28 December 2026: @MarkOHaire (Refs to Watch) and Ben's Foul & Card Insights (Ref Watch), entered by hand from screenshots. Not official: no EFL list found for 29 December"
+   "resolvedBy": "forename",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2026-12-29",
+   "h": "SWA",
+   "a": "QPR",
+   "ko": "19:45",
+   "ref": "Sam Barrott",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
   },
   {
    "league": "EFLC",
@@ -1695,10 +1740,164 @@
    "h": "WAT",
    "a": "WOL",
    "ko": "19:45",
-   "ref": "Stephen Martin",
+   "ref": "Steve Martin",
    "refResolved": "S Martin",
    "resolvedBy": "initial",
-   "source": "X posts, 28 December 2026: @MarkOHaire (Refs to Watch) and Ben's Foul & Card Insights (Ref Watch), entered by hand from screenshots. Not official: no EFL list found for 29 December"
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2026-12-29",
+   "h": "WBA",
+   "a": "PRE",
+   "ko": "19:45",
+   "ref": "Tom Parsons",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2026-12-29",
+   "h": "WRE",
+   "a": "BLB",
+   "ko": "18:00",
+   "ref": "Ruebyn Ricardo",
+   "refResolved": "R Ricardo",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "BIR",
+   "a": "POR",
+   "ko": "15:00",
+   "ref": "Elliot Bell",
+   "refResolved": "E Bell",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "BRC",
+   "a": "WHU",
+   "ko": "15:00",
+   "ref": "Ed Duckworth",
+   "refResolved": "E Duckworth",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "BUR",
+   "a": "SHU",
+   "ko": "17:30",
+   "ref": "Adam Herczeg",
+   "refResolved": "A Herczeg",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "DER",
+   "a": "BLB",
+   "ko": "15:00",
+   "ref": "Tom Reeves",
+   "refResolved": "T Reeves",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "MID",
+   "a": "PRE",
+   "ko": "15:00",
+   "ref": "Oliver Langford",
+   "refResolved": "O Langford",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "MIL",
+   "a": "WOL",
+   "ko": "12:30",
+   "ref": "Darren England",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "NOR",
+   "a": "LIN",
+   "ko": "15:00",
+   "ref": "Anthony Backhouse",
+   "refResolved": "A Backhouse",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "SOU",
+   "a": "CAR",
+   "ko": "15:00",
+   "ref": "Will Finnie",
+   "refResolved": "W Finnie",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "SWA",
+   "a": "CHA",
+   "ko": "15:00",
+   "ref": "Gavin Ward",
+   "refResolved": "G Ward",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "WAT",
+   "a": "QPR",
+   "ko": "15:00",
+   "ref": "David Webb",
+   "refResolved": "D Webb",
+   "resolvedBy": "initial",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "WBA",
+   "a": "STK",
+   "ko": "15:00",
+   "ref": "Tom Kirk",
+   "refResolved": "Thomas Kirk",
+   "resolvedBy": "forename",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
+  },
+  {
+   "league": "EFLC",
+   "date": "2027-01-01",
+   "h": "WRE",
+   "a": "BOL",
+   "ko": "15:00",
+   "ref": "Sam Allison",
+   "refResolved": "Sam Allison",
+   "resolvedBy": "exact",
+   "source": "https://www.efl.com/news/2026/december/28/referee-appointments--29-december---2-january/"
   },
   {
    "league": "LL",
@@ -4746,6 +4945,105 @@
    "refResolved": "Michael Fabbri",
    "resolvedBy": "surname",
    "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-16a-giornata-28936/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-02",
+   "h": "CAG",
+   "a": "GEN",
+   "ko": "12:30",
+   "ref": "CREZZINI",
+   "refResolved": "Valerio Crezzini",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-02",
+   "h": "FIO",
+   "a": "LAZ",
+   "ko": "15:00",
+   "ref": "PAIRETTO",
+   "refResolved": "Luca Pairetto",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-02",
+   "h": "MON",
+   "a": "ACM",
+   "ko": "20:45",
+   "ref": "GUIDA",
+   "refResolved": "Marco Guida",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-02",
+   "h": "ROM",
+   "a": "FRO",
+   "ko": "18:00",
+   "ref": "FABBRI",
+   "refResolved": "Michael Fabbri",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-02",
+   "h": "TOR",
+   "a": "VEN",
+   "ko": "15:00",
+   "ref": "ALLEGRETTA",
+   "refResolved": null,
+   "resolvedBy": null,
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-03",
+   "h": "BGN",
+   "a": "JUV",
+   "ko": "20:45",
+   "ref": "MARESCA",
+   "refResolved": "Fabio Maresca",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-03",
+   "h": "COM",
+   "a": "LEC",
+   "ko": "15:00",
+   "ref": "DOVERI",
+   "refResolved": "Daniele Doveri",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-03",
+   "h": "INT",
+   "a": "SAS",
+   "ko": "12:30",
+   "ref": "DI BELLO",
+   "refResolved": "Marco Di Bello",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
+  },
+  {
+   "league": "SA",
+   "date": "2027-01-03",
+   "h": "UDI",
+   "a": "ATA",
+   "ko": "15:00",
+   "ref": "FELICIANI",
+   "refResolved": "Ermanno Feliciani",
+   "resolvedBy": "surname",
+   "source": "https://www.aia-figc.it/news/serie-a-enilive-designazioni-17a-giornata-28961/"
   }
  ]
 }
