@@ -191,11 +191,11 @@
        the markup rather than written by JS so the page has real headings for a
        reader, a crawler and a screen reader before any script has run. -->
   <section class="hero" data-for="home">
-    <h1>Today&rsquo;s matches, riskiest first</h1>
+    <h1><span data-by="cards">Today&rsquo;s matches, riskiest first</span><span data-by="corners" hidden>Today&rsquo;s matches, most corners first</span></h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
       Every match on today&rsquo;s card across the Premier League, Championship, La Liga and Serie A,
-      ranked by booking heat — the expected number of cards in the match — hottest at the
-      top. One combined share card across the lot. Below the list, <b>the day&rsquo;s acca</b>:
+      <span data-by="cards">ranked by booking heat — the expected number of cards in the match — hottest at the
+      top.</span><span data-by="corners" hidden>ranked by expected corners, most at the top. Matches with no corner number come last.</span> One combined share card across the lot. Below the list, <b>the day&rsquo;s acca</b>:
       the likeliest market in each match, one leg a match, so unlike a same-match combo the
       legs are close to genuinely independent. Priced with the bookmaker&rsquo;s margin left in.
       For every other date, see the <a href="/today">season calendar</a>.
@@ -207,7 +207,7 @@
     <h1>Every date, all season</h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
       The whole season consolidated into one calendar — every date any of the four
-      divisions plays, each still ranked by booking heat and each still exporting its own
+      divisions plays, each <span data-by="cards">still ranked by booking heat</span><span data-by="corners" hidden>ranked by expected corners</span> and each still exporting its own
       share card. Below it, <b>the week&rsquo;s nine-fold</b>: three to win, three both teams
       carded and three over 2.5 cards, all nine from different matches across the seven days
       ahead. Priced with the bookmaker&rsquo;s margin left in.
@@ -372,6 +372,9 @@
            the week's nine-fold are the season calendar. A switcher that moved
            between two URLs would duplicate the league bar's job. -->
       <select id="day" aria-label="Date"></select>
+      <label for="sortBy" style="font-size:13px;display:inline-flex;align-items:center;gap:6px">Sort by
+        <select id="sortBy"><option value="cards">Cards</option><option value="corners">Corners</option></select>
+      </label>
       <button class="btn primary" id="shareBtn" type="button">⬇ Share the day</button>
       <button class="btn primary" id="calBtn" type="button" hidden>⬇ Share the calendar</button>
       <button class="btn" id="strongBtn" type="button" hidden>⬇ Share strongest games</button>
@@ -512,7 +515,7 @@
     <div class="ft">
       <section class="ft-col" aria-labelledby="ftAbout">
         <h2 class="ft-h" id="ftAbout">About &amp; method</h2>
-        <p>Every match across four divisions on one day, ranked by booking heat. The <a href="/">Premier League</a>, <a href="/eflc">Championship</a>, <a href="/laliga">La Liga</a> and <a href="/seriea">Serie A</a> desks, same risk formula and same tested core, read side by side. It does not pick players or price markets.</p>
+        <p>Every match across four divisions on one day, ranked by <span data-by="cards">booking heat</span><span data-by="corners" hidden>expected corners</span>. The <a href="/">Premier League</a>, <a href="/eflc">Championship</a>, <a href="/laliga">La Liga</a> and <a href="/seriea">Serie A</a> desks, same risk formula and same tested core, read side by side. It does not pick players or price markets.</p>
       </section>
       <section class="ft-col" aria-labelledby="ftData">
         <h2 class="ft-h" id="ftData">Data sources</h2>
@@ -542,6 +545,9 @@
 <script src="assets/accas.js"></script>
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
+<!-- The corners model and its one-line view. After core.js, which it reads. -->
+<script src="assets/corners.js"></script>
+<script src="assets/cornersviews.js"></script>
 <script src="assets/save.js"></script>
 <script src="assets/leaguebar.js"></script>
 <script src="assets/clubcolours.js"></script>
@@ -562,6 +568,8 @@
      above, and optional: without it every tie prices at a neutral official. -->
 <script src="data/ucl_refs.js" onerror="void 0"></script>
 <script src="assets/profile.js"></script>
+<!-- The market's corner chances. Optional, like the files above. -->
+<script src="data/corner_odds.js" onerror="void 0"></script>
 <!-- Every desk's committed dataset, each in its OWN GLOBAL SCOPE.
 
      They all declare `const CLUBS` and `const REFS` — correct in a file read
@@ -577,6 +585,25 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var C = window.PLDCore, S = window.PLDShare;
+  var CC = window.CornersCore, CV = window.CornersViews;
+
+  /* ---- the order of the matches ----------------------------------------
+     Cards unless the reader has picked Corners, here or before. Anything else
+     in storage means Cards. */
+  var SORT_KEY = 'md-sort';
+  var SORT = 'cards';
+  try {
+    if (localStorage.getItem(SORT_KEY) === 'corners') SORT = 'corners';
+  } catch (e) { /* private mode */ }
+  function sortKey() { return SORT; }
+  /* The headings that say what the list is ranked by. */
+  function sortCopy() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-by]'), function (el) {
+      el.hidden = el.getAttribute('data-by') !== sortKey();
+    });
+  }
+  sortCopy();
+  $('#sortBy').value = sortKey();
 
   /* ---- theme ----------------------------------------------------------- */
   var THEME_KEY = 'today_desk_theme';
@@ -648,6 +675,12 @@
         bookings: d.bookings || null,
         injuries: d.injuries || null
       };
+      /* The league's corner rows, or null. A fault here loses this league's
+         corners and nothing else, so it has a try of its own. */
+      L.corners = null;
+      try {
+        if (d.fxstats) L.corners = CC.league(s.code, d, new Date());
+      } catch (e) { /* the line says there is no data */ }
       return (L.clubs && L.clubs.length && L.players && L.players.length
               && L.fixtures && L.fixtures.length) ? L : null;
     }).filter(Boolean);
@@ -950,12 +983,42 @@
     return out.sort(function (a, b) { return b.prob - a.prob; });
   }
 
-  /* Every match on a date, hottest first — the one ordering both views use, so
-     a fixture sits in the same place whether you arrived by picking the date
-     or by scrolling the calendar. */
-  function rowsFor(k) {
-    return (DAYS[k] || []).slice().sort(function (a, b) {
-      return b.m.expected - a.m.expected;
+  /* ---- corners, for the line and the sort ------------------------------- */
+  var CORNER_CACHE = {};
+  function cornerOdds() { return typeof CORNER_ODDS !== 'undefined' ? CORNER_ODDS : null; }
+
+  /* A match's corner numbers, or null: no data for the league, a league the
+     model is not tested on, a match called off, or too few games. */
+  function cornersOf(p) {
+    var key = p.L.code + '|' + p.fx.id;
+    if (!Object.prototype.hasOwnProperty.call(CORNER_CACHE, key)) {
+      var out = null;
+      try {
+        if (p.L.corners && CC.CALLED_OFF.indexOf(p.fx.st) === -1) {
+          out = CC.priceIn(p.L.corners, p.fx, CC.marketFor(cornerOdds(), p.fx.id, new Date()));
+        }
+      } catch (e) { /* no number for this match */ }
+      CORNER_CACHE[key] = out;
+    }
+    return CORNER_CACHE[key];
+  }
+  function cornersLine(p) {
+    try { return CV.line(p.L.corners, p.fx, cornerOdds(), new Date()); }
+    catch (e) { return '<div class="cn-line"><span>Corners: no data</span></div>'; }
+  }
+
+  /* Every match on a date in the reader's order — the one ordering both views
+     use, so a fixture sits in the same place whether you arrived by picking
+     the date or by scrolling the calendar. Anything about cards alone (the
+     share card, the accas) passes 'cards' so the sort does not reach it. */
+  function rowsFor(k, by) {
+    var rows = DAYS[k] || [];
+    var cards = function (p) { return p.m.expected; };
+    /* The cards still list if the corners script did not load. */
+    if (!CC) return rows.slice().sort(function (a, b) { return cards(b) - cards(a); });
+    return window.CornersCore.sortMatches(rows, by || sortKey(), cards, function (p) {
+      var c = cornersOf(p);
+      return c ? c.exp.total : null;
     });
   }
   function selected() { return rowsFor($('#day').value); }
@@ -1138,6 +1201,7 @@
       + '<span class="mkt">Both carded <b>' + pct(p.m.bothCarded) + '</b></span>'
       + '<span class="mkt" title="Each side picks up two or more. Sides priced independently, so treat it as a floor.">Both 2+ <b>' + pct(p.m.bothTwo) + '</b></span>'
       + '</div>'
+      + cornersLine(p)
       + '</div>';
   }
 
@@ -1178,7 +1242,8 @@
     });
     var note = 'Covering ' + names.join(' and ')
       + '. Heat is the expected number of cards in the match, both sides added '
-      + 'together, with the referee applied where one has been appointed.';
+      + 'together, with the referee applied where one has been appointed.'
+      + (sortKey() === 'corners' ? ' Matches are in order of expected corners, not heat.' : '');
     /* This used to carry a caveat saying the top-risk percentages were NOT
        comparable, because the Premier League desk priced through a logistic
        over yellows, fouls and position while the other two used a Poisson
@@ -1281,7 +1346,8 @@
 
     var multi = keys.filter(function (k) { return leaguesOn(k).length > 1; }).length;
     $('#cover').textContent = 'Every date each desk plays on, consolidated into one '
-      + 'list and ranked by booking heat within the date. ' + multi + ' of these '
+      + 'list and ranked by ' + (sortKey() === 'corners' ? 'expected corners' : 'booking heat')
+      + ' within the date. ' + multi + ' of these '
       + keys.length + ' dates carry more than one league. Heat is the expected '
       + 'number of cards in the match, both sides added together, with the referee '
       + 'applied where one has been appointed. Every desk prices a booking the same '
@@ -1326,7 +1392,7 @@
      likely first. The market choice comes from PLDCore, so the legs are the
      same numbers the fixture cards below print — not a second derivation. */
   function dayLegs(key) {
-    return rowsFor(key).map(function (p) {
+    return rowsFor(key, 'cards').map(function (p) {
       var best = PLDCore.matchLegOptions(p.m)[0];
       return best ? { p: p, leg: best } : null;
     }).filter(Boolean).sort(function (a, b) { return b.leg.prob - a.leg.prob; });
@@ -1663,7 +1729,7 @@
     var card = $('#comboCard');
     if (!card) return;
     if (!onRoute('accas')) { card.hidden = true; return; }
-    var rows = rowsFor($('#day').value);
+    var rows = rowsFor($('#day').value, 'cards');
     if (!rows.length) { card.hidden = true; return; }
 
     /* Every rated player on the date, carrying the fixture and league he came
@@ -3041,7 +3107,7 @@
      all produce exactly the card the single-date view would. One function, one
      card, whichever view you asked from. */
   function shareDay(key, btn) {
-    var rows = rowsFor(key);
+    var rows = rowsFor(key, 'cards');
     if (!rows.length || !S) return;
     var legs = rows.map(function (p) { return candidates(p)[0]; })
       .filter(function (l) { return l && l.prob > 0; })
@@ -3152,7 +3218,7 @@
        dates sorts the fixture list rather than the football. */
     var all = [];
     keys.forEach(function (k) {
-      rowsFor(k).forEach(function (p) { all.push({ k: k, p: p }); });
+      rowsFor(k, 'cards').forEach(function (p) { all.push({ k: k, p: p }); });
     });
     all.sort(function (a, b) { return b.p.m.expected - a.p.m.expected; });
 
@@ -3495,6 +3561,12 @@
     }).join('');
     $('#day').value = defaultDay();
     $('#day').addEventListener('change', render);
+    $('#sortBy').addEventListener('change', function () {
+      SORT = this.value === 'corners' ? 'corners' : 'cards';
+      try { localStorage.setItem(SORT_KEY, SORT); } catch (e) { /* private mode */ }
+      sortCopy();
+      render();
+    });
     $('#shareBtn').addEventListener('click', function () { shareDay($('#day').value); });
     $('#strongBtn').addEventListener('click', function () { shareStrongest($('#strongBtn')); });
     $('#calBtn').addEventListener('click', shareCalendar);

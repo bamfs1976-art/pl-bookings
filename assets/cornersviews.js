@@ -188,11 +188,22 @@
     return '<section class="cn-panel"><h3>Corners</h3>' + body + '</section>';
   }
 
+  /* For an untested league's line: what each side has averaged of late, at
+     this venue and before the day of the match. Averages only, no forecast. */
+  function recent(L, fx) {
+    var rows = core().before(L.played, fx.d);
+    return [[fx.h, 'home', 'at home'], [fx.a, 'away', 'away']].map(function (s) {
+      var f = core().form(rows, s[0], s[1], 5);
+      return f.games.length ? esc(s[0]) + ' ' + s[2] + ', last ' + f.games.length + ': won ' + one(f.won) +
+        ', conceded ' + one(f.conceded) : '';
+    }).filter(Boolean);
+  }
+
   function line(L, fx, odds, now) {
     var parts;
     if (!L) parts = ['Corners: no data'];
     else if (has(OFF, fx.st)) parts = ['Corners: ' + OFF[fx.st].toLowerCase()];
-    else if (!L.tested) parts = [untested(L)];
+    else if (!L.tested) parts = [untested(L)].concat(recent(L, fx));
     else {
       var p = price(L, fx, odds, now);
       if (!p) parts = ['Corners: not enough games yet'];

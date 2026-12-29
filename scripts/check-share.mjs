@@ -1214,6 +1214,18 @@ assert.ok(/rowHTML/.test(body('dayGroupHTML')),
    when picked and another when scrolled to. */
 assert.ok(/rowsFor/.test(body('dayGroupHTML')) && /rowsFor/.test(body('selected')),
   'the two views do not share rowsFor(), so they can sort a date differently');
+/* AND THE ORDER ITSELF is the tested one, in Cards and in Corners. */
+assert.ok(/CornersCore\.sortMatches\(/.test(body('rowsFor')),
+  'rowsFor() no longer orders matches through CornersCore.sortMatches, so the ' +
+  'corners sort on Today is not the tested one');
+/* The share image, the accas and the combos are about cards. The reader's sort
+   must not reorder them, or a picture titled "hottest fixtures first" would
+   list them by corners. */
+for (const [name, code] of [['shareDay', body('shareDay')], ['dayLegs', body('dayLegs')],
+                            ['renderCombos', body('renderCombos')]]) {
+  assert.ok(/rowsFor\([^;]*'cards'\)/.test(code),
+    `${name}() follows the reader's sort; it must ask rowsFor() for card order`);
+}
 
 /* ONE card builder, and it must take the date as an argument. This is the
    failure that motivated the assertion: the calendar draws a share button per
