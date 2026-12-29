@@ -1174,7 +1174,7 @@
     /* Every row is priced with today's model, whenever the match was. */
     var off = calledOff(p.fx);
     var state = off ? '<p class="fx-note"><b>' + esc(off) + '.</b> These card numbers do not apply.</p>'
-      : C.isPlayed(p.fx) ? '<p class="fx-note"><b>Finished.</b> These are today&rsquo;s ratings, not the pre-match numbers.</p>' : '';
+      : C.isPlayed(p.fx) ? '<p class="fx-note"><b>Finished.</b> These card numbers are today&rsquo;s ratings, not the pre-match ones.</p>' : '';
     return '<div class="fx" data-lg="' + p.L.code + '" data-h="' + p.fx.h
       + '" data-a="' + p.fx.a + '">'
       + '<div class="fx-top">'
