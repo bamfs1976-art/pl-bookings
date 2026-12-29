@@ -183,7 +183,9 @@
   function panel(L, fx, odds, now) {
     var body = !L ? note('Corners: no data for this match.')
       : has(OFF, fx.st) ? note(OFF[fx.st] + '. No corner chances.')
-        : numbers(L, fx, odds, now) + lastFive(L, fx, true);
+        : numbers(L, fx, odds, now) +
+          (L.tested && price(L, fx, odds, now) ? note('The model beats a simple league average in testing, but only by a small margin ' +
+            '(<a href="/corners/method">how it works</a>).') : '') + lastFive(L, fx, true);
     return '<section class="cn-panel"><h3>Corners</h3>' + body + '</section>';
   }
 

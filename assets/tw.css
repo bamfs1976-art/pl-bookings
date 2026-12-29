@@ -564,7 +564,13 @@ a.fx-teams:focus-visible{outline:2px solid var(--ring);outline-offset:3px;border
 .fx-when{font-size:12px;color:var(--text-2)}
 .fx-match{color:var(--text);text-decoration:underline;text-underline-offset:2px;margin-left:6px}
 .fx-match:hover{color:var(--accent-ink)}
-@media (pointer:coarse){ .fx-match{display:inline-block;padding:7px 4px} }
+/* On a phone the link is 32px high. The rest of its 44px tap area reaches into
+   the gap below it and 4px up, so the row grows no taller. */
+@media (pointer:coarse),(max-width:700px){
+  .fx-match{display:inline-block;padding:7px 4px;position:relative}
+  .fx-match::after{content:"";position:absolute;inset:-4px 0 -8px;min-height:44px}
+}
+.fx-note{font-size:12.5px;color:var(--text-2);margin:8px 0 0}
 /* The match page: one .fx box the width of the page. */
 #matchBody{padding-top:16px}
 #matchBody > h1{font-size:clamp(20px,3vw,28px)}

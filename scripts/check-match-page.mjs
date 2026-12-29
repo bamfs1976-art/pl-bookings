@@ -86,7 +86,7 @@ function makeLeague(code, over) {
    Error for a request that fails. The match record must change three elements
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
-const HELPERS = ['esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'cornerOdds',
+const HELPERS = ['calledOff', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'cornerOdds',
   'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'].map(fnSource).join('\n');
 async function draw(search, leagues, reply, now = NOW) {
   const priced = [], page = { html: '', draws: 0 };
@@ -146,6 +146,14 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   const { html } = await draw('?lg=PL&id=1', [makeLeague('PL', { corners: null, fxstats: null })]);
   has(html, 'Over 4.5', 'corner data failed'); has(html, 'Corners: no data', 'corner data failed');
 }
+{ // Priced corners carry the caveat /corners gives; numbers with no chance beside them do not.
+  const CAVEAT = /only by a small margin[^.]*<a href="\/corners\/method">/;
+  for (const id of [1, 3]) assert.match((await draw(`?lg=PL&id=${id}`, all)).html, CAVEAT, 'priced corners have no caveat or no link to the method');
+  const early = makeLeague('PL'); early.corners = { ...early.corners, played: played.slice(0, 6) };
+  for (const [q, leagues] of [['?lg=EFLC&id=1', all], ['?lg=PL&id=4', all], ['?lg=PL&id=1', [early]]]) {
+    lacks((await draw(q, leagues)).html, /small margin/, `${q}: a caveat about chances the page does not show`);
+  }
+}
 { // The Championship: cards, and corner averages only.
   const { html } = await draw('?lg=EFLC&id=1', all);
   has(html, 'Over 4.5', 'the Championship'); has(html, 'not tested', 'the Championship');
@@ -155,7 +163,7 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   const before = await draw('?lg=PL&id=1', all);
   lacks(before.html, /Kicked off/, 'a match still to come is called kicked off');
   const { html } = await draw('?lg=PL&id=1', all, null, Date.parse('2026-12-30T15:20:00Z'));
-  has(html.replace(/<\/?b>/g, ''), 'Kicked off. These are pre-match numbers.', 'a match being played');
+  has(html.replace(/<\/?b>/g, ''), 'Kicked off. These numbers do not use the live match.', 'a match being played');
   for (const text of ['Over 4.5', 'cand-open', 'data-share-fx', 'Line-ups not confirmed']) has(html, text, 'a match being played');
   lacks((await draw('?lg=PL&id=4', all, null, Date.parse('2026-12-30T15:20:00Z'))).html, /Kicked off/, 'a postponed match is called kicked off');
 }
@@ -220,6 +228,26 @@ for (const q of ['?lg=PL&id=999', '?lg=PL&id=1%3Cimg%20src=x%20onerror=alert(1)%
 
 /* ---- 3. the page around it ----------------------------------------------- */
 const row = fnSource('rowHTML');
+/* A Today or calendar row is always priced with today's model, so a match that
+   is over, or was called off, has to say what its numbers are not. */
+function drawRow(st) {
+  const L = makeLeague('PL');
+  const player = (c) => ({ prob: 0.4, p: { n: `${c} player`, c } });
+  const p = { L, fx: fixture(9, { st }), ref: { ref: null, name: null, appointed: false },
+    home: { top: [player('AAA')] }, away: { top: [player('BBB')] },
+    m: { expected: 4.3, over: { 3.5: 0.6, 4.5: 0.4 }, bothCarded: 0.7, bothTwo: 0.3 } };
+  return vm.runInNewContext(`${['esc', 'n1', 'pct', 'calledOff', 'rowHTML'].map(fnSource).join('\n')}\nrowHTML(p)`, {
+    p, C, CV, S: null, PLDProfile: { crest: () => '' }, refAbbr: (n) => n, fmtTime: () => '15:00',
+    candHTML: (_, t) => `<div class="cand">${t.p.n}</div>`, cornersLine: () => ''
+  }).replace(/&rsquo;/g, "'").replace(/<\/?b>/g, '');
+}
+const AFTER = "Finished. These are today's ratings, not the pre-match numbers.";
+for (const st of ['FT', 'AET', 'PEN']) has(drawRow(st), AFTER, `a finished row (${st})`);
+for (const [st, word] of Object.entries(CV.off)) {
+  has(drawRow(st), `${word}. These card numbers do not apply.`, `a called-off row (${st})`);
+  lacks(drawRow(st), /Finished\./, `a called-off row (${st}) is called finished`);
+}
+for (const st of ['NS', '1H', 'TBD']) lacks(drawRow(st), /fx-note/, `a row still to finish (${st}) carries a note about a finished or called-off match`);
 assert.match(row, /href="\/match\?lg='/, 'a Today row has no link to its match page');
 assert.match(row, /class="fx-teams" href="' \+ esc\(p\.L\.href/, 'the team link no longer opens the league page');
 assert.match(fnSource('bootFailed'), /matchBody/, 'a page that fails to start says nothing on /match');

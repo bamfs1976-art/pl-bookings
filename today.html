@@ -1139,6 +1139,11 @@
       + '</div>';
   }
 
+  /* 'Postponed' and the like for a match called off, or undefined. */
+  function calledOff(fx) {
+    return ((CV && CV.off) || { PST: 'Postponed', CANC: 'Cancelled' })[fx.st];
+  }
+
   function rowHTML(p) {
     var ch = p.L.clubBy[p.fx.h] || { short: p.fx.h }, ca = p.L.clubBy[p.fx.a] || { short: p.fx.a };
     var all = [];
@@ -1166,6 +1171,10 @@
     var refLine = rl.title
       ? '<span title="' + esc(rl.title) + '">' + esc(rl.text) + '</span>'
       : esc(rl.text);
+    /* Every row is priced with today's model, whenever the match was. */
+    var off = calledOff(p.fx);
+    var state = off ? '<p class="fx-note"><b>' + esc(off) + '.</b> These card numbers do not apply.</p>'
+      : C.isPlayed(p.fx) ? '<p class="fx-note"><b>Finished.</b> These are today&rsquo;s ratings, not the pre-match numbers.</p>' : '';
     return '<div class="fx" data-lg="' + p.L.code + '" data-h="' + p.fx.h
       + '" data-a="' + p.fx.a + '">'
       + '<div class="fx-top">'
@@ -1210,6 +1219,7 @@
       + n1(p.m.expected) + '</span>'
       + '</div>'
       + '</div>'
+      + state
       + '<div class="fx-cands">' + cands + '</div>'
       + '<div class="mkts">'
       + '<span class="mkt">Over 3.5 <b>' + pct(p.m.over[3.5]) + '</b></span>'
@@ -1286,7 +1296,7 @@
     var fx = L && L.fixtures.filter(function (f) { return String(f.id) === q.id; })[0];
     if (!fx) return '<h1>Match not found</h1><p class="note">Check the link, or pick a match from today&rsquo;s list.</p>' + today;
 
-    var off = ((CV && CV.off) || { PST: 'Postponed', CANC: 'Cancelled' })[fx.st];
+    var off = calledOff(fx);
     var done = C.isPlayed(fx);
     /* Only a match still to come is priced. The card model uses the season to
        date, so pricing an old match now is not what was said before it. */
@@ -1308,7 +1318,7 @@
       + '<div class="fx-when">' + esc(ref) + '</div>'
       + (off || done ? '<div class="fx-when"><b>' + esc(off || 'Finished') + '</b></div>'
          : '<div class="fx-when">' + (p && p.m.xi ? 'Line-ups confirmed' : 'Line-ups not confirmed') + '</div>'
-           + (started ? '<div class="fx-when"><b>Kicked off.</b> These are pre-match numbers.</div>' : ''))
+           + (started ? '<div class="fx-when"><b>Kicked off.</b> These numbers do not use the live match.</div>' : ''))
       + '</div></div><h2 class="mt-sr">Cards and corners</h2>';
 
     /* A fault in the corners code costs this page its corners and no more. */
@@ -1338,7 +1348,7 @@
         + (sh.yc == null || sa.yc == null || sh.corners == null || sa.corners == null
            ? '<p class="note">Some counts for this match could not be loaded.</p>' : '')
         + '<p class="note" id="matchNote" role="status">' + esc(cell.note) + '</p>'
-        + (pre ? '<p class="note">The corner numbers below use only matches played before this one.</p>' : '') + '</section>';
+        + (pre ? '<p class="note">The pre-match corner numbers are worked out now, using only matches played before this one.</p>' : '') + '</section>';
     } else if (!p) {
       cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">Not enough player records to price cards for this match.</p></section>';
     } else {
