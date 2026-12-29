@@ -12,6 +12,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import assert from 'node:assert';
 
@@ -20,6 +21,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 /* A 2d context that measures plausibly and remembers what it was told to
    draw. measureText has to return something monotonic in length or the
    fit()/truncation paths never exercise. */
+/* Every letter is 11px wide unless a section below asks for more. */
+let glyph = () => 11;
 function stubCtx(drawn, placed) {
   const noop = () => {};
   return {
@@ -45,11 +48,11 @@ function stubCtx(drawn, placed) {
     set globalAlpha(v) {}, get globalAlpha() { return 1; },
     drawImage(img) { if (drawn.__pics) drawn.__pics.push(img && img.src); },
     createLinearGradient: () => ({ addColorStop: noop }),
-    measureText: (t) => ({ width: String(t).length * 11 }),
+    measureText(t) { return { width: String(t).length * glyph(this._font) }; },
     fillText(t, x, y) {
       drawn.push(String(t));
       if (placed) {
-        const w = String(t).length * 11;
+        const w = String(t).length * glyph(this._font);
         const a = this._align || 'left';
         const x0 = a === 'right' ? x - w : a === 'center' ? x - w / 2 : x;
         /* The font goes in too: the stat sheet sizes its headline figure to
@@ -1797,6 +1800,153 @@ for (const [page, needle] of [
     'assets/share.js has no monogram branch for a player with no photograph');
   assert.ok(/function crestOn\([\s\S]{0,200}if \(!img\) return badge\(/.test(s),
     'assets/share.js has no badge branch for a club whose crest did not load');
+}
+
+/* ---- the joint match card ------------------------------------------------
+ * Cards and corners for one match. It is posted where nobody can open the
+ * page, so it must say the page's own numbers, say what is missing in words,
+ * and keep the 18+ line whole beside any club name in the data. The letters
+ * here grow with the font, or nothing would ever run out of room. */
+{
+  assert.equal(typeof S.jointMatchCard, 'function', 'jointMatchCard is not a function');
+  assert.equal(typeof S.jointMatchSpec, 'function', 'jointMatchSpec is not a function');
+  const require = createRequire(import.meta.url);
+  const Core = require('../assets/corners.js');
+  const Views = require('../assets/cornersviews.js');
+  const size = (font) => Number((/(\d+)px/.exec(font || '') || [0, 20])[1]);
+  glyph = (font) => size(font) * 0.58;
+
+  const risks = (c, base) => [1, 2, 3, 4].map((n) => ({ p: { n: `${c} Man ${n}`, c, p: 'DF' }, prob: base - n / 20 }));
+  const match = (over) => ({
+    fx: { id: 7, d: '2026-12-30T20:15:00+00:00', r: 19, h: 'EVE', a: 'MCI', ref: 'J. Brooks', st: 'NS' },
+    ref: { ref: { n: 'John Brooks', ypg: 4.86 }, name: 'J. Brooks', appointed: true }, factor: 1.1,
+    home: { top: risks('EVE', 0.5) }, away: { top: risks('MCI', 0.4) },
+    m: { expected: 4.14, expectedHome: 1.9, expectedAway: 2.24, bothCarded: 0.7,
+         over: { 3.5: 0.59, 4.5: 0.38, 5.5: 0.21 }, xi: false },
+    ...over
+  });
+  const jctx = {
+    league: 'PL', seasonLabel: 'Premier League 2026-27', roundWord: 'Gameweek', pricedOffXI: false,
+    clubBy: { EVE: { name: 'Everton' }, MCI: { name: 'Manchester City' } },
+    whenText: () => 'Wed, 30 Dec, 20:15', resultsTo: '2026-12-28', madeAt: '2026-12-29T14:05:00Z'
+  };
+  const exp = { home: 5.15, away: 4.95, total: 10.1, base: 10 };
+  const corners = { exp, lean: 'even', lines: [8.5, 9.5, 10.5, 11.5].map((line) => ({ line, ours: Core.pOver(line, exp.total), market: 0.123, diff: 0.4 })) };
+  const draw = async (p, c, over) => {
+    const text = [], at = [], sizes = [], box = makeSandbox(text, at);
+    const make = box.document.createElement;
+    box.document.createElement = () => {
+      const cv = make();
+      cv.toBlob = (cb) => { sizes.push([cv.width, cv.height]); cb({ __blob: true }); };
+      return cv;
+    };
+    const spec = box.PLDShare.jointMatchSpec(p, c, { ...jctx, ...over });
+    assert.ok((await box.PLDShare.jointMatchCard(spec)).__blob, 'the match card did not produce a blob');
+    assert.deepEqual(sizes, [[1080, 1350]], 'the match card is not 1080 by 1350');
+    /* What stands on every card, whatever the match. */
+    for (const need of ['18+ · begambleaware.org', 'bookingsdesk.netlify.app', 'CARDS', 'CORNERS']) {
+      assert.ok(text.includes(need), `the match card never drew ${JSON.stringify(need)} whole`);
+    }
+    for (const r of at) assert.ok(r.x0 >= 0 && r.x1 <= 1080, `"${r.t}" runs off the match card (${r.x0} to ${r.x1})`);
+    at.forEach((a, i) => at.slice(i + 1).forEach((b) => {
+      const clash = a.x0 < b.x1 && b.x0 < a.x1 && a.y - size(a.f) * 0.7 < b.y && b.y - size(b.f) * 0.7 < a.y;
+      assert.ok(!clash, `"${a.t}" and "${b.t}" overlap on the match card`);
+    }));
+    assert.ok(!text.some((t) => /—|undefined|null|NaN/.test(t)), `a stray value on the match card: ${text.join(' | ')}`);
+    /* Text in the right-hand half, under its panel's heading and above the risks. */
+    const head = at.find((r) => r.t === 'CORNERS'), end = at.find((r) => r.t === 'Most likely to be booked');
+    const panel = at.filter((r) => r.x0 >= 540 && r.y > head.y && r.y < end.y).map((r) => r.t);
+    return { spec, text, at, panel, all: text.join('\n') };
+  };
+
+  const pl = await draw(match(), corners);
+  assert.match(pl.all, /Results to 28 Dec 2026 · made 29 Dec 2026, \d\d:\d\d/, 'the match card has no data time');
+  assert.ok(pl.text.includes('Line-ups not confirmed'), 'the match card does not give the line-up status');
+  assert.ok((await draw(match(), corners, { pricedOffXI: true })).text.includes('Line-ups confirmed'));
+  assert.ok(pl.text.includes('4.1') && pl.panel.includes('10.1'), 'the match card is missing an expected total');
+  /* Rounded by the page's own rule. toFixed() alone gives 5.2 and 4.9 or the
+     like on ties, and the card then differs from /match by a tenth. */
+  for (const total of [5.15, 4.95, 8.35, 9.45, 10.05, 10.25, 11.75]) {
+    const c = { ...corners, exp: { ...exp, total, home: total / 2, away: total / 2 } };
+    const { panel } = await draw(match(), c);
+    assert.ok(panel.includes(Views.one(total)) && panel.includes(Views.one(total / 2)), `${total} corners is rounded differently from the page`);
+  }
+  for (const l of corners.lines) assert.ok(pl.panel.includes(`Over ${l.line}`) && pl.panel.includes(Views.pct(l.ours)), `no chance over ${l.line} corners`);
+  assert.ok(!pl.panel.includes('12%') && !/market|diff|too close/i.test(pl.all), 'the match card shows a market figure or a lean');
+  for (const c of ['EVE', 'MCI']) {
+    assert.deepEqual(pl.text.filter((t) => t.startsWith(`${c} Man`)), [1, 2, 3].map((n) => `${c} Man ${n}`), `not three risks for ${c}`);
+  }
+  assert.match(pl.all, /Referee: J\. Brooks · 4\.86 yellows a game/);
+  assert.equal(pl.spec.filename, 'pl-bookings-eve-mci.png');
+
+  const ef = await draw(match(), null, { league: 'EFLC', cornersNote: 'Championship corners: not tested' });
+  assert.match(ef.panel.join(' '), /Championship corners: not tested/, 'the Championship card does not say its corners are not tested');
+  assert.ok(ef.panel.includes('–') && !/%/.test(ef.panel.join()), 'the Championship card shows a corner chance');
+
+  const none = await draw(match({ ref: { ref: null, name: null, appointed: false } }), null);
+  assert.ok(none.text.includes('Referee not named') && !/Referee: |appointed/.test(none.all), 'a match with no referee does not say so');
+  assert.ok(none.panel.includes('–') && /no data for this match/.test(none.panel.join(' ')), 'a match with no corners has no dash or no reason');
+  assert.match((await draw(match({ ref: { ref: null, name: 'A New', appointed: true } }), corners)).all,
+    /Referee: A New \(no card record yet, so the league rate is used\)/);
+  assert.ok((await draw(match({ home: { top: [] } }), corners)).text.includes('No rated players.'));
+  assert.ok((await draw(match(), corners, { resultsTo: null })).all.includes('Results date not available'));
+  assert.ok((await draw(match(), corners, { cardNote: 'Kicked off. These numbers do not use the live match.' }))
+    .text.includes('Kicked off. These numbers do not use the live match.'));
+
+  /* The two longest club names that ship, together, with a long referee, and
+     long player names. The club names must be whole in the title. */
+  const names = ['pl', 'eflc', 'laliga', 'seriea'].flatMap((f) => {
+    const data = readFileSync(join(root, 'data', `${f}_data.js`), 'utf8'), open = data.indexOf('const CLUBS');
+    return [...data.slice(open, data.indexOf('\n];', open)).matchAll(/name:"([^"]+)"/g)].map((m) => m[1]);
+  }).sort((a, b) => b.length - a.length);
+  assert.ok(names.length > 70 && names[0].length > 20, 'the club names were not read');
+  const long = (c) => ({ top: [1, 2, 3].map((n) => ({ p: { n: `Maximiliano Fernandez-Etxeberria ${n}`, c, p: 'DF' }, prob: 0.4 })) });
+  const wide = await draw(match({ home: long('EVE'), away: long('MCI'),
+    ref: { ref: { n: 'x', ypg: 5.12, borrowed: true }, name: 'Alejandro Quintero Gonzalez', appointed: true } }), corners,
+    { clubBy: { EVE: { name: names[0] }, MCI: { name: names[1] } }, whenText: () => 'Wed, 30 Dec 2026, time to be confirmed' });
+  assert.ok(wide.text.includes(`${names[0]} v ${names[1]}`), 'the title cuts one of the two longest club names');
+  glyph = () => 11;
+
+  /* today.html: which card a match gets. The page is newer than the share.js a
+     browser may have kept, so the old card has to do when the new one is absent. */
+  const page = readFileSync(join(root, 'today.html'), 'utf8');
+  const fn = (name) => {
+    const at = page.indexOf(`function ${name}(`);
+    assert.ok(at >= 0, `today.html has no ${name}()`);
+    for (let i = page.indexOf('{', at), depth = 0; i < page.length; i++) {
+      if (page[i] === '{') depth++;
+      else if (page[i] === '}' && --depth === 0) return page.slice(at, i + 1);
+    }
+  };
+  const PC = require('../assets/core.js');
+  const click = async (st, lose, league = 'PL', played = [['2026-12-26', 'A', 'B', 5, 5], ['2026-12-28', 'C', 'D', 5, 5]]) => {
+    const got = [], p = match();
+    p.fx = { ...p.fx, st };
+    p.L = { code: league, name: league, clubBy: {}, fixtures: [p.fx], corners: played && { code: league, name: league, tested: league !== 'EFLC', played } };
+    const share = {
+      deskMatchSpec: () => ({ filename: 'old.png' }), matchCard: async () => got.push('old'), download() {},
+      jointMatchSpec: (_p, c, x) => { got.push({ c, x }); return { filename: 'new.png' }; }, jointMatchCard: async () => got.push('new')
+    };
+    for (const k of lose || []) delete share[k];
+    const box = { S: share, C: PC, PLDCore: PC, CV: Views, SHARE_META: {}, window: {}, console, p, pricedFor: () => p, paletteFor: () => ({}),
+      cornersOf: () => (league === 'EFLC' || !played ? null : corners) };
+    vm.runInNewContext(`${['fmtWhen', 'fmtDay', 'dayKey', 'calledOff', 'kickoffText', 'kickedOff', 'cornersNote', 'shareFixture'].map(fn).join('\n')}\nshareFixture('7','${league}',null)`, box);
+    await new Promise((done) => setTimeout(done, 5));
+    return got;
+  };
+  const fresh = await click('NS');
+  assert.equal(fresh[1], 'new', 'today.html does not draw the joint card');
+  assert.equal(fresh[0].c, corners, 'the card is not given the corners the page shows');
+  assert.equal(fresh[0].x.resultsTo, '2026-12-28', 'the data time is not the newest match');
+  assert.ok(!isNaN(Date.parse(fresh[0].x.madeAt)));
+  assert.equal((await click('NS', null, 'EFLC'))[0].x.cornersNote, 'Championship corners: not tested');
+  assert.equal((await click('NS', null, 'PL', null))[0].x.cornersNote, 'Corners: no data for this match.');
+  assert.equal((await click('NS', null, 'PL', null))[0].x.resultsTo, null);
+  for (const lose of [['jointMatchSpec'], ['jointMatchCard'], ['jointMatchSpec', 'jointMatchCard']]) {
+    assert.deepEqual(await click('NS', lose), ['old'], `with an older share.js (no ${lose}) the button does not give the old card`);
+  }
+  for (const st of ['FT', 'AET', 'PEN', 'PST', 'CANC', 'ABD', 'AWD', 'WO']) assert.deepEqual(await click(st), [], `a match card is offered for a match that is ${st}`);
+  assert.equal((await click('1H'))[1], 'new', 'a match in play lost its card');
 }
 
 /* ---- the booking streaks card ------------------------------------------- */

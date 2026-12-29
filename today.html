@@ -1208,10 +1208,11 @@
       + '</div>'
       + '<div class="fx-topr">'
       + '<div class="fx-refline">' + refLine + '</div>'
-      /* THE MATCH CARD, per fixture, exactly as the three desks export it —
-         same S.deskMatchSpec, same S.matchCard. This page could already share
-         a whole DAY, which is the wrong grain for posting one fixture. */
-      + (S && !off ? '<button class="fx-shareico" type="button"'
+      /* THE MATCH CARD, cards and corners together, for a match still to
+         finish: today's ratings are not what was said before an old one.
+         This page could already share a whole DAY, which is the wrong grain
+         for posting one fixture. */
+      + (S && !off && !C.isPlayed(p.fx) ? '<button class="fx-shareico" type="button"'
            + ' data-share-fx="' + esc(String(p.fx.id)) + '"'
            + ' data-lg="' + esc(p.L.code) + '"'
            + ' title="Download a shareable card of this match"'
@@ -1297,6 +1298,17 @@
     };
   }
 
+  /* When a match starts, in words, for the match page and its card. */
+  function kickoffText(L, fx) {
+    return !fx.d ? 'Time to be confirmed'
+      : C.kickoffTbc(L.fixtures).has(String(fx.id)) ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
+      : fmtWhen(fx.d);
+  }
+  /* Past its kick-off time, when that time is known. */
+  function kickedOff(L, fx) {
+    return !C.kickoffTbc(L.fixtures).has(String(fx.id)) && Date.parse(fx.d) <= Date.now();
+  }
+
   /* The whole page for one address, before any match record has arrived. */
   function matchHTML(q) {
     var today = '<p><a href="/">See today&rsquo;s matches</a></p>';
@@ -1316,11 +1328,8 @@
     var p = off || done ? null : price(L, fx);
     var home = esc(clubName(L, fx.h)), away = esc(clubName(L, fx.a));
 
-    var tbc = C.kickoffTbc(L.fixtures).has(String(fx.id));
-    var started = !tbc && Date.parse(fx.d) <= Date.now();
-    var when = !fx.d ? 'Time to be confirmed'
-      : tbc ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
-      : fmtWhen(fx.d);
+    var started = kickedOff(L, fx);
+    var when = kickoffText(L, fx);
     var ref = !fx.ref ? 'Referee not named' : 'Referee: ' + fx.ref
       + (!p ? '' : !p.ref.ref ? ' (no card record yet, so the league rate is used)'
          : p.ref.ref.borrowed ? ' (card record from another league)' : '');
@@ -3157,9 +3166,8 @@
 
   /* ---- the combined card ------------------------------------------------ */
   /* ONE FIXTURE'S CARD, through the desks' own adapter.
-     S.deskMatchSpec is what eflc.html and laliga.html call, so a match shared
-     from here and the same match shared from its own desk are the same card
-     rather than two builders that agree until one of them changes.
+     S.jointMatchSpec reads the same priced row as S.deskMatchSpec, which the
+     league pages call, and adds the corners this page shows for the match.
      The season label and round word come from the league the fixture belongs
      to — a La Liga match must not be captioned "EFL Championship" because the
      page it was shared from lists three divisions. */
@@ -3241,25 +3249,44 @@
       .then(function () { if (btn) { btn.disabled = false; if (label) btn.setAttribute('aria-label', label); } });
   }
 
+  /* Why a match has no corner numbers, in the match page's words. */
+  function cornersNote(L) {
+    return !L.corners ? 'Corners: no data for this match.'
+      : !L.corners.tested ? (L.code === 'EFLC' ? 'Championship' : L.name) + ' corners: not tested'
+      : 'Not enough games yet to price this match.';
+  }
+
+  /* The joint card, or the cards-only one when the browser still holds a
+     share.js from before it (assets are kept for five minutes). */
   function shareFixture(fid, code, btn) {
     if (!S) return;
     var p = pricedFor(fid, code);
-    if (!p) return;
+    if (!p || calledOff(p.fx) || C.isPlayed(p.fx)) return;
     var meta = SHARE_META[code] || {};
-    var spec = S.deskMatchSpec(p, {
+    var joint = !!(S.jointMatchSpec && S.jointMatchCard);
+    var ctx = {
       league: code,
       seasonLabel: meta.seasonLabel || p.L.name,
       roundWord: meta.roundWord || 'Matchday',
       clubBy: p.L.clubBy,
-      whenText: fmtWhen,
+      whenText: function () { return kickoffText(p.L, p.fx); },
       /* The basis the price was computed on, from the pricing rather than from
          a reader's mark — see the note in share.js. */
       pricedOffXI: !!(p.m && p.m.xi),
       palette: paletteFor(code)
-    });
+    };
+    if (joint) {
+      /* The corner rows run oldest first, so the last one dates the data. */
+      var played = (p.L.corners && p.L.corners.played) || [];
+      ctx.resultsTo = played.length ? played[played.length - 1][0] : null;
+      ctx.madeAt = new Date().toISOString();
+      ctx.cornersNote = cornersNote(p.L);
+      ctx.cardNote = kickedOff(p.L, p.fx) ? 'Kicked off. These numbers do not use the live match.' : null;
+    }
+    var spec = joint ? S.jointMatchSpec(p, cornersOf(p), ctx) : S.deskMatchSpec(p, ctx);
     var label = btn ? btn.getAttribute('aria-label') : null;
     if (btn) { btn.disabled = true; }
-    S.matchCard(spec)
+    (joint ? S.jointMatchCard(spec) : S.matchCard(spec))
       .then(function (b) { S.download(b, spec.filename); })
       .catch(function (e) { if (window.console) console.error(e); })
       .then(function () { if (btn) { btn.disabled = false; if (label) btn.setAttribute('aria-label', label); } });

@@ -17,6 +17,11 @@ The Championship and La Liga cards additionally carry the **team card markets**
 strip (home/away expected, over 3.5/4.5/5.5, both teams carded) that those desks
 show on screen and the Premier League one does not.
 
+**Today and `/match` share a joint card** (29 December 2026): cards and corners
+side by side, and three booking risks a side, from `jointMatchSpec` and
+`jointMatchCard`. A finished or called-off match offers none. The league pages
+keep the card above.
+
 **`/today` combines them.** One date, every league that plays on it, ranked by
 heat, with a single share card across the lot — and because each leg is a
 different match in a different competition, the acca legs there are far closer

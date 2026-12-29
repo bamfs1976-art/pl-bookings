@@ -199,7 +199,7 @@
      its own band and its own footer — would have put a second copy of the 18+
      line on the page. That line is the one piece of text on a share card that
      is not allowed to drift, so there is still exactly one of it. */
-  function brandBand(x, th, title, subtitle, w, pill) {
+  function brandBand(x, th, title, subtitle, w, pill, sizes) {
     w = w || W;
     var g = x.createLinearGradient(0, 0, w, 0);
     g.addColorStop(0, th.from); g.addColorStop(1, th.to);
@@ -208,7 +208,9 @@
     x.fillStyle = 'rgba(255,255,255,.82)'; x.font = '700 22px ' + BODY;
     x.fillText(th.strap, P, 66);
     x.fillStyle = '#ffffff'; x.font = '800 46px ' + DISP;
-    x.fillText(fit(x, title, w - P - 150), P, 126);
+    /* `sizes` lets a card shrink a title of two full club names before cutting it. */
+    x.fillText(sizes ? fitFont(x, title, w - P - 150, '800', sizes, DISP)
+                     : fit(x, title, w - P - 150), P, 126);
     x.fillStyle = '#586275'; x.font = '600 22px ' + BODY;
     /* FITTED, like the title above it. This was a bare fillText, so a subtitle
        wider than the card ran off the right edge and simply vanished: no
@@ -557,6 +559,178 @@
     });
   }
 
+
+  /* ---- cards and corners for one match ----------------------------------- */
+  var CORNERS_INK = '#0b6e4f', SITE = 'bookingsdesk.netlify.app', NONE = '\u2013';
+
+  /* An expected number or a chance as the match page prints it. one() is
+     CornersViews.one, and check-share.mjs holds the two together. */
+  function one(v) { return v == null ? NONE : (Math.round(v * 10) / 10).toFixed(1); }
+  function n1Text(v) { return v == null ? NONE : Number(v).toFixed(1); }
+  function chance(v) { return v == null ? NONE : Math.round(v * 100) + '%'; }
+
+  /* "28 Dec 2026" and "14:05", the clock being the reader's own, as the
+     kick-off time beside it is. */
+  function longDate(d, zone) {
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: zone });
+  }
+  function dataTime(meta) {
+    var to = meta.resultsTo ? new Date(meta.resultsTo + 'T12:00:00Z') : null, made = new Date(meta.madeAt || NaN);
+    return (to && !isNaN(to) ? 'Results to ' + longDate(to, 'UTC') : 'Results date not available')
+      + (isNaN(made) ? '' : ' · made ' + longDate(made) + ', '
+         + made.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  }
+
+  /* Text broken at spaces to fit, as a list of lines. */
+  function wrapLines(x, text, max) {
+    return String(text).split(' ').reduce(function (out, word) {
+      var last = out[out.length - 1], longer = last ? last + ' ' + word : word;
+      if (last && x.measureText(longer).width <= max) out[out.length - 1] = longer;
+      else out.push(word);
+      return out;
+    }, []);
+  }
+
+  /* The foot of every card that carries corners. meta = { resultsTo:
+     'YYYY-MM-DD', madeAt: ISO time, note }. The 18+ line and the address have
+     the last line to themselves, so neither can be cut. */
+  function jointFooter(x, th, meta, w, h) {
+    w = w || W; h = h || H;
+    x.fillStyle = '#586275';
+    if (meta.note) {
+      var note = fitFont(x, meta.note, w - 2 * P, '600', [24, 22, 20], BODY);
+      x.fillText(note, P, h - 118);
+    }
+    x.font = '600 24px ' + BODY;
+    x.fillText(dataTime(meta), P, h - 84);
+    x.fillStyle = '#0c1322'; x.font = '700 26px ' + BODY;
+    x.fillText('18+ · begambleaware.org', P, h - 46);
+    x.fillStyle = th.ink; x.font = '800 26px ' + DISP;
+    x.textAlign = 'right'; x.fillText(SITE, w - P, h - 46); x.textAlign = 'left';
+  }
+
+  /* One of the two equal panels: a total, each side's share of it, then either
+     the chances or the reason there are none. */
+  function jointPanel(x, pn, sides, left, top, w, h) {
+    var in1 = left + 24, in2 = left + w - 24, room = w - 48;
+    x.fillStyle = '#f4f6fa'; roundRect(x, left, top, w, h, 16); x.fill();
+    x.fillStyle = pn.ink; roundRect(x, left, top, w, 60, 16); x.fill();
+    x.fillRect(left, top + 30, w, 30);
+    x.fillStyle = '#ffffff'; x.font = '800 28px ' + DISP;
+    x.fillText(pn.title, in1, top + 40);
+
+    var line = function (label, value, y) {
+      x.font = '800 28px ' + DISP;
+      var vw = x.measureText(value).width;
+      x.fillStyle = '#0c1322'; x.textAlign = 'right'; x.fillText(value, in2, y); x.textAlign = 'left';
+      x.fillStyle = '#334155';
+      x.fillText(fitFont(x, label, room - vw - 16, '600', [26, 24, 22], BODY), in1, y);
+    };
+    x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
+    x.fillText('Expected total', in1, top + 104);
+    x.fillStyle = pn.ink; x.font = '800 84px ' + DISP;
+    x.fillText(pn.total, in1, top + 186);
+    line(sides[0].name, pn.home, top + 236);
+    line(sides[1].name, pn.away, top + 276);
+    x.fillStyle = '#c2c8d4'; x.fillRect(in1, top + 298, room, 2);
+    if (pn.rows.length) {
+      pn.rows.forEach(function (r, i) { line(r.label, r.value, top + 338 + i * 40); });
+    } else {
+      x.fillStyle = '#334155'; x.font = '600 26px ' + BODY;
+      wrapLines(x, pn.note, room).slice(0, 4).forEach(function (t, i) { x.fillText(t, in1, top + 342 + i * 36); });
+    }
+  }
+
+  /*
+   * spec = jointMatchSpec(p, corners, ctx). p is a priced fixture, corners is
+   * what CornersCore.priceIn() gave for it or null, and ctx is what
+   * deskMatchSpec takes plus
+   *   resultsTo, madeAt   the data time (see jointFooter)
+   *   cornersNote         why corners is null
+   *   cardNote            a warning about this match, in place of the usual note
+   */
+  function jointMatchSpec(p, corners, ctx) {
+    var base = deskMatchSpec(p, ctx), f = p.fx, m = p.m || {}, over = m.over || {}, r = p.ref || {};
+    var name = function (short) { return ((ctx.clubBy && ctx.clubBy[short]) || {}).name || short; };
+    var risks = function (short) { return base.candidates.filter(function (c) { return c.club === short; }).slice(0, 3); };
+    var refName = r.name || (r.ref && r.ref.n), exp = (corners && corners.exp) || {};
+    return {
+      league: ctx.league, title: base.title, palette: ctx.palette, filename: base.filename,
+      subtitle: [ctx.seasonLabel, f.r ? (ctx.roundWord || 'Matchday') + ' ' + f.r : null].filter(Boolean).join(' · '),
+      when: (ctx.whenText && ctx.whenText(f.d)) || 'Time to be confirmed',
+      lineup: ctx.pricedOffXI ? { on: true, text: 'Line-ups confirmed' } : { on: false, text: 'Line-ups not confirmed' },
+      refLine: !refName ? 'Referee not named'
+        : 'Referee: ' + refDisplay(refName, ctx.league)
+          + (!r.ref ? ' (no card record yet, so the league rate is used)'
+             : (r.ref.ypg != null ? ' · ' + Number(r.ref.ypg).toFixed(2) + ' yellows a game' : '')
+               + (r.ref.borrowed ? ' (card record from another league)' : '')),
+      sides: [f.h, f.a].map(function (s) { return { short: s, name: name(s), risks: risks(s) }; }),
+      cards: {
+        total: n1Text(m.expected), home: n1Text(m.expectedHome), away: n1Text(m.expectedAway),
+        rows: [3.5, 4.5, 5.5].map(function (n) { return { label: 'Over ' + n, value: chance(over[n]) }; })
+          .concat([{ label: 'Both carded', value: chance(m.bothCarded) }])
+      },
+      corners: {
+        total: one(exp.total), home: one(exp.home), away: one(exp.away),
+        rows: ((corners && corners.lines) || []).map(function (l) { return { label: 'Over ' + l.line, value: chance(l.ours) }; }),
+        note: ctx.cornersNote || 'Corners: no data for this match.'
+      },
+      meta: { resultsTo: ctx.resultsTo, madeAt: ctx.madeAt, note: ctx.cardNote || 'Research estimates, not a guarantee.' }
+    };
+  }
+
+  function jointMatchCard(spec) {
+    return ready().then(function () {
+      var th = theme(spec.league), k = canvas(), x = k.x;
+      var gap = 24, pw = (W - 2 * P - gap) / 2, right = P + pw + gap;
+      brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34, 30, 27, 24]);
+
+      x.font = '800 24px ' + BODY;
+      var lw = x.measureText(spec.lineup.text).width + 40;
+      x.fillStyle = spec.lineup.on ? '#15803d' : '#b45309';
+      roundRect(x, W - P - lw, 234, lw, 46, 23); x.fill();
+      x.fillStyle = '#ffffff'; x.textAlign = 'center';
+      x.fillText(spec.lineup.text, W - P - lw / 2, 265); x.textAlign = 'left';
+      x.fillStyle = '#0c1322';
+      x.fillText(fitFont(x, spec.when, W - 2 * P - lw - 20, '800', [30, 27, 24], DISP), P, 266);
+      x.fillStyle = '#334155';
+      x.fillText(fitFont(x, spec.refLine, W - 2 * P, '600', [26, 24, 22, 20], BODY), P, 312);
+
+      var c = spec.cards, n = spec.corners;
+      jointPanel(x, { title: 'CARDS', ink: th.ink, total: c.total, home: c.home, away: c.away, rows: c.rows },
+                 spec.sides, P, 340, pw, 480);
+      jointPanel(x, { title: 'CORNERS', ink: CORNERS_INK, total: n.total, home: n.home, away: n.away, rows: n.rows, note: n.note },
+                 spec.sides, right, 340, pw, 480);
+
+      x.fillStyle = '#0c1322'; x.font = '800 30px ' + DISP;
+      x.fillText('Most likely to be booked', P, 872);
+      spec.sides.forEach(function (s, i) {
+        var box = i ? right : P, left = box + 24, room = pw - 48;
+        /* Outlined, not filled: the amber chance needs white behind it. */
+        x.strokeStyle = '#d5dae3'; x.lineWidth = 2;
+        roundRect(x, box + 1, 892, pw - 2, 298, 16); x.stroke();
+        badge(x, left, 934, s.short, spec.palette, th, 72, 44);
+        x.fillStyle = '#0c1322';
+        x.fillText(fitFont(x, s.name, room - 88, '700', [26, 24, 22], BODY), left + 88, 943);
+        if (!s.risks.length) {
+          x.fillStyle = '#586275'; x.font = '600 26px ' + BODY;
+          x.fillText('No rated players.', left, 1010);
+        }
+        s.risks.forEach(function (r, j) {
+          var y = 1010 + j * 72, value = chance(r.prob);
+          x.fillStyle = '#e3e7ee'; x.fillRect(left, y - 46, room, 2);
+          x.font = '800 40px ' + DISP;
+          var vw = x.measureText(value).width;
+          x.fillStyle = probHex(r.prob); x.textAlign = 'right';
+          x.fillText(value, left + room, y + 4); x.textAlign = 'left';
+          x.fillStyle = '#0c1322';
+          x.fillText(fitFont(x, r.name, room - vw - 20, '700', [30, 27, 24], BODY), left, y);
+        });
+      });
+      jointFooter(x, th, spec.meta);
+      return toBlob(k.c);
+    });
+  }
 
   /* ---- the stat sheet --------------------------------------------------- */
   /*
@@ -2545,6 +2719,7 @@
   root.PLDShare = {
     W: W, H: H, PAD: P,
     THEMES: THEMES, theme: theme,
+    jointMatchSpec: jointMatchSpec, jointMatchCard: jointMatchCard, jointFooter: jointFooter,
     matchCard: matchCard, roundCard: roundCard, calendarCard: calendarCard,
     strongestCard: strongestCard,
     statSheetCard: statSheetCard, SHEET_W: SW, SHEET_H: SH,

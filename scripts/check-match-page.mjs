@@ -86,7 +86,7 @@ function makeLeague(code, over) {
    Error for a request that fails. The match record must change three elements
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
-const HELPERS = ['calledOff', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'cornerOdds',
+const HELPERS = ['calledOff', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickedOff', 'cornerOdds',
   'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'].map(fnSource).join('\n');
 async function draw(search, leagues, reply, now = NOW) {
   const priced = [], page = { html: '', draws: 0 };
@@ -230,14 +230,14 @@ for (const q of ['?lg=PL&id=999', '?lg=PL&id=1%3Cimg%20src=x%20onerror=alert(1)%
 const row = fnSource('rowHTML');
 /* A Today or calendar row is always priced with today's model, so a match that
    is over, or was called off, has to say what its numbers are not. */
-function drawRow(st) {
+function drawRow(st, S = null) {
   const L = makeLeague('PL');
   const player = (c) => ({ prob: 0.4, p: { n: `${c} player`, c } });
   const p = { L, fx: fixture(9, { st }), ref: { ref: null, name: null, appointed: false },
     home: { top: [player('AAA')] }, away: { top: [player('BBB')] },
     m: { expected: 4.3, over: { 3.5: 0.6, 4.5: 0.4 }, bothCarded: 0.7, bothTwo: 0.3 } };
   return vm.runInNewContext(`${['esc', 'n1', 'pct', 'calledOff', 'rowHTML'].map(fnSource).join('\n')}\nrowHTML(p)`, {
-    p, C, CV, S: null, PLDProfile: { crest: () => '' }, refAbbr: (n) => n, fmtTime: () => '15:00',
+    p, C, CV, S, PLDProfile: { crest: () => '' }, refAbbr: (n) => n, fmtTime: () => '15:00',
     candHTML: (_, t) => `<div class="cand">${t.p.n}</div>`, cornersLine: () => ''
   }).replace(/&rsquo;/g, "'").replace(/<\/?b>/g, '');
 }
@@ -248,6 +248,14 @@ for (const [st, word] of Object.entries(CV.off)) {
   lacks(drawRow(st), /Finished\./, `a called-off row (${st}) is called finished`);
 }
 for (const st of ['NS', '1H', 'TBD']) lacks(drawRow(st), /fx-note/, `a row still to finish (${st}) carries a note about a finished or called-off match`);
+/* A finished match is priced with today's model, so its card would pass that off
+   as a pre-match number. Its stat sheet stays. A match in play keeps both. */
+const cards = { statSheetCard() {} };
+for (const st of ['FT', 'AET', 'PEN']) {
+  lacks(drawRow(st, cards), /data-share-fx/, `a finished row (${st}) offers a match card`);
+  has(drawRow(st, cards), 'data-sheet-fx', `a finished row (${st})`);
+}
+for (const st of ['NS', '1H']) has(drawRow(st, cards), 'data-share-fx', `a row still to finish (${st})`);
 assert.match(row, /href="\/match\?lg='/, 'a Today row has no link to its match page');
 assert.match(row, /class="fx-teams" href="' \+ esc\(p\.L\.href/, 'the team link no longer opens the league page');
 assert.match(fnSource('bootFailed'), /matchBody/, 'a page that fails to start says nothing on /match');
