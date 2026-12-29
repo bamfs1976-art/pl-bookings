@@ -514,7 +514,7 @@ def _the_season_file_carries_the_italian_rule_and_the_sb_basis():
     try:
         B.configure("SA")
         B.OUT = tmp
-        club_rows = B.build_clubs(rows, rates, clubs, promoted={"CRE"})
+        club_rows = B.build_clubs(rows, rates, clubs, promoted={"CRE"}, fouls={})
         B.emit(club_rows, rows, "const REFS = [];")
         out = tmp.read_text(encoding="utf-8")
     finally:

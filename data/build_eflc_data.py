@@ -77,7 +77,6 @@ def write_status(lines):
 
 LEAGUE = leagues.get("EFLC")
 OUT = DATA / LEAGUE.data_file
-MATCHES = 46          # a Championship season, for the per-game team rates
 MIN_VENUE = 8         # below this a venue split is noise
 
 
@@ -313,17 +312,16 @@ def club_card_rates(rows):
     return out
 
 
-def build_clubs(players, rates):
+def build_clubs(players, rates, fouls):
     by = {}
     for p in players:
         d = by.setdefault(p["c"], {"short": p["c"], "img": None,
-                                   "bases": [], "fouls": 0.0, "players": 0})
+                                   "bases": [], "players": 0})
         # First NON-NULL crest — see build_pl_data.build_clubs. The FPL
         # fill-in rows carry no badge, and they sort first for some clubs.
         if d["img"] is None and p["_img"]:
             d["img"] = p["_img"]
         d["bases"].append(p["b"])
-        d["fouls"] += p["_fouls"]
         d["players"] += 1
     clubs = []
     for short, d in by.items():
@@ -336,10 +334,8 @@ def build_clubs(players, rates):
         clubs.append({
             "short": short, "name": NAME_BY_SHORT.get(short, short),
             "img": d["img"], "basis": basis, "ca": ca, "caH": ca_h, "caA": ca_a,
-            # Fouls per match stays off the player feed: the match records
-            # carry fouls too, but per CLUB they are only in the same file the
-            # cards came from, so this reuses what is already summed.
-            "fm": (round(d["fouls"] / MATCHES, 1) if ca is not None else None),
+            # This season's, off the match records: build_pl_data.club_fouls_pg.
+            "fm": fouls.get(short),
             "squad": d["players"],
         })
     clubs.sort(key=lambda x: (x["ca"] is None, -(x["ca"] or 0)))
@@ -481,7 +477,9 @@ def main():
         rates = club_card_rates(rows)
         print(f"\nclub card rates for {len(rates)} clubs from {len(rows)} matches via {where}")
 
-    clubs = build_clubs(players, rates)
+    clubs = build_clubs(players, rates, P.club_fouls_pg("eflc"))
+    status.append("club fouls a game from match records: "
+                  f"{sum(1 for c in clubs if c['fm'] is not None)} of {len(clubs)}")
     refs = build_refs()
     rated = sum(1 for c in clubs if c["ca"] is not None)
     summary = (f"{len(clubs)} clubs ({rated} with a match-record rate), "

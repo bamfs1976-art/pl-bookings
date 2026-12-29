@@ -334,10 +334,92 @@ def test_a_club_with_no_match_record_gets_no_invented_rate():
     import build_eflc_data as E
     players = [{"c": "BUR", "b": "PL", "_img": None, "_fouls": 40.0},
                {"c": "MIL", "b": "EFLC", "_img": None, "_fouls": 50.0}]
-    clubs = {c["short"]: c for c in E.build_clubs(players, {"MIL": (2.0, 3.0, 1.0)})}
+    clubs = {c["short"]: c for c in E.build_clubs(players, {"MIL": (2.0, 3.0, 1.0)}, {})}
     assert clubs["BUR"]["ca"] is None and clubs["BUR"]["fm"] is None, clubs["BUR"]
     assert clubs["BUR"]["basis"] == "PL", clubs["BUR"]
     assert clubs["MIL"]["ca"] == 2.0 and clubs["MIL"]["basis"] == "EFLC", clubs["MIL"]
+
+
+def _write_season(folder, stem, fixtures, stats):
+    """A fixture file and a match-stats file in the shape the harvests write."""
+    import json
+    const = stem.upper()
+    (folder / f"{stem}_fixtures.js").write_text(
+        f"const {const}_FIXTURES = [\n"
+        + "".join(f'  {{id:{i},h:"{h}",a:"{a}",st:"{st}"}},\n' for i, h, a, st in fixtures)
+        + "];\n", encoding="utf-8")
+    (folder / f"{stem}_fxstats.js").write_text(
+        f"// Auto-generated.\nconst {const}_FXSTATS = " + json.dumps(stats) + ";\n",
+        encoding="utf-8")
+
+
+def test_club_fouls_are_per_match_played_not_per_full_season():
+    """A half-played season divided by all 46 matches halved every club's
+    fouls a game on three desks (29 December 2026: 5.65 for a true 11.04)."""
+    import tempfile
+    import build_pl_data as P
+    with tempfile.TemporaryDirectory() as d:
+        folder = Path(d)
+        n = P.MIN_FOUL_MATCHES
+        fixtures = [(i, "MIL", "DER", "FT") for i in range(1, n + 1)]
+        stats = {str(i): {"MIL": {"fouls": 12}, "DER": {"fouls": 9}} for i in range(1, n + 1)}
+        # Not finished, no count for one side, and a match from another season:
+        # none of the three may reach either side of the division wrongly.
+        fixtures += [(50, "MIL", "DER", "NS"), (51, "MIL", "DER", "FT")]
+        stats["50"] = {"MIL": {"fouls": 99}, "DER": {"fouls": 99}}
+        stats["51"] = {"MIL": {"fouls": None}, "DER": {"fouls": 9}}
+        stats["999"] = {"MIL": {"fouls": 99}, "DER": {"fouls": 99}}
+        # A club too early in its season to have an average.
+        fixtures += [(60, "BUR", "WAT", "FT")]
+        stats["60"] = {"BUR": {"fouls": 20}, "WAT": {"fouls": 20}}
+        _write_season(folder, "eflc", fixtures, stats)
+        assert P.club_fouls_pg("eflc", folder) == {"MIL": 12.0, "DER": 9.0}, \
+            P.club_fouls_pg("eflc", folder)
+        # Missing or broken files cost the column, never the build.
+        assert P.club_fouls_pg("laliga", folder) == {}
+        (folder / "eflc_fxstats.js").write_text("const EFLC_FXSTATS = {", encoding="utf-8")
+        assert P.club_fouls_pg("eflc", folder) == {}
+        (folder / "eflc_fxstats.js").write_text("const EFLC_FXSTATS = [1];", encoding="utf-8")
+        assert P.club_fouls_pg("eflc", folder) == {}
+
+
+def test_club_fouls_from_the_shipped_files_are_believable():
+    """The real files, under the names the builders work out for themselves.
+    Real clubs commit about 8 to 16 a game; the halved figures were 4 to 7.
+    Empty is right early in a season, so only a figure that is there is judged."""
+    import build_laliga_data as B
+    import build_pl_data as P
+    stems = ["eflc"]
+    try:
+        for code in ("LL", "SA"):
+            B.configure(code)
+            stems.append(B.OUT.name.removesuffix("_data.js"))
+    finally:
+        B.configure("LL")
+    assert stems == ["eflc", "laliga", "seriea"], stems
+    for stem in stems:
+        for kind in ("fixtures", "fxstats"):
+            assert (P.DATA / f"{stem}_{kind}.js").exists(), f"{stem}_{kind}.js"
+        odd = {c: v for c, v in P.club_fouls_pg(stem).items() if not 7 <= v <= 19}
+        assert not odd, f"{stem}: {odd}"
+
+
+def test_both_builders_ship_the_match_record_fouls():
+    """Whatever the player rows add up to. They follow a player to his new
+    club and hold last season's fouls at a promoted one."""
+    import build_eflc_data as E
+    import build_laliga_data as B
+    players = [{"c": "MIL", "b": "EFLC", "_img": None, "_fouls": 50.0},
+               {"c": "BUR", "b": "EFLC", "_img": None, "_fouls": 40.0},
+               {"c": "WAT", "b": "EFLC", "_img": None, "_fouls": 40.0}]
+    rates, fouls = {"MIL": (2.0, 3.0, 1.0)}, {"MIL": 12.4, "BUR": 10.1}
+    names = {n: {"short": n, "img": None} for n in ("MIL", "BUR", "WAT")}
+    for built in (E.build_clubs(players, rates, fouls),
+                  B.build_clubs(players, rates, names, set(), fouls)):
+        got = {c["short"]: c["fm"] for c in built}
+        # A club with no card record from last season still has this season's
+        # fouls; a club with no match record at all is blank, never zero.
+        assert got == {"MIL": 12.4, "BUR": 10.1, "WAT": None}, got
 
 
 def test_a_clubs_crest_survives_a_squad_that_starts_with_fill_in_rows():
@@ -348,11 +430,11 @@ def test_a_clubs_crest_survives_a_squad_that_starts_with_fill_in_rows():
     badge = "https://media.api-sports.io/football/teams/746.png"
     players = [{"c": "MIL", "b": "NEW", "_img": None, "_fouls": 0.0},
                {"c": "MIL", "b": "EFLC", "_img": badge, "_fouls": 50.0}]
-    clubs = {c["short"]: c for c in E.build_clubs(players, {})}
+    clubs = {c["short"]: c for c in E.build_clubs(players, {}, {})}
     assert clubs["MIL"]["img"] == badge, clubs["MIL"]
     # A club with nothing but fill-ins ships no badge — never a stand-in.
     only_new = [{"c": "BUR", "b": "NEW", "_img": None, "_fouls": 0.0}]
-    assert E.build_clubs(only_new, {})[0]["img"] is None
+    assert E.build_clubs(only_new, {}, {})[0]["img"] is None
 
 
 def test_coverage_rule_is_shared_and_takes_a_club_set():
