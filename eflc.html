@@ -278,6 +278,8 @@
         rather than estimated. The six clubs who were not in this division last season have no such
         record and show “—”; the app falls back to the league median for them rather than borrowing a
         number from a different competition.
+        Cards per game are from 2025-26. Fouls per game are from 2026-27: each club’s fouls divided by
+        the matches it has played, from API-Football match statistics.
       </p>
     </div>
   </section>
@@ -1011,7 +1013,7 @@
         + '<td><span class="clubcell">' + PLDProfile.crest(c)
         + esc(c.name)
         + ((c.ca != null && c.ca >= 2.0 && c.fm != null && c.fm >= 12.0)
-            ? ' <span title="Combustible — 2.0+ cards and 12.0+ fouls a game" aria-label="Combustible">\uD83D\uDD25</span>' : '')
+            ? ' <span title="Combustible — 2.0+ cards a game in 2025-26 and 12.0+ fouls a game in 2026-27" aria-label="Combustible">\uD83D\uDD25</span>' : '')
         + '</span></td>'
         + '<td><span class="pill ' + esc(String(c.basis || '').toLowerCase()) + '">' + esc(c.basis) + '</span></td>'
         + '<td class="num">' + n2(c.ca) + (c.ca == null ? '' : ' <span class="bar" style="display:inline-block;width:52px;vertical-align:middle"><i style="width:' + w + '%"></i></span>') + '</td>'
