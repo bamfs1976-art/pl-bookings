@@ -234,7 +234,7 @@ assert.ok(/not yet appointed/i.test(noRef.refLine), noRef.refLine);
     `a European card does not state its domestic basis: ${u.subtitle}`);
   /* AND THE BASIS MUST NAME ITS OWN SEASON. This card carries TWO seasons and
      they are different: the tie is 2026-27, the player rates behind it are
-     2025-26 form, which is what all three desks are built on. The first
+     domestic form, which has a season of its own. The first
      version printed only the fixture's season and then the words "rates", so
      a reader with a rival card for the same tie in front of them, carrying
      genuine 2026-27 numbers, would have compared two different years and been
@@ -245,9 +245,13 @@ assert.ok(/not yet appointed/i.test(noRef.refLine), noRef.refLine);
   assert.ok(/\b\d{4}-\d{2}\b/.test(basis),
     `the European card's basis clause names no season, so its rates read as ` +
     `the fixture's year: ${u.subtitle}`);
-  assert.notEqual(basis.match(/\b\d{4}-\d{2}\b/)[0], '2026-27',
-    'the European card says its rates are the fixture\'s own season. They are ' +
-    'last season\'s form, which is what the desks are built on.');
+  /* The desks moved to 2026-27 form at round six, so the card must carry the
+     season the page passes and the page must pass that one. */
+  assert.equal(S.uclMatchSpec(tie, { ...uclCtx, formSeason: '2025-26' }).subtitle
+    .split(' · ').pop(), '2025-26 domestic form',
+    'the European card ignores the form season it is given');
+  assert.equal(basis, '2026-27 domestic form',
+    'the European card names the wrong season for its rates by default');
   /* AND IT MUST FIT. brandBand draws the subtitle in 22px at x=40 on a
      1080-wide card, so about 78 characters reach the right edge. The first
      version ran to 110 and the clause that fell off was the basis: the one
@@ -291,7 +295,7 @@ assert.ok(/not yet appointed/i.test(noRef.refLine), noRef.refLine);
   await S.matchCard(u);
   const t = drawn.join('\n');
   for (const need of ['Liverpool v Atletico Madrid', 'CHAMPIONS LEAGUE',
-                      '2025-26 domestic form', 'no European card record']) {
+                      '2026-27 domestic form', 'no European card record']) {
     assert.ok(t.includes(need), `the European card never drew ${JSON.stringify(need)}`);
   }
   assert.ok(!t.includes('4.86'),
@@ -1214,6 +1218,32 @@ assert.ok(/rowHTML/.test(body('dayGroupHTML')),
    when picked and another when scrolled to. */
 assert.ok(/rowsFor/.test(body('dayGroupHTML')) && /rowsFor/.test(body('selected')),
   'the two views do not share rowsFor(), so they can sort a date differently');
+/* AND THE ORDER ITSELF is the tested one, in Cards and in Corners. */
+assert.ok(/CornersCore\.sortMatches\(/.test(body('rowsFor')),
+  'rowsFor() no longer orders matches through CornersCore.sortMatches, so the ' +
+  'corners sort on Today is not the tested one');
+/* The share image, the accas and the combos are about cards. The reader's sort
+   must not reorder them, or a picture titled "hottest fixtures first" would
+   list them by corners. */
+for (const [name, code] of [['shareDay', body('shareDay')], ['dayLegs', body('dayLegs')],
+                            ['renderCombos', body('renderCombos')]]) {
+  assert.ok(/rowsFor\([^;]*'cards'\)/.test(code),
+    `${name}() follows the reader's sort; it must ask rowsFor() for card order`);
+}
+
+assert.ok(/formSeason:\s*'2026-27'/.test(todayCode),
+  'today.html does not tell the European card its rates are 2026-27 form');
+
+/* A DATE WITH NO CORNER NUMBER is in card order whatever the reader picked, so
+   neither the note nor the heading may claim a corners order for it. */
+assert.ok(/No match here has a corner number, so they are in card order\./.test(body('renderOne')),
+  'renderOne() claims a corners order on a date where no match has a corner number');
+assert.ok(/Matches with no corner number come last\./.test(body('renderOne')),
+  'renderOne() does not say where matches with no corner number go');
+assert.ok(/sortCopy\([^;]*'cards'[^;]*\)/.test(body('renderOne')),
+  'renderOne() leaves the "most corners first" heading on a date in card order');
+assert.ok(/come last/.test(body('renderAll')),
+  'the season note does not say unpriced matches come last');
 
 /* ONE card builder, and it must take the date as an argument. This is the
    failure that motivated the assertion: the calendar draws a share button per
@@ -1249,6 +1279,8 @@ assert.ok(/calendarKeys\(\)/.test(cardFn),
 assert.ok(!/\bDAYKEYS\b/.test(cardFn),
   'shareCalendar reads DAYKEYS directly, ignoring the multi-league and ' +
   'past-date filters the reader has applied');
+assert.ok(/rowsFor\([^;]*'cards'\)/.test(cardFn),
+  'shareCalendar() follows the reader\'s sort; it must ask rowsFor() for card order');
 /* The diversity caps. Without them the top eight were eight La Liga fixtures,
    six of them one club — a cross-league card showing one league. */
 /* The CAPS, not merely the variables. Asserting that `perLeague` appears

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://media.api-sports.io; connect-src 'self'">
 <title>Bookings Desk · Serie A</title>
-<meta name="description" content="Player booking risk, club discipline and a referee watchlist for the 2026-27 Italian Serie A, built on 2025-26 form.">
+<meta name="description" content="Player booking risk, club discipline and a referee watchlist for the 2026-27 Italian Serie A, built mainly on 2026-27 form.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- PNG fallbacks. The SVG is the better icon where it is honoured, but
      Safari has never used one for a tab and several feed readers and
@@ -129,7 +129,7 @@
   <section class="hero">
     <h1>Serie A 2026-27</h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
-      Player booking risk, club discipline and a referee watchlist, built on 2025-26 form.
+      Player booking risk, club discipline and a referee watchlist, built mainly on 2026-27 form.
       Pick the official for a fixture and every probability rescales to his card rate.
     </p>
     <p class="combined-note">
@@ -310,11 +310,11 @@
   <section class="panel" id="panel-guide" role="tabpanel" aria-labelledby="tab-guide" hidden>
     <div class="card guide">
       <h2 style="font-size:20px">How this desk works</h2>
-      <p>Every number here comes from 2025-26 form. The 2026-27 Serie A season starts in
-      late August; until it has minutes in it, this is a pre-season book.</p>
+      <p>Player rates come from 2026-27 form, apart from some players on 2025-26 Serie B form.
+      Club card rates are from 2025-26.</p>
       <p><b>Serie A produced 3.70 yellows a game in 2025-26</b>, counted from the free match
-      records this desk is built on: every match, both sides. That is the rate every probability
-      here is calibrated against. Italian football used to card more freely than that, and older
+      records this desk is built on: every match, both sides. Probabilities here are calibrated
+      to the players as rated now. Italian football used to card more freely than that, and older
       multi-season averages run higher; they are not used anywhere on this desk, because a
       probability calibrated to a whistle that has moved is a wrong probability.</p>
 
@@ -349,10 +349,10 @@
 
       <h3>Fixtures, heat and the card markets</h3>
       <p><b>Booking heat</b> is the expected number of cards in the match. Every squad player's
-      chance of being carded is weighted by how likely he is to be on the pitch — last season's
-      minutes spread eleven starters across the squad — and the two sides are added together. On the
-      2025-26 squads it is calibrated against the card rate the division actually produced; the
-      Guide footer below reports the current figure on both sides of that comparison.</p>
+      chance of being carded is weighted by how likely he is to be on the pitch — the
+      minutes behind his rate spread eleven starters across the squad — and the two sides are added together. It is
+      calibrated against the card rate of the players as rated now. The Guide footer below sets
+      the price beside the yellow cards a match in this season's referee records.</p>
       <p>The over lines and <b>both teams carded</b> come from the same per-player probabilities,
       combined exactly rather than simulated. They assume the cards are independent given the
       referee, which is the usual simplification and is not quite true: a flashpoint produces two at
@@ -371,8 +371,8 @@
 
       <h3>What “basis” means</h3>
       <ul>
-        <li><span class="pill sa">SA</span> 2025-26 Serie A form. Same division, directly comparable.</li>
-        <li><span class="pill sb">SB</span> The clubs promoted this summer, whose 2025-26 form is a
+        <li><span class="pill sa">SA</span> 2026-27 Serie A form. Same division, directly comparable.</li>
+        <li><span class="pill sb">SB</span> The clubs promoted this summer, for players rated on a 2025-26
         Serie B record. Flagged because a foul rate earned in the second tier is not the same
         evidence as one earned in the first.</li>
         <li><span class="pill new">NEW</span> No usable record: minutes too few, or no fouls data. Rates
@@ -385,7 +385,7 @@
         which is free, open and unauthenticated. Italy has no equivalent, so this desk is a static
         book until it is refreshed.
         <b>Nothing here knows who is injured, suspended, rested or dropped.</b> The fixture cards
-        name likely candidates from last season's minutes, not from a team sheet — a player who left
+        name likely candidates from minutes played, not from a team sheet — a player who left
         the club in the summer can still appear on one.
       </div>
       <ul>
@@ -437,7 +437,7 @@
     <div class="ft">
       <section class="ft-col" aria-labelledby="ftAbout">
         <h2 class="ft-h" id="ftAbout">About &amp; method</h2>
-        <p>A statistical filter for Serie A player-bookings markets, built on 2025-26 form. A sibling of <a href="/pl">Bookings Desk for the Premier League</a>: same risk formula, same tested core, different competition. It does not pick players or price markets.</p>
+        <p>A statistical filter for Serie A player-bookings markets, built mainly on 2026-27 form. A sibling of <a href="/pl">Bookings Desk for the Premier League</a>: same risk formula, same tested core, different competition. It does not pick players or price markets.</p>
         <ul class="ft-list">
           <li><a href="/pl">Premier League desk</a> &middot; <a href="/eflc">Championship desk</a> &middot; <a href="/laliga">La Liga desk</a> &middot; <a href="/">Today&rsquo;s matches</a></li>
         </ul>
@@ -445,7 +445,7 @@
       <section class="ft-col" aria-labelledby="ftData">
         <h2 class="ft-h" id="ftData">Data sources</h2>
         <ul class="ft-list">
-          <li><span class="ft-src">Player &amp; club form</span> — ScoutingStats, 2025-26</li>
+          <li><span class="ft-src">Player &amp; club form</span> — players from API-Football, 2026-27 (2025-26 Serie B form for some at promoted clubs); club card rates from football-data.co.uk, 2025-26</li>
           <li><span class="ft-src">Referees and match records</span> — public-domain <a href="https://www.football-data.co.uk/" target="_blank" rel="noopener noreferrer">football-data.co.uk</a></li>
           <li><span class="ft-src">Fixtures</span> — harvested schedule, absent until the harvest has run</li>
         </ul>
@@ -1770,7 +1770,7 @@
             + 'Sportiva counts each competition separately, so Coppa Italia cautions '
             + 'never pool with these.'
           : '<b>No cautions have been played yet</b>, so these are forecasts from '
-            + '2025-26 form, not a live count.')
+            + 'stored form, not a live count.')
       + ' Italy bans for one match at the 5th, 10th, 14th, 17th and 19th caution '
       + 'and at every caution after that, with no escalation and no matchday '
       + 'cut-off. How far that rule was verified is set out in '
@@ -2057,8 +2057,8 @@
        of an official borrowed from another division. */
     var avg = C.leagueRates(REFLIST).avgYpg;
     if (avg == null) return '';
-    return ' Prices ' + n2(sum / n) + ' cards a match against the '
-      + n2(avg) + ' the division produced last season.';
+    return ' Prices ' + n2(sum / n) + ' cards a match. This season\u2019s referee records show '
+      + n2(avg) + ' yellow cards a match.';
   }
 
   /* ---- sample confidence and card form ---------------------------------- */

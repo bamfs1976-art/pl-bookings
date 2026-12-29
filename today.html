@@ -41,6 +41,7 @@
       : p === '/record' || p === '/record.html' ? 'record'
       : p === '/booked' || p === '/booked.html' ? 'booked'
       : p === '/europe' || p === '/europe.html' ? 'europe'
+      : p === '/match' || p === '/match.html' ? 'match'
       : (p === '/today' || p === '/season' || p === '/today.html') ? 'season'
       : 'home';
     document.documentElement.setAttribute('data-route', route);
@@ -54,6 +55,8 @@
       ? 'Track record — what the desk rated against what turned up — Bookings Desk'
       : route === 'booked'
       ? 'Most booked — every league, every club — Bookings Desk'
+      : route === 'match'
+      ? 'Match · Bookings Desk'
       : route === 'season'
       ? 'Every date, all season — Bookings Desk'
       : "Today's matches — Bookings Desk";
@@ -191,11 +194,11 @@
        the markup rather than written by JS so the page has real headings for a
        reader, a crawler and a screen reader before any script has run. -->
   <section class="hero" data-for="home">
-    <h1>Today&rsquo;s matches, riskiest first</h1>
+    <h1><span data-by="cards">Today&rsquo;s matches, riskiest first</span><span data-by="corners" hidden>Today&rsquo;s matches, most corners first</span></h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
       Every match on today&rsquo;s card across the Premier League, Championship, La Liga and Serie A,
-      ranked by booking heat — the expected number of cards in the match — hottest at the
-      top. One combined share card across the lot. Below the list, <b>the day&rsquo;s acca</b>:
+      <span data-by="cards">ranked by booking heat — the expected number of cards in the match — hottest at the
+      top.</span><span data-by="corners" hidden>ranked by expected corners, most at the top. Matches with no corner number come last.</span> One combined share card across the lot. Below the list, <b>the day&rsquo;s acca</b>:
       the likeliest market in each match, one leg a match, so unlike a same-match combo the
       legs are close to genuinely independent. Priced with the bookmaker&rsquo;s margin left in.
       For every other date, see the <a href="/today">season calendar</a>.
@@ -207,7 +210,7 @@
     <h1>Every date, all season</h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
       The whole season consolidated into one calendar — every date any of the four
-      divisions plays, each still ranked by booking heat and each still exporting its own
+      divisions plays, each <span data-by="cards">still ranked by booking heat</span><span data-by="corners" hidden>ranked by expected corners, matches with no corner number last,</span> and each still exporting its own
       share card. Below it, <b>the week&rsquo;s nine-fold</b>: three to win, three both teams
       carded and three over 2.5 cards, all nine from different matches across the seven days
       ahead. Priced with the bookmaker&rsquo;s margin left in.
@@ -372,6 +375,9 @@
            the week's nine-fold are the season calendar. A switcher that moved
            between two URLs would duplicate the league bar's job. -->
       <select id="day" aria-label="Date"></select>
+      <label for="sortBy" style="font-size:13px;display:inline-flex;align-items:center;gap:6px">Sort by
+        <select id="sortBy"><option value="cards">Cards</option><option value="corners">Corners</option></select>
+      </label>
       <button class="btn primary" id="shareBtn" type="button">⬇ Share the day</button>
       <button class="btn primary" id="calBtn" type="button" hidden>⬇ Share the calendar</button>
       <button class="btn" id="strongBtn" type="button" hidden>⬇ Share strongest games</button>
@@ -453,12 +459,19 @@
       players for them. The match total is the sum of two halves, so pricing one side off its
       real squad and the other off nothing would make them answer different questions.
       With the Premier League, La Liga and Serie A desks built, that is a real list.
-      Each side is priced off its <b>own domestic league, on 2025-26 form</b>, which is what the
-      share card says: eight European matches is not a sample, and neither is four. There is no referee rate, because a referee's
+      Each side is priced off its <b>own domestic league, on 2026-27 form</b> (2025-26 for some
+      players new to their division), which is what the share card calls domestic form: a few European
+      matches are not a sample. There is no referee rate, because a referee's
       cards per foul is competition-specific and these desks hold domestic records. There is no
       suspension strip, because UEFA's accumulation rules are not evidenced here.
     </p>
     <div class="stats" id="statsEurope"></div>
+  </section>
+
+  <!-- ONE MATCH, /match?lg=PL&id=1557540. Drawn by renderMatch(). -->
+  <section id="matchBody" data-for="match">
+    <h1>Match</h1>
+    <p class="note">Loading the match.</p>
   </section>
 
   <section class="card" id="uclCard" data-for="europe" style="margin-top:14px" hidden>
@@ -512,12 +525,12 @@
     <div class="ft">
       <section class="ft-col" aria-labelledby="ftAbout">
         <h2 class="ft-h" id="ftAbout">About &amp; method</h2>
-        <p>Every match across four divisions on one day, ranked by booking heat. The <a href="/">Premier League</a>, <a href="/eflc">Championship</a>, <a href="/laliga">La Liga</a> and <a href="/seriea">Serie A</a> desks, same risk formula and same tested core, read side by side. It does not pick players or price markets.</p>
+        <p>Every match across four divisions on one day, ranked by <span data-by="cards">booking heat</span><span data-by="corners" hidden>expected corners</span>. The <a href="/">Premier League</a>, <a href="/eflc">Championship</a>, <a href="/laliga">La Liga</a> and <a href="/seriea">Serie A</a> desks, same risk formula and same tested core, read side by side. It does not pick players or price markets.</p>
       </section>
       <section class="ft-col" aria-labelledby="ftData">
         <h2 class="ft-h" id="ftData">Data sources</h2>
         <ul class="ft-list">
-          <li><span class="ft-src">Player &amp; club form</span> — ScoutingStats, 2025-26, per division</li>
+          <li><span class="ft-src">Player &amp; club form</span> — API-Football and football-data.co.uk, per division: mostly 2026-27, with 2025-26 for Premier League home and away card splits, for club card rates outside the Premier League and for some players new to their division</li>
           <li><span class="ft-src">Live Premier League squads and cards</span> — the official FPL API</li>
           <li><span class="ft-src">Referees and match records</span> — public-domain <a href="https://www.football-data.co.uk/" target="_blank" rel="noopener noreferrer">football-data.co.uk</a></li>
         </ul>
@@ -542,6 +555,9 @@
 <script src="assets/accas.js"></script>
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
+<!-- The corners model and its one-line view. After core.js, which it reads. -->
+<script src="assets/corners.js"></script>
+<script src="assets/cornersviews.js"></script>
 <script src="assets/save.js"></script>
 <script src="assets/leaguebar.js"></script>
 <script src="assets/clubcolours.js"></script>
@@ -562,6 +578,8 @@
      above, and optional: without it every tie prices at a neutral official. -->
 <script src="data/ucl_refs.js" onerror="void 0"></script>
 <script src="assets/profile.js"></script>
+<!-- The market's corner chances. Optional, like the files above. -->
+<script src="data/corner_odds.js" onerror="void 0"></script>
 <!-- Every desk's committed dataset, each in its OWN GLOBAL SCOPE.
 
      They all declare `const CLUBS` and `const REFS` — correct in a file read
@@ -577,6 +595,26 @@
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var C = window.PLDCore, S = window.PLDShare;
+  var CC = window.CornersCore, CV = window.CornersViews;
+
+  /* ---- the order of the matches ----------------------------------------
+     Cards unless the reader has picked Corners, here or before. Anything else
+     in storage means Cards. */
+  var SORT_KEY = 'md-sort';
+  var SORT = 'cards';
+  try {
+    if (localStorage.getItem(SORT_KEY) === 'corners') SORT = 'corners';
+  } catch (e) { /* private mode */ }
+  function sortKey() { return SORT; }
+  /* The headings that say what the list is ranked by: the reader's sort, unless
+     the caller knows the date shown is in card order. */
+  function sortCopy(key) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-by]'), function (el) {
+      el.hidden = el.getAttribute('data-by') !== (key || sortKey());
+    });
+  }
+  sortCopy();
+  $('#sortBy').value = sortKey();
 
   /* ---- theme ----------------------------------------------------------- */
   var THEME_KEY = 'today_desk_theme';
@@ -648,6 +686,12 @@
         bookings: d.bookings || null,
         injuries: d.injuries || null
       };
+      /* The league's corner rows, or null. A fault here loses this league's
+         corners and nothing else, so it has a try of its own. */
+      L.corners = null;
+      try {
+        if (d.fxstats) L.corners = CC.league(s.code, d, new Date());
+      } catch (e) { /* the line says there is no data */ }
       return (L.clubs && L.clubs.length && L.players && L.players.length
               && L.fixtures && L.fixtures.length) ? L : null;
     }).filter(Boolean);
@@ -950,12 +994,42 @@
     return out.sort(function (a, b) { return b.prob - a.prob; });
   }
 
-  /* Every match on a date, hottest first — the one ordering both views use, so
-     a fixture sits in the same place whether you arrived by picking the date
-     or by scrolling the calendar. */
-  function rowsFor(k) {
-    return (DAYS[k] || []).slice().sort(function (a, b) {
-      return b.m.expected - a.m.expected;
+  /* ---- corners, for the line and the sort ------------------------------- */
+  var CORNER_CACHE = {};
+  function cornerOdds() { return typeof CORNER_ODDS !== 'undefined' ? CORNER_ODDS : null; }
+
+  /* A match's corner numbers, or null: no data for the league, a league the
+     model is not tested on, a match called off, or too few games. */
+  function cornersOf(p) {
+    var key = p.L.code + '|' + p.fx.id;
+    if (!Object.prototype.hasOwnProperty.call(CORNER_CACHE, key)) {
+      var out = null;
+      try {
+        if (p.L.corners && CC.CALLED_OFF.indexOf(p.fx.st) === -1) {
+          out = CC.priceIn(p.L.corners, p.fx, CC.marketFor(cornerOdds(), p.fx.id, new Date()));
+        }
+      } catch (e) { /* no number for this match */ }
+      CORNER_CACHE[key] = out;
+    }
+    return CORNER_CACHE[key];
+  }
+  function cornersLine(p) {
+    try { return CV.line(p.L.corners, p.fx, cornerOdds(), new Date()); }
+    catch (e) { return '<div class="cn-line"><span>Corners: no data</span></div>'; }
+  }
+
+  /* Every match on a date in the reader's order — the one ordering both views
+     use, so a fixture sits in the same place whether you arrived by picking
+     the date or by scrolling the calendar. Anything about cards alone (the
+     share card, the accas) passes 'cards' so the sort does not reach it. */
+  function rowsFor(k, by) {
+    var rows = DAYS[k] || [];
+    var cards = function (p) { return p.m.expected; };
+    /* The cards still list if the corners script did not load. */
+    if (!CC) return rows.slice().sort(function (a, b) { return cards(b) - cards(a); });
+    return window.CornersCore.sortMatches(rows, by || sortKey(), cards, function (p) {
+      var c = cornersOf(p);
+      return c ? c.exp.total : null;
     });
   }
   function selected() { return rowsFor($('#day').value); }
@@ -1034,6 +1108,42 @@
       + '" title="' + esc(lab.title) + '">' + esc(lab.text) + '</span>';
   }
 
+  /* One player's booking risk, on a Today row and on the match page. */
+  function candHTML(p, t) {
+    var b = band(t.prob), club = p.L.clubBy[t.p.c] || { short: t.p.c };
+    /* A BUTTON, not a div. Every other page in this app opens a player
+       card when you tap a player; this one listed them and did nothing,
+       which only became obvious once it was the home page. role and
+       tabindex rather than a real <button> because the row carries a
+       crest, a meter and a percentage, and a button element would flatten
+       all of it into one label for a screen reader. */
+    return '<div class="cand cand-open" role="button" tabindex="0"'
+      + ' data-pk="' + esc(t.p.c) + '|' + esc(t.p.n) + '"'
+      + ' data-prob="' + (t.prob || 0) + '"'
+      + ' aria-label="' + esc(t.p.n) + ', ' + pct(t.prob) + ' to be booked'
+      + ' — open player card">'
+      + PLDProfile.crest({ short: t.p.c, name: club.name, img: t.p.ph || null })
+      + '<span class="cbadge">' + esc(t.p.c) + '</span>'
+      + '<span class="nm">' + esc(t.p.n)
+      + ' <span class="faint">' + esc(t.p.p || '') + '</span>'
+      /* OUT, OR A DOUBT. A player who is not playing cannot be booked,
+         and this board rated him exactly as though he were — a 40% top
+         risk who is not in the squad. The flag does NOT move the
+         probability: the feed says "Questionable" as readily as
+         "Missing Fixture", and dropping a doubtful player would be the
+         desk making the selection call the reader came here to make. */
+      + availFlag(p.L, t.p, p.fx.id)
+      + pipMeter(t.p) + '</span>'
+      + '<span class="pc-wrap"><span class="pc band ' + b[0] + '">' + pct(t.prob) + '</span>'
+      + (b[1] ? '<span class="sev">' + esc(b[1]) + '</span>' : '') + '</span>'
+      + '</div>';
+  }
+
+  /* 'Postponed' and the like for a match called off, or undefined. */
+  function calledOff(fx) {
+    return ((CV && CV.off) || { PST: 'Postponed', CANC: 'Cancelled' })[fx.st];
+  }
+
   function rowHTML(p) {
     var ch = p.L.clubBy[p.fx.h] || { short: p.fx.h }, ca = p.L.clubBy[p.fx.a] || { short: p.fx.a };
     var all = [];
@@ -1043,35 +1153,7 @@
     all.sort(function (a, b) { return b.prob - a.prob; });
 
     var cands = all.length
-      ? all.slice(0, 5).map(function (t) {
-          var b = band(t.prob), club = p.L.clubBy[t.p.c] || { short: t.p.c };
-          /* A BUTTON, not a div. Every other page in this app opens a player
-             card when you tap a player; this one listed them and did nothing,
-             which only became obvious once it was the home page. role and
-             tabindex rather than a real <button> because the row carries a
-             crest, a meter and a percentage, and a button element would flatten
-             all of it into one label for a screen reader. */
-          return '<div class="cand cand-open" role="button" tabindex="0"'
-            + ' data-pk="' + esc(t.p.c) + '|' + esc(t.p.n) + '"'
-            + ' data-prob="' + (t.prob || 0) + '"'
-            + ' aria-label="' + esc(t.p.n) + ', ' + pct(t.prob) + ' to be booked'
-            + ' — open player card">'
-            + PLDProfile.crest({ short: t.p.c, name: club.name, img: t.p.ph || null })
-            + '<span class="cbadge">' + esc(t.p.c) + '</span>'
-            + '<span class="nm">' + esc(t.p.n)
-            + ' <span class="faint">' + esc(t.p.p || '') + '</span>'
-            /* OUT, OR A DOUBT. A player who is not playing cannot be booked,
-               and this board rated him exactly as though he were — a 40% top
-               risk who is not in the squad. The flag does NOT move the
-               probability: the feed says "Questionable" as readily as
-               "Missing Fixture", and dropping a doubtful player would be the
-               desk making the selection call the reader came here to make. */
-            + availFlag(p.L, t.p, p.fx.id)
-            + pipMeter(t.p) + '</span>'
-            + '<span class="pc-wrap"><span class="pc band ' + b[0] + '">' + pct(t.prob) + '</span>'
-            + (b[1] ? '<span class="sev">' + esc(b[1]) + '</span>' : '') + '</span>'
-            + '</div>';
-        }).join('')
+      ? all.slice(0, 5).map(function (t) { return candHTML(p, t); }).join('')
       : '<div class="faint" style="font-size:12.5px">No rated players.</div>';
 
     /* THREE STATES, NOT TWO. An official who is appointed and rated, an
@@ -1089,6 +1171,10 @@
     var refLine = rl.title
       ? '<span title="' + esc(rl.title) + '">' + esc(rl.text) + '</span>'
       : esc(rl.text);
+    /* Every row is priced with today's model, whenever the match was. */
+    var off = calledOff(p.fx);
+    var state = off ? '<p class="fx-note"><b>' + esc(off) + '.</b> These card numbers do not apply.</p>'
+      : C.isPlayed(p.fx) ? '<p class="fx-note"><b>Finished.</b> These card numbers are today&rsquo;s ratings, not the pre-match ones.</p>' : '';
     return '<div class="fx" data-lg="' + p.L.code + '" data-h="' + p.fx.h
       + '" data-a="' + p.fx.a + '">'
       + '<div class="fx-top">'
@@ -1103,7 +1189,9 @@
       + '<span class="faint">v</span>'
       + PLDProfile.crest(ca) + '<b>' + esc(p.fx.a) + '</b>'
       + '</a>'
-      + '<div class="fx-when">' + esc(fmtTime(p.fx.d)) + '</div>'
+      + '<div class="fx-when">' + esc(fmtTime(p.fx.d))
+      + ' <a class="fx-match" href="/match?lg=' + esc(p.L.code) + '&amp;id=' + esc(p.fx.id) + '"'
+      + ' aria-label="Match page for ' + esc(p.fx.h) + ' versus ' + esc(p.fx.a) + '">Match</a></div>'
       + '</div>'
       + '<div class="fx-topr">'
       + '<div class="fx-refline">' + refLine + '</div>'
@@ -1131,6 +1219,7 @@
       + n1(p.m.expected) + '</span>'
       + '</div>'
       + '</div>'
+      + state
       + '<div class="fx-cands">' + cands + '</div>'
       + '<div class="mkts">'
       + '<span class="mkt">Over 3.5 <b>' + pct(p.m.over[3.5]) + '</b></span>'
@@ -1138,7 +1227,179 @@
       + '<span class="mkt">Both carded <b>' + pct(p.m.bothCarded) + '</b></span>'
       + '<span class="mkt" title="Each side picks up two or more. Sides priced independently, so treat it as a floor.">Both 2+ <b>' + pct(p.m.bothTwo) + '</b></span>'
       + '</div>'
+      + cornersLine(p)
       + '</div>';
+  }
+
+  /* ---- one match, /match?lg=PL&id=1557540 -------------------------------- */
+  /* The league and match an address asks for, or null. Nothing else in the
+     address is read, and only a known league and plain digits get through. */
+  function matchFromQuery(search) {
+    var q = new URLSearchParams(search || ''), lg = q.get('lg') || '', id = q.get('id') || '';
+    return ['PL', 'EFLC', 'LL', 'SA'].indexOf(lg) >= 0 && /^[0-9]+$/.test(id) ? { lg: lg, id: id } : null;
+  }
+
+  /* The row logged before kick-off for one match, from /api/match-record, or
+     null. A league plays each pairing once a season at each ground, so home and
+     away find it within the season. The record can still be last season's, so
+     the season is checked, and not the date, because matches move. Seasons turn
+     over on 1 July. A forecast that was never made arrives as 0. */
+  function loggedRow(matches, code, fx) {
+    var season = function (iso) {
+      var d = new Date(iso || NaN);
+      return isNaN(d) ? null : d.getUTCFullYear() - (d.getUTCMonth() < 6 ? 1 : 0);
+    };
+    var want = season(fx.d);
+    return (want != null && matches || []).filter(function (m) {
+      return m.league === code && m.home === fx.h && m.away === fx.a && Number(m.rated) > 0 && season(m.kickoff) === want;
+    })[0] || null;
+  }
+  function loggedCards(matches, code, fx) {
+    var row = loggedRow(matches, code, fx);
+    return row ? Number(row.rated) : null;
+  }
+
+  /* A finished match's cells that wait for the match record, as plain text.
+     `reply` is undefined while it loads and null when it failed. The endpoint
+     leaves `matches` out when it could not read its database. */
+  function resultCells(L, fx, reply) {
+    var st = (L.fxstats || {})[fx.id] || {}, sh = st[fx.h] || {}, sa = st[fx.a] || {};
+    var row = reply && reply.matches ? loggedRow(reply.matches, L.code, fx) : null;
+    var sum = function (h, a) { return h == null || a == null ? null : Number(h) + Number(a); };
+    /* Yellows and reds side by side, never one total: the feed can
+       count a second yellow as a yellow and as a red. */
+    var shown = function (yellow, red) {
+      return yellow == null ? '\u2013' : yellow + '\u00a0yellow' + (red ? ', ' + red + '\u00a0red' : '');
+    };
+    var graded = row && row.actual != null;
+    return {
+      home: shown(sh.yc, sh.rc), away: shown(sa.yc, sa.rc),
+      total: graded ? String(row.actual) : shown(sum(sh.yc, sa.yc), sum(sh.rc, sa.rc)),
+      pre: row ? n1(loggedCards(reply.matches, L.code, fx)) : '\u2013',
+      note: reply === undefined ? 'Looking for the pre-match card number.'
+        : !reply || !reply.matches ? 'The pre-match card number could not be loaded.'
+        : !row ? 'No pre-match card number is available for this match.'
+        : graded ? 'The card total is for players only, not staff. A second yellow counts as one red. It can differ from the club counts.'
+        : ''
+    };
+  }
+
+  /* The whole page for one address, before any match record has arrived. */
+  function matchHTML(q) {
+    var today = '<p><a href="/">See today&rsquo;s matches</a></p>';
+    var byCode = function (list) { return list.filter(function (x) { return x.code === q.lg; })[0]; };
+    var L = q && byCode(LEAGUES);
+    if (q && !L) {
+      return '<h1>Match</h1><p class="note">The ' + esc(byCode(SOURCES).name) + ' data could not be loaded, so this '
+        + 'match cannot be shown. Reload the page to try again.</p>' + today;
+    }
+    var fx = L && L.fixtures.filter(function (f) { return String(f.id) === q.id; })[0];
+    if (!fx) return '<h1>Match not found</h1><p class="note">Check the link, or pick a match from today&rsquo;s list.</p>' + today;
+
+    var off = calledOff(fx);
+    var done = C.isPlayed(fx);
+    /* Only a match still to come is priced. The card model uses the season to
+       date, so pricing an old match now is not what was said before it. */
+    var p = off || done ? null : price(L, fx);
+    var home = esc(clubName(L, fx.h)), away = esc(clubName(L, fx.a));
+
+    var tbc = C.kickoffTbc(L.fixtures).has(String(fx.id));
+    var started = !tbc && Date.parse(fx.d) <= Date.now();
+    var when = !fx.d ? 'Time to be confirmed'
+      : tbc ? fmtDay(dayKey(fx.d)) + ', time to be confirmed'
+      : fmtWhen(fx.d);
+    var ref = !fx.ref ? 'Referee not named' : 'Referee: ' + fx.ref
+      + (!p ? '' : !p.ref.ref ? ' (no card record yet, so the league rate is used)'
+         : p.ref.ref.borrowed ? ' (card record from another league)' : '');
+    var head = '<div class="fx-top"><div class="fx-topl">'
+      + '<h1 class="mt-teams"><span>' + PLDProfile.crest(L.clubBy[fx.h] || { short: fx.h }) + home + '</span>'
+      + ' <span class="faint">v</span> <span>' + PLDProfile.crest(L.clubBy[fx.a] || { short: fx.a }) + away + '</span></h1>'
+      + '<div class="fx-when"><span class="lg ' + esc(L.code) + '">' + esc(L.code) + '</span> ' + esc(when) + '</div>'
+      + '<div class="fx-when">' + esc(ref) + '</div>'
+      + (off || done ? '<div class="fx-when"><b>' + esc(off || 'Finished') + '</b></div>'
+         : '<div class="fx-when">' + (p && p.m.xi ? 'Line-ups confirmed' : 'Line-ups not confirmed') + '</div>'
+           + (started ? '<div class="fx-when"><b>Kicked off.</b> These numbers do not use the live match.</div>' : ''))
+      + '</div></div><h2 class="mt-sr">Cards and corners</h2>';
+
+    /* A fault in the corners code costs this page its corners and no more. */
+    var corners, pre = null;
+    try {
+      corners = CV.panel(L.corners, fx, done ? null : cornerOdds(), new Date());
+      if (done) pre = CC.priceIn(L.corners, fx, null);
+    } catch (e) {
+      corners = '<section class="cn-panel"><h3>Corners</h3><p class="note">Corners: no data for this match.</p></section>';
+    }
+
+    var cards;
+    if (off) {
+      cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">' + esc(off) + '. No card chances.</p></section>';
+    } else if (done) {
+      var st = (L.fxstats || {})[fx.id] || {}, sh = st[fx.h] || {}, sa = st[fx.a] || {};
+      var cell = resultCells(L, fx);
+      var num = function (v) { return '<td>' + (v == null ? '\u2013' : esc(v)) + '</td>'; };
+      cards = '<section class="cn-panel"><h3>Result</h3><div class="bk-scroll"><table class="cn-table" aria-label="Cards and corners in this match, with the pre-match numbers">'
+        + '<thead><tr><th scope="col">Count</th><th scope="col">' + home + '</th><th scope="col">' + away + '</th>'
+        + '<th scope="col">Total</th><th scope="col">Pre-match</th></tr></thead><tbody>'
+        + '<tr><th scope="row">Cards</th><td>' + esc(cell.home) + '</td><td>' + esc(cell.away) + '</td>'
+        + '<td id="matchTotal">' + esc(cell.total) + '</td><td id="matchPre">' + esc(cell.pre) + '</td></tr>'
+        + '<tr><th scope="row">Corners</th>' + num(sh.corners) + num(sa.corners)
+        + num(sh.corners == null || sa.corners == null ? null : Number(sh.corners) + Number(sa.corners))
+        + num(pre ? n1(pre.exp.total) : null) + '</tr></tbody></table></div>'
+        + (sh.yc == null || sa.yc == null || sh.corners == null || sa.corners == null
+           ? '<p class="note">Some counts for this match could not be loaded.</p>' : '')
+        + '<p class="note" id="matchNote" role="status">' + esc(cell.note) + '</p>'
+        + (pre ? '<p class="note">The pre-match corner numbers are worked out now, using only matches played before this one.</p>' : '') + '</section>';
+    } else if (!p) {
+      cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">Not enough player records to price cards for this match.</p></section>';
+    } else {
+      var side = function (name, k) {
+        var top = p[k].top || [];
+        return '<div class="fx-side"><h4>' + name + '</h4>' + (top.length
+          ? top.slice(0, 3).map(function (t) { return candHTML(p, t); }).join('')
+          : '<p class="note">No rated players.</p>') + '</div>';
+      };
+      cards = '<section class="cn-panel"><h3>Cards</h3><div class="cn-sum">'
+        + '<span>Expected total <b>' + n1(p.m.expected) + '</b></span>'
+        + '<span>' + home + ' <b>' + n1(p.m.expectedHome) + '</b></span>'
+        + '<span>' + away + ' <b>' + n1(p.m.expectedAway) + '</b></span></div><div class="mkts">'
+        + [3.5, 4.5, 5.5].map(function (n) {
+            return '<span class="mkt">Over ' + n + ' <b>' + pct(p.m.over[n]) + '</b></span>';
+          }).join('')
+        + '<span class="mkt">Both carded <b>' + pct(p.m.bothCarded) + '</b></span></div>'
+        + '<p class="note">Most likely to be booked</p>'
+        + '<div class="fx-sides">' + side(home, 'home') + side(away, 'away') + '</div></section>';
+    }
+
+    var share = function (attr, label, main) {
+      return '<button class="btn' + (main ? ' primary' : '') + '" type="button" ' + attr + '="' + esc(fx.id)
+        + '" data-lg="' + esc(L.code) + '">' + label + '</button>';
+    };
+    var buttons = !p || !S || !fx.d ? '' : '<div class="controls mt-share">'
+      + share('data-share-fx', 'Share match card', true)
+      + (S.statSheetCard ? share('data-sheet-fx', 'Download stat sheet') : '') + '</div>';
+
+    return '<div class="fx" data-lg="' + esc(L.code) + '" data-h="' + esc(fx.h) + '" data-a="' + esc(fx.a) + '">'
+      + head + cards + corners + buttons + '</div>';
+  }
+
+  function renderMatch() {
+    var q = matchFromQuery(location.search);
+    var L = q && LEAGUES.filter(function (x) { return x.code === q.lg; })[0];
+    var fx = L && L.fixtures.filter(function (f) { return String(f.id) === q.id; })[0];
+    $('#matchBody').innerHTML = matchHTML(q);
+    if (!fx) return;
+    document.title = clubName(L, fx.h) + ' v ' + clubName(L, fx.a) + ' · Bookings Desk';
+    if (!C.isPlayed(fx)) return;
+    /* Only what the record adds is changed, so the reader keeps their place. */
+    var fill = function (reply) {
+      var cell = resultCells(L, fx, reply);
+      $('#matchTotal').textContent = cell.total;
+      $('#matchPre').textContent = cell.pre;
+      $('#matchNote').textContent = cell.note;
+    };
+    fetch('/api/match-record').then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(fill, function () { fill(null); });
   }
 
   /* PLDCore.refShort — one implementation across four pages. This was a local
@@ -1150,6 +1411,9 @@
   function renderOne() {
     var rows = selected(), host = $('#list'), empty = $('#empty');
     $('#count').textContent = rows.length + ' match' + (rows.length === 1 ? '' : 'es');
+    /* A date with no corner number at all is in card order, whatever is picked. */
+    var numbered = !!CC && rows.some(function (p) { return !!cornersOf(p); });
+    sortCopy(numbered ? sortKey() : 'cards');
     if (!rows.length) {
       host.innerHTML = ''; empty.hidden = false;
       empty.textContent = ROUTE === 'home' && !isFallbackDay()
@@ -1178,7 +1442,11 @@
     });
     var note = 'Covering ' + names.join(' and ')
       + '. Heat is the expected number of cards in the match, both sides added '
-      + 'together, with the referee applied where one has been appointed.';
+      + 'together, with the referee applied where one has been appointed.'
+      + (sortKey() !== 'corners' ? ''
+         : numbered ? ' Matches are in order of expected corners, not heat. '
+                      + 'Matches with no corner number come last.'
+         : ' No match here has a corner number, so they are in card order.');
     /* This used to carry a caveat saying the top-risk percentages were NOT
        comparable, because the Premier League desk priced through a logistic
        over yellows, fouls and position while the other two used a Poisson
@@ -1281,7 +1549,10 @@
 
     var multi = keys.filter(function (k) { return leaguesOn(k).length > 1; }).length;
     $('#cover').textContent = 'Every date each desk plays on, consolidated into one '
-      + 'list and ranked by booking heat within the date. ' + multi + ' of these '
+      + 'list and ranked by ' + (sortKey() === 'corners' ? 'expected corners' : 'booking heat')
+      + ' within the date. '
+      + (sortKey() === 'corners' ? 'Matches with no corner number come last. ' : '')
+      + multi + ' of these '
       + keys.length + ' dates carry more than one league. Heat is the expected '
       + 'number of cards in the match, both sides added together, with the referee '
       + 'applied where one has been appointed. Every desk prices a booking the same '
@@ -1326,7 +1597,7 @@
      likely first. The market choice comes from PLDCore, so the legs are the
      same numbers the fixture cards below print — not a second derivation. */
   function dayLegs(key) {
-    return rowsFor(key).map(function (p) {
+    return rowsFor(key, 'cards').map(function (p) {
       var best = PLDCore.matchLegOptions(p.m)[0];
       return best ? { p: p, leg: best } : null;
     }).filter(Boolean).sort(function (a, b) { return b.leg.prob - a.leg.prob; });
@@ -1663,7 +1934,7 @@
     var card = $('#comboCard');
     if (!card) return;
     if (!onRoute('accas')) { card.hidden = true; return; }
-    var rows = rowsFor($('#day').value);
+    var rows = rowsFor($('#day').value, 'cards');
     if (!rows.length) { card.hidden = true; return; }
 
     /* Every rated player on the date, carrying the fixture and league he came
@@ -2111,8 +2382,8 @@
       + ' &nbsp;' + Object.keys(pairs).sort().map(function (k) {
           return '<span class="lg UCL">' + esc(k) + '</span>'; }).join(' ');
     $('#uclNote').textContent = 'Each side is priced off its own domestic league, '
-      + 'on 2025-26 form, because eight European matches is not a sample and this '
-      + 'season is four games old. The share card says so on its face. '
+      + 'on 2026-27 domestic form, because a few European matches are not a sample. '
+      + 'The share card says so on its face. '
       + 'Referees are rated on their Champions League record against the competition’s '
       + 'own average, not their domestic one; an official with no European record is '
       + 'priced neutral (*). No suspension strip: UEFA runs its own accumulation '
@@ -2813,7 +3084,7 @@
      add a route here is silent: the head stamps data-route correctly, the CSS
      shows the right blocks, and the SCRIPT quietly builds the home page
      underneath them. It cost this route a debugging session. */
-  if (['season', 'accas', 'derbies', 'record', 'booked', 'europe'].indexOf(ROUTE) < 0) ROUTE = 'home';
+  if (['season', 'accas', 'derbies', 'record', 'booked', 'europe', 'match'].indexOf(ROUTE) < 0) ROUTE = 'home';
   /* The accas and derbies routes show no fixture list, so which LIST they
      would have shown is not a question they ask. Both index and price exactly
      as the other two do — the slips and the derby heat are built off the same
@@ -3012,10 +3283,9 @@
     var spec = S.uclMatchSpec(r, {
       league: 'UCL', seasonLabel: '2026-27', roundWord: 'Matchday',
       /* THE FIXTURE'S SEASON AND THE RATES' SEASON ARE DIFFERENT THINGS, and
-         the card says both. The tie is 2026-27; the player rates behind it are
-         2025-26 form, which is what all three desks are built on and what
-         their file headers say. */
-      formSeason: '2025-26',
+         the card says both. The tie's season and the season of the domestic form
+         behind the player rates are stated separately. */
+      formSeason: '2026-27',
       clubBy: clubBy, whenText: fmtWhen, palette: palette
     });
     var label = btn ? btn.getAttribute('aria-label') : null;
@@ -3041,7 +3311,7 @@
      all produce exactly the card the single-date view would. One function, one
      card, whichever view you asked from. */
   function shareDay(key, btn) {
-    var rows = rowsFor(key);
+    var rows = rowsFor(key, 'cards');
     if (!rows.length || !S) return;
     var legs = rows.map(function (p) { return candidates(p)[0]; })
       .filter(function (l) { return l && l.prob > 0; })
@@ -3152,7 +3422,7 @@
        dates sorts the fixture list rather than the football. */
     var all = [];
     keys.forEach(function (k) {
-      rowsFor(k).forEach(function (p) { all.push({ k: k, p: p }); });
+      rowsFor(k, 'cards').forEach(function (p) { all.push({ k: k, p: p }); });
     });
     all.sort(function (a, b) { return b.p.m.expected - a.p.m.expected; });
 
@@ -3391,6 +3661,8 @@
         + String((err && (err.message || err)) || 'unknown error') + '</span>';
       $('#shareBtn').disabled = true;
       $('#day').disabled = true;
+      $('#matchBody').innerHTML = '<h1>Match</h1><p class="note">This match could not be loaded. '
+        + 'Reload the page to try again.</p><p><a href="/">See today&rsquo;s matches</a></p>';
     } catch (e) { /* the DOM itself is gone; nothing useful left to do */ }
   }
 
@@ -3416,6 +3688,7 @@
   LEAGUES.forEach(prepare);
   index();
   if (!LEAGUES.length) {
+    if (ROUTE === 'match') renderMatch();
     $('#stats').innerHTML = '';
     $('#list').innerHTML = '';
     $('#empty').hidden = false;
@@ -3495,6 +3768,12 @@
     }).join('');
     $('#day').value = defaultDay();
     $('#day').addEventListener('change', render);
+    $('#sortBy').addEventListener('change', function () {
+      SORT = this.value === 'corners' ? 'corners' : 'cards';
+      try { localStorage.setItem(SORT_KEY, SORT); } catch (e) { /* private mode */ }
+      sortCopy();
+      render();
+    });
     $('#shareBtn').addEventListener('click', function () { shareDay($('#day').value); });
     $('#strongBtn').addEventListener('click', function () { shareStrongest($('#strongBtn')); });
     $('#calBtn').addEventListener('click', shareCalendar);
@@ -3517,6 +3796,7 @@
       : ROUTE === 'record' ? '.lb-record'
       : ROUTE === 'booked' ? '.lb-booked'
       : ROUTE === 'europe' ? '.lb-europe'
+      : ROUTE === 'match' ? '.lb-today'
       : '.lb-today');
     if (cur) cur.setAttribute('aria-current', 'page');
     /* Only the derby list redraws — nothing else on the page reads it. */
@@ -3556,6 +3836,23 @@
       if (!ev.target.closest) return;
       var ucb = ev.target.closest('[data-share-ucl]');
       if (ucb) shareTie(ucb.getAttribute('data-share-ucl'), ucb);
+    });
+
+    /* The match page's rows and buttons, which are not under #list. */
+    $('#matchBody').addEventListener('click', function (ev) {
+      if (!ev.target.closest) return;
+      var b = ev.target.closest('[data-share-fx]'), c = ev.target.closest('.cand-open');
+      var sheet = ev.target.closest('[data-sheet-fx]');
+      if (b) shareFixture(b.getAttribute('data-share-fx'), b.getAttribute('data-lg'), b);
+      else if (sheet) shareSheet(sheet.getAttribute('data-sheet-fx'), sheet.getAttribute('data-lg'), sheet);
+      else if (c) openCand(c);
+    });
+    $('#matchBody').addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+      var c = ev.target.closest ? ev.target.closest('.cand-open') : null;
+      if (!c) return;
+      ev.preventDefault();
+      openCand(c);
     });
 
     /* Delegated, because the calendar's buttons are rebuilt by every render
@@ -3605,6 +3902,7 @@
        carry them. #all is the calendar. #accas now has a page of its own —
        sending it to the calendar was the closest thing available when there
        was nowhere better, and there is somewhere better now. */
+    if (ROUTE === 'match') { renderMatch(); return; }
     if (h === 'all' && ROUTE !== 'season') {
       location.replace('/today');
       return;

@@ -76,6 +76,10 @@ const CHILD_ROUTES = {
     children: { accas: '/corners/accas', clubs: '/corners/clubs', method: '/corners/method' }
   }
 };
+/* ROUTES WITH NO ITEM OF THEIR OWN, BY NAME. One match is a page inside Today,
+   reached from its row, so it marks Today's item. Only the routes named here
+   may share a mark, and only with the item they are named with. */
+const SHARED_MARKS = { match: '.lb-today' };
 /* The distinct files, for the per-page checks. */
 const DESKS = LINKS.filter((d, i) => LINKS.findIndex((x) => x.file === d.file) === i);
 
@@ -117,8 +121,14 @@ for (const from of DESKS) {
     assert.ok(chooser,
       `${from.file} does not choose a current league-bar item from its route`);
     const marks = new Set([...chooser[1].matchAll(/\.lb-[a-z-]+/g)].map((m) => m[0]));
-    assert.equal(marks.size, routes.size,
-      `${from.file} stamps ${routes.size} routes (${[...routes].join(', ')}) but ` +
+    const own = [...routes].filter((r) => !Object.hasOwn(SHARED_MARKS, r));
+    for (const [route, mark] of Object.entries(SHARED_MARKS)) {
+      assert.ok(routes.has(route), `${from.file} does not stamp /${route}, so that page opens as the home page`);
+      assert.ok(chooser[1].includes(`ROUTE === '${route}' ? '${mark}'`),
+        `${from.file} does not mark ${mark} as current on /${route}`);
+    }
+    assert.equal(marks.size, own.length,
+      `${from.file} stamps ${own.length} routes with an item of their own (${own.join(', ')}) but ` +
       `its chooser names ${marks.size} league-bar item(s) (${[...marks].join(', ')}) — ` +
       'a route with no item to mark says "you are here" nowhere, or says it on ' +
       'the wrong page');
@@ -159,6 +169,13 @@ for (const d of LINKS) {
     `${d.url} is routed AFTER the catch-all in _redirects, so it never matches`);
   assert.ok(lines[i].includes(d.file),
     `${d.url} does not route to ${d.file}`);
+}
+
+/* A route with no item of its own is not in LINKS, so its rule is checked here. */
+for (const route of Object.keys(SHARED_MARKS)) {
+  const i = lines.findIndex((l) => l.split(/\s+/)[0] === `/${route}`);
+  assert.ok(i > -1 && i < catchAll && lines[i].split(/\s+/)[1] === '/today.html',
+    `_redirects does not send /${route} to today.html ahead of the catch-all`);
 }
 
 /* ---- 2a. a rewrite shadowed by a real file must be FORCED ---------------- */
@@ -322,10 +339,10 @@ for (const [file, area] of Object.entries(CHILD_ROUTES)) {
   handlers.install({ waitUntil: (p) => { installing = p; } });
   await installing;
 
-  for (const path of ['/corners', '/corners/accas', '/corners/clubs', '/corners/method', '/corners.html',
+  for (const path of ['/corners', '/corners/accas', '/corners/clubs', '/corners/method', '/corners.html', '/match',
     '/assets/corners.js', '/assets/cornersviews.js', '/data/seriea_fxstats.js', '/data/corner_odds.js',
     '/research/corners/result.json']) {
-    assert.ok(list.includes(path), `sw.js does not precache ${path}, so the corners area is incomplete offline`);
+    assert.ok(list.includes(path), `sw.js does not precache ${path}, so its page is missing or incomplete offline`);
   }
   const offline = async (url, mode) => {
     let answer;
@@ -335,7 +352,7 @@ for (const [file, area] of Object.entries(CHILD_ROUTES)) {
   };
   for (const [url, page] of [
     ['/corners/clubs?lg=PL&c=ARS', '/corners/clubs'], ['/corners/accas?line=9.5&folds=8', '/corners/accas'],
-    ['/corners', '/corners'], ['/eflc?x=1', '/eflc'], ['/no-such-page?lg=PL', '/']
+    ['/corners', '/corners'], ['/match?lg=PL&id=1557540', '/match'], ['/eflc?x=1', '/eflc'], ['/no-such-page?lg=PL', '/']
   ]) {
     assert.equal(await offline(url, 'navigate'), page, `offline, ${url} opens the wrong page`);
   }

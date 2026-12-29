@@ -169,6 +169,14 @@ ok(V.one(10.44) === '10.4' && V.one(null) === '\u2013' && V.pct(0.546) === '55%'
 // panel
 ok(/Championship corners: not tested/.test(V.panel(eflc, fxE, null, NOW)) && !/%/.test(V.panel(eflc, fxE, null, NOW)), 'Championship panel has no percentage');
 ok(!/%|expected/i.test(V.line(eflc, fxE, null, NOW)), 'nor does its Today line');
+// Championship rows on Today show averages only: each side's recent corners.
+const lineE = V.line(eflc, fxE, null, NOW), homeE = C.form(C.before(eflc.played, fxE.d), fxE.h, 'home', 5),
+  awayE = C.form(C.before(eflc.played, fxE.d), fxE.a, 'away', 5);
+ok(homeE.games.length && awayE.games.length, 'the fixture used here has form on both sides');
+ok(lineE.includes(`${fxE.h} at home, last ${homeE.games.length}: won ${V.one(homeE.won)}, conceded ${V.one(homeE.conceded)}`)
+  && lineE.includes(`${fxE.a} away, last ${awayE.games.length}: won ${V.one(awayE.won)}, conceded ${V.one(awayE.conceded)}`),
+  `the Championship line gives both sides' averages: ${lineE}`);
+ok(!/at home|away, last/.test(V.line(lg('EFLC', [], []), fxE, null, NOW)), 'no games, no averages');
 ok(!/%|expected total/i.test(V.panel(eflc, fxE, { built: oddsNow.built, fixtures: { 101: { '9.5': 0.5 } } }, NOW)), 'nor a market chance, even with one in the file');
 ok(/last 5 at home/.test(V.panel(eflc, fxE, null, NOW)) && /last 5 away/.test(V.panel(eflc, fxE, null, NOW)), 'Championship still shows corners won and conceded, home and away');
 ok(/Not enough games yet/.test(V.panel(shortLeague, fxS, null, NOW)), 'too little data says so');
@@ -179,6 +187,20 @@ ok(!V.panel(plWithOwnResult, fxDone, null, NOW).includes('30'), 'last five leave
 const panelP = V.panel(pl, fxP, oddsNow, NOW);
 ok(['8.5', '9.5', '10.5', '11.5'].every((l) => panelP.includes(`Over ${l}`)) && /Expected total/.test(panelP), 'panel: total and four lines');
 ok(panelP.includes('<th scope="col">Market</th>') && panelP.includes('51%') && /margin removed/.test(panelP), 'a fresh market chance shows');
+// Diff. is the gap between the two percentages on the page, not between the unrounded chances.
+{
+  const ours95 = C.priceIn(pl, fxP, null).lines.find((l) => l.line === 9.5).ours;
+  let rounded = 0;
+  for (let k = -80; k <= 80; k++) {
+    const market = ours95 + k / 1000;
+    const html = V.panel(pl, fxP, { built: oddsNow.built, fixtures: { [fxP.id]: { 9.5: market } } }, NOW);
+    const [, a, b, cls, d] = /Over 9\.5<\/th><td>(\d+)%<\/td><td>(\d+)%<\/td><td><span class="([^"]*)">([+-]?\d+)</.exec(html) || [];
+    ok(Number(d) === a - b, `Diff. shows ${d} for ${a}% and ${b}%`);
+    ok((cls === 'cn-up') === (a - b >= 5) && (cls === 'cn-down') === (a - b <= -5), `Diff. ${d} is coloured "${cls}"`);
+    if (Math.round((ours95 - market) * 100) !== a - b) rounded++;
+  }
+  ok(rounded > 0, 'the Diff. check covers pairs where rounding used to differ');
+}
 ok(!/market/i.test(V.panel(pl, fxP, null, NOW)), 'no market chance, no market column or note');
 ok(!/market/i.test(V.panel(pl, fxP, oddsNow, '2026-12-31T12:00:00Z')), 'a stale market chance is hidden');
 for (const [st, word] of [['PST', 'Postponed'], ['CANC', 'Cancelled'], ['ABD', 'Abandoned']]) {
@@ -403,6 +425,24 @@ for (const L of C.ACCA_LINES) {
     ok(nw === w.weeks && land === w.landed, `over ${L} ${F}-fold: ${land} of ${nw} weeks v ${w.landed} of ${w.weeks}`);
     near(pred / nw, w.predicted, 5e-5, `over ${L} ${F}-fold average chance through corners.js`);
   }
+}
+
+// ---- the order of matches on Today --------------------------------------
+{
+  const list = [
+    { id: 'a', cards: 3.1, corners: 11 }, { id: 'b', cards: 4.4, corners: null },
+    { id: 'c', cards: 2.0, corners: 12.5 }, { id: 'd', cards: 5.0, corners: 9 },
+    { id: 'e', cards: 4.0, corners: null }, { id: 'f', cards: 4.9, corners: 11 },
+  ];
+  const before = list.map((r) => r.id).join('');
+  const order = (key) => C.sortMatches(list, key, (r) => r.cards, (r) => r.corners).map((r) => r.id).join('');
+  ok(order('cards') === 'dfbeac', `cards: most expected cards first: ${order('cards')}`);
+  ok(order('corners') === 'cfadbe', `corners: most expected first, ties and unpriced in card order: ${order('corners')}`);
+  ok(order('junk') === order('cards'), 'an unknown key means cards');
+  const out = C.sortMatches(list, 'cards', (r) => r.cards, (r) => r.corners);
+  ok(out !== list && list.map((r) => r.id).join('') === before, 'the input array is left alone');
+  ok(C.sortMatches([], 'corners', (r) => r.cards, (r) => r.corners).length === 0, 'no matches, no rows');
+  ok(C.CALLED_OFF.indexOf('PST') !== -1, 'the called-off statuses are shared with Today');
 }
 
 console.log(`test-corners OK: ${n} checks, the site's functions reproduce the backtest ` +

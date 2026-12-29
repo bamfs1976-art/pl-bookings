@@ -310,6 +310,19 @@
     };
   }
 
+  /* The order of matches on Today, as a new array. 'cards' is most expected
+     cards first. 'corners' is most expected corners first, with ties and the
+     matches that have no corner number (cornersOf gives null) in card order. */
+  function sortMatches(rows, key, cardsOf, cornersOf) {
+    var out = rows.slice().sort(function (a, b) { return cardsOf(b) - cardsOf(a); });
+    if (key !== 'corners') return out;
+    return out.map(function (row) {
+      var c = cornersOf(row);
+      return { row: row, c: c == null ? -Infinity : c };
+    }).sort(function (a, b) { return a.c === b.c ? 0 : b.c - a.c; })
+      .map(function (x) { return x.row; });
+  }
+
   var api = {
     nextRound: nextRound, RUNS: RUNS, run: run, shareCard: shareCard,
     AHEAD: AHEAD, K: K, R: R, MIN_LEAGUE: MIN_LEAGUE, MIN_TEAM: MIN_TEAM, LINES: LINES,
@@ -317,7 +330,8 @@
     buildTable: buildTable, expected: expected, nbLogPmf: nbLogPmf, pOver: pOver,
     marketOver: marketOver, marketFor: marketFor, lean: lean, form: form, priceFixture: priceFixture,
     lgamma: lgamma, TESTED: TESTED, isTested: isTested, before: before,
-    rowsFrom: rowsFrom, league: league, priceIn: priceIn
+    rowsFrom: rowsFrom, league: league, priceIn: priceIn, sortMatches: sortMatches,
+    CALLED_OFF: CALLED_OFF
   };
   root.CornersCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
