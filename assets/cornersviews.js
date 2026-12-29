@@ -263,27 +263,29 @@
   }
 
   /* Priced matches not yet kicked off, Friday to Sunday UK time: this weekend,
-     or the next when only that one has any. */
+     or the next when only that one has any. With none in either, it names this
+     weekend, unless it is Sunday and the last match has kicked off. */
   function weekend(Ls, odds, now) {
     var at = new Date(now).getTime();
     var from = function (fri) {
-      var sun = addDays(fri, 2), out = [];
+      var sun = addDays(fri, 2), out = [], left = false;
       present(Ls).forEach(function (k) {
         var L = Ls[k];
         if (!L) return;
         L.upcoming.forEach(function (fx) {
           var day = dayKey(fx.d);
           if (day < fri || day > sun || !(Date.parse(fx.d) > at)) return;
+          if (L.tested) left = true;
           var p = price(L, fx, odds, now);
           if (p) out.push({ L: L, fx: fx, p: p });
         });
       });
-      return { fri: fri, sun: sun, cands: out };
+      return { fri: fri, sun: sun, cands: out, left: left };
     };
     var w = from(friday(dayKey(at)));
     if (w.cands.length) return w;
     var next = from(addDays(w.fri, 7));
-    return next.cands.length ? next : w;
+    return next.cands.length || (dayKey(at) === w.sun && !w.left) ? next : w;
   }
 
   /* The tested record for this acca, with a warning when it is thin (under 5
@@ -346,7 +348,7 @@
         table('The legs, over ' + lineNo + ' corners', ['Match', 'Kick-off', 'Our chance'].concat(market ? ['Market'] : []), a.legs.map(function (g) {
           var c = g.c;
           var cells = [clubLink(c.L, c.fx.h) + ' v ' + clubLink(c.L, c.fx.a) + ' ' + badge(c.L.code),
-            esc(shortDay(c.fx.d) + (c.fx.tbc ? ', time TBC' : ' ' + clock(c.fx.d))), pct(g.ours)];
+            '<span class="cn-date">' + esc(shortDay(c.fx.d)) + '</span>' + esc(c.fx.tbc ? ', time TBC' : ' ' + clock(c.fx.d)), pct(g.ours)];
           if (market) cells.push(pct(g.market));
           return row(cells, 'cn-leg');
         })) +
@@ -381,7 +383,7 @@
     var out = nav + '<h2>' + esc(L.name) + ' corner table</h2>' + (L.tested ? '' : note(untested(L) + '. Averages only.'));
     if (!rows.length) return out + empty('No club table yet: no league matches with corner counts.');
     return out + clubNote(L) + table(esc(L.name) + ' corner table', ['Club', 'P', 'Won', 'Conceded', 'Home won', 'Away won'], rows.map(function (r) {
-      return row([crest(L, r.c) + clubLink(L, r.c), r.all.n, one(r.all.won), one(r.all.conceded), one(r.home.won), one(r.away.won)]);
+      return row(['<span class="cn-side">' + crest(L, r.c) + clubLink(L, r.c) + '</span>', r.all.n, one(r.all.won), one(r.all.conceded), one(r.home.won), one(r.away.won)]);
     })) + note('Corners a game this season, sorted by corners won minus conceded. Choose a club for its matches.');
   }
 
@@ -399,7 +401,7 @@
       return row([v[0], a.n, one(a.won), one(a.conceded)]);
     }));
     out += table(name + ' matches', ['Date', 'Venue', 'Opponent', 'Won', 'Conceded', 'Total'], games.map(function (g) {
-      return row([esc(shortDate(g.d)), g.home ? 'Home' : 'Away', clubLink(L, g.opp), esc(g.won), esc(g.conceded), esc(g.won + g.conceded)]);
+      return row(['<span class="cn-date">' + esc(shortDate(g.d)) + '</span>', g.home ? 'Home' : 'Away', clubLink(L, g.opp), esc(g.won), esc(g.conceded), esc(g.won + g.conceded)]);
     }));
     return out + back;
   }
@@ -407,13 +409,11 @@
   // ---- /corners/method -----------------------------------------------------
   function numeric(values) { return values.every(function (v) { return typeof v === 'number' && isFinite(v); }); }
 
-  /* Whether result has every field tested() reads. */
+  /* Whether result has every field tested() reads, for every tested league. */
   function complete(r) {
     var C = core();
     if (!r || !r.acca || !r.by_league) return false;
-    var leagues = Object.keys(r.by_league);
-    return leagues.length > 0 &&
-      leagues.every(function (k) { return has(SHORT, k) && r.by_league[k] && numeric([r.by_league[k].gain]); }) &&
+    return C.TESTED.every(function (k) { return has(r.by_league, k) && r.by_league[k] && numeric([r.by_league[k].gain]); }) &&
       numeric([r.test_matches, r.brier_base, r.brier_model, r.direction_right, r.always_home]) && r.brier_base > 0 &&
       C.ACCA_LINES.every(function (l) {
         var by = r.acca[String(l)], t = by && by.folds && by.folds['6'];

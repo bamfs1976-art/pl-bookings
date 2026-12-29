@@ -245,6 +245,15 @@ ok(/Test figures could not be loaded/.test(V.accas(accaLs, null, NOW, { line: 8.
 ok(/not enough for 10 legs/.test(V.accas(accaLs, null, NOW, { folds: 10, result })), 'acca: too few matches');
 const none = V.accas({ PL: pl }, null, '2027-03-01T00:00:00Z', { result });
 ok(none.includes('No priced matches from Fri 5 Mar to Sun 7 Mar, not enough for 6 legs.') && !/this weekend|Only 0|Our chance/.test(none), 'acca: nothing this weekend or next names this weekend');
+// the last match of a weekend has kicked off: Sunday 3 January, 21:00
+const LATE = '2027-01-03T21:00:00Z';
+const nextWk = [1, 2, 3, 4, 5, 6].map((i) => fix(400 + i, PAIRS[i % 3][0], PAIRS[i % 3][1], '2027-01-09T15:00:00+00:00'));
+const rolled = V.accas({ PL: lg('PL', season(6, 4), wk.concat(nextWk)) }, null, LATE, { line: 8.5, folds: 6, result });
+ok(rolled.includes('6 priced matches, Fri 8 Jan to Sun 10 Jan') && (rolled.match(/class="cn-leg"/g) || []).length === 6, 'acca: late on a Sunday it rolls to the next weekend');
+ok(V.accas({ PL: pl }, null, LATE, { result }).includes('No priced matches from Fri 8 Jan to Sun 10 Jan'), 'acca: late on a Sunday with nothing priced, it names the coming weekend');
+const unpriced = { PL: lg('PL', season(6, 4).slice(0, 12), [fix(410, 'AAA', 'BBB', '2027-01-03T16:30:00+00:00')]) };
+ok(V.accas(unpriced, null, '2027-01-03T12:00:00Z', { result }).includes('No priced matches from Fri 1 Jan to Sun 3 Jan'), 'acca: a match still to come on Sunday keeps this weekend');
+ok(V.accas({ PL: pl }, null, '2027-01-02T21:00:00Z', { result }).includes('No priced matches from Fri 1 Jan to Sun 3 Jan'), 'acca: Saturday night is still this weekend');
 ok(/Only 8 priced matches from Fri 1 Jan to Sun 3 Jan, not enough for 10 legs\. Pick fewer legs\./.test(V.accas(accaLs, null, NOW, { folds: 10, result })), 'acca: too few matches, naming the weekend');
 ok(V.accas(accaLs, null, NOW).includes('Over 8.5 corners, 6-fold'), 'acca: no options at all');
 
@@ -287,6 +296,8 @@ const partial = {
   'empty folds': cut((r) => { for (const l of Object.values(r.acca)) l.folds = {}; }),
   'no brier_base': cut((r) => { delete r.brier_base; }),
   'no by_league entries': cut((r) => { r.by_league = {}; }),
+  'one tested league missing': cut((r) => { delete r.by_league.SA; }),
+  'a tested league with no gain': cut((r) => { r.by_league.LL = {}; }),
   'no 10.5 line': cut((r) => { delete r.acca['10.5']; }),
   'no weeks': cut((r) => { delete r.acca['8.5'].folds['6'].weeks; }),
   'no all_rate': cut((r) => { delete r.acca['8.5'].all_rate; }),
