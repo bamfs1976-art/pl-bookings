@@ -1270,7 +1270,7 @@
       + '<span class="faint">v</span>'
       + PLDProfile.crest(ca) + '<b>' + esc(p.fx.a) + '</b>'
       + '</a>'
-      + '<div class="fx-when">' + esc(fmtTime(p.fx.d))
+      + '<div class="fx-when">' + (unconfirmed(p.L, p.fx) ? 'Time to be confirmed' : esc(fmtTime(p.fx.d)))
       + ' <a class="fx-match" href="/match?lg=' + esc(p.L.code) + '&amp;id=' + esc(p.fx.id) + '"'
       + ' aria-label="Match page for ' + esc(p.fx.h) + ' versus ' + esc(p.fx.a) + '">Match</a></div>'
       + '</div>'
@@ -1381,6 +1381,12 @@
     var day = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' };
     if (tbc) day.year = 'numeric';
     return d.toLocaleDateString('en-GB', day) + ', ' + (tbc ? 'time to be confirmed' : S.ukTime(d));
+  }
+  /* The kick-off is the fixture list's placeholder. Kept a league at a time,
+     because the calendar asks for every match of the season. */
+  function unconfirmed(L, fx) {
+    if (!L.tbc) L.tbc = C.kickoffTbc(L.fixtures);
+    return L.tbc.has(String(fx.id));
   }
   /* Past its kick-off time, when that time is known. */
   function kickedOff(L, fx) {
@@ -1524,6 +1530,7 @@
     }
     empty.hidden = true;
     $('#shareBtn').disabled = !playable(rows).length;
+    $('#shareBtn').hidden = !S || !dayShares(rows);
     /* SAY SO WHEN THIS IS NOT TODAY. The home page is named for today, and
        showing the next matchday under that heading without a word is the kind
        of quiet substitution a reader only catches by checking the date on
@@ -1611,7 +1618,7 @@
       + '<span class="daymeta">' + rows.length + ' match' + (rows.length === 1 ? '' : 'es')
       + (off ? ', ' + off + ' called off' : '') + ' · ' + n1(cards) + ' cards expected</span>'
       + '<span class="spacer"></span>'
-      + (on.length ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
+      + (dayShares(rows) ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
       + '</div>'
       + '<div class="fx-grid">' + rows.map(rowHTML).join('') + '</div>'
       + '</section>';
@@ -3446,6 +3453,13 @@
     };
   }
 
+  /* Whether a date's card would have a number on it. A finished match has only
+     its corners to show, and the older card has no corners. */
+  function dayShares(rows) {
+    var joint = !!(S && S.matchdaySpec && S.matchdayCard);
+    return playable(rows).some(function (p) { return !C.isPlayed(p.fx) || (joint && !!cornersOf(p)); });
+  }
+
   /* Takes the date rather than reading the dropdown, because in the calendar
      there is no selected date — every group has its own button and they must
      all produce exactly the card the single-date view would. One function, one
@@ -3456,7 +3470,7 @@
      (assets are kept for five minutes) draws the older one. */
   function shareDay(key, btn) {
     var all = rowsFor(key), rows = playable(all);
-    if (!rows.length || !S) return;
+    if (!S || !dayShares(all)) return;
     var card;
     if (S.matchdaySpec && S.matchdayCard) {
       card = S.matchdayCard(S.matchdaySpec(rows.map(dayRow), {
@@ -3472,7 +3486,8 @@
     building(btn || $('#shareBtn'), card, 'bookings-desk-' + S.slug(key) + '.png');
   }
   function oldDaySpec(key) {
-    var rows = playable(rowsFor(key, 'cards'));
+    /* No finished matches: this card has nowhere to say what their number is. */
+    var rows = playable(rowsFor(key, 'cards')).filter(function (p) { return !C.isPlayed(p.fx); });
     var legs = rows.map(function (p) { return candidates(p)[0]; })
       .filter(function (l) { return l && l.prob > 0; })
       .sort(function (a, b) { return b.prob - a.prob; });
@@ -3541,12 +3556,16 @@
   /* Shared so the two cards cannot disagree about what a button does while it
      is working, or forget to re-enable it when a render throws. */
   function building(btn, promise, filename) {
+    /* A change of date can enable a button that is still building, and its
+       label then is not its own. */
+    if (btn.isBuilding) return;
     var label = btn.textContent;
+    btn.isBuilding = true;
     btn.disabled = true; btn.textContent = 'Building…';
     promise
       .then(function (b) { S.download(b, filename); })
       .catch(function (e) { console.error(e); })
-      .then(function () { btn.disabled = false; btn.textContent = label; });
+      .then(function () { btn.isBuilding = false; btn.disabled = false; btn.textContent = label; });
   }
 
   /* ---- the card for the whole calendar ---------------------------------- */

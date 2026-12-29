@@ -1403,7 +1403,10 @@
     var shown = rows.slice(0, DAY_ROWS), total = meta.total == null ? rows.length : meta.total;
     var day = new Date(meta.key + 'T12:00:00Z');
     var any = function (test) { return shown.some(test); };
-    var untested = function (r) { return r.corners == null && r.tag === 'EFLC'; };
+    /* The model is not tested on the Championship, so nothing a page sends for
+       it is printed. */
+    var untested = function (r) { return r.tag === 'EFLC'; };
+    var corner = function (r) { return untested(r) ? null : r.corners; };
     return {
       league: 'ALL',
       title: isNaN(day) ? String(meta.key) : day.toLocaleDateString('en-GB',
@@ -1417,13 +1420,14 @@
           /* The model prices a finished match with today's ratings, which is
              not what it said before the match, so there is no number. */
           cards: r.state === 'finished' ? NONE : n1Text(r.cards),
-          corners: one(r.corners)
+          corners: one(corner(r))
         };
       }),
       count: total > shown.length ? shown.length + ' of ' + total + ' matches' : null,
       notes: [
         any(untested) ? 'Championship corners: not tested' : null,
         any(function (r) { return r.corners == null && !untested(r); }) ? 'A dash under corners means there is no number for that match.' : null,
+        meta.sort === 'corners' && any(function (r) { return corner(r) == null; }) ? 'Matches with no corner number come last.' : null,
         any(function (r) { return r.state === 'finished'; }) 
           ? 'Finished matches: no card number.' + (meta.sort === 'corners' ? '' : ' Order uses today\u2019s ratings.') : null
       ].filter(Boolean),

@@ -2106,6 +2106,7 @@ for (const [page, needle] of [
     return { spec, text, table, all: text.join('\n') };
   };
 
+  const page0 = readFileSync(join(root, 'today.html'), 'utf8');
   const many = (n) => Array.from({ length: n }, (_, i) => ({ time: `${12 + (i % 9)}:0${i % 6}`, tag: ['PL', 'LL', 'SA'][i % 3], home: `Home ${i}`, away: `Away ${i}`, cards: 6.04 - i / 7, corners: 8.03 + i / 6 }));
   const wants = (rows) => rows.slice(0, 10).map((r) => ({ teams: `${r.home} v ${r.away}`, cards: r.cards.toFixed(1), corners: Views.one(r.corners) }));
   const seen = (card) => card.table.map(({ teams, cards, corners }) => ({ teams, cards, corners }));
@@ -2154,6 +2155,22 @@ for (const [page, needle] of [
     const rows = many(3); rows[1].state = 'finished';
     assert.ok((await draw(rows, { sort: 'corners' })).text.includes('Finished matches: no card number.'));
   }
+  { // In corners order a dash is out of the order, and the card says where it is.
+    const LAST = 'Matches with no corner number come last.';
+    for (const n of [2, 3, 8, 22]) {
+      const rows = many(n); rows[1].corners = null;
+      assert.ok((await draw(rows, { sort: 'corners' })).text.includes(LAST), `${n} matches: nothing says why the dash is last`);
+      assert.ok(!(await draw(rows)).text.includes(LAST), 'a corners note on a card in card order');
+      assert.ok(!(await draw(many(n), { sort: 'corners' })).text.includes(LAST), 'a note about dashes with none showing');
+    }
+    assert.ok(page0.includes(LAST), 'Today says it another way');
+  }
+  { // Championship corners are not tested, whatever a page sends.
+    const rows = many(3); Object.assign(rows[0], { tag: 'EFLC', corners: 10.4 });
+    const card = await draw(rows);
+    assert.equal(card.table[0].corners, NONE, 'a Championship match has a corner number');
+    assert.ok(card.text.includes('Championship corners: not tested') && !card.all.includes('10.4'));
+  }
   { // A note is about the ten rows drawn, not the ones left off.
     const rows = many(12); Object.assign(rows[11], { tag: 'EFLC', corners: null, state: 'live' });
     assert.ok(!/not tested|Kicked/.test((await draw(rows)).all), 'a note about a match that is not on the card');
@@ -2184,7 +2201,7 @@ for (const [page, needle] of [
       $: (q) => assert.fail(`shareDay reads ${q}`), CORNER_CACHE: {}, building: (_b, p, f) => { got.file = f; got.p = p; },
       candidates: (p) => [{ name: `Man ${p.fx.id}`, prob: 0.4 }], cornersOf: (p) => (cc && p.c != null ? { exp: { total: p.c } } : null),
       Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } } };
-    vm.runInNewContext(`${['sortKey', 'rowsFor', 'calledOff', 'playable', 'leaguesOn', 'fmtDay', 'dayKey', 'clubName', 'kickedOff', 'dayOrder', 'dayRow', 'oldDaySpec', 'shareDay'].map(fn).join('\n')}
+    vm.runInNewContext(`${['sortKey', 'rowsFor', 'calledOff', 'playable', 'leaguesOn', 'fmtDay', 'dayKey', 'clubName', 'kickedOff', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'shareDay'].map(fn).join('\n')}
       shareDay('${KEY}', {}); order = rowsFor('${KEY}').map(function (p) { return p; });`, box);
     await got.p;
     got.screen = box.order;
@@ -2230,6 +2247,32 @@ for (const [page, needle] of [
       for (const r of [30, 31, 32]) Ls.PL.fixtures.push({ id: 900 + r, r, d: '2027-05-01T15:00:00+00:00', h: 'Q', a: 'R', st: 'NS' });
     } })).args[0];
     assert.ok(tbc.some((r) => r.tag === 'PL') && tbc.every((r) => (r.time === 'TBC') === (r.tag === 'PL')), `an unconfirmed time is shown: ${tbc.map((r) => r.tag + r.time)}`);
+  }
+  { // Nothing to print but dashes: no card, and no button for one.
+    const over = (rows) => rows.forEach((r) => { r.fx.st = 'FT'; r.c = null; });
+    assert.equal((await press({ edit: over })).p, undefined, 'a card of nothing but dashes');
+    assert.ok((await press({ edit: (rows) => { over(rows); rows[4].c = 9; } })).args, 'one corner number is enough for a card');
+    assert.ok((await press({ edit: (rows) => { over(rows); rows[4].fx.st = 'NS'; } })).args, 'one card number is enough for a card');
+    const old = await press({ lose: ['matchdayCard'], edit: (rows) => { over(rows); rows[4].c = 9; } });
+    assert.equal(old.p, undefined, 'the older card, with no match it can price');
+    const some = await press({ lose: ['matchdayCard'], edit: (rows) => { rows[0].fx.st = 'FT'; rows[3].fx.st = 'PEN'; } });
+    assert.equal(some.old.fixtures.length, 10); assert.equal(some.old.legs.length, 10);
+    assert.ok(!some.old.fixtures.some((f) => ['A1', 'H3'].includes(f.home)), 'the older card prices a finished match');
+    assert.match(fn('renderOne'), /\$\('#shareBtn'\)\.hidden = !S \|\| !dayShares\(rows\);/, 'Today offers a card of nothing but dashes');
+    assert.match(fn('dayGroupHTML'), /\(dayShares\(rows\) \? '<button class="btn" type="button" data-share=/, 'the calendar offers a card of nothing but dashes');
+  }
+  { // The same button twice: one card, and its own label afterwards.
+    const btn = { textContent: 'Share', disabled: false }, jobs = [], saved = [];
+    const box = { S: { download: (_b, f) => saved.push(f) }, console };
+    vm.runInNewContext(fn('building'), box);
+    const job = () => { let end; const p = new Promise((res) => { end = res; }); jobs.push(end); return p; };
+    box.building(btn, job(), 'a.png');
+    btn.disabled = false; // what a change of date does
+    box.building(btn, job(), 'b.png');
+    jobs.forEach((end) => end({})); await new Promise((res) => setTimeout(res, 5));
+    assert.deepEqual([btn.textContent, btn.disabled, saved.join()], ['Share', false, 'a.png'], 'a second click while a card is building');
+    box.building(btn, Promise.resolve({}), 'c.png'); await new Promise((res) => setTimeout(res, 5));
+    assert.deepEqual([btn.textContent, saved.join()], ['Share', 'a.png,c.png'], 'the button does not work again');
   }
   /* A browser that kept an older share.js gets the older card, in its order. */
   for (const lose of [['matchdaySpec'], ['matchdayCard'], ['matchdaySpec', 'matchdayCard', 'ukTime']]) {

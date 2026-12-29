@@ -306,17 +306,23 @@ for (const q of ['?lg=PL&id=999', '?lg=PL&id=1%3Cimg%20src=x%20onerror=alert(1)%
 const row = fnSource('rowHTML');
 /* A Today or calendar row is always priced with today's model, so a match that
    is over, or was called off, has to say what its numbers are not. */
-function drawRow(st, S = null) {
+function drawRow(st, S = null, tbc = false) {
   const L = makeLeague('PL');
   const player = (c) => ({ prob: 0.4, p: { n: `${c} player`, c } });
   const p = { L, fx: fixture(9, { st }), ref: { ref: null, name: null, appointed: false },
     home: { top: [player('AAA')] }, away: { top: [player('BBB')] },
     m: { expected: 4.3, over: { 3.5: 0.6, 4.5: 0.4 }, bothCarded: 0.7, bothTwo: 0.3 } };
-  return vm.runInNewContext(`${['esc', 'n1', 'pct', 'calledOff', 'rowHTML'].map(fnSource).join('\n')}\nrowHTML(p)`, {
+  /* A placeholder is a whole round at one time, with later rounds still to come. */
+  L.fixtures = [p.fx, ...[21, 22, 23, 24, 25].map((id) => fixture(id, { d: tbc ? p.fx.d : `2027-01-0${id - 20}T15:00:00+00:00` })), fixture(99, { r: 60, d: '2027-05-30T15:00:00+00:00' })];
+  return vm.runInNewContext(`${['esc', 'n1', 'pct', 'calledOff', 'unconfirmed', 'rowHTML'].map(fnSource).join('\n')}\nrowHTML(p)`, {
     p, C, CV, S, PLDProfile: { crest: () => '' }, refAbbr: (n) => n, fmtTime: () => '15:00',
     candHTML: (_, t) => `<div class="cand">${t.p.n}</div>`, cornersLine: () => ''
   }).replace(/&rsquo;/g, "'").replace(/<\/?b>/g, '');
 }
+has(drawRow('NS'), '15:00', 'a row with its time');
+lacks(drawRow('NS'), /to be confirmed/i, 'a confirmed time is called unconfirmed');
+has(drawRow('NS', null, true), 'Time to be confirmed', 'a row with a placeholder time');
+lacks(drawRow('NS', null, true), /15:00/, 'a placeholder is shown as a kick-off time');
 const AFTER = "Finished. These card numbers are today's ratings, not the pre-match ones.";
 for (const st of ['FT', 'AET', 'PEN']) has(drawRow(st), AFTER, `a finished row (${st})`);
 for (const [st, word] of Object.entries(CV.off)) {

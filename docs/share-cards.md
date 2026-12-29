@@ -30,12 +30,14 @@ screen, up to ten rows and then "10 of 22 matches". It comes from
 card number, which would be today's rating. It has no acca strip: the accas have
 their own cards on `/accas`.
 
-**`/today` combines them.** One date, every league that plays on it, ranked by
-heat, with a single share card across the lot — and because each leg is a
-different match in a different competition, the acca legs there are far closer
-to genuinely independent than a same-match combo. The heat numbers are computed
+**Today combines them.** One date, every league that plays on it, ranked by
+expected cards or, if the reader picks it, expected corners, with the matchday
+card across the lot. Finished matches keep their row, and a date whose card
+would be nothing but dashes has no Share button. The card numbers are computed
 by the same `PLDCore` calls each desk makes, and are verified equal to the
-desks' own: a fixture must never carry two prices.
+desks' own: a fixture must never carry two prices. A browser still holding a
+`share.js` from before the matchday card draws the older one, ranked by
+expected cards, without the finished matches.
 
 **And the same consolidated list for every date, not one at a time.** The
 segmented control at the top switches between a single date and a calendar of

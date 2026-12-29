@@ -51,7 +51,7 @@ function fnSource(src, name, page) {
 const today = read('today.html');
 const DAY = '2026-12-30';
 const NAMES = ['calledOff', 'playable', 'rowsFor', 'dayLegs', 'weekPool', 'mix', 'windowCounts', 'renderCombos',
-  'dayGroupHTML', 'shareDay', 'dayOrder', 'dayRow', 'oldDaySpec', 'clubName', 'kickedOff', 'shareCalendar', 'candidates', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
+  'dayGroupHTML', 'shareDay', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'clubName', 'kickedOff', 'shareCalendar', 'candidates', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
   'selected', 'leaguesOn', 'dayKey', 'n1', 'esc', 'pct'];
 
 /* Four matches on one day. The called-off one, OFA v OFB, has the most cards
@@ -68,7 +68,7 @@ function rowsWith(st) {
   L.fixtures = rows.map((r) => r.fx);
   return rows;
 }
-function page(st, { corners = true, only = null, accas = A } = {}) {
+function page(st, { corners = true, only = null, accas = A, oldShare = false } = {}) {
   const els = {}, specs = {};
   const el = (sel) => (els[sel] = els[sel] || { value: DAY, checked: false, textContent: '', innerHTML: '', hidden: false });
   const rows = rowsWith(st).filter((r) => !only || r.fx.id === only);
@@ -77,12 +77,13 @@ function page(st, { corners = true, only = null, accas = A } = {}) {
     C, PLDCore: C, ...(accas && { PLDAccas: accas }), CC: corners ? CC : null, CV: corners ? CV : null, WEEK_DAYS: 7, ALL: rows, DAYS: { [DAY]: rows }, DAYKEYS: [DAY],
     LEAGUES: [rows[0].L], ROUTE: 'accas', showPast: true, SORT: 'cards', $: el, document: { querySelectorAll: () => [] }, console,
     PLDProfile: { crest: () => '' }, CORNER_CACHE: {},
-    S: { slug: String, statSheetCard() {}, ukTime: () => '19:00', matchdaySpec: (rows, meta) => ({ rows, ...meta }), matchdayCard: (s) => { specs.day = s; }, roundCard() { assert.fail('the old day card'); }, calendarCard: (s) => { specs.season = s; } },
+    S: { slug: String, statSheetCard() {}, ukTime: () => '19:00', matchdaySpec: (rows, meta) => ({ rows, ...meta }), matchdayCard: (s) => { specs.day = s; }, roundCard(s) { if (!oldShare) assert.fail('the old day card'); specs.old = s; }, calendarCard: (s) => { specs.season = s; } },
     onRoute: () => true, sortKey: () => 'cards', sortCopy() {}, cornersOf: () => null, over25: () => 0.8, building() {},
     calendarKeys: () => [DAY], fmtDay: String, shortDay: String, fmtTime: () => '19:00', isFallbackDay: () => false,
     comboBlock: (title, _n, legs) => title + legs.map((l) => ` ${l.p.n}`).join(), refAbbr: String, candHTML: (_p, t) => t.p.n, cornersLine: () => '',
     availFlag: () => '', pipMeter: () => '', band: () => ['', '']
   };
+  if (oldShare) delete ctx.S.matchdayCard;
   ctx.window = { CornersCore: CC };
   vm.createContext(ctx);
   /* A helper the page keeps that this file does not stub is an empty string. */
@@ -127,6 +128,14 @@ for (const st of OFF) for (const corners of [true, false]) for (const [have, acc
     assert.match(els['#comboSub'].textContent, /^Built from 3 matches/);
   });
   check(`${at}, the day's share card`, () => { run('shareDay("2026-12-30")'); clean(names(specs.day), 'the card'); assert.equal(specs.day.rows.length, 3); assert.equal(specs.day.total, 3, 'the card counts a match that will not be played'); });
+  check(`${at}, the older day card`, () => {
+    const was = page(st, { corners, accas, oldShare: true });
+    was.run('shareDay("2026-12-30")');
+    const { fixtures, legs } = was.specs.old;
+    assert.deepEqual([...fixtures].map((f) => f.home), ['AAA', 'CCC', 'EEE']);
+    clean(names(fixtures), 'the older card'); clean(names(legs), "the older card's acca"); assert.equal(legs.length, 3);
+    assert.equal(was.specs.day, undefined);
+  });
   check(`${at}, the season's share card`, () => {
     run('shareCalendar()'); clean(names(specs.season), 'the card');
     assert.equal(specs.season.coverage.matches, 3, 'the card counts a match that will not be played');
