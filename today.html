@@ -1129,8 +1129,10 @@
      this player. So he stays, marked by the feed, when
        the sheet has no bench;
        a name on the sheet would match him by the usual rule; or
-       a name nobody was matched to shares a part with his, or either of the two
-       is a single word, which could be anybody's nickname. */
+       a name nobody was matched to shares a part with his, or starts its first
+       two parts with the same letters (Yarmoliuk is Yarmolyuk on some sheets),
+       or either of the two is a single word, which could be anybody's
+       nickname. */
   function playerStatus(L, fx, short) {
     var roles = rolesFor(L, fx, short);
     var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id) }; };
@@ -1150,6 +1152,7 @@
         || on.some(function (n) { return C.matchSquadName(n, [pl.n]); })
         || unplaced.some(function (theirs) {
           return his.length < 2 || theirs.length < 2
+            || (his[0][0] === theirs[0][0] && his[1][0] === theirs[1][0])
             || theirs.some(function (w) { return w.length > 1 && his.indexOf(w) >= 0; });
         });
     };

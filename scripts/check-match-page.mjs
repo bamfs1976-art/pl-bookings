@@ -195,7 +195,7 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
     const page = html.split('class="cand ').slice(1).map((r) => ({
       name: /data-pk="AAA\|([^"]*)"/.exec(r), prob: Number(/data-prob="([^"]*)"/.exec(r)[1]),
       mark: (/class="avail [^>]*>([^<]*)</.exec(r) || [])[1] || null, label: /aria-label="([^"]*)"/.exec(r)[1]
-    })).filter((r) => r.name).map((r) => ({ ...r, name: r.name[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>') }));
+    })).filter((r) => r.name).map((r) => ({ ...r, name: r.name[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'") }));
     lacks(html, /<i>/, 'a player\'s name reaches the page as HTML');
     assert.deepEqual(page.map(({ name, prob, mark }) => ({ name, prob, mark })), JSON.parse(JSON.stringify(ctx.risks.AAA)), 'the page and its card list different players or marks');
     for (const r of page) assert.equal(new RegExp(`, ${r.mark}\\b`).test(r.label), !!r.mark, `the mark on ${r.name} is not read out`);
@@ -230,6 +230,15 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   assert.deepEqual(await lists([['Pepinho', 0.3]], { sheet: sheet([], [...bench, 'Eduardo Costa']) }), ['Pepinho'], 'a one-word name cannot be ruled out against an unknown bench name');
   assert.deepEqual(await lists([['Eduardo Costa', 0.3]], { sheet: sheet([], [...bench, 'Pepinho']) }), ['Eduardo Costa'], 'nor against a one-word bench name');
   assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet([], []) }), ['Bosun Lawal DOUBT', 'Zed Unrelated'], 'a sheet with no bench says nothing about who is missing');
+  /* The same man spelled two ways shares no whole word. The first two pairs are
+     our squad list against the feed's spelling. */
+  for (const [squad, onSheet] of [['Yehor Yarmoliuk', 'Y. Yarmolyuk'], ['F. Kadıoğlu', 'F. Kadioglu'], ['I. NDiaye', "I. N'Diaye"],
+    ['T. Müller', 'T. Mueller'], ['M. Ødegaard', 'M. Oedegaard'], ["D. O'Shea", 'D. OShea'], ['S. McDonald', 'S. Mc Donald']]) {
+    const kept = async (name, bencher) => (await lists([[name, 0.3], ['Zed Unrelated', 0.2]], { sheet: sheet([], [...bench, bencher]) })).map((n) => n.replace(/ SUB$/, ''));
+    assert.deepEqual(await kept(squad, onSheet), [squad], `${squad} was read as absent, but the bench has ${onSheet}`);
+    assert.deepEqual(await kept(onSheet, squad), [onSheet], `${onSheet} was read as absent, but the bench has ${squad}`);
+  }
+  assert.deepEqual(await lists([['Yehor Yarmoliuk', 0.3]], { sheet: sheet([], [...bench, 'Tom Yates', 'Yan Tielemans']) }), [], 'one matching first letter is not enough');
   // Eleven starters that do not all resolve: no sheet at all.
   assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet(['Who Isthis'], bench) }), ['Bosun Lawal DOUBT', 'Zed Unrelated']);
   assert.deepEqual(await lists([['Bad <i>Man', 0.3]], { sheet: sheet([], ['Bad <i>Man']) }), ['Bad <i>Man SUB']);
