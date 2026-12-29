@@ -124,6 +124,7 @@
   /* ---- teams ----------------------------------------------------------- */
 
   var FINISHED = { FT: 1, AET: 1, PEN: 1 };
+  var CALLED_OFF = { PST: 1, CANC: 1, ABD: 1, AWD: 1, WO: 1 };   // will not be played as listed
 
   /* This season's per-club record, from the fixture list and the feed's
      per-fixture counts (the same two files the stats pack averages). Only
@@ -236,7 +237,7 @@
   function nextFixtures(fixtures) {
     var out = {};
     (Array.isArray(fixtures) ? fixtures : [])
-      .filter(function (f) { return f && !FINISHED[f.st] && f.st !== 'PST' && f.st !== 'CANC'; })
+      .filter(function (f) { return f && !FINISHED[f.st] && !CALLED_OFF[f.st]; })
       .sort(function (x, y) { return String(x.d || '').localeCompare(String(y.d || '')); })
       .forEach(function (f) {
         if (!out[f.h]) out[f.h] = { fx: f, opp: f.a, home: true };

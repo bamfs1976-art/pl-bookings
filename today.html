@@ -937,11 +937,12 @@
      So: today if anything is on today, otherwise the next date that has
      anything at all. The multi-league preference is gone rather than demoted —
      it would only ever have pulled the page off the date it is named for. */
-  function leaguesOn(k) {
+  function leaguesIn(rows) {
     var s = {};
-    DAYS[k].forEach(function (p) { s[p.L.code] = 1; });
+    rows.forEach(function (p) { s[p.L.code] = 1; });
     return Object.keys(s);
   }
+  function leaguesOn(k) { return leaguesIn(DAYS[k]); }
   /* Named separately so the hero stats can ask for the date the page will open
      on BEFORE the picker exists to be read. defaultDay() is the same answer. */
   function defaultDayKey() { return defaultDay(); }
@@ -1141,7 +1142,19 @@
 
   /* 'Postponed' and the like for a match called off, or undefined. */
   function calledOff(fx) {
-    return ((CV && CV.off) || { PST: 'Postponed', CANC: 'Cancelled' })[fx.st];
+    return ((CV && CV.off) || { PST: 'Postponed', CANC: 'Cancelled', ABD: 'Abandoned',
+      AWD: 'Awarded without play', WO: 'Walkover' })[fx.st];
+  }
+  /* The rows that can still supply a pick or add to a total. A match called
+     off keeps its row and its price, so everything built FROM the rows asks
+     here; only the list itself takes them all. */
+  function playable(rows) {
+    return rows.filter(function (p) { return !calledOff(p.fx); });
+  }
+  /* The match with the most cards expected, of those being played, or null. */
+  function hottest(rows) {
+    return playable(rows).reduce(function (m, p) {
+      return !m || p.m.expected > m.m.expected ? p : m; }, null);
   }
 
   function rowHTML(p) {
@@ -1198,7 +1211,7 @@
       /* THE MATCH CARD, per fixture, exactly as the three desks export it —
          same S.deskMatchSpec, same S.matchCard. This page could already share
          a whole DAY, which is the wrong grain for posting one fixture. */
-      + (S ? '<button class="fx-shareico" type="button"'
+      + (S && !off ? '<button class="fx-shareico" type="button"'
            + ' data-share-fx="' + esc(String(p.fx.id)) + '"'
            + ' data-lg="' + esc(p.L.code) + '"'
            + ' title="Download a shareable card of this match"'
@@ -1208,7 +1221,7 @@
          They answer different questions and suit different places: the
          portrait is a ranked list at 4:5 for a timeline, the sheet is a
          landscape dossier you read at a glance. */
-      + (S && S.statSheetCard ? '<button class="fx-shareico" type="button"'
+      + (S && S.statSheetCard && !off ? '<button class="fx-shareico" type="button"'
            + ' data-sheet-fx="' + esc(String(p.fx.id)) + '"'
            + ' data-lg="' + esc(p.L.code) + '"'
            + ' title="Download the stat sheet for this match"'
@@ -1423,7 +1436,7 @@
       return;
     }
     empty.hidden = true;
-    $('#shareBtn').disabled = false;
+    $('#shareBtn').disabled = !playable(rows).length;
     /* SAY SO WHEN THIS IS NOT TODAY. The home page is named for today, and
        showing the next matchday under that heading without a word is the kind
        of quiet substitution a reader only catches by checking the date on
@@ -1497,7 +1510,8 @@
        is legitimate whether or not the matches are independent — that is what
        linearity of expectation buys — so this needs no caveat, unlike the acca
        on the share card, which does and carries one. */
-    var cards = rows.reduce(function (a, p) { return a + (p.m.expected || 0); }, 0);
+    var on = playable(rows), off = rows.length - on.length;
+    var cards = on.reduce(function (a, p) { return a + (p.m.expected || 0); }, 0);
     return '<section class="daygroup" data-day="' + k + '">'
       + '<div class="dayhead">'
       + '<h3>' + esc(fmtDay(k)) + '</h3>'
@@ -1508,7 +1522,7 @@
       + (codes.length > 1 ? '<span class="multi">' + codes.length + ' leagues</span>' : '')
       + '</span>'
       + '<span class="daymeta">' + rows.length + ' match' + (rows.length === 1 ? '' : 'es')
-      + ' · ' + n1(cards) + ' cards expected</span>'
+      + (off ? ', ' + off + ' called off' : '') + ' · ' + n1(cards) + ' cards expected</span>'
       + '<span class="spacer"></span>'
       + '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>'
       + '</div>'
@@ -1597,7 +1611,7 @@
      likely first. The market choice comes from PLDCore, so the legs are the
      same numbers the fixture cards below print — not a second derivation. */
   function dayLegs(key) {
-    return rowsFor(key, 'cards').map(function (p) {
+    return playable(rowsFor(key, 'cards')).map(function (p) {
       var best = PLDCore.matchLegOptions(p.m)[0];
       return best ? { p: p, leg: best } : null;
     }).filter(Boolean).sort(function (a, b) { return b.leg.prob - a.leg.prob; });
@@ -1659,7 +1673,7 @@
     card.hidden = false;
 
     $('#accaHead').textContent = fmtDay(key) + ' — the day\'s acca';
-    var codes = leaguesOn(key);
+    var codes = leaguesIn(all.map(function (l) { return l.p; }));
     $('#accaSub').textContent = price.legs + ' legs from ' + all.length + ' match'
       + (all.length === 1 ? '' : 'es') + ' across ' + codes.join(', ')
       + ' — the likeliest market in each, one leg a match.';
@@ -1757,7 +1771,7 @@
       if (k < from || k >= to) return;
       /* A thin board's tails are guesswork, and an over-line leg IS the tail.
          The day acca has the same reservation through matchLegOptions. */
-      if (p.m.thin) return;
+      if (p.m.thin || calledOff(p.fx)) return;
       var id = p.L.code + '|' + p.fx.id;
       var label = p.fx.h + ' v ' + p.fx.a;
       /* BOTH CLUBS, league-qualified, not the fixture id. Seven days can
@@ -1841,7 +1855,7 @@
     var pl = 0, total = 0;
     ALL.forEach(function (p) {
       var k = dayKey(p.fx.d);
-      if (k < from || k >= to || p.m.thin) return;
+      if (k < from || k >= to || p.m.thin || calledOff(p.fx)) return;
       total++;
       if (p.L.pl) pl++;
     });
@@ -1934,7 +1948,7 @@
     var card = $('#comboCard');
     if (!card) return;
     if (!onRoute('accas')) { card.hidden = true; return; }
-    var rows = rowsFor($('#day').value, 'cards');
+    var rows = playable(rowsFor($('#day').value, 'cards'));
     if (!rows.length) { card.hidden = true; return; }
 
     /* Every rated player on the date, carrying the fixture and league he came
@@ -1951,7 +1965,7 @@
     all.sort(function (a, b) { return b.prob - a.prob; });
 
     /* SAME MATCH: the hottest fixture on the date, and its own men only. */
-    var hot = rows.slice().sort(function (a, b) { return b.m.expected - a.m.expected; })[0];
+    var hot = hottest(rows);
     var same = all.filter(function (l) { return l.row === hot; });
     /* CROSS MATCH: the best leg from each fixture, so no two legs lean on one
        referee. Taken per row rather than by slicing the sorted list, which
@@ -2475,7 +2489,7 @@
   function nextFixtureOf(L, short) {
     var now = Date.now();
     return (L.fixtures || []).filter(function (f) {
-      return (f.h === short || f.a === short) && f.st !== 'FT' && f.d
+      return (f.h === short || f.a === short) && f.st !== 'FT' && !calledOff(f) && f.d
         && new Date(f.d).getTime() > now - 2 * 3600 * 1000;
     }).sort(function (a, b) { return String(a.d).localeCompare(String(b.d)); })[0] || null;
   }
@@ -3311,12 +3325,12 @@
      all produce exactly the card the single-date view would. One function, one
      card, whichever view you asked from. */
   function shareDay(key, btn) {
-    var rows = rowsFor(key, 'cards');
+    var rows = playable(rowsFor(key, 'cards'));
     if (!rows.length || !S) return;
     var legs = rows.map(function (p) { return candidates(p)[0]; })
       .filter(function (l) { return l && l.prob > 0; })
       .sort(function (a, b) { return b.prob - a.prob; });
-    var codes = leaguesOn(key);
+    var codes = leaguesIn(rows);
     var spec = {
       league: 'ALL',
       title: fmtDay(key),
@@ -3422,7 +3436,7 @@
        dates sorts the fixture list rather than the football. */
     var all = [];
     keys.forEach(function (k) {
-      rowsFor(k, 'cards').forEach(function (p) { all.push({ k: k, p: p }); });
+      playable(rowsFor(k, 'cards')).forEach(function (p) { all.push({ k: k, p: p }); });
     });
     all.sort(function (a, b) { return b.p.m.expected - a.p.m.expected; });
 
@@ -3722,13 +3736,13 @@
         return a + C.derbyPairs(L.code).length; }, 0);
       var left = drows.filter(function (r) {
         return !r.fx.st || r.fx.st === 'NS'; }).length;
-      var hot = drows.reduce(function (m, r) {
-        return r.p && r.p.m && (!m || r.p.m.expected > m.p.m.expected) ? r : m; }, null);
+      var hot = hottest(drows.map(function (r) { return r.p; })
+        .filter(function (p) { return p && p.m; }));
       $('#statsDerbies').innerHTML =
         stat(drows.length, 'derby fixtures')
         + stat(pairs, 'rivalries')
         + stat(left, 'still to play')
-        + (hot ? stat(hot.p.m.expected.toFixed(1), 'cards, hottest derby') : '');
+        + (hot ? stat(hot.m.expected.toFixed(1), 'cards, hottest derby') : '');
     } else if (ROUTE === 'europe') {
       /* PRICEABLE OF DRAWN is the number that matters here and the one a
          reader would otherwise have to take on trust: this list is eight ties
@@ -3751,12 +3765,11 @@
          Tuesday is the next one with matches rather than today — the same date
          the list and the copy below it describe. */
       var d0 = defaultDayKey(), on = DAYS[d0] || [];
-      var hottest = on.reduce(function (m, p) {
-        return !m || p.m.expected > m.m.expected ? p : m; }, null);
+      var top = hottest(on);
       $('#stats').innerHTML =
         stat(on.length, on.length === 1 ? 'match' : 'matches')
         + stat(leaguesOn0(d0).length, 'leagues playing')
-        + (hottest ? stat(hottest.m.expected.toFixed(1), 'cards, hottest match') : '')
+        + (top ? stat(top.m.expected.toFixed(1), 'cards, hottest match') : '')
         + stat(LEAGUES.length, 'desks priced');
     }
 

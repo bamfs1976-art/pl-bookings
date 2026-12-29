@@ -1706,8 +1706,9 @@
         + '<div class="fx-cands">' + candidateList(x, ch, ca) + '</div>'
         + priceBlock(x)
         + '<div class="mkts">'
-        + '<button class="mkt fx-share" type="button" data-share="' + f.id + '">\u2b07 Share match</button>'
-        + '<button class="mkt fx-share" type="button" data-sheet="' + f.id + '">\u2b07 Stat sheet</button>'
+        + (PLDAccas.calledOff(f) ? ''
+          : '<button class="mkt fx-share" type="button" data-share="' + f.id + '">\u2b07 Share match</button>'
+          + '<button class="mkt fx-share" type="button" data-sheet="' + f.id + '">\u2b07 Stat sheet</button>')
         + '<span class="mkt">Home <b>' + n1(x.m.expectedHome) + '</b></span>'
         + '<span class="mkt">Away <b>' + n1(x.m.expectedAway) + '</b></span>'
         + [3.5, 4.5, 5.5].map(function (l) {
@@ -1892,12 +1893,20 @@
       .then(function () { shareBusy(btn, false); });
   }
 
+  /* A round's priced matches, less any that will not be played: what the share
+     cards, the stats pack and the matchday total are built from. The lists on
+     screen still show them all. */
+  function playable(round) {
+    return FIXTURES.filter(function (f) { return f.r === round && !PLDAccas.calledOff(f); })
+      .map(priceFixture);
+  }
+
   /* Takes the round rather than reading #fxRound: This Matchday shares a
      round that is not the one selected on the Fixtures tab, and a function
      that read the dropdown would export the wrong matchday from there
      while succeeding. */
   function shareRound(round, btn) {
-    var list = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    var list = playable(round);
     list.sort(function (a, b) { return b.m.expected - a.m.expected; });
     if (!list.length) return;
     var ctx = Object.assign({}, SHARE_CTX, { round: round });
@@ -1914,7 +1923,7 @@
      referee appointed to this round's fixtures yet, deskRefsSpec returns no
      rows and we say so rather than hand over a blank ranking. */
   function shareBoard(round, btn) {
-    var list = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    var list = playable(round);
     if (!list.length) return;
     var ctx = Object.assign({}, SHARE_CTX, { round: round });
     var spec = S.deskBoardSpec(list, ctx);
@@ -1926,7 +1935,7 @@
   }
 
   function shareRefs(round, btn) {
-    var list = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    var list = playable(round);
     if (!list.length) return;
     var ctx = Object.assign({}, SHARE_CTX, { round: round });
     var spec = S.deskRefsSpec(list, ctx);
@@ -1946,7 +1955,7 @@
      season's per-game averages from the feed's per-fixture counts. */
   function openPack(round) {
     if (!S || !window.PLDStatPack || !S.statPackCard) return;
-    var rows = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    var rows = playable(round);
     if (!rows.length) return;
     var names = {};
     Object.keys(clubBy).forEach(function (k) { names[k] = (clubBy[k] || {}).name || k; });
@@ -2011,7 +2020,7 @@
          toasts, as a fallback for anyone who reaches it. */
       var refreshRefsBtn = function () {
         var round = Number($('#fxRound').value);
-        var ok = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture)
+        var ok = playable(round)
           .some(function (p) { var r = p.ref || {}; return r.appointed && r.ref && r.ref.n && r.ref.ypg != null; });
         rfb.style.opacity = ok ? '' : '0.5';
         rfb.style.cursor = ok ? '' : 'not-allowed';
@@ -2244,7 +2253,8 @@
         if (ap !== bp) return ap - bp;
         return b.m.expected - a.m.expected;
       });
-    var cards = list.reduce(function (a, x) { return a + (x.m.expected || 0); }, 0);
+    var on = playable(r);
+    var cards = on.reduce(function (a, x) { return a + (x.m.expected || 0); }, 0);
     var withRef = list.filter(function (x) { return x.ref.appointed; }).length;
     var dates = list.map(function (x) { return x.fx.d; }).filter(Boolean).sort();
     var dfmt = function (d) {
@@ -2260,7 +2270,7 @@
     $('#mdStats').innerHTML = [
       ['<b>' + list.length + '</b><span>matches</span>'],
       ['<b>' + cards.toFixed(1) + '</b><span>cards expected</span>'],
-      ['<b>' + (list.length ? (cards / list.length).toFixed(2) : '—') + '</b><span>a match</span>'],
+      ['<b>' + (on.length ? (cards / on.length).toFixed(2) : '—') + '</b><span>a match</span>'],
       ['<b>' + withRef + ' of ' + list.length + '</b><span>referees appointed</span>']
     ].map(function (h) { return '<div class="stat">' + h + '</div>'; }).join('');
 
