@@ -241,7 +241,7 @@ function drawRow(st) {
     candHTML: (_, t) => `<div class="cand">${t.p.n}</div>`, cornersLine: () => ''
   }).replace(/&rsquo;/g, "'").replace(/<\/?b>/g, '');
 }
-const AFTER = "Finished. These are today's ratings, not the pre-match numbers.";
+const AFTER = "Finished. These card numbers are today's ratings, not the pre-match ones.";
 for (const st of ['FT', 'AET', 'PEN']) has(drawRow(st), AFTER, `a finished row (${st})`);
 for (const [st, word] of Object.entries(CV.off)) {
   has(drawRow(st), `${word}. These card numbers do not apply.`, `a called-off row (${st})`);
