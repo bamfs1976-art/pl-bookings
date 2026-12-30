@@ -162,6 +162,9 @@
      because that file can be five minutes older than this one, and without it
      every other view's heading would show on the homepage. */
   [data-route="front"] [data-for]:not([data-for~="front"]){display:none}
+  /* The picks are filled in above whatever a returning reader was looking at.
+     Without this the browser holds on to what is below them and scrolls away. */
+  [data-route="front"]{overflow-anchor:none}
   .front{padding-top:22px}
   .front h1{font-size:clamp(27px,3.4vw,34px);font-weight:800;letter-spacing:-.025em}
   .front h2{font-size:20px;font-weight:700;letter-spacing:-.015em;margin:26px 0 12px}
@@ -828,6 +831,19 @@
       if (framesReady() || ++tries > 60) { fn(); return; }
       setTimeout(poll, 50);
     })();
+  }
+
+  /* One league's frame, for the homepage, which has to tell a slow league from
+     a missing one: 'in' has finished, with or without its files; 'failed' has
+     loaded something that is not the frame, or cannot be read; 'loading' is
+     neither yet. A frame starts out as about:blank, already complete. */
+  function frameState(s) {
+    try {
+      var w = document.getElementById(s.frame).contentWindow;
+      if (!w) return 'failed';
+      if (w.__ready) return 'in';
+      return w.location.href !== 'about:blank' && w.document.readyState === 'complete' ? 'failed' : 'loading';
+    } catch (e) { return 'failed'; }
   }
 
   /* ---- pricing, identical to each desk's own ---------------------------- */
@@ -1766,21 +1782,38 @@
     return L.finished[short] || 0;
   }
 
+  /* The squad players a sheet's starters can be matched to, by the usual rule. */
+  function readable(L, short, start) {
+    var roles = {}, squad = L.players.filter(function (q) { return q.c === short; }).map(function (q) { return q.n; });
+    start.forEach(function (n) { var hit = C.matchSquadName(n, squad); if (hit) roles[hit] = 'start'; });
+    return roles;
+  }
+
   /* One priced row as the chooser takes it. */
   function frontRow(p) {
     var L = p.L, fx = p.fx, corners = cornersOf(p), players = [];
     var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
     var ten = corners && corners.lines.filter(function (l) { return l.line === 9.5; })[0];
+    var sheets = (XI_SHEETS && XI_SHEETS[String(fx.id)]) || {};
+    var hasSheet = function (short) { return !!(sheets[short] && sheets[short].start && sheets[short].start.length); };
     ['home', 'away'].forEach(function (k) {
-      var short = fx[k === 'home' ? 'h' : 'a'], roles = rolesFor(L, fx, short) || {};
+      var short = fx[k === 'home' ? 'h' : 'a'], roles = rolesFor(L, fx, short);
+      /* A sheet that is out but cannot be read, because one starter's name is
+         not in the squad as the sheet spells it. The list then goes on as if
+         there were no sheet. Here that could lead the page with a man who is
+         not playing, so only the starters who can be placed go forward. */
+      var unread = !roles && hasSheet(short);
+      if (unread) roles = readable(L, short, sheets[short].start);
       /* Every player who could go into a double, not the first four: rarely
          used ones can fill those and hide the man who plays. */
-      riskList(p, k, 99, function (s) {
+      riskList(p, k, 99, unread ? null : function (s) {
         return s.canStart && !(s.mark && s.mark.text === 'OUT');
       }).forEach(function (t) {
+        var starts = !!roles && roles[t.p.n] === 'start';
+        if (unread && !starts) return;
         var mine = thisSeason(L, t.p);
-        players.push({ name: t.p.n, club: t.p.c, prob: num(t.prob), mark: t.mark ? t.mark.text : null,
-          confirmed: roles[t.p.n] === 'start', min: mine.min, yc: mine.yc, clubMatches: clubMatches(L, short) });
+        players.push({ name: t.p.n, club: t.p.c, prob: num(t.prob), mark: t.mark && !starts ? t.mark.text : null,
+          confirmed: starts, min: mine.min, yc: mine.yc, clubMatches: clubMatches(L, short) });
       });
     });
     return { id: fx.id, league: L.code, kickoff: unconfirmed(L, fx) ? null : fx.d,
@@ -1788,7 +1821,7 @@
       home: clubName(L, fx.h), away: clubName(L, fx.a),
       cards: num(p.m.expected), over35: num(p.m.over && p.m.over[3.5]),
       corners: num(corners && corners.exp.total), over95: num(ten && ten.ours),
-      sheet: !!(XI_SHEETS && XI_SHEETS[String(fx.id)]), players: players };
+      sheet: hasSheet(fx.h) || hasSheet(fx.a), players: players };
   }
 
   function frontWhen(row) { return row.kickoff ? fmtTime(row.kickoff) : 'Kick-off time to be confirmed'; }
@@ -1845,35 +1878,99 @@
     return out;
   }
 
-  /* The leagues, prepared and priced one at a time, so that a file that is
-     there but broken costs this page its own league and nothing else. */
+  /* What the homepage has drawn. `got` holds each league's rows once priced, or
+     null for one whose files are there but broken. `day` is the UK day it was
+     drawn on, and `open` the matches it counted as still to start. */
+  var FRONT = { from: Date.now(), waiting: null, got: {}, day: null, open: [] };
+  var FRONT_WAIT = 20000, FRONT_OLD = 3600000;
+
+  /* The leagues, prepared and priced one at a time, so that a broken file costs
+     this page its own league and nothing else. Each is priced once, however
+     often the page is drawn, and the days are built again from nothing. */
   function frontLoad() {
     LEAGUES = readFrames().filter(function (L) {
-      var had = ALL.length;
-      try { prepare(L); indexLeague(L); return true; } catch (e) { ALL.length = had; return false; }
+      if (!(L.code in FRONT.got)) {
+        ALL = [];
+        try { prepare(L); indexLeague(L); FRONT.got[L.code] = ALL; } catch (e) { FRONT.got[L.code] = null; }
+      }
+      return !!FRONT.got[L.code];
     });
+    ALL = []; DAYS = {};
+    LEAGUES.forEach(function (L) { ALL = ALL.concat(FRONT.got[L.code]); });
     indexDays();
   }
 
-  function renderFront() {
+  /* A SLOW LEAGUE IS NOT A MISSING ONE. On a poor connection the frames can take
+     far longer than the other pages wait, and a page drawn early said there were
+     no matches on a day with seven. So nothing is drawn until every league is in
+     or has failed, for up to 20 seconds. After that the page draws what it has,
+     says what is still coming, and draws again as each league arrives. */
+  function frontWait() {
+    var waiting = SOURCES.filter(function (s) { return frameState(s) === 'loading'; });
+    var late = Date.now() - FRONT.from >= FRONT_WAIT;
+    if ((!waiting.length || late) && (FRONT.waiting === null || waiting.length !== FRONT.waiting.length)) {
+      FRONT.waiting = waiting;
+      frontDraw();
+    }
+    if (waiting.length) setTimeout(frontWait, late ? 1000 : 50);
+  }
+  function frontDraw() {
+    try { renderFront(); } catch (err) {
+      bootFailed(err);
+      if (window.console && console.error) console.error('today boot failed', err);
+    }
+  }
+
+  /* A PAGE LEFT OPEN, looked at when it is seen again. A new UK day needs new
+     data, so the page loads again. A match it counted that has since started
+     needs a new choice: from the data here if the page is under an hour old,
+     and otherwise from a fresh load, as team sheets will have come out. */
+  function frontFresh() {
+    if (document.visibilityState !== 'visible' || !FRONT.day) return;
+    var now = Date.now(), newDay = sheetDay(now) !== FRONT.day;
+    if (!newDay && FRONT.open.every(toStart)) return;
+    if (newDay || now - FRONT.from >= FRONT_OLD) { location.reload(); return; }
+    frontDraw();
+  }
+
+  function frontStart() {
     markRoute();
     if (window.PLDLeagueBar) window.PLDLeagueBar.center();
-    var intro = $('#frontIntro'), all = $('#frontAll');
+    document.addEventListener('visibilitychange', frontFresh);
+    window.addEventListener('pageshow', frontFresh);
+    frontWait();
+  }
+
+  function names(list) {
+    return (list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' : '') + list[list.length - 1];
+  }
+
+  function renderFront() {
+    var intro = $('#frontIntro'), all = $('#frontAll'), note = $('#frontNote');
     frontLoad();
-    if (!LEAGUES.length) {
+    FRONT.day = sheetDay(Date.now()); FRONT.open = [];
+    /* As it is in the markup, because this may not be the first drawing. */
+    $('#frontTitle').textContent = 'The day\u2019s standouts';
+    $('#frontPicks').innerHTML = '';
+    all.setAttribute('href', '/matches'); all.textContent = 'All matches';
+    var name = function (s) { return s.name; }, coming = FRONT.waiting.map(name);
+    var missing = SOURCES.filter(function (s) {
+      return coming.indexOf(s.name) < 0 && !LEAGUES.some(function (L) { return L.code === s.code; });
+    }).map(name);
+    var said = LEAGUES.length && missing.length ? 'The ' + names(missing)
+      + ' data could not be loaded, so these standouts do not cover ' + (missing.length > 1 ? 'them.' : 'it.') : '';
+    if (coming.length && LEAGUES.length) said += (said ? ' ' : '') + 'Still loading: ' + names(coming) + '.';
+    note.textContent = said; note.hidden = !said;
+    if (!LEAGUES.length && !coming.length) {
       intro.textContent = 'The match data could not be loaded. Reload the page to try again.';
       return;
     }
-    var missing = SOURCES.filter(function (s) {
-      return !LEAGUES.some(function (L) { return L.code === s.code; });
-    }).map(function (s) { return s.name; });
-    if (missing.length) {
-      $('#frontNote').hidden = false;
-      $('#frontNote').textContent = 'The ' + (missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' : '')
-        + missing[missing.length - 1] + ' data could not be loaded, so these standouts do not cover '
-        + (missing.length > 1 ? 'them.' : 'it.');
+    var key = frontDay(), today = FRONT.day;
+    /* Another day's matches are only next if no league still to come plays today. */
+    if (coming.length && key !== today) {
+      intro.textContent = 'This is taking longer than usual. The standouts will appear here when the numbers arrive.';
+      return;
     }
-    var key = frontDay(), today = sheetDay(Date.now());
     if (!key) { intro.textContent = 'There are no more matches to show yet.'; return; }
 
     var at = function (opts) {
@@ -1883,6 +1980,7 @@
     /* A weekday alone names one day only inside the coming week. */
     var near = Date.parse(key) - Date.parse(today) < 7 * 86400000;
     var rows = rowsFor(key, 'cards');
+    FRONT.open = rows.filter(toStart);
     $('#frontTitle').textContent = key === today ? 'Today\u2019s standouts'
       : near ? weekday + '\u2019s standouts' : 'Standouts for ' + date;
     all.setAttribute('href', key === defaultDay() ? '/matches' : '/matches#d=' + key);
@@ -4391,6 +4489,9 @@
   }
 
   if (sheetAsked()) sheetOpen(sheetAsked());
+  /* The homepage has none of the controls below, writes nothing to its address,
+     and waits for its leagues in its own way. */
+  if (ROUTE === 'front') { frontStart(); return; }
   whenReady(function () {
   try {
   /* BEFORE ANYTHING RENDERS. The crest fallback is a delegated `error`
@@ -4409,9 +4510,6 @@
     PLDProfile.colours(window.PLDClubColours.merged());
   }
   if (typeof PLDProfile !== 'undefined' && PLDProfile.wire) PLDProfile.wire();
-  /* The homepage has none of the controls below, and writes nothing to its
-     address. */
-  if (ROUTE === 'front') { renderFront(); return; }
   LEAGUES = readFrames();
   LEAGUES.forEach(prepare);
   index();
