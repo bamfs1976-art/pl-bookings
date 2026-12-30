@@ -149,6 +149,23 @@ for (const f of pushers) {
     'it, so its commits run no CI');
 }
 
+/* ---- 4. the line-up watcher has its alarm clocks ------------------------ */
+/* Its own cron almost never fires, so it is started by two other workflows
+   finishing. Rename either and the desk quietly stops getting team sheets. */
+const lu = read('lineups.yml');
+const starts = [...((/workflows:\s*\[([^\]]+)\]/.exec(lu) || [])[1] || '')
+  .matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+for (const f of ['fixtures.yml', 'extra-feeds.yml']) {
+  assert.ok(starts.includes(nameOf(read(f))),
+    `lineups.yml is not started by ${f} ("${nameOf(read(f))}"), so the watcher ` +
+    'is back to relying on a cron GitHub mostly drops');
+}
+for (const n of starts) {
+  assert.ok(byName.has(n), `lineups.yml waits for "${n}", which is no workflow's name:`);
+}
+assert.ok(/watch_lineups\.py --until/.test(lu),
+  'lineups.yml no longer runs the watcher, so it is one look per start again');
+
 console.log(`check-ci-wiring OK: ${pushers.length} committing workflows all run ` +
   `check-all.mjs before pushing, CI watches all ${names.length} of them ` +
   `(${pushers.map((f) => basename(f)).join(', ')}), and ci.yml itself runs ` +
