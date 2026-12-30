@@ -1004,16 +1004,32 @@
   }
   function heatClass(h) { return h >= 4.2 ? 'hot' : h >= 3.5 ? 'warm' : 'cool'; }
 
-  function candidates(p) {
-    var out = [];
-    ['home', 'away'].forEach(function (k) {
-      var short = p.fx[k === 'home' ? 'h' : 'a'];
-      (p[k].top || []).forEach(function (t) {
-        out.push({ name: t.p.n, club: short, prob: t.prob,
-                   sub: (t.p.p || '') + ' · ' + p.L.code });
-      });
+  /* A player's name as a card prints it. The cards have no place for a mark,
+     so it goes with the name: "M. Wieffer (SUB)". */
+  function cardName(p, t) {
+    var mark = t.mark === undefined ? injuryMark(p.L, t.p, p.fx.id) : t.mark;
+    return t.p.n + (mark ? ' (' + mark.text + ')' : '');
+  }
+  /* The same players as the match's row, for the cards. With `legs`, only those
+     who can go into a double or treble. */
+  function candidates(p, legs) {
+    var list = !legs ? rowList(p) : legList(p, 'home').concat(legList(p, 'away'))
+      .sort(function (a, b) { return b.prob - a.prob; });
+    return list.map(function (t) {
+      return { name: cardName(p, t), club: t.p.c, prob: t.prob, sub: (t.p.p || '') + ' · ' + p.L.code };
     });
-    return out.sort(function (a, b) { return b.prob - a.prob; });
+  }
+  /* A priced match for share.js to draw, naming only the players it is given.
+     The price is not touched. */
+  function forCard(p, home, away) {
+    var side = function (list) {
+      return { top: list.map(function (t) {
+        var q = Object.create(t.p);
+        q.n = cardName(p, t);
+        return { p: q, prob: t.prob };
+      }) };
+    };
+    return { L: p.L, fx: p.fx, ref: p.ref, factor: p.factor, m: p.m, home: side(home), away: side(away) };
   }
 
   /* ---- corners, for the line and the sort ------------------------------- */
@@ -1135,13 +1151,9 @@
   function markHTML(mark) {
     return !mark ? '' : ' <span class="avail ' + mark.cls + '" title="' + esc(mark.title) + '">' + esc(mark.text) + '</span>';
   }
-  function availFlag(L, pl, fxId) {
-    if (!L || !L.injuries) return '';
-    return markHTML(injuryMark(L, pl, fxId));
-  }
 
-  /* WHO IS LISTED FOR ONE SIDE, for the match page and its card. Returns a
-     function from a player to { listed, mark }.
+  /* WHO IS LISTED FOR ONE SIDE, on every page and card here. Returns a
+     function from a player to { listed, mark, canStart }.
      No usable team sheet for the side: everyone is listed, marked by the feed.
      With one, the sheet wins: a starter has no mark, a substitute is SUB, and a
      player who is not in the squad is not listed.
@@ -1153,22 +1165,24 @@
        a name nobody was matched to shares a part with his, or starts its first
        two parts with the same letters (Yarmoliuk is Yarmolyuk on some sheets),
        or either of the two is a single word, which could be anybody's
-       nickname. */
+       nickname.
+     He can only be on the bench, though: the eleven starters are all known to be
+     other players. */
   function playerStatus(L, fx, short) {
     var roles = rolesFor(L, fx, short);
-    var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id) }; };
+    var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id), canStart: !roles }; };
     if (!roles) return feed;
     var sheet = XI_SHEETS[String(fx.id)][short], bench = sheet.sub || [], on = sheet.start.concat(bench);
     var squad = L.players.filter(function (q) { return q.c === short; }).map(function (q) { return q.n; });
     var parts = function (n) { return ((C.playerKeys(n) || {}).full || '').split(' '); };
-    var taken = {};
-    var unplaced = on.filter(function (n) {
-      var hit = C.matchSquadName(n, squad), fresh = hit && !taken[hit];
-      if (hit) taken[hit] = true;
-      return !fresh;
-    }).map(parts);
+    var taken = {}, unplaced = null;
     var maybeHim = function (pl) {
       var his = parts(pl.n);
+      unplaced = unplaced || on.filter(function (n) {
+        var hit = C.matchSquadName(n, squad), fresh = hit && !taken[hit];
+        if (hit) taken[hit] = true;
+        return !fresh;
+      }).map(parts);
       return !bench.length
         || on.some(function (n) { return C.matchSquadName(n, [pl.n]); })
         || unplaced.some(function (theirs) {
@@ -1179,7 +1193,7 @@
     };
     return function (pl) {
       var role = roles[pl.n];
-      if (role === 'start') return { listed: true, mark: null };
+      if (role === 'start') return { listed: true, mark: null, canStart: true };
       if (role === 'sub') {
         return { listed: true, mark: { text: 'SUB', cls: 'avail-sub', title: 'Named as a substitute. This does not change the card price.' } };
       }
@@ -1187,20 +1201,45 @@
     };
   }
 
-  /* The three likeliest players to be booked on one side ('home' or 'away'),
-     with their marks. New rows: the priced ones are shared and stay as they are. */
-  function riskList(p, k) {
-    var status = playerStatus(p.L, p.fx, p.fx[k === 'home' ? 'h' : 'a']);
-    return (p[k].all || p[k].top || []).slice().sort(function (a, b) { return b.prob - a.prob; })
-      .map(function (t) { var s = status(t.p); return { p: t.p, prob: t.prob, listed: s.listed, mark: s.mark }; })
-      .filter(function (t) { return t.listed; }).slice(0, 3);
+  /* The likeliest players to be booked on one side ('home' or 'away'), three
+     unless told otherwise, with their marks. `keep` can turn a player down by
+     his status. New rows: the priced ones are shared and stay as they are. */
+  function riskList(p, k, n, keep) {
+    /* Reading a team sheet is slow, so it is done once for each side. */
+    var status = p[k].status || (p[k].status = playerStatus(p.L, p.fx, p.fx[k === 'home' ? 'h' : 'a'])), out = [];
+    (p[k].all || p[k].top || []).slice().sort(function (a, b) { return b.prob - a.prob; })
+      .some(function (t) {
+        var s = status(t.p);
+        if (s.listed && (!keep || keep(s))) out.push({ p: t.p, prob: t.prob, mark: s.mark });
+        return out.length === (n || 3);
+      });
+    return out;
+  }
+  /* The five likeliest in the match, for its row and the cards: up to four a
+     side, chosen as the match page chooses them. A side with no team sheet,
+     which is nearly every side of the season, takes the ready-made list. Its
+     players have no `mark`, and candHTML asks the injury feed for the few shown. */
+  function rowList(p) {
+    var sheet = (XI_SHEETS && XI_SHEETS[String(p.fx.id)]) || {}, all = [];
+    ['home', 'away'].forEach(function (k) {
+      all = all.concat(sheet[p.fx[k === 'home' ? 'h' : 'a']] ? riskList(p, k, 4) : p[k].top || []);
+    });
+    return all.sort(function (a, b) { return b.prob - a.prob; }).slice(0, 5);
+  }
+  /* One side's players who can go into a double or treble, up to four. The price
+     takes a player to be on the pitch for the match, so a player who cannot be
+     starting, or is marked OUT, is passed over. A DOUBT stays, with the mark. */
+  function legList(p, k) {
+    return riskList(p, k, 4, function (s) {
+      return s.canStart && !(s.mark && s.mark.text === 'OUT');
+    });
   }
 
   /* One player's booking risk, on a Today row and on the match page. The
-     match page passes the player's mark, or null; a Today row passes nothing and
-     gets the injury feed's. */
+     mark is the player's, or null for none; left out, it is the injury feed's. */
   function candHTML(p, t, mark) {
     var b = band(t.prob), club = p.L.clubBy[t.p.c] || { short: t.p.c };
+    if (mark === undefined) mark = injuryMark(p.L, t.p, p.fx.id);
     /* A BUTTON, not a div. Every other page in this app opens a player
        card when you tap a player; this one listed them and did nothing,
        which only became obvious once it was the home page. role and
@@ -1222,7 +1261,7 @@
          probability: the feed says "Questionable" as readily as
          "Missing Fixture", and dropping a doubtful player would be the
          desk making the selection call the reader came here to make. */
-      + (mark === undefined ? availFlag(p.L, t.p, p.fx.id) : markHTML(mark))
+      + markHTML(mark)
       + pipMeter(t.p) + '</span>'
       + '<span class="pc-wrap"><span class="pc band ' + b[0] + '">' + pct(t.prob) + '</span>'
       + (b[1] ? '<span class="sev">' + esc(b[1]) + '</span>' : '') + '</span>'
@@ -1248,14 +1287,9 @@
 
   function rowHTML(p) {
     var ch = p.L.clubBy[p.fx.h] || { short: p.fx.h }, ca = p.L.clubBy[p.fx.a] || { short: p.fx.a };
-    var all = [];
-    ['home', 'away'].forEach(function (k) {
-      (p[k].top || []).forEach(function (t) { all.push(t); });
-    });
-    all.sort(function (a, b) { return b.prob - a.prob; });
-
+    var all = rowList(p);
     var cands = all.length
-      ? all.slice(0, 5).map(function (t) { return candHTML(p, t); }).join('')
+      ? all.map(function (t) { return candHTML(p, t, t.mark); }).join('')
       : '<div class="faint" style="font-size:12.5px">No rated players.</div>';
 
     /* THREE STATES, NOT TWO. An official who is appointed and rated, an
@@ -2025,7 +2059,7 @@
       + '<span class="acca-n">' + n + '</span>'
       + (l.L ? '<span class="lg ' + esc(l.L.code) + '">' + esc(l.L.code) + '</span>' : '')
       + PLDProfile.crest(club)
-      + '<span class="acca-fx">' + esc(l.p.n) + '</span>'
+      + '<span class="acca-fx">' + esc(l.p.n) + markHTML(l.mark) + '</span>'
       + '<span class="acca-mkt">' + esc(l.fx) + '</span>'
       + '<span class="spacer"></span>'
       + '<span class="acca-p">' + pct(l.prob) + '</span>'
@@ -2066,14 +2100,14 @@
     var rows = playable(rowsFor($('#day').value, 'cards'));
     if (!rows.length) { card.hidden = true; return; }
 
-    /* Every rated player on the date, carrying the fixture and league he came
-       from. Both sides of every match — a list built from home candidates only
+    /* Every rated player on the date who can be a leg, carrying the fixture and
+       league he came from. Both sides of every match — a list built from home candidates only
        is half a card and looks complete. */
     var all = [];
     rows.forEach(function (p) {
       var fxLabel = p.fx.h + ' v ' + p.fx.a;
-      (p.home.top || []).concat(p.away.top || []).forEach(function (t) {
-        if (t && t.prob > 0) all.push({ p: t.p, prob: t.prob, fx: fxLabel, L: p.L, row: p });
+      legList(p, 'home').concat(legList(p, 'away')).forEach(function (t) {
+        if (t.prob > 0) all.push({ p: t.p, prob: t.prob, mark: t.mark, fx: fxLabel, L: p.L, row: p });
       });
     });
     if (!all.length) { card.hidden = true; return; }
@@ -3329,7 +3363,9 @@
     var p = pricedFor(fid, code);
     if (!p) return;
     var meta = SHARE_META[code] || {};
-    var spec = S.deskStatSheetSpec(p, {
+    var status = {};
+    [p.fx.h, p.fx.a].forEach(function (c) { status[c] = playerStatus(p.L, p.fx, c); });
+    var spec = S.deskStatSheetSpec(forCard(p, riskList(p, 'home', 4), riskList(p, 'away', 4)), {
       league: code,
       seasonLabel: meta.seasonLabel || p.L.name,
       roundWord: meta.roundWord || 'Matchday',
@@ -3338,7 +3374,7 @@
       /* This page holds three datasets at once, so the squad lookup is the
          one belonging to the fixture's OWN division — not a global. */
       squadOf: function (short) {
-        return (p.L.players || []).filter(function (q) { return q.c === short; });
+        return (p.L.players || []).filter(function (q) { return q.c === short && status[short](q).listed; });
       },
       /* Same portrait and same badge the row on this page draws — see the note
          on SHARE_CTX in the single-division decks. */
@@ -3396,7 +3432,10 @@
       });
       ctx.cardNote = kickedOff(p.L, p.fx) ? 'Kicked off. These numbers do not use the live match.' : null;
     }
-    var spec = joint ? S.jointMatchSpec(p, cornersOf(p), ctx) : S.deskMatchSpec(p, ctx);
+    /* The older card makes a double and a treble out of the players it lists, so
+       it lists only those who can be in one. */
+    var spec = joint ? S.jointMatchSpec(p, cornersOf(p), ctx)
+      : S.deskMatchSpec(forCard(p, legList(p, 'home'), legList(p, 'away')), ctx);
     var label = btn ? btn.getAttribute('aria-label') : null;
     if (btn) { btn.disabled = true; }
     (joint ? S.jointMatchCard(spec) : S.matchCard(spec))
@@ -3509,7 +3548,7 @@
   function oldDaySpec(key) {
     /* No finished matches: this card has nowhere to say what their number is. */
     var rows = playable(rowsFor(key, 'cards')).filter(function (p) { return !C.isPlayed(p.fx); });
-    var legs = rows.map(function (p) { return candidates(p)[0]; })
+    var legs = rows.map(function (p) { return candidates(p, true)[0]; })
       .filter(function (l) { return l && l.prob > 0; })
       .sort(function (a, b) { return b.prob - a.prob; });
     return {
@@ -3552,7 +3591,8 @@
         ref: p.ref && p.ref.ref ? p.ref.ref.n : (p.ref && p.ref.name) || null,
         refFactor: p.factor,
         exp: p.m.expected, o35: p.m.over ? p.m.over[3.5] : null,
-        picks: candidates(p).slice(0, 3).map(function (t) { return { name: t.name, prob: t.prob }; })
+        /* Read only for the games chosen, not for the whole season. */
+        get picks() { return candidates(p).slice(0, 3).map(function (t) { return { name: t.name, prob: t.prob }; }); }
       };
     });
   }
@@ -3666,7 +3706,7 @@
          different competitions — the most nearly independent set this site can
          put on a card. accaStrip drops a repeated player, which matters here
          and nowhere else: across dates the same name tops more than one. */
-      legs: top.map(function (r) { return candidates(r.p)[0]; })
+      legs: top.map(function (r) { return candidates(r.p, true)[0]; })
         .filter(function (l) { return l && l.prob > 0; })
         .sort(function (a, b) { return b.prob - a.prob; }),
       accaHeading: 'ACCA BUILDER · ACROSS DATES',
