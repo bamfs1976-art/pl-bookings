@@ -49,6 +49,8 @@ function shipped(key) {
   }));
 }
 const cache = {};
+/* What the site ships today. ONLY section 4 may use this: the data changes every
+   few hours, and a case that leans on it fails on a day when nothing is wrong. */
 const real = (key) => JSON.parse(cache[key] || (cache[key] = JSON.stringify(shipped(key))));
 
 /* A made-up league: two clubs a match, a finished round each week, and squads
@@ -73,8 +75,24 @@ function league(tag, matches, over = {}) {
     fixtures: played.concat(matches.map((m) => ({ r: 18, ref: null, st: 'NS', ...m }))), bookings: null, fxstats, injuries: null };
 }
 
+/* The Premier League, made up too, in the shape its own files have: one pair of
+   figures with `b` to say whose they are, two seasons of history, a referee, and
+   the card and match models. The models are copies that never change. */
+const CARDS = { basis: 'match-fit', baseRate: 0.19,
+  shrink: { strengthMatches: 20, ycMean: { GK: 0.05, DF: 0.2, MF: 0.22, FW: 0.18 }, foulMean: { GK: 0.01, DF: 0.98, MF: 1.27, FW: 1.37 }, ycLeague: 0.19, foulLeague: 1.08 },
+  glm: { intercept: -3.85, weights: { yc90: 0.05, foul90: 0.79, DF: 1.19, MF: 0.94, FW: 0.48 } }, twoStage: { baseHazard: 0.2, refPivotYpg: 3.7 }, nbFouls: { dispersion: 6 } };
+function premier(matches = []) {
+  const d = league('PL', matches);
+  for (const p of d.players) { delete p.sm; delete p.sc; Object.assign(p, { lyc: p.yc, py: 4, pm: 2400, ph: null }); }
+  d.REFS = [['Ann Whistle', 4.4], ['Bo Whistle', 3.4]].map(([n, ypg]) => ({ n, region: '', matches: 20, ypg, red: 0.1, pen: 0.2, fpg: 21, cpf: ypg / 21, sy: 70, sl: ypg, lmatches: 8, lypg: ypg, lred: 0, lfpg: 21, lcpf: ypg / 21 }));
+  d.model = CARDS;
+  d.sim = { version: 'made up', constants: { BASE_H: 1.6, BASE_A: 1.3, DC_RHO: -0.1 }, meta: {},
+    teams: Object.fromEntries(d.CLUBS.map((c, i) => [c.short, { attack: 1 + i / 50, defence: 1 - i / 50, home: 1, elo: 1600 + i }])) };
+  return d;
+}
+
 /* ---- the page ------------------------------------------------------------ */
-function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, core = null, late = [], share = null, reply = null, nav = {}, store = {} }) {
+function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, disk = false, core = null, late = [], share = null, reply = null, nav = {}, store = {} }) {
   let at = Date.parse(now), queue = [];
   const went = [], logged = [], els = {}, fetched = [], frames_ = [], drawn = [], saved = [], files_ = new Map();
   class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } }
@@ -158,6 +176,8 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
   if (went.some((w) => w[0] === 'replace')) return out;
   for (const f of files) {
     if (f === 'data/lineups.js') { if (sheets) ctx.LINEUP_SHEETS = sheets; continue; }
+    /* The other data files are the site's own too: only section 4 reads them. */
+    if (f.startsWith('data/') && !disk) continue;
     if (existsSync(join(root, f))) vm.runInContext(read(f), ctx, { filename: f });
     if (f === 'assets/core.js' && stale) delete ctx.PLDCore.standouts;
     if (f === 'assets/core.js' && core) core(ctx.PLDCore);
@@ -222,13 +242,13 @@ for (const [hash, want] of [['#all', '/today'], ['#accas', '/accas']]) {
 }
 
 /* ---- 3. the made-up day --------------------------------------------------- */
-const day = (over) => ({
+/* The Premier League is there, with its season so far and no match to come. */
+const three = () => ({
   laliga: league('LL', [
     { id: 1, h: 'AAA', a: 'BBB', d: '2026-12-30T17:00:00+00:00' }, { id: 2, h: 'CCC', a: 'DDD', d: '2026-12-30T20:00:00+00:00' },
     { id: 3, h: 'AAA', a: 'CCC', d: '2027-01-02T15:00:00+00:00' }, { id: 4, h: 'BBB', a: 'DDD', d: '2027-01-02T17:30:00+00:00' }]),
   seriea: league('SA', [{ id: 1, h: 'EEE', a: 'FFF', d: '2026-12-30T19:45:00+00:00' }]),
-  eflc: league('EFLC', [{ id: 7, h: 'GGG', a: 'HHH', d: '2026-12-30T19:45:00+00:00' }]), pl: real('pl'), ...over });
-const three = () => { const d = day(); d.pl.fixtures = d.pl.fixtures.filter((f) => f.st === 'FT'); return d; };
+  eflc: league('EFLC', [{ id: 7, h: 'GGG', a: 'HHH', d: '2026-12-30T19:45:00+00:00' }]), pl: premier() });
 const star = (d, key, club, over) => Object.assign(d[key].players.find((p) => p.c === club), over);
 const picks = (p) => Object.fromEntries(p.el('frontPicks').innerHTML.split(/(?=<(?:a|div) class="fr-card")/).filter(Boolean)
   .map((card) => [/data-pick="(\w+)"/.exec(card)[1], card]));
@@ -260,9 +280,8 @@ const clean = (p, why) => {
 }
 
 /* ---- 4. the same numbers as the list ------------------------------------- */
-/* On the shipped data, on the next day it has with matches still to play. The
-   list is the page people check the homepage against. */
-let compared = 0;
+/* The list is the page people check the homepage against. */
+
 /* Each player in the double, by his chance on his own match's row of the list. */
 const legsOn = (double, rows) => [...double.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((m) => {
   const row = rows.find((r) => r.includes(`${m[1]}"`));
@@ -272,34 +291,46 @@ const legsOn = (double, rows) => [...double.matchAll(/<a href="([^"]+)">([^<]+)<
 });
 /* All three are rounded to a tenth. */
 const isProduct = (shown, legs) => Math.abs(parseFloat(shown) - legs[0] * legs[1] / 100) <= 0.11;
-{
-  const data = () => Object.fromEntries(Object.keys(LEAGUES).map((k) => [k, real(k)]));
-  const C = open({ path: '/match', data: {} }).ctx.PLDCore;
-  const all = Object.values(data()).flatMap((d) => { const tbc = C.kickoffTbc(d.fixtures); return d.fixtures.filter((f) => f.d && f.st === 'NS' && !tbc.has(String(f.id))); });
-  const last = Object.values(data()).flatMap((d) => d.fixtures.filter((f) => f.st === 'FT').map((f) => f.d)).sort().pop() || '';
-  const date = all.map((f) => f.d.slice(0, 10)).filter((d) => d >= last.slice(0, 10)).sort()[0];
-  if (date) {
-    const now = `${date}T06:00:00Z`;
-    const front = open({ data: data(), now }), list = open({ path: '/matches', data: data(), now });
-    clean(front, `the shipped data on ${date}`);
-    assert.deepEqual(list.logged, [], 'the match list failed on the shipped data');
-    assert.equal(list.el('day').value, date);
-    const listed = list.el('list').innerHTML, got = picks(front);
-    const big = (html) => /class="fr-n(?: cn)?">([^<]+)</.exec(html)[1];
-    const rows = listed.split('<div class="fx" ').slice(1);
-    const rowOf = (html) => { const id = /\/match\?lg=[A-Z]+&amp;id=\d+/.exec(html)[0]; return rows.find((r) => r.includes(id + '"')); };
-    const heat = (r) => Number(/class="fx-heat[^>]*>([\d.]+)</.exec(r)?.[1]), heats = rows.map(heat);
-    assert.ok(heats.length && heats.every((n) => n > 0), 'this check can no longer read the expected cards off the list');
-    assert.equal(Number(big(got.cards)), Math.max(...heats), 'the most cards on the homepage is not the most cards on the list');
-    assert.equal(heat(rowOf(got.cards)), Number(big(got.cards)), 'the cards pick is not that match on the list');
-    const over = Number(/Over 3\.5 <b>([\d.]+)%/.exec(rowOf(got.cards))[1]);
-    assert.ok(Math.abs(over - Number(/(\d+)% chance/.exec(got.cards)[1])) <= 0.55, 'four cards or more is not the list\'s over 3.5');
-    if (got.corners) {
-      const line = text(/<div class="cn-line">[\s\S]*?<\/div>/.exec(rowOf(got.corners))[0]);
-      assert.ok(line.includes(`Corners ${big(got.corners)} expected`), `the corners pick is ${big(got.corners)} and the list says "${line}"`);
-      assert.ok(Math.abs(Number(/Over 9\.5: ([\d.]+)%/.exec(line)[1]) - Number(/(\d+)% chance/.exec(got.corners)[1])) <= 0.55, 'ten corners or more is not the list\'s over 9.5');
-    }
-    if (got.player) {
+
+/* Holds the four picks for `date` against the list. A pick the page leaves out
+   has to be one it could not have made, and is returned, with the reason. */
+function matchesList(data, date, now, disk) {
+  const missing = [], C = open({ path: '/match', data: {} }).ctx.PLDCore;
+  let given;
+  const front = open({ data: data(), now, disk, core: (c) => { const was = c.standouts; c.standouts = (r) => was(given = r); } });
+  const list = open({ path: '/matches', data: data(), now, disk });
+  clean(front, `the matches on ${date}`);
+  assert.deepEqual(list.logged, [], `the match list failed on ${date}`);
+  assert.equal(list.el('day').value, date);
+  const listed = list.el('list').innerHTML, got = picks(front);
+  const big = (html) => /class="fr-n(?: cn)?">([^<]+)</.exec(html)[1];
+  const all = listed.split('<div class="fx" ').slice(1);
+  /* The list keeps the day's finished and called-off matches. The picks are
+     chosen from the ones still to start, so only those are compared. */
+  const ids = new Set(Object.values(data()).flatMap((d) => d.fixtures || []).filter((f) => f.d && f.d.startsWith(date) && ['NS', 'TBD'].includes(f.st)).map((f) => String(f.id)));
+  const rows = all.filter((r) => ids.has(/\/match\?lg=[A-Z]+&amp;id=(\d+)"/.exec(r)[1]));
+  const rowOf = (html) => { const id = /\/match\?lg=[A-Z]+&amp;id=\d+/.exec(html)[0], row = rows.find((r) => r.includes(id + '"')); assert.ok(row, `${id} is a pick and is not a match still to start on the list`); return row; };
+  const heat = (r) => Number(/class="fx-heat[^>]*>([\d.]+)</.exec(r)?.[1]), heats = rows.map(heat);
+  assert.ok(heats.length && heats.every((n) => n > 0), 'this check can no longer read the expected cards off the list');
+  assert.equal(Number(big(got.cards)), Math.max(...heats), 'the most cards on the homepage is not the most cards on the list');
+  assert.equal(heat(rowOf(got.cards)), Number(big(got.cards)), 'the cards pick is not that match on the list');
+  const over = Number(/Over 3\.5 <b>([\d.]+)%/.exec(rowOf(got.cards))[1]);
+  assert.ok(Math.abs(over - Number(/(\d+)% chance/.exec(got.cards)[1])) <= 0.55, 'four cards or more is not the list\'s over 3.5');
+
+  const corners = rows.map((r) => Number(/Corners ([\d.]+) expected/.exec(text(/<div class="cn-line">[\s\S]*?<\/div>/.exec(r)?.[0] || ''))?.[1] || 0));
+  if (got.corners) {
+    const line = text(/<div class="cn-line">[\s\S]*?<\/div>/.exec(rowOf(got.corners))[0]);
+    assert.ok(line.includes(`Corners ${big(got.corners)} expected`), `the corners pick is ${big(got.corners)} and the list says "${line}"`);
+    assert.equal(Number(big(got.corners)), Math.max(...corners), 'the most corners on the homepage is not the most corners on the list');
+    assert.ok(Math.abs(Number(/Over 9\.5: ([\d.]+)%/.exec(line)[1]) - Number(/(\d+)% chance/.exec(got.corners)[1])) <= 0.55, 'ten corners or more is not the list\'s over 9.5');
+  } else {
+    assert.ok(corners.every((n) => !n), 'the list has a corners number and the homepage has no corners pick');
+    missing.push('corners, as no match has a number');
+  }
+
+  const may = given.filter((r) => !r.started && !r.off && r.players.some((x) => x.prob > 0 && !x.mark && C.isRegular(x))).length;
+  assert.deepEqual([!!got.player, !!got.double], [may > 0, may > 1], `${may} matches have a player who may lead, and the page shows ${Object.keys(got)}`);
+  if (got.player) {
     /* A row names its five likeliest. A pick behind five who rarely play is
        not there, and then cannot be above any of them. */
     const name = /class="fr-name">([^<]+)</.exec(got.player)[1];
@@ -308,28 +339,56 @@ const isProduct = (shown, legs) => Math.abs(parseFloat(shown) - legs[0] * legs[1
     const his = named.find((c) => c[0] === name);
     if (his) assert.equal(his[1], big(got.player), `${name} has one number on the homepage and another on the list`);
     else assert.ok(named.every((c) => parseFloat(c[1]) >= parseFloat(big(got.player))), `${name} should be on his row of the list and is not`);
-    }
-    /* The double: both players on their own rows, and the two chances
-       multiplied, not either one of them. A one-match day has none, and a man
-       behind five who rarely play is not on his row to compare. The made-up day
-       below always has both. */
-    if (got.double) {
-      const legs = legsOn(got.double, rows);
-      assert.equal(legs.length, 2);
-      if (legs.every((x) => x != null)) assert.ok(isProduct(big(got.double), legs), `the double says ${big(got.double)} for ${legs.join('% and ')}%`);
-    }
-    const count = Number(/\d+/.exec(text(front.el('frontAll').innerHTML))[0]);
-    assert.equal(count, rows.length, 'the link to the list counts a different number of matches from the list');
-    compared = 4;
-  }
+  } else missing.push('the player, as no regular player is priced');
+  /* The double: both players on their own rows, and the two chances multiplied,
+     not either one of them. A man behind five who rarely play is not on his row
+     to compare. */
+  if (got.double) {
+    const legs = legsOn(got.double, rows);
+    assert.equal(legs.length, 2);
+    if (legs.every((x) => x != null)) assert.ok(isProduct(big(got.double), legs), `the double says ${big(got.double)} for ${legs.join('% and ')}%`);
+    else missing.push('the sum in the double, as one player is not among the five on his row');
+  } else missing.push(`the double, as it needs players in two matches and there ${may === 1 ? 'is 1' : 'are none'}`);
+  const count = Number(/\d+/.exec(text(front.el('frontAll').innerHTML))[0]);
+  assert.equal(count, all.length, 'the link to the list counts a different number of matches from the list');
+  return missing;
 }
 
-/* And on the made-up day, which has a match to compare whatever the season. */
+/* The made-up day has all four to compare, whatever the season. Its matches are
+   alike, so here each is given its own numbers: the right match is then the only
+   one that passes. The first kick-off has the least of everything. */
 {
-  const front = picks(open({ data: three() })), rows = open({ path: '/matches', data: three() }).el('list').innerHTML.split('<div class="fx" ').slice(1);
-  const legs = legsOn(front.double, rows), shown = /class="fr-n">([^<]+)</.exec(front.double)[1];
-  assert.ok(legs.length === 2 && legs.every((x) => x != null), "a player in the double is not on his match's row of the list");
-  assert.ok(isProduct(shown, legs), `the double says ${shown} for ${legs.join('% and ')}%`);
+  const uneven = () => {
+    const d = three();
+    [['laliga', 'CCC', 2, 3], ['seriea', 'EEE', 3, 1], ['eflc', 'GGG', 1, 2]].forEach(([key, club, yellows, corners]) => {
+      d[key].players.filter((p) => p.c === club).forEach((p) => { p.yc += yellows; p.sc = p.yc; p.y = p.yc / p.min * 90; });
+      Object.values(d[key].fxstats).forEach((x) => { if (x[club]) x[club].corners += corners; });
+    });
+    return d;
+  };
+  assert.deepEqual(matchesList(uneven, '2026-12-30', '2026-12-30T10:00:00Z'), [], 'the made-up day no longer has all four picks to compare');
+  const got = picks(open({ data: uneven() })), row = (k) => /\/match\?lg=([A-Z]+)&amp;id=(\d+)/.exec(got[k]).slice(1).join(' ');
+  assert.deepEqual(['player', 'cards', 'corners', 'double'].map(row), ['SA 1', 'SA 1', 'LL 2', 'SA 1'], 'the picks are not the matches with the most');
+}
+
+/* The shipped data, on the next day it has with matches still to play. What it
+   could not compare is said on the last line. */
+let compared;
+{
+  const data = () => Object.fromEntries(Object.keys(LEAGUES).map((k) => [k, real(k)]));
+  const dates = (st) => Object.values(data()).flatMap((d) => (d.fixtures || []).filter((f) => f.d && st.includes(f.st)).map((f) => f.d.slice(0, 10))).sort();
+  const none = Object.keys(LEAGUES).filter((k) => !(real(k).fixtures || []).length), last = dates(['FT']).pop() || '', date = dates(['NS', 'TBD']).find((d) => d >= last);
+  if (date) {
+    const missing = matchesList(data, date, `${date}T06:00:00Z`, true).concat(none.map((k) => `${k}, which has no fixture list`));
+    compared = `the shipped picks match the list on ${date}${missing.length ? ` (NOT COMPARED: ${missing.join('; ')})` : ''}`;
+  } else {
+    /* The season is over, or its next fixtures are not in yet. */
+    const p = open({ data: data(), now: `${last || '2026-12-30'}T23:00:00Z`, disk: true });
+    clean(p, 'the shipped data with no match to come');
+    assert.equal(text(p.el('frontIntro').innerHTML), none.length < 4 ? 'There are no more matches to show yet.' : 'The match data could not be loaded. Reload the page to try again.');
+    assert.equal(p.el('frontPicks').innerHTML, '');
+    compared = 'the picks match the list on the made-up day only (NOT COMPARED: the shipped data has no match to come)';
+  }
 }
 
 /* ---- 5. who may lead the page --------------------------------------------- */
@@ -453,11 +512,8 @@ const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
 
   /* The Premier League file has one pair of figures, and `b` says whose they are. */
   const pl = (b) => {
-    const d = { pl: real('pl') }, f = d.pl.fixtures.filter((x) => x.st === 'FT').pop();
-    d.pl.fixtures = d.pl.fixtures.filter((x) => x.st === 'FT' && x !== f).concat([{ ...f, id: 77, st: 'NS', d: '2026-12-30T20:00:00+00:00' }]);
-    d.pl.bookings = null; d.pl.injuries = null;
-    d.pl.players = d.pl.players.filter((x) => x.c !== f.h || x.b === 'PL');
-    const man = d.pl.players.filter((x) => x.c === f.h).sort((x, y) => y.min - x.min)[0];
+    const d = { pl: premier([{ id: 77, h: 'PPP', a: 'QQQ', d: '2026-12-30T20:00:00+00:00', ref: 'Ann Whistle' }]) };
+    const man = d.pl.players.find((x) => x.c === 'PPP');
     Object.assign(man, { n: 'Z. Hothead', p: 'MF', yc: 14, y: 0.9, f: 5, r: 6.8, min: 1400, b });
     d.pl.players.forEach((x) => { if (x !== man) Object.assign(x, { yc: 0, y: 0, f: 0.2, r: 0.2 }); });
     const p = open({ data: d }); clean(p, `a Premier League man marked ${b}`);
@@ -970,5 +1026,5 @@ for (const f of ['today.html', 'index.html', 'eflc.html', 'laliga.html', 'seriea
   assert.ok(!/'\/#/.test(read('assets/metric.js')), 'the Guide link opens the homepage');
 }
 
-console.log(`check-home OK: 12 addresses, 8 old links, the four picks${compared ? ' match the shipped list' : ' (no match day left to compare)'}, `
+console.log(`check-home OK: 12 addresses, 8 old links, ${compared}, `
   + 'only regular players lead, only this season is printed, the day is named, a slow league is waited for, a page left open moves on, a missing league is said, the two pictures are the share buttons\' own, and the record has its sample size');
