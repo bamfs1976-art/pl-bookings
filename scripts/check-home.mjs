@@ -78,7 +78,7 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
   let at = Date.parse(now), queue = [];
   const went = [], logged = [], els = {}, fetched = [], frames_ = [], drawn = [], saved = [], files_ = new Map();
   class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } }
-  const make = (tag) => ({ tag, attrs: {}, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  const make = (tag) => ({ tag, attrs: Object.fromEntries([...tag.matchAll(/ (data-[\w-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? ''])), style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     innerHTML: '', get textContent() { return text(this.innerHTML); },
     set textContent(v) { this.innerHTML = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }, value: '', hidden: / hidden(?=[\s>=]|$)/.test(tag), disabled: false, listeners: {},
     setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; }, removeAttribute(k) { delete this.attrs[k]; if (k === 'src') delete this.src; },
@@ -190,6 +190,14 @@ for (const [path, mark] of [['/', '.lb-home'], ['/matches', '.lb-today']]) {
   assert.deepEqual(Object.keys(p.marks).filter((m) => p.marks[m].getAttribute('aria-current')), [mark], `${path} does not mark ${mark} as the page you are on`);
 }
 
+/* A slash on the end makes every relative file on the page the wrong address, so
+   the page moves to the address without it. `/` is not one of those. */
+for (const path of ['/matches', '/today', '/season', '/accas', '/derbies', '/record', '/booked', '/europe', '/match']) {
+  assert.deepEqual(open({ path: `${path}/`, search: '?a=1', hash: '#d=2026-12-31' }).went, [['replace', `${path}?a=1#d=2026-12-31`]], `${path}/ stays where none of its files load`);
+}
+assert.deepEqual([open({ path: '/' }).went, open({ path: '/matches//' }).went], [[], [['replace', '/matches']]]);
+assert.deepEqual(open({ path: '//elsewhere.example/' }).went, [['replace', '/elsewhere.example']], 'a doubled slash sends the reader to another site');
+
 /* ---- 2. old addresses land where they always did -------------------------- */
 for (const [hash, search, want] of [
   ['#d=2026-12-31', '', '/matches#d=2026-12-31'],
@@ -237,7 +245,8 @@ const clean = (p, why) => {
   assert.equal(text(p.el('frontIntro').innerHTML), 'Wednesday 30 December. 4 matches priced, first kick-off 17:00.');
   assert.match(text(got.player), /Booked \d times in 1,\d{3} minutes this season\. Team sheets are not out yet\.$/);
   assert.match(text(got.cards), /\d\d:\d\d\. An? \d+% chance of four cards or more\.$/);
-  assert.match(text(got.corners), /\d\d:\d\d\. An? \d+% chance of ten corners or more\.$/);
+  assert.match(text(got.corners), /\d\d:\d\d\. An? \d+% chance of ten corners or more\. Only 3 of 4 matches have a corners number\.$/, 'the most corners of three matches passes for the most of four');
+  assert.match(text(got.corners), /^Most corners expected/); assert.match(text(got.cards), /^Most cards expected/);
   assert.match(text(got.double), /%\s?About 1 in \d+\. More likely to lose than win\.$/);
   for (const [k, n] of [['player', 1], ['cards', 1], ['corners', 1], ['double', 2]]) {
     assert.equal((got[k].match(/href="\/match\?lg=[A-Z]+&amp;id=\d+"/g) || []).length, n, `the ${k} pick does not link to its match${n > 1 ? 'es' : ''}`);
@@ -468,6 +477,9 @@ const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
   assert.deepEqual(Object.keys(picks(p)), ['player', 'cards', 'corners'], 'one match cannot make a double');
   assert.match(text(p.el('frontAll').innerHTML), /^All of today's matches 4/, 'the list still holds the matches that have started');
 
+  assert.match(text(picks(p).cards), /^Cards expected .*four cards or more\.$/, 'the only match there is has the most cards');
+  assert.match(text(picks(p).corners), /^Corners expected .*ten corners or more\.$/, 'the only match there is has the most corners');
+
   p = at('2026-12-30T20:01:00Z');
   assert.deepEqual(say(p), ["Saturday's standouts", "Today's matches have all started. These are for Saturday 2 January. 2 matches priced, first kick-off 15:00."]);
   assert.equal(p.el('frontAll').attrs.href, '/matches#d=2027-01-02', 'the link does not open the day the page is showing');
@@ -532,6 +544,23 @@ const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
   const none = three(); for (const k of ['laliga', 'seriea', 'eflc']) none[k].fxstats = null;
   p = open({ data: none }); clean(p, 'no corners');
   assert.deepEqual(Object.keys(picks(p)), ['player', 'cards', 'double'], 'a pick with no number is shown');
+
+  /* Fewer numbers than matches is said, for corners and for cards. */
+  none.seriea.fxstats = three().seriea.fxstats;
+  p = open({ data: none }); clean(p, 'one corners number');
+  assert.match(text(picks(p).corners), /^Corners expected .* Only 1 of 4 matches has a corners number\.$/, 'one match of four is called the most corners');
+  for (const [left, label, line] of [[3, 'Most cards expected', 'Only 3 of 4 matches have a cards number.'], [1, 'Cards expected', 'Only 1 of 4 matches has a cards number.']]) {
+    p = open({ data: three(), core: (c) => { const was = c.standouts; c.standouts = (rows) => { rows.slice(left).forEach((x) => { x.cards = null; }); return was(rows); }; } });
+    assert.ok(text(picks(p).cards).startsWith(label) && text(picks(p).cards).endsWith(line), text(picks(p).cards));
+  }
+
+  /* The picks' place is held until the page is first drawn, and never after. */
+  assert.match(src, /\.fr-grid\[data-wait\]:empty\{display:block;min-height:\d{3}px\}/, 'no place is held for the picks');
+  const waits = (q) => 'data-wait' in q.el('frontPicks').attrs;
+  assert.ok(waits(open({ late: ['pl'], data: { ...three(), pl: {} } })), 'nothing holds the place before the picks come');
+  for (const [why, more] of [['drawn', { data: three() }], ['no data', { data: {} }], ['no more matches', { data: three(), now: '2027-01-03T10:00:00Z' }], ['failed', { data: three(), core: (c) => { c.standouts = () => { throw new Error('planted'); }; } }]]) {
+    assert.ok(!waits(open(more)), `${why}: the place held for the picks stays as a gap`);
+  }
 
   /* Five minutes of an older core.js. */
   p = open({ data: three(), stale: true }); clean(p, 'an older core.js');
@@ -681,6 +710,7 @@ const light = () => ({ ...three(), pl: {} });
   assert.deepEqual(shownCards(p), ['day', 'match'], 'no pictures');
   assert.deepEqual(SLOTS.flatMap(([id]) => canTap(p, id)), [true, true, true, true]);
   assert.ok(/\.fc-pic\{[^}]*aspect-ratio:4\/5/.test(src), 'no fixed space is held for a picture');
+  for (const [rule] of src.matchAll(/\.fc[\w-]*[^{}]*\{[^}]*\}/g)) assert.ok(!/display:none|visibility:hidden/.test(rule), `the cards are hidden by ${rule}`);
   assert.ok(/<div class="fc-strip"[^>]*role="region"[^>]*tabindex="0"|<div class="fc-strip"[^>]*tabindex="0"[^>]*role="region"/.test(markup) && /\.fc-strip\{[^}]*overflow-x:auto/.test(src), 'the strip of cards cannot be scrolled with the keyboard, or scrolls the page');
   const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(src)[1];
   assert.ok(!/blob:/.test(csp), 'the security policy was loosened for the pictures');
@@ -766,7 +796,7 @@ for (const stage of ['the day is being drawn', 'the match is being drawn', 'both
 /* Sending: each card by itself. */
 {
   const asks = [], nav = { canShare: () => true, share: ({ files }) => new Promise((ok, no) => asks.push({ file: files[0], ok, no })) };
-  let p = open({ data: light(), nav }); await p.paint();
+  let p = open({ data: light(), nav, now: '2026-12-30T23:58:00Z' }); await p.paint();
   p.el('fcDayShare').listeners.click({});
   assert.equal(asks.length, 1, 'the picture is not shared inside the tap, so a phone refuses it');
   await p.paint();
@@ -774,8 +804,20 @@ for (const stage of ['the day is being drawn', 'the match is being drawn', 'both
   await tap(p, 'fcDayShare'); await tap(p, 'fcDaySave'); assert.deepEqual([asks.length, p.saved.length], [1, 0], 'one card is sent twice at once');
   await tap(p, 'fcMatchSave'); assert.deepEqual([p.saved.length, canTap(p, 'fcDay'), canTap(p, 'fcMatch')], [1, [false, false], [true, true]], "one card's Save lets the other be sent twice");
   /* The share sheet hides the page and shows it again. */
-  p.resume('2026-12-31T09:00:00Z'); assert.deepEqual(p.went, [], 'the page loads again in the middle of a Share');
+  p.resume('2026-12-31T00:00:30Z'); assert.deepEqual(p.went, [], 'the page loads again in the middle of a Share');
   asks[0].ok(); await p.paint(); assert.deepEqual([p.went, p.el('fcDaySay').textContent], [[['reload']], ''], 'and never afterwards');
+  /* A share that never answers: some browsers lose it. After three minutes the
+     button works and the page may load again. The lost one answering late does
+     not undo a newer one. */
+  p = open({ data: light(), nav }); await p.paint(); asks.length = 0; await tap(p, 'fcDayShare'); const lost = asks.pop();
+  p.resume('2026-12-30T10:02:00Z'); await tap(p, 'fcDaySave'); assert.deepEqual([p.went, p.saved.length], [[], 0], 'a share two minutes old is given up on');
+  p.resume('2026-12-30T10:03:30Z'); await tap(p, 'fcDayShare'); assert.equal(asks.length, 1, 'a share that never answers blocks the card for good');
+  lost.no(new Error('late')); await p.paint(); assert.deepEqual([canTap(p, 'fcDay'), p.el('fcDaySay').textContent], [[false, false], ''], 'an old share ends a newer one');
+  asks.pop().ok(); await p.paint(); assert.deepEqual(canTap(p, 'fcDay'), [true, true]);
+  p = open({ data: light(), nav }); await p.paint(); await tap(p, 'fcDayShare'); asks.pop();
+  p.resume('2026-12-31T09:00:00Z'); assert.deepEqual(p.went, [['reload']], 'a share that never answers keeps the page on yesterday');
+  p = open({ data: light(), nav, late: ['nothing'] }); p.run(100); await p.paint(); await tap(p, 'fcDayShare'); asks.pop();
+  p.run(179000); assert.deepEqual(canTap(p, 'fcDay'), [false, false]); p.run(2000); assert.deepEqual(canTap(p, 'fcDay'), [true, true], 'the button never comes back');
   /* Closing the share sheet is a choice. */
   p = open({ data: light(), nav }); await p.paint(); await tap(p, 'fcMatchShare');
   asks.pop().no(Object.assign(new Error('closed'), { name: 'AbortError' })); await p.paint(); clean(p, 'closed');
@@ -794,18 +836,34 @@ for (const stage of ['the day is being drawn', 'the match is being drawn', 'both
 
 /* ---- 8e. how we are doing --------------------------------------------------- */
 {
-  const real_ = { configured: true, season: '2026-27', league: null, n: 1893, mds: 3, gws: 3, topHits: 15, topTot: 53, brier: 0.12, buckets: [] };
+  /* The live reply of 30 December 2026, less what the page does not read. */
+  const part = (topHits, topTot, mds) => ({ n: topTot * 9, mds, topHits, topTot, brier: 0.11, buckets: [] });
+  const real_ = { configured: true, season: '2026-27', league: null, n: 1893, ...part(15, 53, 3), gws: 3, byLeague: { PL: part(5, 20, 1), EFLC: part(10, 33, 2) } };
   const says = async (over, reply) => {
     const p = open({ data: light(), reply: reply || (() => Promise.resolve({ ok: true, json: () => Promise.resolve(over && !Array.isArray(over) && typeof over === 'object' ? { ...real_, ...over } : over) })) });
     assert.equal(p.fetched.length, 0); await p.paint(); clean(p, JSON.stringify(over)); assert.deepEqual(p.fetched, ['/api/model-calibration'], 'the record is asked for more than once, or not at all');
     return p.el('frontRecord').hidden ? null : [p.el('frontRecHead').textContent, p.el('frontRecWhy').textContent];
   };
-  assert.deepEqual(await says({}), ['15 of 53 top picks booked', 'That is 28%, from the first three rounds graded on the current method. Too few to judge yet.']);
-  assert.deepEqual(await says({ topHits: 5, topTot: 20, mds: 1 }), ['5 of 20 top picks booked', 'That is 25%, from the first round graded on the current method. Too few to judge yet.']);
-  assert.match((await says({ topHits: 50, topTot: 199, mds: 10 }))[1], /Too few to judge yet\.$/, 'under 200 picks, the page does not say they are too few');
-  assert.deepEqual(await says({ topHits: 60, topTot: 200, mds: 10 }), ['60 of 200 top picks booked', 'That is 30%, from 10 rounds graded on the current method.']);
-  assert.deepEqual(await says({ topHits: 0, topTot: 20, mds: 1 }), ['0 of 20 top picks booked', 'That is 0%, from the first round graded on the current method. Too few to judge yet.']);
-  for (const over of [{ topTot: 0, topHits: 0 }, { topHits: 60 }, { topHits: -1 }, { topHits: null }, { topTot: '53' }, { topTot: NaN }, { mds: 0 }, { mds: undefined }, { topHits: 1.5 }, { configured: false }, null, 'x', []]) {
+  const of = (byLeague) => { const all = Object.values(byLeague), sum = (k) => all.reduce((n, x) => n + x[k], 0); return { ...part(sum('topHits'), sum('topTot'), sum('mds')), byLeague }; };
+  assert.deepEqual(await says({}), ['15 of 53 top-rated players booked', 'That is 28%, from the Premier League (1 round) and the Championship (2 rounds). Too few to judge yet.']);
+  for (const [byLeague, from] of [
+    [{ PL: part(5, 20, 1) }, 'That is 25%, from the Premier League (1 round).'],
+    [{ EFLC: part(10, 33, 2) }, 'That is 30%, from the Championship (2 rounds).'],
+    [{ EFLC: part(5, 20, 1), LL: part(4, 20, 1), SA: part(6, 40, 2) }, 'That is 19%, from the Championship (1 round), La Liga (1 round) and Serie A (2 rounds).'],
+    [{ SA: part(5, 20, 1), LL: part(5, 20, 1), EFLC: part(5, 20, 1), PL: part(5, 20, 1) }, 'That is 25%, from the Premier League (1 round), the Championship (1 round), La Liga (1 round) and Serie A (1 round).'],
+    [{ PL: part(5, 20, 1), LL: part(0, 0, 0) }, 'That is 25%, from the Premier League (1 round).']]) {
+    assert.equal((await says(of(byLeague)))[1], `${from} Too few to judge yet.`);
+  }
+  /* The total takes the top 20 of each round number over every league, so two
+     leagues on the same number do not add up to it. Then no league is named. */
+  for (const byLeague of [undefined, null, {}, [], 'x', { PL: null }, { PL: part(5, 20, 1) }, { PL: part(5, 20, 1), LL: part(8, 40, 2) }, { PL: part(5, 20, 1), EFLC: part(9, 33, 2) },
+    { PL: part(5, 20, 1), XX: part(10, 33, 2) }, { PL: part(5, 20, 0), EFLC: part(10, 33, 2) }, { PL: part('5', 20, 1), EFLC: part(10, 33, 2) }]) {
+    assert.deepEqual(await says({ byLeague }), ['15 of 53 top-rated players booked', 'That is 28%. Too few to judge yet.'], `leagues guessed from ${JSON.stringify(byLeague)}`);
+  }
+  assert.match((await says(of({ PL: part(50, 199, 10) })))[1], /Too few to judge yet\.$/, 'under 200 picks, the page does not say they are too few');
+  assert.deepEqual(await says(of({ PL: part(60, 200, 10) })), ['60 of 200 top-rated players booked', 'That is 30%, from the Premier League (10 rounds).']);
+  assert.deepEqual(await says(of({ SA: part(0, 20, 1) })), ['0 of 20 top-rated players booked', 'That is 0%, from Serie A (1 round). Too few to judge yet.']);
+  for (const over of [{ topTot: 0, topHits: 0 }, { topHits: 60 }, { topHits: -1 }, { topHits: null }, { topTot: '53' }, { topTot: NaN }, { topHits: 1.5 }, { configured: false }, null, 'x', []]) {
     assert.equal(await says(over), null, `the record is shown for ${JSON.stringify(over)}`);
   }
   for (const reply of [() => Promise.reject(new Error('offline')), () => { throw new Error('refused'); }, () => Promise.resolve({ ok: false, json: () => Promise.resolve(real_) }), () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('html')) })]) {
@@ -815,12 +873,15 @@ for (const stage of ['the day is being drawn', 'the match is being drawn', 'both
   const fnSrc = read('netlify/functions/model-calibration.js');
   assert.match(fnSrc, /byMd\[md\]\.sort\(\(a, b\) => b\.p - a\.p\)\.slice\(0, 20\)/, 'the page says up to 20 a round, and the record counts something else');
   const section = /<section[^>]*id="frontRecord"[\s\S]*?<\/section>/.exec(markup)[0];
-  assert.match(text(section), /most likely to be booked, up to 20 for each round number, all leagues together\./); assert.match(section, /href="\/record"/);
+  assert.match(fnSrc, /score\(inSeason\.filter\(\(r\) => r\.league === code\)\)/, 'byLeague is no longer counted the way the total is');
+  assert.match(read('scripts/accas.mjs'), /const fresh = pool\.filter\(\(r\) => !r\.kickoff \|\| new Date\(r\.kickoff\)\.getTime\(\) > now\)/, 'the page says logged before kick-off');
+  assert.match(text(section), /highest booking chances we logged before kick-off, up to 20 for each round number\. That list is not checked for injuries or regular starters, so it differs from the standouts above\./);
+  assert.ok(!/all leagues together|current method|top picks|first \w+ rounds?/i.test(text(section) + pageScript.slice(pageScript.indexOf('function recordWords('), pageScript.indexOf('function recordAsk('))), 'the record claims one method or one run of rounds for every league'); assert.match(section, /href="\/record"/);
   /* Drawn again for a late league, it is not asked for again. */
   const d = light(), p = open({ late: ['laliga'], data: { ...d, laliga: {} }, reply: () => Promise.resolve({ ok: true, json: () => Promise.resolve(real_) }) });
   p.run(15000); await p.paint(); assert.deepEqual([p.fetched, p.el('frontRecord').hidden], [[], true], 'the record is asked for before the picks');
   p.run(6000); await p.paint(); p.arrive('laliga', d.laliga); p.run(1100); await p.paint();
-  assert.deepEqual([p.fetched.length, p.el('frontRecHead').textContent, p.el('frontRecord').hidden], [1, '15 of 53 top picks booked', false]);
+  assert.deepEqual([p.fetched.length, p.el('frontRecHead').textContent, p.el('frontRecord').hidden], [1, '15 of 53 top-rated players booked', false]);
 }
 
 /* ---- 9. small sums and small words ---------------------------------------- */

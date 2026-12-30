@@ -21,6 +21,12 @@
 <script>
   (function () {
     var p = location.pathname.replace(/\/+$/, '') || '/';
+    /* `/matches/` is served this file too, and there every relative address
+       below means something else, so nothing would load. To the same page
+       without the slash. One slash in front, because two would name a site. */
+    if (location.pathname !== '/' && /\/$/.test(location.pathname)) {
+      location.replace(p.replace(/^\/+/, '/') + location.search + location.hash);
+    }
     /* OLD LINKS TO `/`. It was the match list until 30 December 2026, and the
        Premier League desk before that. Links from both are still out there, in
        shared messages and in alerts already delivered, and what they ask for is
@@ -172,6 +178,9 @@
   .fr-note{margin:8px 0 0;font-size:14.5px;line-height:1.45;color:var(--text-2)}
   .fr-grid{display:grid;gap:12px;margin-top:18px}
   .fr-grid:empty{display:none}
+  /* Until the page is first drawn. It keeps the links below off the screen, so
+     that nobody sees them jump when the picks and cards come in above them. */
+  .fr-grid[data-wait]:empty{display:block;min-height:760px}
   .fr-card,.fr-link{display:block;min-width:0;background:var(--surface);color:var(--text);
     border:1px solid var(--border);border-radius:14px;text-decoration:none}
   .fr-card{padding:16px}
@@ -179,6 +188,10 @@
   .fr-row{display:flex;align-items:center;gap:14px;min-height:44px}
   /* The name gives way and wraps; the number never does. */
   .fr-name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:20px;font-weight:700;line-height:1.25}
+  /* A name on two lines keeps the space above and below that one line has. The
+     double's names are links, which have it already. */
+  .fr-row>.fr-name{padding:9px 0}
+  [data-pick="double"] .fr-row>.fr-name{padding:0}
   .fr-name a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
   .fr-n{flex:none;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1;
     font-variant-numeric:tabular-nums;color:var(--accent)}
@@ -197,8 +210,10 @@
   .fc-btns [aria-disabled="true"]{opacity:.55;cursor:default}
   .fc-say{font-size:14.5px;line-height:1.45;color:var(--text-2)}
   .fc-say:not(:empty){margin-top:8px}
-  /* Room for the longest it says, so the links below stay where they are. */
+  /* Room for what it says, so the links below stay where they are. */
   #frontRecWhy{min-height:4.35em}
+  @media (max-width:405px){ #frontRecHead{min-height:2.5em} }
+  @media (max-width:350px){ #frontRecWhy{min-height:5.8em} }
   .fr-rec{padding-bottom:6px}
   .fr-rec .fr-why+.fr-why{margin-top:6px}
   .fr-go{margin-top:4px;font-size:15.5px}
@@ -225,8 +240,9 @@
     .fr-more>*+*{margin-top:0}
     .fc-strip{gap:14px}
     .fc{flex:0 1 360px}
-    #frontRecWhy{min-height:1.45em}
+    #frontRecWhy{min-height:2.9em}
   }
+  @media (min-width:1000px){ #frontRecWhy{min-height:1.45em} }
 
   /* ---- iPhone ---------------------------------------------------------- */
   /* The viewport is declared viewport-fit=cover, which extends the page under
@@ -303,7 +319,7 @@
     <h1 id="frontTitle">The day&rsquo;s standouts</h1>
     <p class="fr-intro" id="frontIntro" role="status">Working out the numbers.</p>
     <p class="fr-note" id="frontNote" hidden></p>
-    <div class="fr-grid" id="frontPicks"></div>
+    <div class="fr-grid" id="frontPicks" data-wait></div>
     <!-- Filled in after the picks are on the screen. cardsShow() draws the
          pictures the share buttons on /matches make for the same day and match. -->
     <section id="frontCards" aria-labelledby="fcHead" hidden>
@@ -332,7 +348,7 @@
       <div class="fr-card fr-rec">
         <p class="fr-name" id="frontRecHead">Loading our record.</p>
         <p class="fr-why" id="frontRecWhy"></p>
-        <p class="fr-why">Top picks are the players we rated most likely to be booked, up to 20 for each round number, all leagues together.</p>
+        <p class="fr-why">Top-rated means the highest booking chances we logged before kick-off, up to 20 for each round number. That list is not checked for injuries or regular starters, so it differs from the standouts above.</p>
         <p class="fr-name fr-go"><a href="/record">See the match track record</a></p>
       </div>
     </section>
@@ -1908,19 +1924,29 @@
       + '<span class="fr-n' + (kind === 'corners' ? ' cn' : '') + '">' + number + '</span></span>'
       + (why ? '<span class="fr-why">' + esc(why) + '</span>' : '') + '</' + tag + '>';
   }
-  function picksHTML(got) {
+  /* `rows` is every match the picks were taken from. The most of some matches is
+     not the most of all of them, so a number that some have not got is said, and
+     where only one has it there is no most. */
+  function picksHTML(got, rows) {
     var out = '', match = function (row) { return esc(row.home + ' v ' + row.away); };
+    var open = rows.filter(function (r) { return !r.started && !r.off; });
+    var having = function (key) { return open.filter(function (r) { return r[key] != null; }).length; };
+    var label = function (key) { return having(key) === 1 ? (key === 'cards' ? 'Cards' : 'Corners') + ' expected' : 'Most ' + key + ' expected'; };
+    var short = function (key) {
+      var n = having(key);
+      return n === open.length ? '' : ' Only ' + n + ' of ' + open.length + (n === 1 ? ' matches has a ' : ' matches have a ') + key + ' number.';
+    };
     if (got.player) {
       out += pickHTML('player', 'Most likely to be booked', esc(got.player.player.name), pct(got.player.player.prob),
         playerWhy(got.player.row, got.player.player), frontHref(got.player.row));
     }
     if (got.cards) {
-      out += pickHTML('cards', 'Most cards expected', match(got.cards), n1(got.cards.cards),
-        frontWhen(got.cards) + '.' + chance(got.cards.over35, 'four cards or more'), frontHref(got.cards));
+      out += pickHTML('cards', label('cards'), match(got.cards), n1(got.cards.cards),
+        frontWhen(got.cards) + '.' + chance(got.cards.over35, 'four cards or more') + short('cards'), frontHref(got.cards));
     }
     if (got.corners) {
-      out += pickHTML('corners', 'Most corners expected', match(got.corners), n1(got.corners.corners),
-        frontWhen(got.corners) + '.' + chance(got.corners.over95, 'ten corners or more'), frontHref(got.corners));
+      out += pickHTML('corners', label('corners'), match(got.corners), n1(got.corners.corners),
+        frontWhen(got.corners) + '.' + chance(got.corners.over95, 'ten corners or more') + short('corners'), frontHref(got.corners));
     }
     if (got.double) {
       /* Two matches, so each name is its own link. */
@@ -1975,6 +2001,7 @@
       bootFailed(err);
       if (window.console && console.error) console.error('today boot failed', err);
     }
+    $('#frontPicks').removeAttribute('data-wait');
     if (!FRONT.asked && (FRONT.cards || !FRONT.waiting.length)) {
       FRONT.asked = true;
       $('#frontRecord').hidden = false;
@@ -1994,13 +2021,17 @@
      `turn` counts the drawings of the page. A league that comes in late draws
      it again from new numbers, and a picture begun before that is dropped. Each
      card keeps its own file and its own `busy`, so that sending one has nothing
-     to do with the other. */
+     to do with the other. `busy` is when the sending began, or 0: some browsers
+     lose a share and never say how it ended, so after three minutes it no longer
+     counts. */
+  var BUSY_FOR = 180000;
   var CARDS = { turn: 0, day: cardSlot('fcDay'), match: cardSlot('fcMatch') };
-  function cardSlot(id) { return { id: id, blob: null, name: '', busy: false }; }
+  function cardSlot(id) { return { id: id, blob: null, name: '', busy: 0 }; }
+  function cardBusy(c) { return !!c.busy && Date.now() - c.busy < BUSY_FOR; }
   function cardReady(c) {
     ['Share', 'Save'].forEach(function (b) {
       /* Not `disabled`, which would drop the focus of whoever just pressed it. */
-      $('#' + c.id + b).setAttribute('aria-disabled', String(!c.blob || c.busy));
+      $('#' + c.id + b).setAttribute('aria-disabled', String(!c.blob || cardBusy(c)));
     });
   }
   function cardSay(c, text) { $('#' + c.id + 'Say').textContent = text; }
@@ -2077,33 +2108,53 @@
   }
   /* Called in the tap itself, because a phone shares nothing after it. */
   function cardSend(c, share) {
-    if (!c.blob || c.busy) return;
-    var turn = CARDS.turn, say = function (text) { if (turn === CARDS.turn) cardSay(c, text); };
-    c.busy = true; cardReady(c); say('');
+    if (!c.blob || cardBusy(c)) return;
+    var turn = CARDS.turn, began = Date.now();
+    /* Only for the drawing it was sent from, and not once a newer one began. */
+    var say = function (text) { if (turn === CARDS.turn && c.busy === began) cardSay(c, text); };
+    c.busy = began; cardReady(c); say('');
+    setTimeout(function () { cardReady(c); }, BUSY_FOR);
     sendPicture(c.blob, c.name, share).then(function (how) {
       if (share && how !== 'share' && how !== 'cancelled') say('This browser could not share the card, so it was saved.');
     }).catch(function () { say('The card could not be ' + (share ? 'shared' : 'saved') + '. Try again.'); })
       .then(function () {
-        c.busy = false; cardReady(c);
-        if (FRONT.missed && !CARDS.day.busy && !CARDS.match.busy) { FRONT.missed = false; frontFresh(); }
+        if (c.busy !== began) return;
+        c.busy = 0; cardReady(c);
+        if (FRONT.missed && !cardBusy(CARDS.day) && !cardBusy(CARDS.match)) { FRONT.missed = false; frontFresh(); }
       });
   }
 
-  /* HOW WE ARE DOING. The graded top picks from /api/model-calibration, asked
+  /* HOW WE ARE DOING. The graded top-rated players from /api/model-calibration, asked
      for once. Hits, total and percentage are only ever printed together, and a
      reply that cannot be read as all three hides the section. */
   var FEW_PICKS = 200;
+  var RECORD_NAMES = [['PL', 'the Premier League'], ['EFLC', 'the Championship'], ['LL', 'La Liga'], ['SA', 'Serie A']];
+  function whole(v) { return typeof v === 'number' && isFinite(v) && v >= 0 && Math.floor(v) === v; }
+  /* "the Premier League (1 round) and the Championship (2 rounds)", or nothing.
+     The reply holds one method's forecasts, and the Premier League has its own,
+     so it seldom covers every league. The total is the top 20 of each round
+     NUMBER over all of them together: two leagues on the same number do not add
+     up to it, and then none is named rather than guessed at. */
+  function recordFrom(d) {
+    var by = d.byLeague || {}, hits = 0, tot = 0, said = [];
+    var fine = RECORD_NAMES.every(function (l) {
+      var x = by[l[0]];
+      if (!x || x.topTot === 0) return true;
+      if (!whole(x.topHits) || !whole(x.topTot) || !whole(x.mds) || !x.mds) return false;
+      hits += x.topHits; tot += x.topTot;
+      said.push(l[1] + ' (' + x.mds + (x.mds === 1 ? ' round)' : ' rounds)'));
+      return true;
+    });
+    return fine && said.length && hits === d.topHits && tot === d.topTot ? names(said) : '';
+  }
   function recordWords(d) {
-    var whole = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && Math.floor(v) === v; };
-    if (!d || !d.configured || !whole(d.topHits) || !whole(d.topTot) || !whole(d.mds)
-        || !d.topTot || !d.mds || d.topHits > d.topTot) return null;
-    var few = d.topTot < FEW_PICKS, n = function (v) { return v.toLocaleString('en-GB'); };
-    var word = ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][d.mds] || d.mds;
+    if (!d || !d.configured || !whole(d.topHits) || !whole(d.topTot)
+        || !d.topTot || d.topHits > d.topTot) return null;
+    var from = recordFrom(d), n = function (v) { return v.toLocaleString('en-GB'); };
     return {
-      head: n(d.topHits) + ' of ' + n(d.topTot) + ' top picks booked',
-      why: 'That is ' + Math.round(100 * d.topHits / d.topTot) + '%, from '
-        + (!few ? d.mds + (d.mds === 1 ? ' round' : ' rounds') : d.mds === 1 ? 'the first round' : 'the first ' + word + ' rounds')
-        + ' graded on the current method.' + (few ? ' Too few to judge yet.' : '')
+      head: n(d.topHits) + ' of ' + n(d.topTot) + ' top-rated players booked',
+      why: 'That is ' + Math.round(100 * d.topHits / d.topTot) + '%' + (from ? ', from ' + from : '') + '.'
+        + (d.topTot < FEW_PICKS ? ' Too few to judge yet.' : '')
     };
   }
   function recordAsk() {
@@ -2131,7 +2182,7 @@
      again when it is done. */
   function frontFresh() {
     if (document.visibilityState !== 'visible' || FRONT.leaving) return;
-    if (CARDS.day.busy || CARDS.match.busy) { FRONT.missed = true; return; }
+    if (cardBusy(CARDS.day) || cardBusy(CARDS.match)) { FRONT.missed = true; return; }
     var now = Date.now(), old = now - FRONT.from > SHEETS_OLD;
     if (sheetDay(now) === sheetDay(FRONT.from) && FRONT.open.every(toStart)
         && !(old && FRONT.open.some(function (p) { return sheetsDue(p, now); }))) return;
@@ -2206,13 +2257,13 @@
       intro.textContent = 'The standouts could not be worked out. Reload the page in five minutes, or use the links below.';
       return;
     }
-    var got = C.standouts(rows.map(frontRow));
+    var given = rows.map(frontRow), got = C.standouts(given);
     var some = got.priced + (got.priced === 1 ? ' match ' : ' matches ');
     var going = key === today && rows.some(function (p) { return !calledOff(p.fx) && !toStart(p); });
     intro.textContent = (key === today ? date + '. ' : whyNotToday(DAYS[today] || [], missing.length) + ' These are for ' + date + '. ')
       + some + (going ? 'still to start' : 'priced')
       + (got.firstKickoff ? ', ' + (got.priced === 1 ? '' : 'first ') + 'kick-off ' + fmtTime(got.firstKickoff) : '') + '.';
-    $('#frontPicks').innerHTML = picksHTML(got);
+    $('#frontPicks').innerHTML = picksHTML(got, given);
     FRONT.cards = { key: key, match: got.cards };
   }
   /* Why the page is not about today. With a league missing it cannot speak for
