@@ -139,6 +139,33 @@
     return fit(x, t, max);
   }
 
+  /* EVERY NAME IN A LIST, never cut. today.html adds a mark to a name, "M. Crooks
+     (DOUBT)", so three of them can be wider than the space, and a combo priced on
+     a player it does not name is wrong. Smaller first, then two lines, then the
+     same without the marks. Sets the font and returns the lines. Only names no
+     size will hold are cut, and then each keeps its start. */
+  function nameLines(x, list, sep, max, weight, sizes, family) {
+    var i, j, k, two, sets = [list, list.map(function (n) { return n.replace(/ \((SUB|OUT|DOUBT)\)/, ''); })];
+    var fits = function (t) { return x.measureText(t).width <= max; };
+    for (j = 0; j < sets.length; j++) {
+      for (i = 0; i < sizes.length; i++) {
+        x.font = weight + ' ' + sizes[i] + 'px ' + family;
+        if (fits(sets[j].join(sep))) return [sets[j].join(sep)];
+      }
+      for (i = 0; i < sizes.length; i++) {
+        x.font = weight + ' ' + sizes[i] + 'px ' + family;
+        for (k = list.length - 1; k > 0; k--) {
+          two = [sets[j].slice(0, k).join(sep) + sep.replace(/ $/, ''), sets[j].slice(k).join(sep)];
+          if (two.every(fits)) return two;
+        }
+      }
+    }
+    var room = max / Math.ceil(list.length / 2) - x.measureText(sep).width;
+    two = sets[1].map(function (n) { return fit(x, n, room); });
+    k = Math.ceil(list.length / 2);
+    return [two.slice(0, k).join(sep), two.slice(k).join(sep)].filter(Boolean);
+  }
+
   /* The brand mark: the Risk Card logo (Oct 2026). A Card Yellow card tilted
      15 degrees, cut by three rising bars. The bars are HOLES, filled with the
      even-odd rule, so the band's own gradient shows through them exactly as
@@ -365,7 +392,8 @@
      is the point: a card that drew a blank where the page draws initials would
      read as a card that failed to load rather than a face nobody has. */
   function initials(name) {
-    var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    /* today.html adds a player's mark to the name: "R. Bentancur (SUB)". */
+    var parts = String(name || '').replace(/ \([A-Z]+\)$/, '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '?';
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
@@ -451,9 +479,9 @@
       x.fillStyle = '#ffffff'; x.font = '800 18px ' + BODY;
       x.textAlign = 'center'; x.fillText(row.tag, P + 52, mid + 6); x.textAlign = 'left';
 
-      var names = row.legs.map(function (l) { return l.name; }).join(' + ');
-      x.fillStyle = '#0c1322'; x.font = '700 26px ' + DISP;
-      x.fillText(fit(x, names, W - P - 430), P + 124, mid - 2);
+      x.fillStyle = '#0c1322';
+      var names = nameLines(x, row.legs.map(function (l) { return l.name; }), ' + ', W - P - 430, '700', [26, 24, 22, 20, 18], DISP);
+      names.forEach(function (t, n) { x.fillText(t, P + 124, mid - 2 - (names.length - 1 - n) * 24); });
       x.fillStyle = '#586275'; x.font = '600 18px ' + BODY;
       x.fillText(fit(x, row.legs.map(function (l) { return l.club; }).join(' · '),
                      W - P - 430), P + 124, mid + 24);
@@ -1721,8 +1749,8 @@
           x.fillStyle = th.to; x.font = '700 14px ' + BODY; x.fillText(ch, nx, mid + 5);
         });
         if (f.top) {
-          x.fillStyle = '#0c1322'; x.font = '700 22px ' + DISP;
-          x.fillText(fit(x, f.top.name, 250), P + 430, mid - 2);
+          x.fillStyle = '#0c1322';
+          x.fillText(fitFont(x, f.top.name, 250, '700', [22, 20, 18, 16], DISP), P + 430, mid - 2);
           x.fillStyle = probHex(f.top.prob); x.font = '700 17px ' + BODY;
           x.fillText((f.top.prob * 100).toFixed(0) + '% card', P + 430, mid + 22);
         } else {
@@ -1838,8 +1866,8 @@
         if (f.tag) leagueChip(x, P + 342, mid, f.tag, 62);
 
         if (f.top) {
-          x.fillStyle = '#0c1322'; x.font = '700 20px ' + DISP;
-          x.fillText(fit(x, f.top.name, 210), P + 560, mid - 1);
+          x.fillStyle = '#0c1322';
+          x.fillText(fitFont(x, f.top.name, 210, '700', [20, 18, 16], DISP), P + 560, mid - 1);
           x.fillStyle = probHex(f.top.prob); x.font = '700 15px ' + BODY;
           x.fillText((f.top.prob * 100).toFixed(0) + '% card', P + 560, mid + 20);
         } else {
@@ -3027,9 +3055,13 @@
         }
         var picks = (r.picks || []).map(function (q) {
           return q.name + ' ' + Math.round(q.prob * 100) + '%';
-        }).join(' · ');
-        x.fillStyle = '#334155'; x.font = '700 18px ' + BODY;
-        x.fillText(fit(x, picks ? 'Top: ' + picks : '', W - P - 330 - P), P, y + 108);
+        });
+        if (picks.length) {
+          picks[0] = 'Top: ' + picks[0];
+          x.fillStyle = '#334155';
+          nameLines(x, picks, ' · ', W - P - 330 - P, '700', [18, 17, 16], BODY)
+            .forEach(function (t, n) { x.fillText(t, P, y + 108 + n * 22); });
+        }
         x.textAlign = 'right';
         x.fillStyle = heatHex(r.exp, 3.6, 4.4); x.font = '800 44px ' + DISP;
         x.fillText(Number(r.exp).toFixed(2), W - P - 150, y + rh / 2 + 14);

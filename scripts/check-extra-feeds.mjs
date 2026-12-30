@@ -164,9 +164,9 @@ for (const f of OUTPUTS) {
      Fixture"; a desk that zeroed a doubtful player would be making the
      selection call the reader came for. */
   const today = read('today.html');
-  assert.ok(/availFlag\(/.test(today), 'today.html does not show availability');
-  const flag = /function availFlag\([\s\S]*?\n  \}/.exec(today);
-  assert.ok(flag, 'today.html has no availFlag builder');
+  assert.ok(/mark = injuryMark\(/.test(today), 'today.html does not show availability');
+  const flag = /function injuryMark\([\s\S]*?\n  \}/.exec(today);
+  assert.ok(flag, 'today.html has no injuryMark builder');
   assert.ok(!/prob|\bp\.m\b|expected/.test(flag[0]),
     'the availability flag touches a probability. It annotates a price it must ' +
     'not change: "Questionable" is not "not playing", and deciding that for ' +

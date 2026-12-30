@@ -87,7 +87,7 @@ function makeLeague(code, over) {
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
 const PAGE = ['calledOff', 'unconfirmed', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
-  'rolesFor', 'injuryMark', 'markHTML', 'availFlag', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'shareFixture',
+  'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'shareFixture',
   'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'];
 const HELPERS = PAGE.map(fnSource).join('\n');
 async function draw(search, leagues, reply, now = NOW, { sheets = null, share = null, tops = null } = {}) {
@@ -199,7 +199,8 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
     })).filter((r) => r.name).map((r) => ({ ...r, name: r.name[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'") }));
     const page = read(html);
     const seen = (rows) => rows.map(({ name, prob, mark }) => ({ name, prob, mark }));
-    assert.deepEqual(seen(read(today).slice(0, 3)), seen(page), 'the row and the match page list different players, order or marks');
+    /* The spoken label is compared too: a mark that is drawn is read out. */
+    assert.deepEqual(read(today).slice(0, 3), page, 'the row and the match page list different players, order or marks');
     lacks(html, /<i>/, 'a player\'s name reaches the page as HTML');
     assert.deepEqual(seen(page), JSON.parse(JSON.stringify(ctx.risks.AAA)), 'the page and its card list different players or marks');
     for (const r of page) assert.equal(new RegExp(`, ${r.mark}\\b`).test(r.label), !!r.mark, `the mark on ${r.name} is not read out`);
@@ -307,8 +308,8 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   const t = today();
   assert.deepEqual(t.row, ['Bo Out OUT', 'Di Bench SUB', 'Al Start', 'Bo Doubt DOUBT', 'Bosun Lawal DOUBT'], 'the row');
   /* Same match, then across matches. The next player moves up for each one left out. */
-  assert.deepEqual(t.combos.map((c) => c.legs), [['Al Start', 'Bo Doubt DOUBT'], ['Al Start', 'Bo Doubt DOUBT', 'Bosun Lawal DOUBT'], ['Al Start', 'Ca Fit']], 'the doubles and trebles');
-  assert.deepEqual(t.combos.map((c) => c.prob), [0.4 * 0.38, 0.4 * 0.38 * 0.35, 0.4 * 0.2].map((x) => `${(x * 100).toFixed(1)}%`), 'a double or treble is not priced on the players it names');
+  assert.deepEqual(t.combos.map((c) => c.legs), [['Al Start', 'Bo Doubt DOUBT'], ['Al Start', 'Bo Doubt DOUBT', 'Ed Next'], ['Al Start', 'Ca Fit']], 'the doubles and trebles');
+  assert.deepEqual(t.combos.map((c) => c.prob), [0.4 * 0.38, 0.4 * 0.38 * 0.3, 0.4 * 0.2].map((x) => `${(x * 100).toFixed(1)}%`), 'a double or treble is not priced on the players it names');
   // The cards have nowhere to draw a mark, so it goes with the name.
   assert.deepEqual(named(t.picks), ['Bo Out (OUT)', 'Di Bench (SUB)', 'Al Start'], 'the strongest games card');
   const panels = t.specs.sheet.home.panels.map((p) => named(p.rows));
@@ -316,7 +317,7 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   assert.deepEqual(named(t.specs.sheet.away.panels[0].rows), ['Bo Out (OUT)', 'Bo Doubt (DOUBT)', 'Bo Fit', 'Bo Four'], 'the stat sheet, no team sheet');
   for (const p of panels) { assert.equal(p.length >= 4, true); assert.ok(!p.includes('Cy Gone'), 'the stat sheet names a player who is not in the squad'); }
   /* The older match card builds a double and a treble from its first players. */
-  assert.deepEqual(named(t.specs.match.candidates), ['Al Start', 'Bo Doubt (DOUBT)', 'Bosun Lawal (DOUBT)', 'Ed Next', 'Bo Fit', 'Flo Later', 'Bo Four', 'Bo Five'], 'the older match card');
+  assert.deepEqual(named(t.specs.match.candidates), ['Al Start', 'Bo Doubt (DOUBT)', 'Ed Next', 'Bo Fit', 'Flo Later', 'Bo Four', 'Bo Five'], 'the older match card');
   assert.deepEqual(named(t.day.legs), ['Al Start', 'Ca Fit'], 'the older day card, its legs');
   assert.deepEqual(list(t.day.fixtures).map((f) => f.top.name), ['Bo Out (OUT)', 'Ca Out (OUT)'], 'the older day card, its rows');
   assert.deepEqual(named(t.specs.season.legs), ['Al Start', 'Ca Fit'], 'the season card');
@@ -324,9 +325,16 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   const none = today({ sheet: null });
   assert.deepEqual(none.row, ['Cy Gone', 'Bo Out OUT', 'Di Bench', 'Al Start OUT', 'Bo Doubt DOUBT'], 'a row with no team sheet has changed');
   assert.deepEqual(none.combos[1].legs, ['Cy Gone', 'Di Bench', 'Bo Doubt DOUBT'], 'no team sheet: OUT is a leg, or DOUBT is not');
-  // Not sure of him, and the feed has him OUT: in the row, not a leg.
-  const maybe = today({ feed: { 'Bosun Lawal': 'Missing Fixture' } });
-  assert.ok(maybe.row.includes('Bosun Lawal OUT') && !maybe.combos.some((c) => /Lawal/.test(c.legs)), 'an uncertain player marked OUT');
+  /* Not sure of him, and all eleven starters are known to be other men: he can
+     only be on the bench. In the row, never a leg, whatever the feed says. */
+  for (const [feed, mark] of [[{}, ''], [{ 'Bosun Lawal': 'Missing Fixture' }, ' OUT']]) {
+    const maybe = today({ feed });
+    assert.ok(maybe.row.includes(`Bosun Lawal${mark}`), 'an uncertain player left the row');
+    assert.ok(!/Lawal/.test(JSON.stringify([maybe.combos, maybe.specs.match.candidates, maybe.day.legs, maybe.specs.season.legs])), 'a player who cannot be starting is a leg');
+  }
+  // One starter we cannot place: that could be him, so the feed decides.
+  const eleven = today({ sheet: { start: [...FULL.slice(0, 10), 'Who Isthis'], sub: ['Di Bench', 'Mohammed Olabosun Lawal'] }, feed: { 'Cy Gone': 'Missing Fixture', 'Di Bench': 'Missing Fixture', 'Al Start': 'Missing Fixture', 'Bosun Lawal': 'Questionable', 'Bo Out': 'Missing Fixture', 'Bo Doubt': 'Missing Fixture' } });
+  assert.deepEqual(eleven.combos[0].legs, ['Bosun Lawal DOUBT', 'Ed Next'], 'a starter is unknown, and a player who could be him is no leg');
   // Too few left: the section goes, as it does on a date with too few players.
   const few = { AAA: [['Di Bench', 0.4], ['Al Start', 0.3]], BBB: [['Bo Out', 0.4]], CCC: [['Ca Out', 0.4]], DDD: [] };
   assert.equal(today({ rated: few, feed: { 'Bo Out': 'Missing Fixture', 'Ca Out': 'Missing Fixture' } }).hidden, true, 'one leg left, and the section is still there');

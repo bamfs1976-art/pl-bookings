@@ -81,7 +81,7 @@ function page(st, { corners = true, only = null, accas = A, oldShare = false } =
     onRoute: () => true, sortKey: () => 'cards', sortCopy() {}, cornersOf: () => null, over25: () => 0.8, building() {},
     calendarKeys: () => [DAY], fmtDay: String, shortDay: String, fmtTime: () => '19:00', isFallbackDay: () => false,
     comboBlock: (title, _n, legs) => title + legs.map((l) => ` ${l.p.n}`).join(), refAbbr: String, candHTML: (_p, t) => t.p.n, cornersLine: () => '',
-    availFlag: () => '', pipMeter: () => '', band: () => ['', '']
+    pipMeter: () => '', band: () => ['', '']
   };
   if (oldShare) delete ctx.S.matchdayCard;
   ctx.window = { CornersCore: CC };
@@ -170,6 +170,22 @@ for (const st of OFF) for (const corners of [true, false]) for (const [have, acc
     assert.match(alone.run('dayGroupHTML("2026-12-30")'), /OFA/);
   });
 }
+/* A leg is priced as if the player is on the pitch, so a named substitute, who
+   has the best price here, is in no double, treble or card. He stays in the row. */
+check('today.html, a substitute is not a leg', () => {
+  const { run, ctx, els, specs, rows } = page('NS'), xi = Array.from({ length: 11 }, (_, i) => `Xi ${'abcdefghijk'[i]}son`);
+  rows[0].home.top[0].p.n = 'Di Bench'; rows[0].home.top[1].p.n = 'Al Start';
+  rows[0].L.players = ['Di Bench', 'Al Start', ...xi].map((n) => ({ c: 'OFA', n, p: 'MF' }));
+  ctx.XI_SHEETS = { 9: { OFA: { start: ['Al Start', ...xi.slice(0, 10)], sub: ['Di Bench', 'Xi kson'] } } };
+  run('renderCombos(); shareCalendar()');
+  const day = run('oldDaySpec("2026-12-30")');
+  assert.match(run('rowHTML(ALL[0])'), /Di Bench/, 'he has left the row');
+  assert.match(day.fixtures[0].top.name, /^Di Bench \(SUB\)$/);
+  for (const [what, legs] of [['the combos', els['#comboBody'].innerHTML], ['the older day card', names(day.legs)], ['the season card', names(specs.season.legs)]]) {
+    assert.ok(!/Di Bench/.test(legs), `${what}: a substitute is a leg`);
+    assert.match(legs, /Al Start/, `${what}: the next player did not move up`);
+  }
+});
 /* The hero numbers go through the same helper. */
 check('today.html, hero numbers', () => assert.equal((today.match(/\bhottest\(/g) || []).length >= 3, true, 'a hottest-match figure is worked out some other way'));
 

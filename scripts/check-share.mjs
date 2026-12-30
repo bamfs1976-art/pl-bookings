@@ -2038,6 +2038,51 @@ for (const [page, needle] of [
   assert.equal((await click('1H'))[1], 'new', 'a match in play lost its card');
 }
 
+/* ---- a marked name on a card ---------------------------------------------
+ * A mark makes a name longer. A combo is priced on every leg, so every leg is
+ * named whole, and so is every "Top:" player: smaller, then on two lines, then
+ * without the marks, and never cut. */
+{
+  const draw = async (card, spec) => {
+    glyph = (font) => Number(/(\d+)px/.exec(font || '')[1]) * 0.58;
+    const text = [], at = [], box = makeSandbox(text, at);
+    await box.PLDShare[card](spec);
+    for (const r of at) assert.ok(r.x1 <= 1080, `${card}: "${r.t}" runs off the card`);
+    glyph = () => 11;
+    return at;
+  };
+  const round = (names) => ({ league: 'ALL', title: 't', subtitle: 's', fixtures: [], legs: names.map((name, i) => ({ name, club: `C${i}`, prob: 0.4 - i / 50 })) });
+  const strong = (names) => ({ rows: Array.from({ length: 6 }, () => ({ code: 'PL', home: 'A', away: 'B', exp: 4, o35: 0.5, when: 'Tue', picks: names.map((name, i) => ({ name, prob: 0.4 - i / 50 })) })) });
+  const LISTS = [['M. Crooks (DOUBT)', 'E. Ampadu (DOUBT)', 'S. Longstaff'],
+    ['B. Norton-Cuffy (DOUBT)', 'José María Andrés Baixauli (DOUBT)', 'L. Gourna-Douath (DOUBT)'],
+    ['José María Andrés Baixauli (DOUBT)', 'José María Andrés Baixauli (DOUBT)', 'José María Andrés Baixauli (DOUBT)']];
+  for (const list of LISTS) for (const [card, spec, left, right] of [['roundCard', round, 188, 774], ['calendarCard', round, 188, 774], ['matchCard', (l) => ({ league: 'PL', title: 't', subtitle: 's', markets: [], heat: 4, candidates: round(l).legs }), 188, 774], ['strongestCard', strong, 64, 686]]) {
+    const unique = list.map((n, i) => (new Set(list).size === 1 ? n.replace('Andrés', ['Andrés', 'Andrea', 'Andreu'][i]) : n));
+    const at = (await draw(card, spec(unique))).filter((r) => r.x0 === left && (card !== 'strongestCard' || r.y > 330));
+    const text = at.map((r) => r.t).join(' ');
+    for (const n of unique) assert.ok(text.includes(n.replace(/ \([A-Z]+\)$/, '')), `${card} drops ${n}: ${text}`);
+    assert.ok(!/…/.test(text), `${card} cuts a name: ${text}`);
+    for (const r of at) {
+      assert.ok(r.x1 <= right + 1, `${card}: "${r.t}" runs into the numbers`);
+      if (/[A-Z]\. |José/.test(r.t)) assert.ok(Number(/(\d+)px/.exec(r.f)[1]) >= 15, `${card}: a name at ${r.f}`);
+    }
+  }
+  /* Short names are drawn as they always were. */
+  const plain = (await draw('roundCard', round(['A One', 'B Two', 'C Three']))).find((r) => r.t === 'A One + B Two + C Three');
+  assert.ok(plain && /26px/.test(plain.f), 'names that fitted have changed');
+}
+
+/* ---- a marked player's initials -------------------------------------------
+ * today.html writes the mark after the name, "R. Bentancur (SUB)". With no
+ * photo the disc must still say RB. */
+{
+  const text = readFileSync(join(root, 'assets/share.js'), 'utf8'), at = text.indexOf('function initials(');
+  const of = vm.runInNewContext(`(${text.slice(at, text.indexOf('\n  }', at) + 4)})`);
+  for (const [name, want] of [['R. Bentancur', 'RB'], ['R. Bentancur (SUB)', 'RB'], ['Costinha (DOUBT)', 'CO'], ['Costinha', 'CO'], ['', '?']]) {
+    assert.equal(of(name), want, `the initials of "${name}"`);
+  }
+}
+
 /* ---- the matchday card ---------------------------------------------------
  * One date: time, teams, expected cards, expected corners, in the order on
  * screen. A number on the wrong row still looks right, so each row's teams,
