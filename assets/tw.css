@@ -159,6 +159,8 @@ html[data-theme="dark"].lg-corners{--accent:var(--corners);--ring:var(--accent)}
 .lb-eflc .lb-dot{background:var(--eflc)}
 .lb-ll .lb-dot{background:var(--ll)}
 .lb-sa .lb-dot{background:var(--sa)}
+/* Home is the site rather than any league: a card, in the page's own accent. */
+.lb-home .lb-dot{width:7px;height:10px;border-radius:2px;background:var(--accent)}
 .lb-today .lb-dot{background:linear-gradient(135deg,var(--pl) 0%,var(--eflc) 33%,var(--ll) 66%,var(--sa) 100%)}
 /* The season calendar is the same three divisions as Today, so it carries the
    same three-league gradient — reversed, so the two are distinguishable at a
@@ -191,7 +193,8 @@ html[data-theme="dark"].lg-corners{--accent:var(--corners);--ring:var(--accent)}
    and a route rather than a page. */
 .lb-europe .lb-dot{background:var(--ucl)}
 .lb-corners .lb-dot{background:var(--corners)}
-/* ONE FILE, EIGHT ROUTES. today.html serves `/` (today's matches), /today (the
+/* ONE FILE, NINE ROUTES. today.html serves `/` (the day's standouts), /matches
+   (today's matches), /today (the
    season calendar), /accas (every combination), /derbies (every derby, all
    three divisions), /record (what the desk rated against what turned up),
    /booked (the cards actually shown), /europe (the Champions League ties
@@ -209,6 +212,7 @@ html[data-theme="dark"].lg-corners{--accent:var(--corners);--ring:var(--accent)}
    route is one line that cannot be half-written: forgetting it shows the new
    block everywhere instead of hiding the old blocks nowhere. `~=` so a block
    can name more than one route it belongs to. */
+[data-route="front"] [data-for]:not([data-for~="front"]),
 [data-route="home"] [data-for]:not([data-for~="home"]),
 [data-route="season"] [data-for]:not([data-for~="season"]),
 [data-route="accas"] [data-for]:not([data-for~="accas"]),

@@ -104,12 +104,13 @@
 <!-- Corners is current in the markup because every tab here belongs to it. -->
 <nav class="leaguebar" aria-label="Leagues">
   <div class="leaguebar-in">
-    <a class="lb-item lb-today" href="/"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-home" href="/"><span class="lb-dot"></span><span class="lb-full">Home</span><span class="lb-abbr">Home</span></a>
+    <a class="lb-item lb-today" href="/matches"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-corners" href="/corners" aria-current="page"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
     <a class="lb-item lb-accas" href="/accas"><span class="lb-dot"></span><span class="lb-full">Accas</span><span class="lb-abbr">Accas</span></a>
     <a class="lb-item lb-derbies" href="/derbies"><span class="lb-dot"></span><span class="lb-full">Derbies</span><span class="lb-abbr">Derbies</span></a>
     <a class="lb-item lb-record" href="/record"><span class="lb-dot"></span><span class="lb-full">Track record</span><span class="lb-abbr">Record</span></a>
     <a class="lb-item lb-booked" href="/booked"><span class="lb-dot"></span><span class="lb-full">Most booked</span><span class="lb-abbr">Booked</span></a>
-    <a class="lb-item lb-corners" href="/corners" aria-current="page"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
     <a class="lb-item lb-pl" href="/pl"><span class="lb-dot"></span><span class="lb-full">Premier League</span><span class="lb-abbr">PL</span></a>
     <a class="lb-item lb-eflc" href="/eflc"><span class="lb-dot"></span><span class="lb-full">Championship</span><span class="lb-abbr">Championship</span></a>
     <a class="lb-item lb-ll" href="/laliga"><span class="lb-dot"></span><span class="lb-full">La Liga</span><span class="lb-abbr">La Liga</span></a>
@@ -157,7 +158,7 @@
 
   <p class="combined-note">
     <span class="cn-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-    <span>Looking for cards? See <a href="/">today&rsquo;s matches</a> or the
+    <span>Looking for cards? See <a href="/matches">today&rsquo;s matches</a> or the
     <a href="/today">season calendar</a>.</span>
   </p>
 
@@ -300,7 +301,7 @@
   }
   function failed(err) {
     view.innerHTML = '<p class="empty">Something went wrong putting this page together, so it is empty rather than '
-      + 'wrong. <a href="/">Today&rsquo;s matches</a> and the league pages are not affected.</p>';
+      + 'wrong. <a href="/matches">Today&rsquo;s matches</a> and the league pages are not affected.</p>';
     if (window.console && console.error) console.error('corners page failed', err);
   }
   function render() {

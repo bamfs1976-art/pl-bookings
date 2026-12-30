@@ -1179,7 +1179,7 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
 
 /* ---- the two views must stay one implementation -------------------------- */
 /* One date at a time, or every date consolidated into a calendar. These are
-   now two ROUTES off one file — `/` and /today — rather than two radio
+   now two ROUTES off one file — /matches and /today — rather than two radio
    buttons, but nothing below changes because of that: they are still two
    renderings of the same priced rows, and the whole value of that is that a
    fixture reads identically either way. The things worth pinning are the ones
@@ -1188,7 +1188,7 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
    pricing, the confirmed-XI join and both card builders — so the first thing
    asserted is that the split is a route, not a copy. */
 assert.ok(/data-route/.test(todaySrc),
-  'today.html no longer reads a route, so `/` and /today are not two views of ' +
+  'today.html no longer reads a route, so /matches and /today are not two views of ' +
   'one file — check that the second page is not a forked copy of this one');
 for (const v of ['renderOne', 'renderAll']) {
   assert.ok(new RegExp(`function ${v}\\(`).test(todayCode),

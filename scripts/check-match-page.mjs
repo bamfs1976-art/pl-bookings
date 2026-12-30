@@ -398,7 +398,7 @@ for (const [id, word] of [[4, 'Postponed'], [5, 'Cancelled']]) {
 }
 for (const q of ['?lg=PL&id=999', '?lg=PL&id=1%3Cimg%20src=x%20onerror=alert(1)%3E', '?lg=<b>&id=1', '']) {
   const { html } = await draw(q, all);
-  has(html, 'Match not found', q); assert.match(html, /href="\/"/, 'no link to Today');
+  has(html, 'Match not found', q); assert.match(html, /href="\/matches"/, 'no link to Today');
   lacks(html, /<img|onerror|<b>&/, 'text from the address reaches the page');
 }
 { // A league that did not load is not a missing match.

@@ -40,7 +40,7 @@ for (const L of cron.LEAGUES) {
     assert.ok(existsSync(join(root, path.slice(1))), `${L.code}: ${path} does not exist`);
     assert.ok(load(path, name), `${L.code}: ${path} does not define ${name}`);
   }
-  assert.ok(existsSync(join(root, L.url === '/#p=gameweek' ? 'index.html' : L.url.slice(1))), `${L.code}: alert link ${L.url} goes nowhere`);
+  assert.ok(existsSync(join(root, L.url === '/pl#p=gameweek' ? 'index.html' : L.url.slice(1))), `${L.code}: alert link ${L.url} goes nowhere`);
   const fixtures = load(...L.fixtures), refs = load(...L.refs);
   const leagueYpg = C.leagueRates(refs).avgYpg;
   assert.ok(leagueYpg > 2 && leagueYpg < 7, `${L.code}: league figure ${leagueYpg} is not a yellow-cards-a-game number`);

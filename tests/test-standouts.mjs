@@ -153,6 +153,15 @@ test('ties go to the earlier kick-off, then the lower id', () => {
   assert.equal(lead([row(1, same.slice().reverse())]), 'Abe');
 });
 
+test('two leagues sharing an id, a kick-off and a name settle by league', () => {
+  const rows = ['SA', 'LL'].map((league) => row(7, [pl('Same', 0.4)],
+    { league, home: 'Same FC', kickoff: '2026-12-30T19:00:00Z', cards: 4, corners: 10 }));
+  for (const list of [rows, rows.slice().reverse()]) {
+    const s = C.standouts(list);
+    assert.deepEqual([s.player.row.league, s.cards.league, s.corners.league, s.double.legs[1].row.league], ['LL', 'LL', 'LL', 'SA']);
+  }
+});
+
 test('the rows are left as they were', () => {
   const rows = [row(2, [pl('B', 0.2), pl('A', 0.5)], { cards: 3 }), row(1, [pl('C', 0.4)], { cards: 5 })];
   const before = JSON.stringify(rows);

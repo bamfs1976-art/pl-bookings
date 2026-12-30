@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://media.api-sports.io; connect-src 'self' https://knodunjnsxelmpziupwk.supabase.co">
-<title>Flag &amp; Card · Today</title>
-<!-- WHICH OF THE TWO PAGES THIS IS, decided before anything paints.
-     `/` is the home page: today's matches across every division, riskiest
-     first. `/today` (and `/season`) is the whole season, every date.
-     ONE FILE SERVES BOTH deliberately. The pricing, the confirmed-XI join and
+<title>Flag &amp; Card · Booking and corner numbers</title>
+<!-- WHICH PAGE THIS IS, decided before anything paints.
+     `/` is the homepage: the day's standouts. `/matches` is today's matches
+     across every division, riskiest first, which `/` used to be. `/today` (and
+     `/season`) is the whole season, every date.
+     ONE FILE SERVES THEM ALL deliberately. The pricing, the confirmed-XI join and
      the share-card builders behind these two views are the same code, and this
      repository has been bitten repeatedly by one rule existing twice — the
      referee join reached seven copies, the player join three, and the matchday
@@ -20,6 +21,21 @@
 <script>
   (function () {
     var p = location.pathname.replace(/\/+$/, '') || '/';
+    /* OLD LINKS TO `/`. It was the match list until 30 December 2026, and the
+       Premier League desk before that. Links from both are still out there, in
+       shared messages and in alerts already delivered, and what they ask for is
+       after the #. `/` reads none of it itself, so each goes to the page that
+       does, with whatever else the address carried. Listened for as well,
+       because opening one over the homepage changes the # without a load. */
+    var forward = function () {
+      var h = String(location.hash || '').replace(/^#/, '');
+      var to = /^d=\d{4}-\d{2}-\d{2}$/.test(h) ? ['/matches', h]
+        : h === 'all' ? ['/today'] : h === 'accas' ? ['/accas']
+        : h === 'guide' ? ['/pl', 'p=guide']
+        : /^(p|club|pos|q|low|watch|gw)=/.test(h) ? ['/pl', h] : null;
+      if (to) location.replace(to[0] + location.search + (to[1] ? '#' + to[1] : ''));
+    };
+    if (p === '/') { forward(); window.addEventListener('hashchange', forward); }
     /* FOUR ROUTES OFF ONE FILE, and the last two are the reason the first two
        are routes rather than pages. Every acca this site builds was already
        here or on the Premier League desk, scattered: the day's acca under
@@ -36,7 +52,8 @@
        confirmed-XI join and both card builders — see the note in
        scripts/check-share.mjs, which asserts that this split stays a route and
        never becomes a copy. */
-    var route = p === '/accas' || p === '/accas.html' ? 'accas'
+    var route = p === '/' ? 'front'
+      : p === '/accas' || p === '/accas.html' ? 'accas'
       : p === '/derbies' || p === '/derbies.html' ? 'derbies'
       : p === '/record' || p === '/record.html' ? 'record'
       : p === '/booked' || p === '/booked.html' ? 'booked'
@@ -45,7 +62,9 @@
       : (p === '/today' || p === '/season' || p === '/today.html') ? 'season'
       : 'home';
     document.documentElement.setAttribute('data-route', route);
-    document.title = route === 'europe'
+    document.title = route === 'front'
+      ? 'Flag & Card · The day\u2019s standouts'
+      : route === 'europe'
       ? 'Flag & Card · Champions League: the ties this desk can price'
       : route === 'accas'
       ? 'Flag & Card · Accas: every combination, in one place'
@@ -62,7 +81,7 @@
       : "Flag & Card · Today's matches";
   })();
 </script>
-<meta name="description" content="Every match across the Premier League, Championship, La Liga and Serie A on one day, or a consolidated calendar of every date, ranked by booking heat, with a combined share card per date.">
+<meta name="description" content="The day's standout booking, card and corner numbers across the Premier League, Championship, La Liga and Serie A, with every match ranked by booking heat and a calendar of the whole season.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- PNG fallbacks. The SVG is the better icon where it is honoured, but
      Safari has never used one for a tab and several feed readers and
@@ -138,6 +157,52 @@
     background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
   .revealbar{padding:10px 4px;border-bottom:1px solid var(--border)}
 
+  /* ---- the homepage ----------------------------------------------------- */
+  /* The first rule is in tw.css with the other routes. It is here as well
+     because that file can be five minutes older than this one, and without it
+     every other view's heading would show on the homepage. */
+  [data-route="front"] [data-for]:not([data-for~="front"]){display:none}
+  .front{padding-top:22px}
+  .front h1{font-size:clamp(27px,3.4vw,34px);font-weight:800;letter-spacing:-.025em}
+  .front h2{font-size:20px;font-weight:700;letter-spacing:-.015em;margin:26px 0 12px}
+  .fr-intro{margin:8px 0 0;font-size:16.5px;line-height:1.45;color:var(--text-2)}
+  .fr-note{margin:8px 0 0;font-size:14.5px;line-height:1.45;color:var(--text-2)}
+  .fr-grid{display:grid;gap:12px;margin-top:18px}
+  .fr-grid:empty{display:none}
+  .fr-card,.fr-link{display:block;min-width:0;background:var(--surface);color:var(--text);
+    border:1px solid var(--border);border-radius:14px;text-decoration:none}
+  .fr-card{padding:16px}
+  .fr-label{display:block;font-size:14px;font-weight:600;color:var(--text-2)}
+  .fr-row{display:flex;align-items:center;gap:14px;min-height:44px}
+  /* The name gives way and wraps; the number never does. */
+  .fr-name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:20px;font-weight:700;line-height:1.25}
+  .fr-name a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+  .fr-n{flex:none;font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1;
+    font-variant-numeric:tabular-nums;color:var(--accent)}
+  .fr-n.cn{color:var(--corners)}
+  .fr-why{display:block;margin-top:2px;font-size:15px;line-height:1.45;color:var(--text-2)}
+  .fr-more>*+*{margin-top:10px}
+  .fr-link,.fr-link summary{font-size:16.5px;font-weight:700}
+  a.fr-link,.fr-link summary{display:flex;align-items:center;gap:12px;min-height:50px;padding:10px 16px}
+  .fr-link b{margin-left:auto;color:var(--accent)}
+  .fr-link summary{cursor:pointer;list-style:none;border-radius:13px}
+  .fr-link summary::-webkit-details-marker{display:none}
+  .fr-link summary::after{content:"";margin-left:auto;width:8px;height:8px;border:solid var(--text-2);
+    border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+  .fr-link[open] summary::after{transform:translateY(2px) rotate(225deg)}
+  .fr-link li a{display:flex;align-items:center;min-height:44px;padding:0 16px;color:var(--text);font-size:15.5px;font-weight:500}
+  .fr-link ul{list-style:none;margin:0;padding:0 0 8px}
+  .fr-card:focus-visible,.fr-link:focus-visible,.fr-link summary:focus-visible,.front a:focus-visible{
+    outline:3px solid var(--ring);outline-offset:2px;border-radius:14px}
+  .fr-18{margin:22px 0 0;font-size:14.5px;color:var(--text-2)}
+  .fr-18 a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:3px}
+  @media (hover:hover){ a.fr-card:hover,a.fr-link:hover{border-color:var(--accent)} .fr-name a:hover{text-decoration:underline} }
+  @media (min-width:760px){
+    .fr-grid{grid-template-columns:1fr 1fr;gap:14px}
+    .fr-more{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
+    .fr-more>*+*{margin-top:0}
+  }
+
   /* ---- iPhone ---------------------------------------------------------- */
   /* The viewport is declared viewport-fit=cover, which extends the page under
      the notch and the home indicator. That is only correct if the content is
@@ -189,12 +254,13 @@
      exists: the other two divisions were live but effectively unreachable. -->
 <nav class="leaguebar" aria-label="Leagues">
   <div class="leaguebar-in">
-    <a class="lb-item lb-today" href="/"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-home" href="/"><span class="lb-dot"></span><span class="lb-full">Home</span><span class="lb-abbr">Home</span></a>
+    <a class="lb-item lb-today" href="/matches"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-corners" href="/corners"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
     <a class="lb-item lb-accas" href="/accas"><span class="lb-dot"></span><span class="lb-full">Accas</span><span class="lb-abbr">Accas</span></a>
     <a class="lb-item lb-derbies" href="/derbies"><span class="lb-dot"></span><span class="lb-full">Derbies</span><span class="lb-abbr">Derbies</span></a>
     <a class="lb-item lb-record" href="/record"><span class="lb-dot"></span><span class="lb-full">Track record</span><span class="lb-abbr">Record</span></a>
     <a class="lb-item lb-booked" href="/booked"><span class="lb-dot"></span><span class="lb-full">Most booked</span><span class="lb-abbr">Booked</span></a>
-    <a class="lb-item lb-corners" href="/corners"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
     <a class="lb-item lb-pl" href="/pl"><span class="lb-dot"></span><span class="lb-full">Premier League</span><span class="lb-abbr">PL</span></a>
     <a class="lb-item lb-eflc" href="/eflc"><span class="lb-dot"></span><span class="lb-full">Championship</span><span class="lb-abbr">Championship</span></a>
     <a class="lb-item lb-ll" href="/laliga"><span class="lb-dot"></span><span class="lb-full">La Liga</span><span class="lb-abbr">La Liga</span></a>
@@ -206,6 +272,32 @@
 
 
 <main class="wrap" id="main">
+  <!-- THE HOMEPAGE, `/`. Drawn by renderFront() from the rows the match list
+       prices. The heading names no day until the page knows which one it is. -->
+  <section class="front" data-for="front">
+    <h1 id="frontTitle">The day&rsquo;s standouts</h1>
+    <p class="fr-intro" id="frontIntro" role="status">Working out the numbers.</p>
+    <p class="fr-note" id="frontNote" hidden></p>
+    <div class="fr-grid" id="frontPicks"></div>
+    <!-- The share cards and the record go here, between the picks and the links. -->
+    <h2>See more</h2>
+    <div class="fr-more">
+      <a class="fr-link" id="frontAll" href="/matches">All matches</a>
+      <a class="fr-link" href="/accas">Accas</a>
+      <details class="fr-link">
+        <summary>League pages</summary>
+        <ul>
+          <li><a href="/pl">Premier League</a></li>
+          <li><a href="/eflc">Championship</a></li>
+          <li><a href="/laliga">La Liga</a></li>
+          <li><a href="/seriea">Serie A</a></li>
+        </ul>
+      </details>
+    </div>
+    <p class="fr-18">18+ only. Research, not betting advice. <a href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer">BeGambleAware.org</a></p>
+  </section>
+  <!-- END OF THE HOMEPAGE -->
+
   <!-- TWO HEROES, one shown per route by CSS on <html data-route>. Both are in
        the markup rather than written by JS so the page has real headings for a
        reader, a crawler and a screen reader before any script has run. -->
@@ -230,7 +322,7 @@
       share card. Below it, <b>the week&rsquo;s nine-fold</b>: three to win, three both teams
       carded and three over 2.5 cards, all nine from different matches across the seven days
       ahead. Priced with the bookmaker&rsquo;s margin left in.
-      For what is on right now, see <a href="/">today&rsquo;s matches</a>.
+      For what is on right now, see <a href="/matches">today&rsquo;s matches</a>.
     </p>
     <div class="stats" id="statsSeason"></div>
   </section>
@@ -266,7 +358,7 @@
       other&rdquo;, and a pair only appears while <b>both</b> clubs are in that division —
       which is why West Ham v Millwall is a Championship fixture this season and the Premier
       League&rsquo;s West Midlands derby is Villa and Coventry.
-      For every other fixture, see <a href="/">today&rsquo;s matches</a> or the
+      For every other fixture, see <a href="/matches">today&rsquo;s matches</a> or the
       <a href="/today">season calendar</a>.
     </p>
     <div class="stats" id="statsDerbies"></div>
@@ -313,7 +405,7 @@
       time, so a Friday fixture and the following Monday's belong to the same week of
       football however the calendar falls.
       For what the desk <i>expects</i> rather than what happened, see
-      <a href="/">today&rsquo;s matches</a>; for how those forecasts have scored, the
+      <a href="/matches">today&rsquo;s matches</a>; for how those forecasts have scored, the
       <a href="/record">track record</a>.
     </p>
     <div class="stats" id="statsBooked"></div>
@@ -541,7 +633,7 @@
     <div class="ft">
       <section class="ft-col" aria-labelledby="ftAbout">
         <h2 class="ft-h" id="ftAbout">About &amp; method</h2>
-        <p>Every match across four divisions on one day, ranked by <span data-by="cards">booking heat</span><span data-by="corners" hidden>expected corners</span>. The <a href="/">Premier League</a>, <a href="/eflc">Championship</a>, <a href="/laliga">La Liga</a> and <a href="/seriea">Serie A</a> desks, same risk formula and same tested core, read side by side. It does not pick players or price markets.</p>
+        <p>Every match across four divisions on one day, ranked by <span data-by="cards">booking heat</span><span data-by="corners" hidden>expected corners</span>. The <a href="/pl">Premier League</a>, <a href="/eflc">Championship</a>, <a href="/laliga">La Liga</a> and <a href="/seriea">Serie A</a> desks, same risk formula and same tested core, read side by side. The homepage standouts are the highest numbers from that list, for players who play regularly. They are research, not a prediction of what will happen.</p>
       </section>
       <section class="ft-col" aria-labelledby="ftData">
         <h2 class="ft-h" id="ftData">Data sources</h2>
@@ -936,14 +1028,18 @@
 
   var ALL = [], DAYS = {}, DAYKEYS = [];
 
-  function index() {
-    LEAGUES.forEach(function (L) {
-      L.fixtures.forEach(function (fx) {
-        if (!fx.d) return;
-        var p = price(L, fx);
-        if (p) ALL.push(p);
-      });
+  function indexLeague(L) {
+    L.fixtures.forEach(function (fx) {
+      if (!fx.d) return;
+      var p = price(L, fx);
+      if (p) ALL.push(p);
     });
+  }
+  function index() {
+    LEAGUES.forEach(indexLeague);
+    indexDays();
+  }
+  function indexDays() {
     ALL.forEach(function (p) {
       (DAYS[dayKey(p.fx.d)] = DAYS[dayKey(p.fx.d)] || []).push(p);
     });
@@ -1450,7 +1546,7 @@
 
   /* The whole page for one address, before any match record has arrived. */
   function matchHTML(q) {
-    var today = '<p><a href="/">See today&rsquo;s matches</a></p>';
+    var today = '<p><a href="/matches">See today&rsquo;s matches</a></p>';
     var byCode = function (list) { return list.filter(function (x) { return x.code === q.lg; })[0]; };
     var L = q && byCode(LEAGUES);
     if (q && !L) {
@@ -1622,6 +1718,197 @@
       + 'rate its own division produced, so the percentages compare directly '
       + 'across leagues.';
     $('#cover').textContent = note;
+  }
+
+  /* ---- the homepage ------------------------------------------------------ */
+  /* THE DAY'S STANDOUTS. PLDCore.standouts chooses; everything it chooses from
+     is a row index() has priced, so a number here is the number on the list. */
+
+  /* The day the page is about: today if a match today is still to start, or
+     the next date that has one. Today is the UK's. null when none is left. */
+  function toStart(p) {
+    return !calledOff(p.fx) && !kickedOff(p.L, p.fx) && (!p.fx.st || p.fx.st === 'NS' || p.fx.st === 'TBD');
+  }
+  function frontDay() {
+    var today = sheetDay(Date.now());
+    return DAYKEYS.filter(function (k) { return k >= today && DAYS[k].some(toStart); })[0] || null;
+  }
+
+  /* A player's own minutes and bookings THIS season, or null when the files do
+     not say. In the Premier League file `min` and `yc` are this season's only on
+     a row marked PL: EFL is last season in the division below and NEW is
+     nothing. The other three keep this season apart, as `sm` and `sc`, because
+     their `min` can be last season's.
+
+     A MOVE BETWEEN CLUBS. The minutes travel with the player, and his new club
+     never gave him them. The bookings ledger holds his last five appearances
+     for the club he is at now, so fewer than five that could not have held his
+     minutes, or none at all, says they were played elsewhere. With five or
+     more here it cannot tell, and by then he does play. */
+  function thisSeason(L, pl) {
+    var min = L.code === 'PL' ? (pl.b === 'PL' ? pl.min : null) : pl.sm;
+    var yc = L.code === 'PL' ? (pl.b === 'PL' ? pl.yc : null) : pl.sc;
+    var form = L.bookings && L.bookings.form;
+    if (min > 0 && form) {
+      var apps = String(form[pl.c + '|' + pl.n] || '').length;
+      if (apps < 5 && min > apps * 90) return { min: null, yc: null };
+    }
+    return { min: min == null ? null : Number(min), yc: yc == null ? null : Number(yc) };
+  }
+  /* League matches a club has finished. The fixture files hold no cup ties. */
+  function clubMatches(L, short) {
+    if (!L.finished) {
+      L.finished = {};
+      L.fixtures.forEach(function (f) {
+        if (C.isPlayed(f)) [f.h, f.a].forEach(function (c) { L.finished[c] = (L.finished[c] || 0) + 1; });
+      });
+    }
+    return L.finished[short] || 0;
+  }
+
+  /* One priced row as the chooser takes it. */
+  function frontRow(p) {
+    var L = p.L, fx = p.fx, corners = cornersOf(p), players = [];
+    var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : null; };
+    var ten = corners && corners.lines.filter(function (l) { return l.line === 9.5; })[0];
+    ['home', 'away'].forEach(function (k) {
+      var short = fx[k === 'home' ? 'h' : 'a'], roles = rolesFor(L, fx, short) || {};
+      /* Every player who could go into a double, not the first four: rarely
+         used ones can fill those and hide the man who plays. */
+      riskList(p, k, 99, function (s) {
+        return s.canStart && !(s.mark && s.mark.text === 'OUT');
+      }).forEach(function (t) {
+        var mine = thisSeason(L, t.p);
+        players.push({ name: t.p.n, club: t.p.c, prob: num(t.prob), mark: t.mark ? t.mark.text : null,
+          confirmed: roles[t.p.n] === 'start', min: mine.min, yc: mine.yc, clubMatches: clubMatches(L, short) });
+      });
+    });
+    return { id: fx.id, league: L.code, kickoff: unconfirmed(L, fx) ? null : fx.d,
+      started: !toStart(p) && !calledOff(fx), off: !!calledOff(fx),
+      home: clubName(L, fx.h), away: clubName(L, fx.a),
+      cards: num(p.m.expected), over35: num(p.m.over && p.m.over[3.5]),
+      corners: num(corners && corners.exp.total), over95: num(ten && ten.ours),
+      sheet: !!(XI_SHEETS && XI_SHEETS[String(fx.id)]), players: players };
+  }
+
+  function frontWhen(row) { return row.kickoff ? fmtTime(row.kickoff) : 'Kick-off time to be confirmed'; }
+  function frontHref(row) { return '/match?lg=' + esc(row.league) + '&amp;id=' + esc(row.id); }
+  /* "A 70% chance of four cards or more." */
+  function chance(v, what) {
+    if (v == null) return '';
+    var n = Math.round(v * 100);
+    return ' ' + (n > 99 ? 'More than a 99%' : n < 1 ? 'Less than a 1%'
+      : (n === 8 || n === 11 || n === 18 || (n >= 80 && n < 90) ? 'An ' : 'A ') + n + '%')
+      + ' chance of ' + what + '.';
+  }
+  function playerWhy(row, pl) {
+    var times = pl.yc === 0 ? 'Not booked' : 'Booked ' + (pl.yc === 1 ? 'once' : pl.yc === 2 ? 'twice' : pl.yc + ' times');
+    return row.home + ' v ' + row.away + ', ' + (row.kickoff ? fmtTime(row.kickoff) : 'kick-off time to be confirmed') + '.'
+      + (pl.min > 0 && pl.yc != null ? ' ' + times + ' in ' + pl.min.toLocaleString('en-GB')
+          + (pl.min === 1 ? ' minute' : ' minutes') + ' this season.' : '')
+      + (pl.confirmed ? ' Named in the starting team.' : row.sheet ? '' : ' Team sheets are not out yet.');
+  }
+  /* "About 1 in 7" is the double's chance rounded, and nothing is said at a
+     chance where that would read 1 in 1. */
+  function doubleWhy(prob) {
+    var n = prob > 0 ? Math.round(1 / prob) : 0;
+    return (n > 1 ? 'About 1 in ' + n.toLocaleString('en-GB') + '. ' : '') + (prob < 0.5 ? 'More likely to lose than win.' : '');
+  }
+  function pickHTML(kind, label, name, number, why, href) {
+    var tag = href ? 'a' : 'div';
+    return '<' + tag + ' class="fr-card" data-pick="' + kind + '"' + (href ? ' href="' + href + '"' : '') + '>'
+      + '<span class="fr-label">' + label + '</span>'
+      + '<span class="fr-row"><span class="fr-name">' + name + '</span>'
+      + '<span class="fr-n' + (kind === 'corners' ? ' cn' : '') + '">' + number + '</span></span>'
+      + (why ? '<span class="fr-why">' + esc(why) + '</span>' : '') + '</' + tag + '>';
+  }
+  function picksHTML(got) {
+    var out = '', match = function (row) { return esc(row.home + ' v ' + row.away); };
+    if (got.player) {
+      out += pickHTML('player', 'Most likely to be booked', esc(got.player.player.name), pct(got.player.player.prob),
+        playerWhy(got.player.row, got.player.player), frontHref(got.player.row));
+    }
+    if (got.cards) {
+      out += pickHTML('cards', 'Most cards expected', match(got.cards), n1(got.cards.cards),
+        frontWhen(got.cards) + '.' + chance(got.cards.over35, 'four cards or more'), frontHref(got.cards));
+    }
+    if (got.corners) {
+      out += pickHTML('corners', 'Most corners expected', match(got.corners), n1(got.corners.corners),
+        frontWhen(got.corners) + '.' + chance(got.corners.over95, 'ten corners or more'), frontHref(got.corners));
+    }
+    if (got.double) {
+      /* Two matches, so each name is its own link. */
+      out += pickHTML('double', 'The day&rsquo;s double, both to be booked', got.double.legs.map(function (l) {
+        return '<a href="' + frontHref(l.row) + '">' + esc(l.player.name) + '</a>';
+      }).join(' and '), pct(got.double.prob), doubleWhy(got.double.prob));
+    }
+    return out;
+  }
+
+  /* The leagues, prepared and priced one at a time, so that a file that is
+     there but broken costs this page its own league and nothing else. */
+  function frontLoad() {
+    LEAGUES = readFrames().filter(function (L) {
+      var had = ALL.length;
+      try { prepare(L); indexLeague(L); return true; } catch (e) { ALL.length = had; return false; }
+    });
+    indexDays();
+  }
+
+  function renderFront() {
+    markRoute();
+    if (window.PLDLeagueBar) window.PLDLeagueBar.center();
+    var intro = $('#frontIntro'), all = $('#frontAll');
+    frontLoad();
+    if (!LEAGUES.length) {
+      intro.textContent = 'The match data could not be loaded. Reload the page to try again.';
+      return;
+    }
+    var missing = SOURCES.filter(function (s) {
+      return !LEAGUES.some(function (L) { return L.code === s.code; });
+    }).map(function (s) { return s.name; });
+    if (missing.length) {
+      $('#frontNote').hidden = false;
+      $('#frontNote').textContent = 'The ' + (missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' : '')
+        + missing[missing.length - 1] + ' data could not be loaded, so these standouts do not cover '
+        + (missing.length > 1 ? 'them.' : 'it.');
+    }
+    var key = frontDay(), today = sheetDay(Date.now());
+    if (!key) { intro.textContent = 'There are no more matches to show yet.'; return; }
+
+    var at = function (opts) {
+      return new Date(key + 'T12:00:00Z').toLocaleDateString('en-GB', opts).replace(',', '');
+    };
+    var date = at({ weekday: 'long', day: 'numeric', month: 'long' }), weekday = at({ weekday: 'long' });
+    /* A weekday alone names one day only inside the coming week. */
+    var near = Date.parse(key) - Date.parse(today) < 7 * 86400000;
+    var rows = rowsFor(key, 'cards');
+    $('#frontTitle').textContent = key === today ? 'Today\u2019s standouts'
+      : near ? weekday + '\u2019s standouts' : 'Standouts for ' + date;
+    all.setAttribute('href', key === defaultDay() ? '/matches' : '/matches#d=' + key);
+    all.innerHTML = 'All of ' + (key === today ? 'today&rsquo;s matches' : near ? weekday + '&rsquo;s matches' : 'the matches on ' + date)
+      + ' <b>' + rows.length + '</b>';
+
+    /* This page can be five minutes newer than core.js. */
+    if (typeof C.standouts !== 'function') {
+      intro.textContent = 'The standouts could not be worked out. Reload the page in five minutes, or use the links below.';
+      return;
+    }
+    var got = C.standouts(rows.map(frontRow));
+    var some = got.priced + (got.priced === 1 ? ' match ' : ' matches ');
+    var going = key === today && rows.some(function (p) { return !calledOff(p.fx) && !toStart(p); });
+    intro.textContent = (key === today ? date + '. ' : whyNotToday(DAYS[today] || [], missing.length) + ' These are for ' + date + '. ')
+      + some + (going ? 'still to start' : 'priced')
+      + (got.firstKickoff ? ', ' + (got.priced === 1 ? '' : 'first ') + 'kick-off ' + fmtTime(got.firstKickoff) : '') + '.';
+    $('#frontPicks').innerHTML = picksHTML(got);
+  }
+  /* Why the page is not about today. With a league missing it cannot speak for
+     every match there is. */
+  function whyNotToday(rows, partial) {
+    if (!rows.length) return partial ? 'No matches today in the leagues we could load.' : 'No matches today.';
+    var off = rows.length - playable(rows).length;
+    var how = off === rows.length ? 'been called off' : off ? 'started or been called off' : 'started';
+    return partial ? 'Every match we could load for today has ' + how + '.' : 'Today\u2019s matches have all ' + how + '.';
   }
 
   /* ---- the whole calendar ----------------------------------------------- */
@@ -3237,17 +3524,17 @@
   }
 
   /* WHICH VIEW THIS PAGE IS, from the route rather than from a control. The
-     three-way switcher became two URLs: `/` is the day, /today is the season.
+     three-way switcher became two URLs: /matches is the day, /today is the season.
      Kept as a function returning the old vocabulary so every call site below
      reads exactly as it did — the question "am I in the calendar?" has not
      changed, only who answers it. */
   var ROUTE = document.documentElement.getAttribute('data-route');
-  /* THE KNOWN ROUTES, listed once. Anything else is the home page — a saved
+  /* THE KNOWN ROUTES, listed once. Anything else is the match list — a saved
      copy, a crawler that ignored the head script, a typo'd path. Forgetting to
      add a route here is silent: the head stamps data-route correctly, the CSS
      shows the right blocks, and the SCRIPT quietly builds the home page
      underneath them. It cost this route a debugging session. */
-  if (['season', 'accas', 'derbies', 'record', 'booked', 'europe', 'match'].indexOf(ROUTE) < 0) ROUTE = 'home';
+  if (['front', 'season', 'accas', 'derbies', 'record', 'booked', 'europe', 'match'].indexOf(ROUTE) < 0) ROUTE = 'home';
   /* The accas and derbies routes show no fixture list, so which LIST they
      would have shown is not a question they ask. Both index and price exactly
      as the other two do — the slips and the derby heat are built off the same
@@ -3262,6 +3549,23 @@
      matched none of the exclusions and inherited everything. */
   function onRoute(names) {
     return (' ' + names + ' ').indexOf(' ' + ROUTE + ' ') >= 0;
+  }
+
+  function markRoute() {
+    /* The view radios are gone — the route decides. The league bar's own item
+       is marked here rather than in the markup, because one file is two pages
+       and only one of them is current at a time. */
+    var cur = document.querySelector(
+      ROUTE === 'front' ? '.lb-home'
+      : ROUTE === 'season' ? '.lb-season'
+      : ROUTE === 'accas' ? '.lb-accas'
+      : ROUTE === 'derbies' ? '.lb-derbies'
+      : ROUTE === 'record' ? '.lb-record'
+      : ROUTE === 'booked' ? '.lb-booked'
+      : ROUTE === 'europe' ? '.lb-europe'
+      : ROUTE === 'match' ? '.lb-today'
+      : '.lb-today');
+    if (cur) cur.setAttribute('aria-current', 'page');
   }
 
   function render() {
@@ -4064,20 +4368,25 @@
      is made to announce itself. A blank page tells nobody anything; a blank
      page that names the error can be read out over a phone. */
   function bootFailed(err) {
+    if (ROUTE === 'front') {
+      $('#frontPicks').innerHTML = '';
+      $('#frontIntro').textContent = 'The standouts could not be worked out. Reload the page to try again, or use the links below.';
+      return;
+    }
     try {
       $('#stats').innerHTML = '';
       $('#list').innerHTML = '';
       $('#empty').hidden = false;
       $('#empty').innerHTML = 'Something went wrong assembling the combined view, so '
         + 'this page is empty rather than wrong. The individual '
-        + '<a href="/">Premier League</a>, <a href="/eflc">Championship</a> and '
+        + '<a href="/pl">Premier League</a>, <a href="/eflc">Championship</a> and '
         + '<a href="/laliga">La Liga</a> and <a href="/seriea">Serie A</a> desks are unaffected.<br>'
         + '<span style="font-family:var(--mono);font-size:11.5px;color:var(--text-3)">'
         + String((err && (err.message || err)) || 'unknown error') + '</span>';
       $('#shareBtn').disabled = true;
       $('#day').disabled = true;
       $('#matchBody').innerHTML = '<h1>Match</h1><p class="note">This match could not be loaded. '
-        + 'Reload the page to try again.</p><p><a href="/">See today&rsquo;s matches</a></p>';
+        + 'Reload the page to try again.</p><p><a href="/matches">See today&rsquo;s matches</a></p>';
     } catch (e) { /* the DOM itself is gone; nothing useful left to do */ }
   }
 
@@ -4100,6 +4409,9 @@
     PLDProfile.colours(window.PLDClubColours.merged());
   }
   if (typeof PLDProfile !== 'undefined' && PLDProfile.wire) PLDProfile.wire();
+  /* The homepage has none of the controls below, and writes nothing to its
+     address. */
+  if (ROUTE === 'front') { renderFront(); return; }
   LEAGUES = readFrames();
   LEAGUES.forEach(prepare);
   index();
@@ -4201,19 +4513,7 @@
       render();
     });
     $('#multiChk').addEventListener('change', render);
-    /* The view radios are gone — the route decides. The league bar's own item
-       is marked here rather than in the markup, because one file is two pages
-       and only one of them is current at a time. */
-    var cur = document.querySelector(
-      ROUTE === 'season' ? '.lb-season'
-      : ROUTE === 'accas' ? '.lb-accas'
-      : ROUTE === 'derbies' ? '.lb-derbies'
-      : ROUTE === 'record' ? '.lb-record'
-      : ROUTE === 'booked' ? '.lb-booked'
-      : ROUTE === 'europe' ? '.lb-europe'
-      : ROUTE === 'match' ? '.lb-today'
-      : '.lb-today');
-    if (cur) cur.setAttribute('aria-current', 'page');
+    markRoute();
     /* Only the derby list redraws — nothing else on the page reads it. */
     if ($('#derbyUpcoming')) {
       $('#derbyUpcoming').addEventListener('change', renderDerbies);

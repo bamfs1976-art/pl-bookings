@@ -7,6 +7,21 @@ work, newest first: what changed, what was deferred and why. Everything before
 in [docs/decisions.md](docs/decisions.md); the audit itself is
 [docs/audit-2026-07.md](docs/audit-2026-07.md).
 
+## The site opens on the day's standouts (2026-12-30)
+
+`/` is four picks from the match list: the player most likely to be booked, the
+most cards, the most corners and a double. The list is unchanged and is now at
+`/matches`. Both are views of `today.html`, so nothing is priced twice.
+
+- **Who can lead.** Players with at least half their club's league minutes this
+  season, or named in a confirmed team. Never a DOUBT, OUT or SUB.
+- **Moved in mid-season.** The feed's minutes follow the player. If the bookings
+  ledger's appearances for his present club could not hold them, they are
+  treated as unknown. After five appearances there it cannot tell.
+- **Old links to `/`** go to the page that reads them. Referee alerts now open
+  `/pl` directly; they had been landing on the match list.
+- **Not changed:** any price, model, acca, record job or data file.
+
 ## Renamed Flag & Card (2026-12-30)
 
 Every place a reader sees the name, every card and the connector's title now say

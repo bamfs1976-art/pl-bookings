@@ -637,6 +637,11 @@ jobs:
       - name: Unit tests (standouts)
         run: node tests/test-standouts.mjs
 
+      # The page itself, and the match list it moved to /matches. Runs the page's
+      # own scripts: old links, who may lead, whose minutes, which day.
+      - name: The homepage names regular players and the right day
+        run: node scripts/check-home.mjs
+
       # The corners model. The backtest asserts that it still beats the league
       # average on unseen seasons, and the test replays those seasons through
       # assets/corners.js so the shipped maths cannot drift from the tested maths.
