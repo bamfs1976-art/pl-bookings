@@ -1,7 +1,7 @@
-# Bookings Desk
+# Flag & Card
 
 Player-bookings research for the Premier League, the EFL Championship and La
-Liga, live at [bookingsdesk.netlify.app](https://bookingsdesk.netlify.app).
+Liga, live at [flagandcard.netlify.app](https://flagandcard.netlify.app).
 Every player's chance of a card in his next fixture, priced from his own foul
 and caution record, the referee, the venue, the opponent and the game state,
 with the referee tables, club discipline, fixtures, share cards and a pick

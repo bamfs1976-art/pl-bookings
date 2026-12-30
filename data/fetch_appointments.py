@@ -92,8 +92,8 @@ DATA = Path(__file__).resolve().parent
 # A real one. Both publishers serve a public page to a browser and neither is
 # being asked for anything a reader could not open; a blank agent is the thing
 # that gets refused.
-UA = ("Mozilla/5.0 (compatible; BookingsDesk/1.0; "
-      "+https://bookingsdesk.netlify.app) referee-appointments")
+UA = ("Mozilla/5.0 (compatible; FlagAndCard/1.0; "
+      "+https://flagandcard.netlify.app) referee-appointments")
 TIMEOUT = 45
 
 FIXTURES = {"LL": "laliga_fixtures.js", "EFLC": "eflc_fixtures.js",

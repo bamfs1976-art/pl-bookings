@@ -653,6 +653,12 @@ jobs:
       - name: The match page and its states
         run: node scripts/check-match-page.mjs
 
+      # The old name in a title, a card or a notification, or the new one in a
+      # storage key, a table or the connector's id, which would lose what
+      # readers have saved with no error anywhere.
+      - name: One name everywhere, and nothing saved renamed
+        run: node scripts/check-brand.mjs
+
       # A postponed match keeps its row and its price. It must supply no leg,
       # no share card and no total on any page, in all five called-off states.
       - name: Called-off matches stay out of picks and totals

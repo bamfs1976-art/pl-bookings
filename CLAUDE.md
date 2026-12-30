@@ -1,6 +1,6 @@
-# Bookings Desk: brief for Claude
+# Flag & Card: brief for Claude
 
-Player-bookings research at bookingsdesk.netlify.app, for the Premier League, Championship, La Liga and Serie A.
+Player-bookings research at flagandcard.netlify.app, for the Premier League, Championship, La Liga and Serie A.
 Static pages and vanilla JavaScript. No build step.
 
 ## Merging and releasing

@@ -1,6 +1,6 @@
 # The MCP connector
 
-`https://bookingsdesk.netlify.app/api/mcp` lets Claude (or any assistant that
+`https://flagandcard.netlify.app/api/mcp` lets Claude (or any assistant that
 speaks MCP) answer card questions from this desk's own model. Add it once:
 Claude, Settings, Connectors, Add custom connector, paste the address.
 

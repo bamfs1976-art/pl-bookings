@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://media.api-sports.io; connect-src 'self'">
-<title>Bookings Desk · Serie A</title>
+<title>Flag &amp; Card · Serie A</title>
 <meta name="description" content="Player booking risk, club discipline and a referee watchlist for the 2026-27 Italian Serie A, built mainly on 2026-27 form.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- PNG fallbacks. The SVG is the better icon where it is honoured, but
@@ -22,7 +22,7 @@
 <meta name="theme-color" content="#052e16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bookings Desk">
+<meta name="apple-mobile-web-app-title" content="Flag &amp; Card">
 <link rel="stylesheet" href="assets/tw.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -98,7 +98,7 @@
 
 <header class="topbar">
   <div class="wrap" style="display:flex;align-items:center;width:100%">
-    <div class="brand"><svg class="bd-mark" aria-hidden="true" focusable="false"><use href="/icons/brand.svg#bd-mark-small"/></svg><span class="brand-lockup"><svg class="bd-word" role="img" aria-label="Bookings Desk" focusable="false"><use href="/icons/brand.svg#bd-word"/></svg><span class="btag">Serie A</span></span></div>
+    <div class="brand"><svg class="bd-mark" aria-hidden="true" focusable="false"><use href="/icons/brand.svg#bd-mark-small"/></svg><span class="brand-lockup"><svg class="bd-word" role="img" aria-label="Flag &amp; Card" focusable="false"><use href="/icons/brand.svg#bd-word"/></svg><span class="btag">Serie A</span></span></div>
     <span class="spacer"></span>
     <button class="tb-tour" id="tourBtn" type="button">How to read this page</button>
     <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
@@ -437,7 +437,7 @@
     <div class="ft">
       <section class="ft-col" aria-labelledby="ftAbout">
         <h2 class="ft-h" id="ftAbout">About &amp; method</h2>
-        <p>A statistical filter for Serie A player-bookings markets, built mainly on 2026-27 form. A sibling of <a href="/pl">Bookings Desk for the Premier League</a>: same risk formula, same tested core, different competition. It does not pick players or price markets.</p>
+        <p>A statistical filter for Serie A player-bookings markets, built mainly on 2026-27 form. A sibling of <a href="/pl">Flag &amp; Card for the Premier League</a>: same risk formula, same tested core, different competition. It does not pick players or price markets.</p>
         <ul class="ft-list">
           <li><a href="/pl">Premier League desk</a> &middot; <a href="/eflc">Championship desk</a> &middot; <a href="/laliga">La Liga desk</a> &middot; <a href="/">Today&rsquo;s matches</a></li>
         </ul>
@@ -2372,7 +2372,7 @@
   var SHELL = null;
   if (window.PLDShell) {
     SHELL = window.PLDShell.build({
-      code: 'SA', name: 'Serie A', accent: '#14532d', tag: 'Serie A Bookings Desk',
+      code: 'SA', name: 'Serie A', accent: '#14532d', tag: 'Serie A Bookings',
       glossary: [
         ['Booking heat', 'The expected number of cards in a match, both sides added together, with the referee applied where one has been appointed.'],
         ['P(card)', "A player's chance of being booked if he plays the full 90. High is 50%+, Watch is 30–50%."],

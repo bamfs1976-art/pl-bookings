@@ -1,9 +1,9 @@
 ---
 name: verify
-description: Check a Bookings Desk change by running the tests and guards and opening the pages in a browser. Use before calling any code, model or data change done, and again after a deploy. Not needed for documents alone.
+description: Check a Flag & Card change by running the tests and guards and opening the pages in a browser. Use before calling any code, model or data change done, and again after a deploy. Not needed for documents alone.
 ---
 
-# Verify a Bookings Desk change
+# Verify a Flag & Card change
 
 Run everything from the repo root. This skill checks. It never merges, pushes or deploys.
 
@@ -48,7 +48,7 @@ Then open the screen you changed and try to break it:
 ## 4. After a deploy the owner approved
 
 - Confirm Netlify's live commit matches the merged commit.
-- Ask the Bookings Desk connector for the next round. Check the round, dates and referees are current.
+- Ask the Flag & Card connector for the next round. Check the round, dates and referees are current.
 - Data-only commits can wait up to 6 hours to go live. That is expected, not a fault. Team sheets (`data/lineups.js`) are the exception: they deploy straight away, so look into a late one.
 
 Some cloud sessions can't reach the live site. If a check is refused, don't retry another way. Report "live site not checked".

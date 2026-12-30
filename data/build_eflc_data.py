@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the EFL Championship Bookings Desk dataset for 2026-27.
+Build the EFL Championship Flag & Card dataset for 2026-27.
 
 The second desk. It reuses the Premier League builder's arithmetic rather than
 copying it — the risk formula, the per-90 conversions, the fouls-won key

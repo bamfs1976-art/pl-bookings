@@ -1,0 +1,15 @@
+# The forwarding site for the old address. Its own Netlify site, in the same
+# Netlify team as the main one: Netlify refuses a proxy between teams.
+#
+# A program does not reliably follow a redirect, so anything a program calls is
+# answered here with the new site's answer (200). Everything a person opens
+# moves to the new address with its path kept (301).
+#
+# sw.js beside this file is served as a file, because Netlify looks for one
+# before it reads an unforced rule and a browser will not follow a redirect for
+# a service worker. Add no other file: it would be served, not forwarded.
+/mcp                    https://flagandcard.netlify.app/api/mcp                    200
+/api/*                  https://flagandcard.netlify.app/api/:splat                 200
+/.netlify/functions/*   https://flagandcard.netlify.app/.netlify/functions/:splat  200
+/data/*                 https://flagandcard.netlify.app/data/:splat                200
+/*                      https://flagandcard.netlify.app/:splat                     301

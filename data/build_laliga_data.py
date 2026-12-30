@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the La Liga Bookings Desk dataset for 2026-27.
+Build the La Liga Flag & Card dataset for 2026-27.
 
 The third desk, and the first outside British football. It reuses the Premier
 League builder's arithmetic — the risk formula, the per-90 conversions, the

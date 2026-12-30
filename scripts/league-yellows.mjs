@@ -36,7 +36,7 @@ const FILE = join(root, 'data/pl_data.js');
 async function bootstrap() {
   if (fromArg > 0) return JSON.parse(readFileSync(process.argv[fromArg + 1], 'utf8'));
   const res = await fetch('https://fantasy.premierleague.com/api/bootstrap-static/',
-    { headers: { 'User-Agent': 'bookings-desk-data/1.0' } });
+    { headers: { 'User-Agent': 'flag-and-card-data/1.0' } });
   if (!res.ok) throw new Error('FPL bootstrap HTTP ' + res.status);
   return res.json();
 }

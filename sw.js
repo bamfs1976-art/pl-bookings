@@ -1,9 +1,9 @@
-/* Bookings Desk — service worker (PWA)
+/* Flag & Card: service worker (PWA)
    Precaches the app shell so it launches offline, and serves static assets
    cache-first. Live FPL data (/api/fpl/*) and Supabase calls are never
    touched here — the app's own data layer decides what is fresh vs cached. */
 
-const VERSION = 'plb-v44';
+const VERSION = 'plb-v45';
 /* Every desk, not just the Premier League one. The shell decides what opens
    with no connection: installed on a phone, a page missing from here is a
    blank screen on the Underground even though it works perfectly on wifi.
@@ -226,7 +226,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = {}; }
-  const title = d.title || 'Bookings Desk';
+  const title = d.title || 'Flag & Card';
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || 'A referee appointment has been published.',
     icon: '/icons/icon-192.png',

@@ -40,8 +40,8 @@ import urllib.error
 import urllib.request
 import zlib
 
-UA = ("Mozilla/5.0 (compatible; BookingsDesk/1.0; "
-      "+https://bookingsdesk.netlify.app) suspension-rule-check")
+UA = ("Mozilla/5.0 (compatible; FlagAndCard/1.0; "
+      "+https://flagandcard.netlify.app) suspension-rule-check")
 TIMEOUT = 45
 
 # The Codice itself first, then the legal databases that reprint it. Order is

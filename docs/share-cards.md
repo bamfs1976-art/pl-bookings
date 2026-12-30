@@ -134,3 +134,7 @@ every player's number on those fixtures, on one page only.
 What `/today` still cannot know for the Premier League is availability — who is
 injured or suspended — which lives in the live feed. Before the season starts
 that filter excludes nobody, which is the desk's own state too.
+
+**The "Top risk" column never cuts a mark** (30 December 2026). On the season
+card and the older day card a long name lost its end, and "(DOUBT)" with it.
+The name now shrinks, then drops the mark to the line below, as combos do.

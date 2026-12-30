@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://media.api-sports.io; connect-src 'self'">
-<title>Corners · Bookings Desk</title>
+<title>Flag &amp; Card · Corners</title>
 <!-- One file, four tabs. The path decides which one, before anything paints.
      EVERY src AND href HERE STARTS WITH A SLASH: this file is also served at
      /corners/clubs, where "assets/core.js" would point at nothing. -->
@@ -16,8 +16,8 @@
       : p === '/corners/method' ? 'method'
       : 'corners';
     document.documentElement.setAttribute('data-route', route);
-    document.title = { accas: 'Corner accas', clubs: 'Corners by club', method: 'How the corners model works',
-      corners: 'Corners' }[route] + ' · Bookings Desk';
+    document.title = 'Flag & Card · ' + { accas: 'Corner accas', clubs: 'Corners by club', method: 'How the corners model works',
+      corners: 'Corners' }[route];
   })();
 </script>
 <meta name="description" content="Expected corners and the chance of each total for Premier League, La Liga and Serie A matches, with corners won and conceded for every club, the Championship included.">
@@ -29,7 +29,7 @@
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bookings Desk">
+<meta name="apple-mobile-web-app-title" content="Flag &amp; Card">
 <link rel="stylesheet" href="/assets/tw.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,7 +95,7 @@
 <a href="#main" class="skip">Skip to content</a>
 <header class="topbar">
   <div class="wrap" style="display:flex;align-items:center;width:100%">
-    <div class="brand"><svg class="bd-mark" aria-hidden="true" focusable="false"><use href="/icons/brand.svg#bd-mark-small"/></svg><span class="brand-lockup"><svg class="bd-word" role="img" aria-label="Bookings Desk" focusable="false"><use href="/icons/brand.svg#bd-word"/></svg><span class="btag">Corners</span></span></div>
+    <div class="brand"><svg class="bd-mark" aria-hidden="true" focusable="false"><use href="/icons/brand.svg#bd-mark-small"/></svg><span class="brand-lockup"><svg class="bd-word" role="img" aria-label="Flag &amp; Card" focusable="false"><use href="/icons/brand.svg#bd-word"/></svg><span class="btag">Corners</span></span></div>
     <span class="spacer"></span>
     <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   </div>

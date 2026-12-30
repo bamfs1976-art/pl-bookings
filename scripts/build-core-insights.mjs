@@ -151,7 +151,7 @@ function toRecords(text, doc, required) {
 async function get(path) {
   const url = `${RAW}/${path}`;
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'PLBookingsDesk/1.0 (+https://github.com/bamfs1976-art/pl-bookings)' },
+    headers: { 'User-Agent': 'FlagAndCard/1.0 (+https://github.com/bamfs1976-art/pl-bookings)' },
   });
   if (res.status === 404) return null;             // a round not yet published
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);

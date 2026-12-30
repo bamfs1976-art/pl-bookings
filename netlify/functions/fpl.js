@@ -1,4 +1,4 @@
-/* Bookings Desk — FPL API proxy (Netlify Function)
+/* Flag & Card: FPL API proxy (Netlify Function)
    The official FPL API blocks direct browser calls (no CORS), so the app's
    live-data requests are routed through here. Pattern shared with the
    Gameweek Edge proxy: whitelist only the endpoints the desk needs (no open
@@ -68,7 +68,7 @@ exports.handler = async (event) => {
   try {
     const r = await fetch(url, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; PLBookingsDesk/1.0)',
+        'User-Agent': 'Mozilla/5.0 (compatible; FlagAndCard/1.0)',
         'Accept': 'application/json'
       }
     });

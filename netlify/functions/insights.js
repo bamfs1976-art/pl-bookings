@@ -1,4 +1,4 @@
-/* Bookings Desk — optional AI review of tracker picks (Netlify Function)
+/* Flag & Card: optional AI review of tracker picks (Netlify Function)
    Ported from a retired sibling app (docs/decisions.md records it), redone with the key server-side: the
    client posts its settled picks to /api/insights and this function calls
    the Anthropic API with ANTHROPIC_API_KEY from the Netlify environment.

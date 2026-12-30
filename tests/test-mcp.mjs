@@ -175,7 +175,7 @@ await t('record: unknown league is refused before any fetch', async () => {
 console.log('function');
 const F = await import('../netlify/functions/mcp.mjs');
 const send = async (method, body) => {
-  const res = await F.default(new Request('https://bookingsdesk.netlify.app/api/mcp',
+  const res = await F.default(new Request('https://flagandcard.netlify.app/api/mcp',
     { method, body: body === undefined ? undefined : body }));
   const text = await res.text();
   return { statusCode: res.status, body: text, headers: res.headers };
@@ -198,7 +198,20 @@ await t('function: GET lists six tools and how to add it', async () => {
   assert.equal(r.statusCode, 200);
   const b = JSON.parse(r.body);
   assert.deepEqual(b.tools.map((x) => x.name), NAMES);
-  assert.match(b.add_to_claude, /https:\/\/bookingsdesk\.netlify\.app\/api\/mcp/);
+  assert.match(b.add_to_claude, /https:\/\/flagandcard\.netlify\.app\/api\/mcp/);
+});
+await t('function: links follow the Netlify address it was asked at, and nothing else', async () => {
+  const ask = async (site, body) => (await F.default(new Request(site + '/api/mcp', body
+    ? { method: 'POST', body: JSON.stringify(body) } : { method: 'GET' }))).json();
+  for (const [from, want] of [['https://deploy-preview-7--flagandcard.netlify.app', 'https://deploy-preview-7--flagandcard.netlify.app'],
+    ['https://flagandcard.netlify.app', 'https://flagandcard.netlify.app'],
+    ['https://example.com', 'https://flagandcard.netlify.app'], ['http://deploy-preview-7--flagandcard.netlify.app', 'https://flagandcard.netlify.app'],
+    ['https://deploy-preview-7--flagandcard.netlify.app.example.com', 'https://flagandcard.netlify.app']]) {
+    assert.equal((await ask(from)).site, want);
+    /* No service key here, so the tool says where the record is published. */
+    const r = await ask(from, { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'bookings_record', arguments: {} } });
+    assert.ok(JSON.stringify(r).includes(want + '/record'), JSON.stringify(r));
+  }
 });
 await t('function: OPTIONS is 204', async () => {
   assert.equal((await H({ httpMethod: 'OPTIONS' })).statusCode, 204);

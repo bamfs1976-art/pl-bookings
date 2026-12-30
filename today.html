@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://media.api-sports.io; connect-src 'self' https://knodunjnsxelmpziupwk.supabase.co">
-<title>Bookings Desk · Today</title>
+<title>Flag &amp; Card · Today</title>
 <!-- WHICH OF THE TWO PAGES THIS IS, decided before anything paints.
      `/` is the home page: today's matches across every division, riskiest
      first. `/today` (and `/season`) is the whole season, every date.
@@ -46,20 +46,20 @@
       : 'home';
     document.documentElement.setAttribute('data-route', route);
     document.title = route === 'europe'
-      ? 'Champions League — the ties this desk can price — Bookings Desk'
+      ? 'Flag & Card · Champions League: the ties this desk can price'
       : route === 'accas'
-      ? 'Accas — every combination, in one place — Bookings Desk'
+      ? 'Flag & Card · Accas: every combination, in one place'
       : route === 'derbies'
-      ? 'Every derby, all season, all four divisions — Bookings Desk'
+      ? 'Flag & Card · Every derby, all season, all four divisions'
       : route === 'record'
-      ? 'Track record — what the desk rated against what turned up — Bookings Desk'
+      ? 'Flag & Card · Track record: what the desk rated against what turned up'
       : route === 'booked'
-      ? 'Most booked — every league, every club — Bookings Desk'
+      ? 'Flag & Card · Most booked: every league, every club'
       : route === 'match'
-      ? 'Match · Bookings Desk'
+      ? 'Flag & Card · Match'
       : route === 'season'
-      ? 'Every date, all season — Bookings Desk'
-      : "Today's matches — Bookings Desk";
+      ? 'Flag & Card · Every date, all season'
+      : "Flag & Card · Today's matches";
   })();
 </script>
 <meta name="description" content="Every match across the Premier League, Championship, La Liga and Serie A on one day, or a consolidated calendar of every date, ranked by booking heat, with a combined share card per date.">
@@ -79,7 +79,7 @@
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bookings Desk">
+<meta name="apple-mobile-web-app-title" content="Flag &amp; Card">
 <link rel="stylesheet" href="assets/tw.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -179,7 +179,7 @@
 <a href="#main" class="skip">Skip to content</a>
 <header class="topbar">
   <div class="wrap" style="display:flex;align-items:center;width:100%">
-    <div class="brand"><svg class="bd-mark" aria-hidden="true" focusable="false"><use href="/icons/brand.svg#bd-mark-small"/></svg><span class="brand-lockup"><svg class="bd-word" role="img" aria-label="Bookings Desk" focusable="false"><use href="/icons/brand.svg#bd-word"/></svg><span class="btag">All leagues</span></span></div>
+    <div class="brand"><svg class="bd-mark" aria-hidden="true" focusable="false"><use href="/icons/brand.svg#bd-mark-small"/></svg><span class="brand-lockup"><svg class="bd-word" role="img" aria-label="Flag &amp; Card" focusable="false"><use href="/icons/brand.svg#bd-word"/></svg><span class="btag">All leagues</span></span></div>
     <span class="spacer"></span>
     <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">Dark</button>
   </div>
@@ -1549,7 +1549,7 @@
     var fx = L && L.fixtures.filter(function (f) { return String(f.id) === q.id; })[0];
     $('#matchBody').innerHTML = matchHTML(q);
     if (!fx) return;
-    document.title = clubName(L, fx.h) + ' v ' + clubName(L, fx.a) + ' · Bookings Desk';
+    document.title = 'Flag & Card · ' + clubName(L, fx.h) + ' v ' + clubName(L, fx.a);
     if (!C.isPlayed(fx)) return;
     /* Only what the record adds is changed, so the reader keeps their place. */
     var fill = function (reply) {
@@ -2903,9 +2903,9 @@
       if (btn) { btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent;
                  btn.textContent = 'Building\u2026'; }
       S.streakCard(sspec).then(function (b) {
-        S.download(b, 'booking-streaks.png');
+        S.download(b, 'flag-and-card-booking-streaks.png');
       }).catch(function (e) {
-        console.warn('[Bookings Desk] streaks card:', e);
+        console.warn('[Flag & Card] streaks card:', e);
       }).then(function () {
         if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
       });
@@ -2967,9 +2967,9 @@
     if (btn) { btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent;
                btn.textContent = 'Building\u2026'; }
     S.rankCard(spec).then(function (b) {
-      S.download(b, S.slug(spec.title) + '.png');
+      S.download(b, 'flag-and-card-' + S.slug(spec.title) + '.png');
     }).catch(function (e) {
-      console.warn('[Bookings Desk] booked card:', e);
+      console.warn('[Flag & Card] booked card:', e);
     }).then(function () {
       if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
     });
@@ -3082,7 +3082,7 @@
       + '</b><span>bias a match ' + (sig >= 2 ? '(real)' : '(inside the noise)') + '</span></div>'
       + '<div class="stat"><b>' + Math.round(o.hitOver35 * 100) + '%</b>'
       + '<span>hit 4+, against ' + Math.round(o.fcOver35 * 100) + '% forecast</span></div>'
-      + '<table class="rec-table"><caption>By the band the card shows</caption>'
+      + '<div class="rec-scroll" role="region" tabindex="0" aria-label="Record by band"><table class="rec-table"><caption>By the band the card shows</caption>'
       + '<thead><tr><th scope="col">Band</th><th scope="col">n</th>'
       + '<th scope="col">Rated</th><th scope="col">Actual</th><th scope="col">Bias</th>'
       + '<th scope="col">Hit 4+</th><th scope="col">Forecast</th></tr></thead><tbody>'
@@ -3090,14 +3090,14 @@
       + recordBandRow('warm', RECORD.bands.warm, 'Warm \u2014 ' + RECORD.cuts.warm + ' to '
           + (RECORD.cuts.hot - 0.1).toFixed(1))
       + recordBandRow('cool', RECORD.bands.cool, 'Cool \u2014 under ' + RECORD.cuts.warm)
-      + '</tbody></table>'
-      + '<table class="rec-table"><caption>And by whether the referee was known when it was logged</caption>'
+      + '</tbody></table></div>'
+      + '<div class="rec-scroll" role="region" tabindex="0" aria-label="Record by referee"><table class="rec-table"><caption>And by whether the referee was known when it was logged</caption>'
       + '<thead><tr><th scope="col">Logged</th><th scope="col">n</th>'
       + '<th scope="col">Rated</th><th scope="col">Actual</th><th scope="col">Bias</th>'
       + '<th scope="col">Hit 4+</th><th scope="col">Forecast</th></tr></thead><tbody>'
       + recordBandRow('ref', RECORD.withRatedRef, 'With a rated official')
       + recordBandRow('noref', RECORD.withoutRatedRef, 'Before one was appointed')
-      + '</tbody></table>';
+      + '</tbody></table></div>';
   }
 
   function loadRecord() {
@@ -3115,7 +3115,7 @@
          error for the whole of this card's first build: the page looked like
          a deploy with the loop switched off, which is the one state this is
          supposed to be able to tell apart. */
-    }).catch(function (e) { console.warn('[Bookings Desk] match record:', e); });
+    }).catch(function (e) { console.warn('[Flag & Card] match record:', e); });
   }
 
   function renderNine() {
@@ -3543,7 +3543,7 @@
         madeAt: new Date().toISOString()
       }));
     } else card = S.roundCard(oldDaySpec(key));
-    building(btn || $('#shareBtn'), card, 'bookings-desk-' + S.slug(key) + '.png');
+    building(btn || $('#shareBtn'), card, 'flag-and-card-' + S.slug(key) + '.png');
   }
   function oldDaySpec(key) {
     /* No finished matches: this card has nowhere to say what their number is. */
@@ -3611,7 +3611,7 @@
   window.__strongestSpec = strongestSpec;
   function shareStrongest(btn) {
     if (!S || !S.strongestCard) return;
-    building(btn, S.strongestCard(strongestSpec()), 'bookings-desk-strongest-games.png');
+    building(btn, S.strongestCard(strongestSpec()), 'flag-and-card-strongest-games.png');
   }
 
   /* Shared so the two cards cannot disagree about what a button does while it
@@ -3718,7 +3718,7 @@
       },
       note: 'Legs on different days · research, not a guarantee'
     };
-    building($('#calBtn'), S.calendarCard(spec), 'bookings-desk-calendar.png');
+    building($('#calBtn'), S.calendarCard(spec), 'flag-and-card-calendar.png');
   }
 
   /* ---- the acca record -------------------------------------------------

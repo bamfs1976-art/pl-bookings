@@ -1,4 +1,4 @@
-/* Bookings Desk — the graded record and the logged accas, for the MCP connector.
+/* Flag & Card: the graded record and the logged accas, for the MCP connector.
 
    THE RECORD is whatever /api/model-calibration (players) and
    /api/match-record (matches) serve: their handlers are called in-process, so
@@ -53,10 +53,11 @@ async function body(handler, event) {
   return r && r.statusCode === 200 ? JSON.parse(r.body) : null;
 }
 
-export async function record({ league } = {}) {
+export async function record({ league, site = 'https://' + require('../../assets/core.js').SITE } = {}) {
+  const page = site + '/record';
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error('The graded record is not configured on this server (no Supabase service key). '
-      + 'It is published at https://bookingsdesk.netlify.app/record.');
+      + `It is published at ${page}.`);
   }
   const lc = league ? leagueCode(league) : null;
   if (league && !lc) throw new Error(`Unknown league "${league}". Use Premier League, Championship, La Liga or Serie A.`);
@@ -72,11 +73,11 @@ export async function record({ league } = {}) {
     const { matches: list, ...summary } = matches;
     matches = { ...summary, recent: list.slice(0, 10), listed_on_page: list.length };
   }
-  if (!players && !matches) throw new Error('The graded record could not be read just now. It is published at https://bookingsdesk.netlify.app/record.');
+  if (!players && !matches) throw new Error(`The graded record could not be read just now. It is published at ${page}.`);
   return {
     what: 'players: every logged player forecast graded against real team sheets (Brier against a base-rate '
       + 'baseline, reliability, top-pick hit rate). matches: every fixture forecast logged before kick-off, '
       + 'graded against the real card count.',
-    players, matches, page: 'https://bookingsdesk.netlify.app/record',
+    players, matches, page,
   };
 }

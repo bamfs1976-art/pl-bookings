@@ -42,8 +42,8 @@ if (!urls.length) {
   process.exit(2);
 }
 
-const UA = 'Mozilla/5.0 (compatible; BookingsDesk/1.0; '
-  + '+https://bookingsdesk.netlify.app) source-probe';
+const UA = 'Mozilla/5.0 (compatible; FlagAndCard/1.0; '
+  + '+https://flagandcard.netlify.app) source-probe';
 
 /* The same stripper assets/../data/fetch_appointments.py uses, so the yield
    reported here is the yield that script would actually get. */
