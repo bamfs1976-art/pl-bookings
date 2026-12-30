@@ -178,7 +178,7 @@
   .fr-note{margin:8px 0 0;font-size:14.5px;line-height:1.45;color:var(--text-2)}
   .fr-grid{display:grid;gap:12px;margin-top:18px}
   .fr-grid:empty{display:none}
-  /* Until the page is first drawn. It keeps the links below off the screen, so
+  /* Until there is something to show, see frontWait(). It keeps the links below off the screen, so
      that nobody sees them jump when the picks and cards come in above them. */
   .fr-grid[data-wait]:empty{display:block;min-height:760px}
   .fr-card,.fr-link{display:block;min-width:0;background:var(--surface);color:var(--text);
@@ -212,8 +212,8 @@
   .fc-say:not(:empty){margin-top:8px}
   /* Room for what it says, so the links below stay where they are. */
   #frontRecWhy{min-height:4.35em}
-  @media (max-width:405px){ #frontRecHead{min-height:2.5em} }
-  @media (max-width:350px){ #frontRecWhy{min-height:5.8em} }
+  @media (max-width:405px){ #frontRecHead{min-height:2.5em} #frontRecWhy{min-height:5.8em} }
+  @media (max-width:350px){ #frontRecWhy{min-height:7.25em} }
   .fr-rec{padding-bottom:6px}
   .fr-rec .fr-why+.fr-why{margin-top:6px}
   .fr-go{margin-top:4px;font-size:15.5px}
@@ -242,7 +242,7 @@
     .fc{flex:0 1 360px}
     #frontRecWhy{min-height:2.9em}
   }
-  @media (min-width:1000px){ #frontRecWhy{min-height:1.45em} }
+  @media (min-width:1160px){ #frontRecWhy{min-height:1.45em} }
 
   /* ---- iPhone ---------------------------------------------------------- */
   /* The viewport is declared viewport-fit=cover, which extends the page under
@@ -1961,9 +1961,10 @@
      null for one whose files are there but broken. `from` is when the page
      was loaded, and so how old its data and team sheets are. `open` is the
      matches it counted as still to start. `cards` is what the pictures are to
-     be of: the day, and the match with the most cards expected or null. */
-  var FRONT = { from: Date.now(), waiting: null, got: {}, open: [], leaving: false, missed: false, cards: null, asked: false };
-  var FRONT_WAIT = 20000, SHEETS_OLD = 600000, SHEETS_DUE = 5400000;
+     be of: the day, and the match with the most cards expected or null.
+     `holding` is true while there is nothing to show and a league to come. */
+  var FRONT = { from: Date.now(), waiting: null, got: {}, open: [], leaving: false, missed: false, cards: null, asked: false, holding: true };
+  var FRONT_WAIT = 20000, FRONT_HOLD = 60000, SHEETS_OLD = 600000, SHEETS_DUE = 5400000;
 
   /* The leagues, prepared and priced one at a time, so that a broken file costs
      this page its own league and nothing else. Each is priced once, however
@@ -1993,15 +1994,19 @@
       FRONT.waiting = waiting;
       frontDraw();
     }
+    /* The place held for the picks goes with the first drawing that is more than
+       "taking longer", whatever it says. A league can hang and never answer, so
+       after a minute it goes anyway: the links are of more use by then than a
+       still page. The picks still come if the league does. */
+    if (!FRONT.holding || Date.now() - FRONT.from >= FRONT_HOLD) $('#frontPicks').removeAttribute('data-wait');
     if (waiting.length) setTimeout(frontWait, late ? 1000 : 50);
   }
   function frontDraw() {
-    FRONT.cards = null;
+    FRONT.cards = null; FRONT.holding = false;
     try { renderFront(); } catch (err) {
       bootFailed(err);
       if (window.console && console.error) console.error('today boot failed', err);
     }
-    $('#frontPicks').removeAttribute('data-wait');
     if (!FRONT.asked && (FRONT.cards || !FRONT.waiting.length)) {
       FRONT.asked = true;
       $('#frontRecord').hidden = false;
@@ -2233,6 +2238,7 @@
     var key = frontDay(), today = sheetDay(Date.now());
     /* Another day's matches are only next if no league still to come plays today. */
     if (coming.length && key !== today) {
+      FRONT.holding = true;
       intro.textContent = 'This is taking longer than usual. The standouts will appear here when the numbers arrive.';
       return;
     }

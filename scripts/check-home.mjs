@@ -587,6 +587,19 @@ const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
   p.arrive('pl', d.pl); p.run(100); clean(p, 'a slow load');
   assert.deepEqual([say(p), p.el('frontPicks').innerHTML], [say(whole), whole.el('frontPicks').innerHTML], 'a slow load draws a different page');
 
+  /* The place held for the picks. Past the wait with nothing to show but words,
+     it stays, or the links below jump up and then down again. */
+  const held_ = (q) => 'data-wait' in q.el('frontPicks').attrs;
+  const four = () => open({ late: keys, data: {} });
+  p = four(); p.run(23000); nothing(p, 'past the wait'); assert.match(say(p)[1], /^This is taking longer/);
+  assert.ok(held_(p), 'the place held for the picks is let go with every league still to come');
+  keys.forEach((k) => p.arrive(k, three()[k])); p.run(1100); assert.deepEqual([held_(p), Object.keys(picks(p)).length], [false, 4], 'the picks came and the place stays');
+  p = four(); p.run(23000); keys.forEach((k) => p.fail(k)); p.run(1100); assert.match(say(p)[1], /could not be loaded/); assert.ok(!held_(p), 'every league failed and the gap stays');
+  p = four(); p.run(23000); keys.forEach((k) => p.arrive(k, k === 'pl' ? {} : { ...three()[k], fixtures: three()[k].fixtures.filter((f) => f.st === 'FT') })); p.run(1100);
+  assert.equal(say(p)[1], 'There are no more matches to show yet.'); assert.ok(!held_(p), 'no matches at all and the gap stays');
+  p = open({ late: ['pl'], data: { ...three(), pl: {} } }); p.run(23000); assert.deepEqual([held_(p), Object.keys(picks(p)).length], [false, 4]);
+  p = open({ late: ['pl'], data: { ...three(), pl: {} }, core: (c) => { c.standouts = () => { throw new Error('planted'); }; } }); p.run(23000); assert.ok(!held_(p), 'the picks could not be worked out and the gap stays');
+
   /* The league with today's matches is the one that is late, past the wait. */
   d = three(); d.eflc.fixtures = d.eflc.fixtures.filter((f) => f.st === 'FT'); d.seriea.fixtures = d.seriea.fixtures.filter((f) => f.st === 'FT');
   d.eflc.fixtures.push({ id: 90, r: 20, h: 'GGG', a: 'HHH', d: '2027-01-01T15:00:00+00:00', st: 'NS', ref: null });
@@ -594,9 +607,16 @@ const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
   p.run(25000); nothing(p, "another day's matches were shown with a league still to come"); clean(p, 'past the wait');
   assert.match(say(p)[1], /^This is taking longer than usual\./);
   assert.equal(p.el('frontNote').hidden, false); assert.equal(say(p)[2], 'Still loading: La Liga.');
+  assert.ok(held_(p), 'the place is let go with only words in it');
   p.arrive('laliga', d.laliga); p.run(1100); clean(p, 'after the wait');
   assert.deepEqual(say(p), ["Today's standouts", 'Wednesday 30 December. 2 matches priced, first kick-off 17:00.', ''], 'a league arriving after the wait does not correct the page');
-  assert.equal(p.el('frontNote').hidden, true);
+  assert.equal(p.el('frontNote').hidden, true); assert.ok(!held_(p));
+  /* The same, and the late league fails; or never answers at all. */
+  p = open({ late: ['laliga'], data: { ...d, laliga: {} } }); p.run(23000); assert.ok(held_(p));
+  p.fail('laliga'); p.run(1100); assert.deepEqual([held_(p), say(p)[0]], [false, "Friday's standouts"], 'the late league failed and the gap stays');
+  p = open({ late: ['laliga'], data: { ...d, laliga: {} } }); p.run(59000); assert.ok(held_(p)); p.run(2100);
+  assert.ok(!held_(p), 'a league that never answers keeps an empty screen for good'); nothing(p, 'after a minute'); assert.match(say(p)[1], /^This is taking longer/);
+  p.arrive('laliga', d.laliga); p.run(1100); assert.equal(Object.keys(picks(p)).length, 4, 'a league in after a minute is ignored');
 
   /* Late with matches today already to show: shown, and then shown again with
      nothing counted twice. */
