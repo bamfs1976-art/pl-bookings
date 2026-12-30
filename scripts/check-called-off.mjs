@@ -51,7 +51,7 @@ function fnSource(src, name, page) {
 const today = read('today.html');
 const DAY = '2026-12-30';
 const NAMES = ['calledOff', 'playable', 'rowsFor', 'dayLegs', 'weekPool', 'mix', 'windowCounts', 'renderCombos',
-  'dayGroupHTML', 'shareDay', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'clubName', 'kickedOff', 'shareCalendar', 'candidates', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
+  'dayGroupHTML', 'shareDay', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'clubName', 'kickedOff', 'shareCalendar', 'candidates', 'cardName', 'rowList', 'legList', 'riskList', 'playerStatus', 'rolesFor', 'injuryMark', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
   'selected', 'leaguesOn', 'dayKey', 'n1', 'esc', 'pct'];
 
 /* Four matches on one day. The called-off one, OFA v OFB, has the most cards
@@ -74,7 +74,7 @@ function page(st, { corners = true, only = null, accas = A, oldShare = false } =
   const rows = rowsWith(st).filter((r) => !only || r.fx.id === only);
   const have = NAMES.filter((n) => today.includes(`function ${n}(`));
   const ctx = {
-    C, PLDCore: C, ...(accas && { PLDAccas: accas }), CC: corners ? CC : null, CV: corners ? CV : null, WEEK_DAYS: 7, ALL: rows, DAYS: { [DAY]: rows }, DAYKEYS: [DAY],
+    C, PLDCore: C, ...(accas && { PLDAccas: accas }), CC: corners ? CC : null, CV: corners ? CV : null, WEEK_DAYS: 7, XI_SHEETS: null, ALL: rows, DAYS: { [DAY]: rows }, DAYKEYS: [DAY],
     LEAGUES: [rows[0].L], ROUTE: 'accas', showPast: true, SORT: 'cards', $: el, document: { querySelectorAll: () => [] }, console,
     PLDProfile: { crest: () => '' }, CORNER_CACHE: {},
     S: { slug: String, statSheetCard() {}, ukTime: () => '19:00', matchdaySpec: (rows, meta) => ({ rows, ...meta }), matchdayCard: (s) => { specs.day = s; }, roundCard(s) { if (!oldShare) assert.fail('the old day card'); specs.old = s; }, calendarCard: (s) => { specs.season = s; } },

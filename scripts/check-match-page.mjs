@@ -86,9 +86,10 @@ function makeLeague(code, over) {
    Error for a request that fails. The match record must change three elements
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
-const HELPERS = ['calledOff', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
-  'rolesFor', 'injuryMark', 'markHTML', 'availFlag', 'playerStatus', 'riskList', 'candHTML', 'shareFixture',
-  'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'].map(fnSource).join('\n');
+const PAGE = ['calledOff', 'unconfirmed', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
+  'rolesFor', 'injuryMark', 'markHTML', 'availFlag', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'shareFixture',
+  'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'];
+const HELPERS = PAGE.map(fnSource).join('\n');
 async function draw(search, leagues, reply, now = NOW, { sheets = null, share = null, tops = null } = {}) {
   const priced = [], page = { html: '', draws: 0 };
   class Clock extends Date {
@@ -107,7 +108,7 @@ async function draw(search, leagues, reply, now = NOW, { sheets = null, share = 
     URLSearchParams, C, PLDCore: C, CC, CV, S: share || {}, LEAGUES: leagues, XI_SHEETS: sheets, SHARE_META: {}, console,
     SOURCES: ['PL', 'EFLC', 'LL', 'SA'].map((code) => ({ code, name: code })),
     PLDProfile: { crest: () => '' },
-    pipMeter: () => '', paletteFor: () => ({}), cornersOf: () => null,
+    pipMeter: () => '', paletteFor: () => ({}), cornersOf: () => null, cornersLine: () => '', refAbbr: String, fmtTime: () => '15:00',
     price: (L, fx) => {
       priced.push(fx.id);
       if (tops) return tops(L, fx);
@@ -124,11 +125,11 @@ async function draw(search, leagues, reply, now = NOW, { sheets = null, share = 
       return { ok: true, json: async () => reply };
     }
   });
-  vm.runInNewContext(`${HELPERS}\nrenderMatch()${share ? "\nshareFixture('1', 'PL', null)" : ''}`, context);
+  vm.runInNewContext(`${HELPERS}\nrenderMatch()${share ? "\nshareFixture('1', 'PL', null)\nvar ROW = rowHTML(pricedFor())" : ''}`, context);
   const first = page.html;
   await new Promise((done) => setTimeout(done, 5));
   assert.equal(page.draws, 1, 'the page is drawn again when the match record arrives, which loses the reader\'s place');
-  return { html: page.html, first, priced };
+  return { html: page.html, first, priced, row: context.ROW };
 }
 const all = ['PL', 'EFLC', 'LL', 'SA'].map((c) => makeLeague(c));
 const has = (html, text, why) => assert.ok(html.includes(text), `${why}: the page does not say "${text}"`);
@@ -185,19 +186,22 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
     const sheets = sheet || awaySheet ? { 1: { ...(sheet && { AAA: sheet }), ...(awaySheet && { BBB: awaySheet }) } } : null;
     const row = (c) => ([n, prob]) => ({ prob, p: L.players.find((p) => p.c === c && p.n === n) });
     /* Out of order, as the squad-order leagues send it. */
-    const all = rated.map(row('AAA')).reverse(), away = XI('BBB').slice(0, 4).map((n, i) => row('BBB')([n, 0.2 - i / 100]));
+    const all = rated.map(row('AAA')).reverse(), away = XI('BBB').slice(0, 4).map((n, i) => row('BBB')([n, 0.04 - i / 100]));
     const before = JSON.stringify(all);
     const tops = (_, fx) => ({ L, fx, ref: { ref: null, name: null }, home: { all, top: rated.map(row('AAA')).slice(0, 4) }, away: { all: away, top: away },
       m: { expected: 4, expectedHome: 2, expectedAway: 2, over: {}, bothCarded: 0.5, xi: false } });
     let ctx = null;
     const share = { deskMatchSpec() {}, matchCard() {}, download() {}, jointMatchSpec: (_p, _c, x) => { ctx = x; return {}; }, jointMatchCard: async () => {} };
-    const { html } = await draw('?lg=PL&id=1', [L], null, NOW, { sheets, share, tops });
-    const page = html.split('class="cand ').slice(1).map((r) => ({
+    const { html, row: today } = await draw('?lg=PL&id=1', [L], null, NOW, { sheets, share, tops });
+    const read = (text) => text.split('class="cand ').slice(1).map((r) => ({
       name: /data-pk="AAA\|([^"]*)"/.exec(r), prob: Number(/data-prob="([^"]*)"/.exec(r)[1]),
       mark: (/class="avail [^>]*>([^<]*)</.exec(r) || [])[1] || null, label: /aria-label="([^"]*)"/.exec(r)[1]
     })).filter((r) => r.name).map((r) => ({ ...r, name: r.name[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'") }));
+    const page = read(html);
+    const seen = (rows) => rows.map(({ name, prob, mark }) => ({ name, prob, mark }));
+    assert.deepEqual(seen(read(today).slice(0, 3)), seen(page), 'the row and the match page list different players, order or marks');
     lacks(html, /<i>/, 'a player\'s name reaches the page as HTML');
-    assert.deepEqual(page.map(({ name, prob, mark }) => ({ name, prob, mark })), JSON.parse(JSON.stringify(ctx.risks.AAA)), 'the page and its card list different players or marks');
+    assert.deepEqual(seen(page), JSON.parse(JSON.stringify(ctx.risks.AAA)), 'the page and its card list different players or marks');
     for (const r of page) assert.equal(new RegExp(`, ${r.mark}\\b`).test(r.label), !!r.mark, `the mark on ${r.name} is not read out`);
     assert.equal(JSON.stringify(all), before, 'listing the players changed the priced rows');
     return page.map((r) => r.name + (r.mark ? ` ${r.mark}` : ''));
@@ -242,6 +246,98 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   // Eleven starters that do not all resolve: no sheet at all.
   assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet(['Who Isthis'], bench) }), ['Bosun Lawal DOUBT', 'Zed Unrelated']);
   assert.deepEqual(await lists([['Bad <i>Man', 0.3]], { sheet: sheet([], ['Bad <i>Man']) }), ['Bad <i>Man SUB']);
+}
+
+/* ---- 2c. the rows, the doubles and trebles, and the cards ----------------
+   Once a team sheet is out they name the same players as /match. AAA has one
+   here and the others do not. A leg is priced as if the player is on the pitch
+   for the match, so a substitute or a player marked OUT is never a leg. */
+{
+  const A = require('../assets/accas.js');
+  require('../assets/share.js');
+  const REAL = globalThis.PLDShare;
+  const FULL = ['Al Start', 'Ed Next', 'Flo Later', ...Array.from({ length: 8 }, (_, i) => `Xi ${'abcdefgh'[i]}son`)];
+  /* Likeliest first. Bosun Lawal may or may not be the Mohammed Olabosun Lawal
+     on the bench; Cy Gone is certainly not in the squad, and nothing else says so. */
+  const RATED = {
+    AAA: [['Cy Gone', 0.5], ['Di Bench', 0.45], ['Al Start', 0.4], ['Bosun Lawal', 0.35], ['Ed Next', 0.3], ['Flo Later', 0.25]],
+    BBB: [['Bo Out', 0.48], ['Bo Doubt', 0.38], ['Bo Fit', 0.28], ['Bo Four', 0.1], ['Bo Five', 0.05]],
+    CCC: [['Ca Out', 0.6], ['Ca Fit', 0.2]], DDD: [['Da Fit', 0.15]]
+  };
+  const FEED = { 'Al Start': 'Missing Fixture', 'Bosun Lawal': 'Questionable', 'Bo Out': 'Missing Fixture', 'Bo Doubt': 'Questionable', 'Ca Out': 'Missing Fixture' };
+  function today({ feed = FEED, rated = RATED, sheet = { start: FULL, sub: ['Di Bench', 'Mohammed Olabosun Lawal'] } } = {}) {
+    const L = makeLeague('PL'), els = {}, specs = {};
+    L.players = [...Object.entries(rated).flatMap(([c, list]) => list.map(([n], i) => ({ c, n, p: 'MID', y: 0.9 - i / 10, f: 3 - i / 10, fw: 2 - i / 10 }))),
+      ...FULL.filter((n) => !rated.AAA.some(([m]) => m === n)).map((n) => ({ c: 'AAA', n, p: 'DEF', y: 0.1, f: 0.1, fw: 0.1 }))];
+    L.injuries = Object.entries(feed).map(([n, type]) => { const q = L.players.find((x) => x.n === n); return { c: q.c, n, type, reason: 'Knock', fx: q.c < 'CCC' ? 1 : 2 }; });
+    L.fixtures = [fixture(1), fixture(2, { h: 'CCC', a: 'DDD' })];
+    const side = (c) => { const all = rated[c].map(([n, prob]) => ({ prob, p: L.players.find((q) => q.c === c && q.n === n) })); return { all, top: all.slice(0, 4) }; };
+    const ALL = L.fixtures.map((fx, i) => ({ L, fx, ref: { ref: null, name: null }, factor: 1, home: side(fx.h), away: side(fx.a),
+      m: { expected: 5 - i, expectedHome: 2, expectedAway: 2, over: { 3.5: 0.6, 4.5: 0.4, 5.5: 0.2 }, bothCarded: 0.7, bothTwo: 0.3, xi: false } }));
+    const box = {
+      C, PLDCore: C, CC, CV, PLDAccas: A, LEAGUES: [L], ALL, XI_SHEETS: sheet && { 1: { AAA: sheet } }, SHARE_META: {}, console, window: {}, WEEK_DAYS: 7, showPast: false,
+      PLDProfile: { crest: () => '' }, pipMeter: () => '', paletteFor: () => ({}), cornersOf: () => null, cornersLine: () => '', recentCards: () => null,
+      refAbbr: String, fmtTime: () => '15:00', shortDay: String, onRoute: () => true, leaguesOn: () => ['PL'], calendarKeys: () => ['2026-12-30'],
+      rowsFor: () => ALL, building() {}, pricedFor: (id) => ALL.find((p) => String(p.fx.id) === String(id)),
+      $: (sel) => (els[sel] = els[sel] || { value: '2026-12-30', hidden: false, innerHTML: '', textContent: '' }),
+      /* A share.js from before the joint card, and the two adapters as they are. */
+      S: { slug: String, download() {}, deskMatchSpec: REAL.deskMatchSpec, deskStatSheetSpec: REAL.deskStatSheetSpec,
+        matchCard: async (x) => { specs.match = x; }, statSheetCard: async (x) => { specs.sheet = x; }, calendarCard: (x) => { specs.season = x; } }
+    };
+    vm.createContext(box);
+    const names = [...PAGE, 'playable', 'hottest', 'comboLegHTML', 'comboBlock', 'renderCombos', 'strongestRows', 'oldDaySpec', 'shareSheet', 'shareCalendar'];
+    vm.runInContext(names.map(fnSource).join('\n'), box);
+    const before = JSON.stringify(ALL.map((p) => [p.home, p.away, p.m]));
+    const run = (code) => vm.runInContext(code, box);
+    const marked = (html, name) => [...html.matchAll(name)].map((m) => m[1] + (m[2] ? ` ${m[2]}` : ''));
+    run("shareFixture('1', 'PL', null); shareSheet('1', 'PL', null); shareCalendar(); renderCombos()");
+    const combos = (els['#comboBody'] || { innerHTML: '' }).innerHTML, hidden = els['#comboCard'].hidden;
+    const out = {
+      run, box, specs, hidden,
+      row: run('rowHTML(ALL[0])').split('class="cand ').slice(1).map((r) => /data-pk="[A-Z]+\|([^"]*)"/.exec(r)[1] + ((/class="avail [^>]*>([^<]*)</.exec(r) || [, ''])[1] && ` ${/class="avail [^>]*>([^<]*)</.exec(r)[1]}`)),
+      combos: combos.split('class="acca-combo"').slice(1).map((c) => ({ legs: marked(c, /class="acca-fx">([^<]*?)(?: <span class="avail [^>]*>([^<]*)<\/span>)?<\/span>/g), prob: /booked<\/span><span class="v">([^<]*)</.exec(c)[1] })),
+      picks: run('strongestRows()')[0].picks, day: run("oldDaySpec('2026-12-30')")
+    };
+    assert.equal(JSON.stringify(ALL.map((p) => [p.home, p.away, p.m])), before, 'listing the players changed the priced rows');
+    return out;
+  }
+  const list = (x) => JSON.parse(JSON.stringify(x));
+  const named = (l) => list(l).map((t) => t.name || t.n);
+
+  const t = today();
+  assert.deepEqual(t.row, ['Bo Out OUT', 'Di Bench SUB', 'Al Start', 'Bo Doubt DOUBT', 'Bosun Lawal DOUBT'], 'the row');
+  /* Same match, then across matches. The next player moves up for each one left out. */
+  assert.deepEqual(t.combos.map((c) => c.legs), [['Al Start', 'Bo Doubt DOUBT'], ['Al Start', 'Bo Doubt DOUBT', 'Bosun Lawal DOUBT'], ['Al Start', 'Ca Fit']], 'the doubles and trebles');
+  assert.deepEqual(t.combos.map((c) => c.prob), [0.4 * 0.38, 0.4 * 0.38 * 0.35, 0.4 * 0.2].map((x) => `${(x * 100).toFixed(1)}%`), 'a double or treble is not priced on the players it names');
+  // The cards have nowhere to draw a mark, so it goes with the name.
+  assert.deepEqual(named(t.picks), ['Bo Out (OUT)', 'Di Bench (SUB)', 'Al Start'], 'the strongest games card');
+  const panels = t.specs.sheet.home.panels.map((p) => named(p.rows));
+  assert.deepEqual(panels[0], ['Di Bench (SUB)', 'Al Start', 'Bosun Lawal (DOUBT)', 'Ed Next'], 'the stat sheet');
+  assert.deepEqual(named(t.specs.sheet.away.panels[0].rows), ['Bo Out (OUT)', 'Bo Doubt (DOUBT)', 'Bo Fit', 'Bo Four'], 'the stat sheet, no team sheet');
+  for (const p of panels) { assert.equal(p.length >= 4, true); assert.ok(!p.includes('Cy Gone'), 'the stat sheet names a player who is not in the squad'); }
+  /* The older match card builds a double and a treble from its first players. */
+  assert.deepEqual(named(t.specs.match.candidates), ['Al Start', 'Bo Doubt (DOUBT)', 'Bosun Lawal (DOUBT)', 'Ed Next', 'Bo Fit', 'Flo Later', 'Bo Four', 'Bo Five'], 'the older match card');
+  assert.deepEqual(named(t.day.legs), ['Al Start', 'Ca Fit'], 'the older day card, its legs');
+  assert.deepEqual(list(t.day.fixtures).map((f) => f.top.name), ['Bo Out (OUT)', 'Ca Out (OUT)'], 'the older day card, its rows');
+  assert.deepEqual(named(t.specs.season.legs), ['Al Start', 'Ca Fit'], 'the season card');
+  // No sheet: the feed's marks as ever, nobody left out of a row.
+  const none = today({ sheet: null });
+  assert.deepEqual(none.row, ['Cy Gone', 'Bo Out OUT', 'Di Bench', 'Al Start OUT', 'Bo Doubt DOUBT'], 'a row with no team sheet has changed');
+  assert.deepEqual(none.combos[1].legs, ['Cy Gone', 'Di Bench', 'Bo Doubt DOUBT'], 'no team sheet: OUT is a leg, or DOUBT is not');
+  // Not sure of him, and the feed has him OUT: in the row, not a leg.
+  const maybe = today({ feed: { 'Bosun Lawal': 'Missing Fixture' } });
+  assert.ok(maybe.row.includes('Bosun Lawal OUT') && !maybe.combos.some((c) => /Lawal/.test(c.legs)), 'an uncertain player marked OUT');
+  // Too few left: the section goes, as it does on a date with too few players.
+  const few = { AAA: [['Di Bench', 0.4], ['Al Start', 0.3]], BBB: [['Bo Out', 0.4]], CCC: [['Ca Out', 0.4]], DDD: [] };
+  assert.equal(today({ rated: few, feed: { 'Bo Out': 'Missing Fixture', 'Ca Out': 'Missing Fixture' } }).hidden, true, 'one leg left, and the section is still there');
+  /* The season has over a thousand rows, so the sheet is read only for a match that has one. */
+  t.run('ALL.forEach(function (p) { delete p.home.status; delete p.away.status; })');
+  t.run('var asked = 0, real = playerStatus; playerStatus = function (L, fx, c) { asked++; return real(L, fx, c); }; rowHTML(ALL[1])');
+  assert.equal(t.box.asked, 0, 'a row with no team sheet goes looking for one');
+  t.run('rowHTML(ALL[0])');
+  assert.equal(t.box.asked, 1, 'a row reads a team sheet for a side that has none');
+  t.run('rowHTML(ALL[0]); renderCombos(); renderCombos()');
+  assert.equal(t.box.asked, 4, 'a team sheet is read again each time the list is drawn');
 }
 
 /* The function's own replies, so a change there is a change here. */
@@ -314,8 +410,8 @@ function drawRow(st, S = null, tbc = false) {
     m: { expected: 4.3, over: { 3.5: 0.6, 4.5: 0.4 }, bothCarded: 0.7, bothTwo: 0.3 } };
   /* A placeholder is a whole round at one time, with later rounds still to come. */
   L.fixtures = [p.fx, ...[21, 22, 23, 24, 25].map((id) => fixture(id, { d: tbc ? p.fx.d : `2027-01-0${id - 20}T15:00:00+00:00` })), fixture(99, { r: 60, d: '2027-05-30T15:00:00+00:00' })];
-  return vm.runInNewContext(`${['esc', 'n1', 'pct', 'calledOff', 'unconfirmed', 'rowHTML'].map(fnSource).join('\n')}\nrowHTML(p)`, {
-    p, C, CV, S, PLDProfile: { crest: () => '' }, refAbbr: (n) => n, fmtTime: () => '15:00',
+  return vm.runInNewContext(`${['esc', 'n1', 'pct', 'calledOff', 'unconfirmed', 'rowList', 'rowHTML'].map(fnSource).join('\n')}\nrowHTML(p)`, {
+    p, C, CV, S, PLDProfile: { crest: () => '' }, refAbbr: (n) => n, fmtTime: () => '15:00', XI_SHEETS: null,
     candHTML: (_, t) => `<div class="cand">${t.p.n}</div>`, cornersLine: () => ''
   }).replace(/&rsquo;/g, "'").replace(/<\/?b>/g, '');
 }

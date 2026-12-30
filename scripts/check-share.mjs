@@ -1992,7 +1992,7 @@ for (const [page, needle] of [
     const box = { S: share, C: PC, PLDCore: PC, CV: Views, SHARE_META: {}, window: {}, console, p, pricedFor: () => p, paletteFor: () => ({}),
       cornersOf: () => (league === 'EFLC' || !played ? null : corners), XI_SHEETS: null,
       Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } } };
-    vm.runInNewContext(`${['esc', 'fmtWhen', 'fmtDay', 'dayKey', 'calledOff', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornersNote', 'rolesFor', 'injuryMark', 'playerStatus', 'riskList', 'shareFixture'].map(fn).join('\n')}\nshareFixture('7','${league}',null)`, box);
+    vm.runInNewContext(`${['esc', 'fmtWhen', 'fmtDay', 'dayKey', 'calledOff', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornersNote', 'rolesFor', 'injuryMark', 'playerStatus', 'riskList', 'legList', 'cardName', 'forCard', 'shareFixture'].map(fn).join('\n')}\nshareFixture('7','${league}',null)`, box);
     await new Promise((done) => setTimeout(done, 5));
     return got;
   };
