@@ -102,6 +102,13 @@ for (const f of pages) {
   });
 }
 
+{
+  /* The titles and descriptions the Premier League views set are plain text. */
+  const meta = (/ROUTE_META\s*=\s*\{[\s\S]*?\n\s*\};/.exec(read('index.html')) || [''])[0];
+  ok(meta.length > 200, 'index.html: ROUTE_META was not read');
+  ok(!/&amp;/.test(meta), 'index.html: "&amp;" in ROUTE_META, where the text is plain');
+}
+
 /* Titles set by script: seven Premier League views and nine Today views. */
 {
   const t = read('today.html');
