@@ -235,12 +235,12 @@ def budget(shapes, day):
 
     # ── lineups.yml: team sheets in the hour before kick-off ─────────────
     # The watcher asks every ten minutes until a match's sheet is in, then
-    # once more before kick-off. Sheets land about an hour out, so that is an
-    # empty look, the sheet, and the late-change look: three a match. A sheet
-    # that lands late costs up to seven, for that match only. How often the
-    # watcher is STARTED does not matter: a new run replaces the old one.
-    rows.append(("lineups.yml", 3, played,
-                 f"one call a match ({played}), about three looks each",
+    # once more before kick-off. Six a match is a cautious figure for sheets
+    # that land late: 29 December 2026 took 58 calls for 14 matches, about
+    # four each, with most sheets first seen 20 to 35 minutes out. How often
+    # the watcher is STARTED does not matter: a new run replaces the old one.
+    rows.append(("lineups.yml", 6, played,
+                 f"one call a match ({played}), up to six looks each",
                  None, None))
 
     # ── extra-feeds.yml: the eleven endpoints ───────────────────────────
