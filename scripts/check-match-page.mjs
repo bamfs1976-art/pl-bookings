@@ -87,7 +87,7 @@ function makeLeague(code, over) {
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
 const PAGE = ['calledOff', 'unconfirmed', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
-  'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'shareFixture',
+  'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'matchCardFor', 'shareFixture',
   'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'];
 const HELPERS = PAGE.map(fnSource).join('\n');
 async function draw(search, leagues, reply, now = NOW, { sheets = null, share = null, tops = null } = {}) {

@@ -184,6 +184,25 @@
     font-variant-numeric:tabular-nums;color:var(--accent)}
   .fr-n.cn{color:var(--corners)}
   .fr-why{display:block;margin-top:2px;font-size:15px;line-height:1.45;color:var(--text-2)}
+  /* The strip scrolls, never the page. It runs to the edge of the screen, so a
+     card cut off there says that there is more. The padding is room for the
+     focus rings, which a scrolling box cuts off. */
+  .fc-strip{display:flex;gap:12px;margin:-5px -16px 0;padding:5px 16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-padding:0 16px}
+  .fc{flex:0 0 236px;min-width:0}
+  /* The size of the picture before there is one, so nothing moves when it comes. */
+  .fc-pic{aspect-ratio:4/5;overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+  .fc-pic img{display:block;width:100%;height:100%}
+  .fc-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .fc-btns .btn{justify-content:center;min-height:44px;font-size:15.5px;font-weight:700;border-radius:12px}
+  .fc-btns [aria-disabled="true"]{opacity:.55;cursor:default}
+  .fc-say{font-size:14.5px;line-height:1.45;color:var(--text-2)}
+  .fc-say:not(:empty){margin-top:8px}
+  /* Room for the longest it says, so the links below stay where they are. */
+  #frontRecWhy{min-height:4.35em}
+  .fr-rec{padding-bottom:6px}
+  .fr-rec .fr-why+.fr-why{margin-top:6px}
+  .fr-go{margin-top:4px;font-size:15.5px}
+  .fr-go a{color:var(--accent)}
   .fr-more>*+*{margin-top:10px}
   .fr-link,.fr-link summary{font-size:16.5px;font-weight:700}
   a.fr-link,.fr-link summary{display:flex;align-items:center;gap:12px;min-height:50px;padding:10px 16px}
@@ -204,6 +223,9 @@
     .fr-grid{grid-template-columns:1fr 1fr;gap:14px}
     .fr-more{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
     .fr-more>*+*{margin-top:0}
+    .fc-strip{gap:14px}
+    .fc{flex:0 1 360px}
+    #frontRecWhy{min-height:1.45em}
   }
 
   /* ---- iPhone ---------------------------------------------------------- */
@@ -282,7 +304,38 @@
     <p class="fr-intro" id="frontIntro" role="status">Working out the numbers.</p>
     <p class="fr-note" id="frontNote" hidden></p>
     <div class="fr-grid" id="frontPicks"></div>
-    <!-- The share cards and the record go here, between the picks and the links. -->
+    <!-- Filled in after the picks are on the screen. cardsShow() draws the
+         pictures the share buttons on /matches make for the same day and match. -->
+    <section id="frontCards" aria-labelledby="fcHead" hidden>
+      <h2 id="fcHead">Cards to share</h2>
+      <div class="fc-strip" role="region" tabindex="0" aria-labelledby="fcHead">
+        <div class="fc" id="fcDay">
+          <div class="fc-pic"><img id="fcDayImg" alt="" hidden></div>
+          <div class="fc-btns">
+            <button class="btn primary" id="fcDayShare" type="button" aria-disabled="true" aria-label="Share the card for the day">Share</button>
+            <button class="btn" id="fcDaySave" type="button" aria-disabled="true" aria-label="Save the card for the day">Save</button>
+          </div>
+          <p class="fc-say" id="fcDaySay" role="status"></p>
+        </div>
+        <div class="fc" id="fcMatch">
+          <div class="fc-pic"><img id="fcMatchImg" alt="" hidden></div>
+          <div class="fc-btns">
+            <button class="btn primary" id="fcMatchShare" type="button" aria-disabled="true" aria-label="Share the card for the match">Share</button>
+            <button class="btn" id="fcMatchSave" type="button" aria-disabled="true" aria-label="Save the card for the match">Save</button>
+          </div>
+          <p class="fc-say" id="fcMatchSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section id="frontRecord" aria-labelledby="fcRec" hidden>
+      <h2 id="fcRec">How we are doing</h2>
+      <div class="fr-card fr-rec">
+        <p class="fr-name" id="frontRecHead">Loading our record.</p>
+        <p class="fr-why" id="frontRecWhy"></p>
+        <p class="fr-why">Top picks are the players we rated most likely to be booked, up to 20 for each round number, all leagues together.</p>
+        <p class="fr-name fr-go"><a href="/record">See the match track record</a></p>
+      </div>
+    </section>
     <h2>See more</h2>
     <div class="fr-more">
       <a class="fr-link" id="frontAll" href="/matches">All matches</a>
@@ -1881,8 +1934,9 @@
   /* What the homepage has drawn. `got` holds each league's rows once priced, or
      null for one whose files are there but broken. `from` is when the page
      was loaded, and so how old its data and team sheets are. `open` is the
-     matches it counted as still to start. */
-  var FRONT = { from: Date.now(), waiting: null, got: {}, open: [], leaving: false };
+     matches it counted as still to start. `cards` is what the pictures are to
+     be of: the day, and the match with the most cards expected or null. */
+  var FRONT = { from: Date.now(), waiting: null, got: {}, open: [], leaving: false, missed: false, cards: null, asked: false };
   var FRONT_WAIT = 20000, SHEETS_OLD = 600000, SHEETS_DUE = 5400000;
 
   /* The leagues, prepared and priced one at a time, so that a broken file costs
@@ -1916,10 +1970,151 @@
     if (waiting.length) setTimeout(frontWait, late ? 1000 : 50);
   }
   function frontDraw() {
+    FRONT.cards = null;
     try { renderFront(); } catch (err) {
       bootFailed(err);
       if (window.console && console.error) console.error('today boot failed', err);
     }
+    if (!FRONT.asked && (FRONT.cards || !FRONT.waiting.length)) {
+      FRONT.asked = true;
+      $('#frontRecord').hidden = false;
+      afterPaint(recordAsk);
+    }
+    cardsShow(FRONT.cards);
+  }
+  /* Once what is on the page now has reached the screen. */
+  function afterPaint(then) {
+    requestAnimationFrame(function () { setTimeout(then, 0); });
+  }
+
+  /* THE CARDS TO SHARE. The pictures the share buttons make, for the day on
+     the page and for its most cards match. Drawn after the picks are on the
+     screen, one at a time, in places already their size.
+
+     `turn` counts the drawings of the page. A league that comes in late draws
+     it again from new numbers, and a picture begun before that is dropped. Each
+     card keeps its own file and its own `busy`, so that sending one has nothing
+     to do with the other. */
+  var CARDS = { turn: 0, day: cardSlot('fcDay'), match: cardSlot('fcMatch') };
+  function cardSlot(id) { return { id: id, blob: null, name: '', busy: false }; }
+  function cardReady(c) {
+    ['Share', 'Save'].forEach(function (b) {
+      /* Not `disabled`, which would drop the focus of whoever just pressed it. */
+      $('#' + c.id + b).setAttribute('aria-disabled', String(!c.blob || c.busy));
+    });
+  }
+  function cardSay(c, text) { $('#' + c.id + 'Say').textContent = text; }
+  function cardsShow(what) {
+    var turn = ++CARDS.turn, jobs = [];
+    /* This page can be five minutes newer than share.js. */
+    var able = !!(S && S.matchdaySpec && S.matchdayCard && S.jointMatchSpec && S.jointMatchCard && S.download);
+    if (what && able) {
+      jobs.push({ c: CARDS.day, alt: dayAlt, make: function () { return dayCardFor(what.key); } });
+      if (what.match) {
+        jobs.push({ c: CARDS.match, alt: matchAlt, make: function () { return matchCardFor(what.match.id, what.match.league); } });
+      }
+    }
+    [CARDS.day, CARDS.match].forEach(function (c) {
+      var img = $('#' + c.id + 'Img');
+      c.blob = null; img.hidden = true; img.removeAttribute('src'); img.alt = '';
+      cardSay(c, ''); cardReady(c);
+      $('#' + c.id).hidden = !jobs.some(function (j) { return j.c === c; });
+    });
+    $('#frontCards').hidden = !jobs.length;
+    if (jobs.length) afterPaint(function () { cardsNext(turn, jobs); });
+  }
+  function cardsNext(turn, jobs) {
+    var job = jobs.shift(), c = job && job.c;
+    if (!job || turn !== CARDS.turn) return;
+    var made;
+    Promise.resolve().then(function () {
+      made = job.make();
+      return made.draw();
+    }).then(function (blob) {
+      if (!blob) throw new Error('no picture');
+      return pictureURL(blob).then(function (url) {
+        if (turn !== CARDS.turn) return;
+        var img = $('#' + c.id + 'Img');
+        img.src = url; img.alt = job.alt(made.spec); img.hidden = false;
+        c.blob = blob; c.name = made.file;
+        cardReady(c);
+      });
+    }).catch(function (e) {
+      if (turn !== CARDS.turn) return;
+      if (window.console && console.error) console.error(e);
+      $('#' + c.id).hidden = true;
+      $('#frontCards').hidden = $('#fcDay').hidden && $('#fcMatch').hidden;
+    }).then(function () { setTimeout(function () { cardsNext(turn, jobs); }, 0); });
+  }
+  /* A data address, because the page's security policy does not allow blob
+     ones. There is then nothing to release. */
+  function pictureURL(blob) {
+    return new Promise(function (ok, no) {
+      var r = new FileReader();
+      r.onerror = no;
+      r.onload = function () { ok(r.result); };
+      r.readAsDataURL(blob);
+    });
+  }
+  /* "4.7 cards and 9.4 corners expected". A number the card has not got is a
+     dash on it, and is left out here. */
+  function expectedText(cards, corners) {
+    var has = function (v) { return /\d/.test(v); };
+    var said = [has(cards) ? cards + ' cards' : '', has(corners) ? corners + ' corners' : ''].filter(Boolean);
+    return said.length ? said.join(' and ') + ' expected' : 'no numbers yet';
+  }
+  function dayAlt(spec) {
+    var r = spec.rows[0], n = spec.rows.length;
+    return 'Card for ' + spec.title + '. ' + (spec.count || n + (n === 1 ? ' match' : ' matches')) + '. ' + spec.subtitle + '. '
+      + (n > 1 ? 'First, ' : '') + r.teams + ': ' + expectedText(r.cards, r.corners) + '.';
+  }
+  function matchAlt(spec) {
+    /* Nobody marked OUT, DOUBT or SUB leads here either. */
+    var top = spec.sides[0].risks.concat(spec.sides[1].risks).filter(function (r) { return !r.mark; })
+      .sort(function (a, b) { return b.prob - a.prob; })[0];
+    return 'Card for ' + spec.title + ', ' + spec.when + '. ' + expectedText(spec.cards.total, spec.corners.total) + '.'
+      + (top ? ' Most likely to be booked: ' + top.name + ', ' + Math.round(top.prob * 100) + '%.' : '');
+  }
+  /* Called in the tap itself, because a phone shares nothing after it. */
+  function cardSend(c, share) {
+    if (!c.blob || c.busy) return;
+    var turn = CARDS.turn, say = function (text) { if (turn === CARDS.turn) cardSay(c, text); };
+    c.busy = true; cardReady(c); say('');
+    sendPicture(c.blob, c.name, share).then(function (how) {
+      if (share && how !== 'share' && how !== 'cancelled') say('This browser could not share the card, so it was saved.');
+    }).catch(function () { say('The card could not be ' + (share ? 'shared' : 'saved') + '. Try again.'); })
+      .then(function () {
+        c.busy = false; cardReady(c);
+        if (FRONT.missed && !CARDS.day.busy && !CARDS.match.busy) { FRONT.missed = false; frontFresh(); }
+      });
+  }
+
+  /* HOW WE ARE DOING. The graded top picks from /api/model-calibration, asked
+     for once. Hits, total and percentage are only ever printed together, and a
+     reply that cannot be read as all three hides the section. */
+  var FEW_PICKS = 200;
+  function recordWords(d) {
+    var whole = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 && Math.floor(v) === v; };
+    if (!d || !d.configured || !whole(d.topHits) || !whole(d.topTot) || !whole(d.mds)
+        || !d.topTot || !d.mds || d.topHits > d.topTot) return null;
+    var few = d.topTot < FEW_PICKS, n = function (v) { return v.toLocaleString('en-GB'); };
+    var word = ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][d.mds] || d.mds;
+    return {
+      head: n(d.topHits) + ' of ' + n(d.topTot) + ' top picks booked',
+      why: 'That is ' + Math.round(100 * d.topHits / d.topTot) + '%, from '
+        + (!few ? d.mds + (d.mds === 1 ? ' round' : ' rounds') : d.mds === 1 ? 'the first round' : 'the first ' + word + ' rounds')
+        + ' graded on the current method.' + (few ? ' Too few to judge yet.' : '')
+    };
+  }
+  function recordAsk() {
+    new Promise(function (ok) { ok(fetch('/api/model-calibration')); }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).catch(function () { return null; }).then(function (d) {
+      var said = recordWords(d);
+      if (!said) { $('#frontRecord').hidden = true; return; }
+      $('#frontRecHead').textContent = said.head;
+      $('#frontRecWhy').textContent = said.why;
+    });
   }
 
   /* A PAGE LEFT OPEN, looked at when it is seen again. It loads again, rather
@@ -1931,9 +2126,12 @@
        it is over ten minutes old, and a match it counted is within ninety
        minutes of kick-off without a sheet it can read for both sides.
      A page just loaded is not ten minutes old, which is what stops the last of
-     these going round and round while a sheet is late. */
+     these going round and round while a sheet is late. Never during a Share or
+     Save tap, because sharing hides and shows the page itself: cardSend looks
+     again when it is done. */
   function frontFresh() {
     if (document.visibilityState !== 'visible' || FRONT.leaving) return;
+    if (CARDS.day.busy || CARDS.match.busy) { FRONT.missed = true; return; }
     var now = Date.now(), old = now - FRONT.from > SHEETS_OLD;
     if (sheetDay(now) === sheetDay(FRONT.from) && FRONT.open.every(toStart)
         && !(old && FRONT.open.some(function (p) { return sheetsDue(p, now); }))) return;
@@ -1950,6 +2148,10 @@
     if (window.PLDLeagueBar) window.PLDLeagueBar.center();
     document.addEventListener('visibilitychange', frontFresh);
     window.addEventListener('pageshow', frontFresh);
+    [CARDS.day, CARDS.match].forEach(function (c) {
+      $('#' + c.id + 'Share').addEventListener('click', function () { cardSend(c, true); });
+      $('#' + c.id + 'Save').addEventListener('click', function () { cardSend(c, false); });
+    });
     frontWait();
   }
 
@@ -2011,6 +2213,7 @@
       + some + (going ? 'still to start' : 'priced')
       + (got.firstKickoff ? ', ' + (got.priced === 1 ? '' : 'first ') + 'kick-off ' + fmtTime(got.firstKickoff) : '') + '.';
     $('#frontPicks').innerHTML = picksHTML(got);
+    FRONT.cards = { key: key, match: got.cards };
   }
   /* Why the page is not about today. With a league missing it cannot speak for
      every match there is. */
@@ -3813,11 +4016,11 @@
   }
 
   /* The joint card, or the cards-only one when the browser still holds a
-     share.js from before it (assets are kept for five minutes). */
-  function shareFixture(fid, code, btn) {
-    if (!S) return;
+     share.js from before it (assets are kept for five minutes). { spec, file,
+     draw }, or null for a match with no card. The homepage shows the same one. */
+  function matchCardFor(fid, code) {
     var p = pricedFor(fid, code);
-    if (!p || calledOff(p.fx) || C.isPlayed(p.fx)) return;
+    if (!S || !p || calledOff(p.fx) || C.isPlayed(p.fx)) return null;
     var meta = SHARE_META[code] || {};
     var joint = !!(S.jointMatchSpec && S.jointMatchCard);
     var ctx = {
@@ -3850,10 +4053,15 @@
        it lists only those who can be in one. */
     var spec = joint ? S.jointMatchSpec(p, cornersOf(p), ctx)
       : S.deskMatchSpec(forCard(p, legList(p, 'home'), legList(p, 'away')), ctx);
+    return { spec: spec, file: spec.filename, draw: function () { return joint ? S.jointMatchCard(spec) : S.matchCard(spec); } };
+  }
+  function shareFixture(fid, code, btn) {
+    var made = matchCardFor(fid, code);
+    if (!made) return;
     var label = btn ? btn.getAttribute('aria-label') : null;
     if (btn) { btn.disabled = true; }
-    (joint ? S.jointMatchCard(spec) : S.matchCard(spec))
-      .then(function (b) { S.download(b, spec.filename); })
+    made.draw()
+      .then(function (b) { S.download(b, made.file); })
       .catch(function (e) { if (window.console) console.error(e); })
       .then(function () { if (btn) { btn.disabled = false; if (label) btn.setAttribute('aria-label', label); } });
   }
@@ -3941,13 +4149,20 @@
 
      The matchday card: the date's matches that are on, in the order they have
      on screen. A browser that still holds a share.js from before this card
-     (assets are kept for five minutes) draws the older one. */
+     (assets are kept for five minutes) draws the older one.
+
+     dayCardFor gives { spec, file, draw }, or null for a date with no card.
+     The homepage shows the same one. */
   function shareDay(key, btn) {
+    var made = dayCardFor(key);
+    if (made) building(btn || $('#shareBtn'), made.draw(), made.file);
+  }
+  function dayCardFor(key) {
     var all = rowsFor(key), rows = playable(all);
-    if (!S || !dayShares(all)) return;
-    var card;
-    if (S.matchdaySpec && S.matchdayCard) {
-      card = S.matchdayCard(S.matchdaySpec(rows.map(dayRow), {
+    if (!S || !dayShares(all)) return null;
+    var spec, joint = !!(S.matchdaySpec && S.matchdayCard);
+    if (joint) {
+      spec = S.matchdaySpec(rows.map(dayRow), {
         key: key, sort: dayOrder(all), total: rows.length,
         /* The newest match in the corner rows, which run oldest first. */
         resultsTo: rows.reduce(function (to, p) {
@@ -3955,9 +4170,10 @@
           return last && (!to || last > to) ? last : to;
         }, null),
         madeAt: new Date().toISOString()
-      }));
-    } else card = S.roundCard(oldDaySpec(key));
-    building(btn || $('#shareBtn'), card, 'flag-and-card-' + S.slug(key) + '.png');
+      });
+    } else spec = oldDaySpec(key);
+    return { spec: spec, file: 'flag-and-card-' + S.slug(key) + '.png',
+      draw: function () { return joint ? S.matchdayCard(spec) : S.roundCard(spec); } };
   }
   function oldDaySpec(key) {
     /* No finished matches: this card has nowhere to say what their number is. */
@@ -4451,13 +4667,17 @@
     });
   }
   /* Save puts the file on the device. An iPhone or iPad saves from its share
-     sheet, see assets/save.js. Share falls back to saving. */
-  function sheetSend(share) {
-    if (!SHEET.blob || SHEET.busy) return;
+     sheet, see assets/save.js. Share falls back to saving. Resolves with what
+     save.js says it did: 'share', 'cancelled' or 'download'. */
+  function sendPicture(blob, name, share) {
     var P = window.PLDSave, ua = navigator.userAgent;
     var apple = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    return new Promise(function (ok) { ok(P && !share && !apple ? P.anchor(blob, name) : S.download(blob, name)); });
+  }
+  function sheetSend(share) {
+    if (!SHEET.blob || SHEET.busy) return;
     SHEET.busy = 1; sheetSay('');
-    Promise.resolve(P && !share && !apple ? P.anchor(SHEET.blob, SHEET.name) : S.download(SHEET.blob, SHEET.name)).then(function (how) {
+    sendPicture(SHEET.blob, SHEET.name, share).then(function (how) {
       if (share && how !== 'share' && how !== 'cancelled') sheetSay('This browser cannot share pictures, so the cheat sheet was saved.');
     }).catch(function () { sheetSay('The cheat sheet could not be saved. Try again.'); })
       .then(function () {

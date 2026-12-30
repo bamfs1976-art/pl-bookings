@@ -74,16 +74,17 @@ function league(tag, matches, over = {}) {
 }
 
 /* ---- the page ------------------------------------------------------------ */
-function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, core = null, late = [] }) {
+function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, core = null, late = [], share = null, reply = null, nav = {}, store = {} }) {
   let at = Date.parse(now), queue = [];
-  const went = [], logged = [], els = {}, fetched = [];
+  const went = [], logged = [], els = {}, fetched = [], frames_ = [], drawn = [], saved = [], files_ = new Map();
   class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } }
   const make = (tag) => ({ tag, attrs: {}, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     innerHTML: '', get textContent() { return text(this.innerHTML); },
     set textContent(v) { this.innerHTML = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }, value: '', hidden: / hidden(?=[\s>=]|$)/.test(tag), disabled: false, listeners: {},
-    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; }, removeAttribute(k) { delete this.attrs[k]; },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; }, removeAttribute(k) { delete this.attrs[k]; if (k === 'src') delete this.src; },
+    click() { if (this.download) saved.push({ blob: files_.get(this.href), name: this.download }); },
     addEventListener(k, f) { this.listeners[k] = f; }, appendChild() {}, focus() {}, contains: () => false, querySelector: () => null,
-    querySelectorAll: () => [], getContext: () => null, closest: () => null, parentNode: { insertBefore() {} } });
+    querySelectorAll: () => [], getContext: () => null, closest: () => null, parentNode: { insertBefore() {}, removeChild() {} } });
   const html = make('<html>');
   html.dataset.theme = 'light';
   /* Only what the markup really holds: a script reaching for an id that is not
@@ -118,12 +119,15 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
   const document = { documentElement: html, head: make('<head>'), body: make('<body>'), readyState: 'complete', title: '',
     visibilityState: 'visible', activeElement: null, querySelector: find, getElementById: byId, querySelectorAll: () => [],
     createElement: (t) => make(`<${t}>`), addEventListener(k, f) { (seen[k] = seen[k] || []).push(f); }, removeEventListener() {} };
-  const ctx = vm.createContext({ document, location, Date: Clock, URLSearchParams, URL, Promise,
+  const ctx = vm.createContext({ document, location, Date: Clock, URLSearchParams, Promise,
+    URL: class extends URL { static createObjectURL(b) { const u = `blob:${files_.size}`; files_.set(u, b); return u; } static revokeObjectURL() {} },
+    File: class { constructor(parts, name, o) { Object.assign(this, { blob: parts[0], name, type: o.type }); } },
+    FileReader: class { readAsDataURL(b) { this.result = `data:image/png;base64,${b.id}`; this.onload(); } },
     console: { log() {}, warn() {}, error: (...a) => logged.push(a.map((x) => (x && x.stack) || String(x)).join(' ')) },
-    navigator: { userAgent: '', maxTouchPoints: 0 }, history: { replaceState() {} }, localStorage: { getItem: () => null, setItem() {} },
+    navigator: { userAgent: '', maxTouchPoints: 0, ...nav }, history: { replaceState() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem() {} },
     addEventListener(k, f) { (ctx.heard = ctx.heard || {})[k] = f; (seen[k] = seen[k] || []).push(f); }, matchMedia: () => ({ matches: false, addEventListener() {} }),
-    setTimeout: (f, ms) => { if (late.length) queue.push([at + (ms || 0), f]); else f(); return 0; }, clearTimeout() {}, requestAnimationFrame() {},
-    fetch: (u) => { fetched.push(String(u)); return new Promise(() => {}); } });
+    setTimeout: (f, ms) => { if (late.length) queue.push([at + (ms || 0), f]); else f(); return 0; }, clearTimeout() {}, requestAnimationFrame(f) { frames_.push(f); },
+    fetch: (u) => { fetched.push(String(u)); return reply ? reply(u) : new Promise(() => {}); } });
   ctx.window = ctx; ctx.self = ctx;
   vm.runInContext(headScript, ctx);
   const route = html.getAttribute('data-route');
@@ -145,7 +149,11 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
     document.visibilityState = 'hidden'; (seen.visibilitychange || []).forEach((f) => f({}));
     document.visibilityState = 'visible'; (seen[event] || []).forEach((f) => f({ persisted: true }));
   };
-  const out = { route, run, arrive, fail, resume, title: document.title, went, logged, fetched, marks, ctx,
+  /* The browser puts the page on the screen, and then runs what waited for it. */
+  const paint = async () => {
+    for (let i = 0; i < 6; i++) { frames_.splice(0).forEach((f) => f(at)); if (late.length) run(0); await new Promise((ok) => setImmediate(ok)); }
+  };
+  const out = { route, run, paint, drawn, saved, arrive, fail, resume, title: document.title, went, logged, fetched, marks, ctx,
     el: (id) => { const e = byId(id); assert.ok(e, `today.html has no #${id}`); return e; } };
   if (went.some((w) => w[0] === 'replace')) return out;
   for (const f of files) {
@@ -153,6 +161,14 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
     if (existsSync(join(root, f))) vm.runInContext(read(f), ctx, { filename: f });
     if (f === 'assets/core.js' && stale) delete ctx.PLDCore.standouts;
     if (f === 'assets/core.js' && core) core(ctx.PLDCore);
+    /* The specs are the real ones. Only the drawing, which needs a canvas, is
+       stood in for: each picture knows the spec it was made from. */
+    if (f === 'assets/share.js') {
+      for (const [name, kind] of [['matchdayCard', 'day'], ['jointMatchCard', 'match']]) {
+        ctx.PLDShare[name] = (spec) => { const blob = { id: drawn.length, kind, spec: JSON.parse(JSON.stringify(spec)) }; drawn.push(blob); return Promise.resolve(blob); };
+      }
+      if (share) share(ctx.PLDShare, drawn);
+    }
   }
   vm.runInContext(pageScript, ctx, { filename: 'today.html' });
   return out;
@@ -229,7 +245,7 @@ const clean = (p, why) => {
   assert.deepEqual(p.went, [], '/ wrote to its own address');
   assert.equal(p.el('list').innerHTML, '', 'the match list was built underneath the homepage');
   assert.equal(p.el('accaCard').hidden && p.el('trackCard').hidden && p.el('nineCard').hidden, true, "another view's card is showing on the homepage");
-  assert.deepEqual(p.fetched, [], 'the homepage makes a network request the picks do not need');
+  assert.deepEqual(p.fetched, [], 'the homepage makes a network request before the picks are on the screen');
   assert.equal(p.el('frontAll').attrs.href || /id="frontAll"[^>]*href="([^"]+)"|href="([^"]+)"[^>]*id="frontAll"/.exec(markup).slice(1).find(Boolean), '/matches');
   assert.match(text(p.el('frontAll').innerHTML), /^All of today's matches 4/);
 }
@@ -644,6 +660,169 @@ for (const event of ['visibilitychange', 'pageshow']) {
 }
 assert.deepEqual((() => { const p = open({ path: '/matches', data: small() }); p.went.length = 0; p.resume('2026-12-31T09:00:00Z'); return p.went; })(), [], '/matches reloads itself');
 
+/* ---- 8d. the cards to share ------------------------------------------------ */
+const SLOTS = [['fcDay', 'day'], ['fcMatch', 'match']];
+const shownCards = (p) => (p.el('frontCards').hidden ? [] : SLOTS.filter(([id]) => !p.el(id).hidden && !p.el(`${id}Img`).hidden && p.el(`${id}Img`).src).map(([, k]) => k));
+const blobOn = (p, id) => p.drawn[Number(p.el(`${id}Img`).src.split(',')[1])];
+const canTap = (p, id) => ['Share', 'Save'].map((b) => p.el(id + b).attrs['aria-disabled'] !== 'true');
+const tap = async (p, id) => { p.el(id).listeners.click({}); await p.paint(); };
+const held = () => { const jobs = []; return { jobs, hook: (S) => { for (const n of ['matchdayCard', 'jointMatchCard']) { const was = S[n]; S[n] = (x) => { const b = was(x); return new Promise((ok) => jobs.push(() => b.then(ok))); }; } } }; };
+const light = () => ({ ...three(), pl: {} });
+{
+  assert.ok(/id="frontPicks"[\s\S]*id="frontCards"[\s\S]*id="frontRecord"[\s\S]*See more/.test(markup), 'no pictures: the homepage has no cards to share and no record between the picks and the links');
+  /* The picks first: the slots are there with them, empty and at their full
+     size, and nothing is drawn or fetched until the picks are on the screen. */
+  let p = open({ data: light() }); clean(p, 'cards to come');
+  assert.notEqual(p.el('frontPicks').innerHTML, '');
+  await new Promise((ok) => setImmediate(ok));
+  assert.deepEqual([p.drawn.length, p.fetched.length, p.el('frontCards').hidden, p.el('fcDay').hidden, p.el('fcMatch').hidden, shownCards(p).length], [0, 0, false, false, false, 0], 'a card is drawn before the picks are on the screen, or its place is not held');
+  assert.deepEqual(SLOTS.flatMap(([id]) => canTap(p, id)), [false, false, false, false], 'a card can be sent before there is one');
+  await p.paint(); clean(p, 'the cards');
+  assert.deepEqual(shownCards(p), ['day', 'match'], 'no pictures');
+  assert.deepEqual(SLOTS.flatMap(([id]) => canTap(p, id)), [true, true, true, true]);
+  assert.ok(/\.fc-pic\{[^}]*aspect-ratio:4\/5/.test(src), 'no fixed space is held for a picture');
+  assert.ok(/<div class="fc-strip"[^>]*role="region"[^>]*tabindex="0"|<div class="fc-strip"[^>]*tabindex="0"[^>]*role="region"/.test(markup) && /\.fc-strip\{[^}]*overflow-x:auto/.test(src), 'the strip of cards cannot be scrolled with the keyboard, or scrolls the page');
+  const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(src)[1];
+  assert.ok(!/blob:/.test(csp), 'the security policy was loosened for the pictures');
+  for (const [id] of SLOTS) assert.match(p.el(`${id}Img`).src, /^data:image\/png/, 'a picture the security policy does not allow');
+
+  /* One at a time. */
+  const h = held(); p = open({ data: light(), share: h.hook }); await p.paint();
+  assert.deepEqual(p.drawn.map((b) => b.kind), ['day'], 'both cards are drawn at once'); h.jobs.shift()(); await p.paint();
+  assert.deepEqual([p.drawn.map((b) => b.kind), shownCards(p)], [['day', 'match'], ['day']]); h.jobs.shift()(); await p.paint();
+  assert.deepEqual(shownCards(p), ['day', 'match']);
+}
+/* The same pictures as the share buttons on the list, in either order. */
+for (const sort of ['cards', 'corners']) {
+  const store = { 'md-sort': sort }, p = open({ data: light(), store }); await p.paint();
+  const list = open({ path: '/matches', data: light(), store });
+  list.el('shareBtn').listeners.click(); await list.paint();
+  const pick = /id=(\d+)"/.exec(picks(p).cards), lg = /lg=([A-Z]+)/.exec(picks(p).cards)[1];
+  const btn = { attrs: { 'data-share-fx': pick[1], 'data-lg': lg }, getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute() {} };
+  list.el('list').listeners.click({ target: { closest: (q) => (q === '[data-share-fx]' ? btn : null) } }); await list.paint();
+  assert.deepEqual(list.saved.map((s) => s.blob.kind), ['day', 'match'], 'the case no longer presses both buttons');
+  const mine = SLOTS.map(([id]) => blobOn(p, id));
+  assert.deepEqual(mine[0].spec, list.saved[0].blob.spec, `in ${sort} order, the day's card is not the one its share button makes`);
+  assert.deepEqual(mine[1].spec, list.saved[1].blob.spec, "the match's card is not the one its share button makes");
+  assert.equal(mine[1].spec.title, /class="fr-name">([^<]+)</.exec(picks(p).cards)[1], 'the match card is not for the match with the most cards expected');
+  for (const [i, id] of SLOTS.map((s) => s[0]).entries()) {
+    await tap(p, `${id}Save`);
+    assert.equal(p.saved[i].blob, mine[i], 'Save does not send the picture on the screen'); assert.equal(p.saved[i].name, list.saved[i].name, 'the file has another name');
+    assert.equal(p.el(`${id}Say`).textContent, '');
+  }
+  const alt = SLOTS.map(([id]) => p.el(`${id}Img`).alt), r = mine[0].spec.rows[0], m = mine[1].spec;
+  assert.ok(alt[0].includes('Wednesday, 30 December 2026') && alt[0].includes(r.teams) && alt[0].includes(sort === 'corners' ? r.corners : r.cards), `the day's picture is described as "${alt[0]}"`);
+  assert.ok(alt[1].includes(m.title) && alt[1].includes(`${m.cards.total} cards`) && alt[1].includes(m.sides[0].risks[0].name), `the match's picture is described as "${alt[1]}"`);
+  assert.ok(alt.every((a) => a.length < 260 && !/undefined|null|\u2013|\u2014/.test(a)), alt.join('\n'));
+}
+{ // The day the page shows, and nothing for a day it does not have.
+  let p = open({ data: light(), now: '2026-12-30T20:01:00Z' }); await p.paint();
+  assert.deepEqual([blobOn(p, 'fcDay').spec.title, blobOn(p, 'fcDay').spec.rows.length], ['Saturday, 2 January 2027', 2], "the day's card is for another day");
+  assert.match(blobOn(p, 'fcMatch').spec.when, /2 Jan/);
+  p = open({ data: light(), now: '2027-01-03T10:00:00Z' }); await p.paint(); clean(p, 'no day to draw');
+  assert.deepEqual([p.el('frontCards').hidden, p.drawn.length], [true, 0], 'cards for a day with no matches');
+  p = open({ data: light(), core: (c) => { const was = c.standouts; c.standouts = (rows) => ({ ...was(rows), cards: null }); } }); await p.paint(); clean(p, 'no cards pick');
+  assert.deepEqual([shownCards(p), p.el('fcMatch').hidden, p.drawn.length], [['day'], true, 1], 'a match card with no match picked');
+  p = open({ data: light(), share: (S) => { const was = S.jointMatchSpec; S.jointMatchSpec = (...a) => { const s = was(...a); s.sides.forEach((x) => { x.risks[0].mark = 'OUT'; x.risks[0].prob = 0.9; }); return s; }; } }); await p.paint();
+  { const s = blobOn(p, 'fcMatch').spec; assert.ok(s.sides.every((x) => !p.el('fcMatchImg').alt.includes(x.risks[0].name)), 'the description leads with a player who is out'); }
+  const evil = light(); evil.laliga.CLUBS.concat(evil.seriea.CLUBS, evil.eflc.CLUBS).forEach((c) => { c.name = `<b>&"${c.short}`; });
+  p = open({ data: evil }); await p.paint(); assert.ok(p.el('fcMatchImg').alt.includes('<b>&"'), 'the description is not plain text');
+}
+/* One card that will not draw. */
+for (const [bad, id, other, left] of [['matchday', 'fcDay', 'fcMatch', 'match'], ['jointMatch', 'fcMatch', 'fcDay', 'day']]) {
+  for (const [why, hook] of [['throws', (S) => { S[`${bad}Spec`] = () => { throw new Error('planted'); }; }], ['fails', (S) => { S[`${bad}Card`] = () => Promise.reject(new Error('planted')); }],
+    ['is empty', (S) => { S[`${bad}Card`] = () => Promise.resolve(null); }]]) {
+    const p = open({ data: light(), share: hook }); await p.paint();
+    assert.deepEqual([p.el('frontCards').hidden, p.el(id).hidden, shownCards(p)], [false, true, [left]], `the ${bad} card ${why} and the other goes with it, or its place stays`);
+    assert.equal(Object.keys(picks(p)).length, 4); await tap(p, `${other}Save`); assert.equal(p.saved.length, 1);
+  }
+}
+{
+  const p = open({ data: light(), share: (S) => { S.matchdayCard = S.jointMatchCard = () => Promise.reject(new Error('planted')); } }); await p.paint();
+  assert.equal(p.el('frontCards').hidden, true, 'a heading over no cards at all');
+}
+for (const lose of ['matchdaySpec', 'matchdayCard', 'jointMatchSpec', 'jointMatchCard']) {
+  const p = open({ data: light(), share: (S) => { delete S[lose]; } }); await p.paint(); clean(p, `an older share.js without ${lose}`);
+  assert.deepEqual([p.el('frontCards').hidden, p.drawn.length, Object.keys(picks(p)).length], [true, 0, 4], `with no ${lose} the section stays`);
+}
+/* A late league: drawn again from the new numbers, and a card from the old
+   ones that is still being drawn never lands. */
+for (const stage of ['the day is being drawn', 'the match is being drawn', 'both are on the screen']) {
+  const d = light(), h = held(), p = open({ late: ['laliga'], data: { ...d, laliga: {} }, share: h.hook });
+  p.run(21000); await p.paint(); assert.equal(p.drawn.length, 1);
+  if (stage !== 'the day is being drawn') { h.jobs.shift()(); await p.paint(); }
+  if (stage === 'both are on the screen') { h.jobs.shift()(); await p.paint(); assert.deepEqual(shownCards(p), ['day', 'match']); }
+  const before = p.drawn.length;
+  p.arrive('laliga', d.laliga); p.run(1100);
+  assert.deepEqual([shownCards(p), SLOTS.flatMap(([id]) => canTap(p, id))], [[], [false, false, false, false]], `${stage}: an old card can still be seen or sent`);
+  await p.paint();
+  /* The old one finishes last. */
+  while (h.jobs.length) { h.jobs.pop()(); await p.paint(); }
+  clean(p, stage);
+  assert.deepEqual(SLOTS.map(([id]) => Number(p.el(`${id}Img`).src.split(',')[1]) >= before), [true, true], `${stage}: an old card landed after a new one`);
+  assert.equal(blobOn(p, 'fcDay').spec.rows.length, 4);
+  for (const [i, [id]] of SLOTS.entries()) { await tap(p, `${id}Save`); assert.equal(p.saved[i].blob, blobOn(p, id), `${stage}: Save sends an old card`); }
+}
+/* Sending: each card by itself. */
+{
+  const asks = [], nav = { canShare: () => true, share: ({ files }) => new Promise((ok, no) => asks.push({ file: files[0], ok, no })) };
+  let p = open({ data: light(), nav }); await p.paint();
+  p.el('fcDayShare').listeners.click({});
+  assert.equal(asks.length, 1, 'the picture is not shared inside the tap, so a phone refuses it');
+  await p.paint();
+  assert.equal(asks[0].file.blob, blobOn(p, 'fcDay')); assert.deepEqual([canTap(p, 'fcDay'), canTap(p, 'fcMatch')], [[false, false], [true, true]], 'one card being shared blocks the other');
+  await tap(p, 'fcDayShare'); await tap(p, 'fcDaySave'); assert.deepEqual([asks.length, p.saved.length], [1, 0], 'one card is sent twice at once');
+  await tap(p, 'fcMatchSave'); assert.deepEqual([p.saved.length, canTap(p, 'fcDay'), canTap(p, 'fcMatch')], [1, [false, false], [true, true]], "one card's Save lets the other be sent twice");
+  /* The share sheet hides the page and shows it again. */
+  p.resume('2026-12-31T09:00:00Z'); assert.deepEqual(p.went, [], 'the page loads again in the middle of a Share');
+  asks[0].ok(); await p.paint(); assert.deepEqual([p.went, p.el('fcDaySay').textContent], [[['reload']], ''], 'and never afterwards');
+  /* Closing the share sheet is a choice. */
+  p = open({ data: light(), nav }); await p.paint(); await tap(p, 'fcMatchShare');
+  asks.pop().no(Object.assign(new Error('closed'), { name: 'AbortError' })); await p.paint(); clean(p, 'closed');
+  assert.deepEqual([p.saved.length, p.el('fcMatchSay').textContent, canTap(p, 'fcMatch')], [0, '', [true, true]], 'closing the share sheet is treated as a fault');
+  /* An iPhone saves from its share sheet. */
+  p = open({ data: light(), nav: { ...nav, userAgent: 'iPhone' } }); await p.paint(); const n = asks.length; await tap(p, 'fcDaySave'); assert.deepEqual([asks.length - n, p.saved.length], [1, 0]);
+  /* No file sharing here. */
+  p = open({ data: light() }); await p.paint(); await tap(p, 'fcDayShare');
+  assert.equal(p.saved[0]?.blob, blobOn(p, 'fcDay'), 'Share does nothing where files cannot be shared');
+  assert.match(p.el('fcDaySay').textContent, /so it was saved\.$/); assert.equal(p.el('fcMatchSay').textContent, '');
+  /* Nothing works. */
+  p = open({ data: light() }); await p.paint(); p.ctx.PLDSave.anchor = p.ctx.PLDSave.file = () => { throw new Error('planted'); };
+  await tap(p, 'fcMatchSave'); assert.match(p.el('fcMatchSay').textContent, /could not be saved\. Try again\.$/);
+  await tap(p, 'fcDayShare'); assert.match(p.el('fcDaySay').textContent, /could not be shared\. Try again\.$/); assert.deepEqual(canTap(p, 'fcMatch'), [true, true], 'a card that failed to send cannot be tried again');
+}
+
+/* ---- 8e. how we are doing --------------------------------------------------- */
+{
+  const real_ = { configured: true, season: '2026-27', league: null, n: 1893, mds: 3, gws: 3, topHits: 15, topTot: 53, brier: 0.12, buckets: [] };
+  const says = async (over, reply) => {
+    const p = open({ data: light(), reply: reply || (() => Promise.resolve({ ok: true, json: () => Promise.resolve(over && !Array.isArray(over) && typeof over === 'object' ? { ...real_, ...over } : over) })) });
+    assert.equal(p.fetched.length, 0); await p.paint(); clean(p, JSON.stringify(over)); assert.deepEqual(p.fetched, ['/api/model-calibration'], 'the record is asked for more than once, or not at all');
+    return p.el('frontRecord').hidden ? null : [p.el('frontRecHead').textContent, p.el('frontRecWhy').textContent];
+  };
+  assert.deepEqual(await says({}), ['15 of 53 top picks booked', 'That is 28%, from the first three rounds graded on the current method. Too few to judge yet.']);
+  assert.deepEqual(await says({ topHits: 5, topTot: 20, mds: 1 }), ['5 of 20 top picks booked', 'That is 25%, from the first round graded on the current method. Too few to judge yet.']);
+  assert.match((await says({ topHits: 50, topTot: 199, mds: 10 }))[1], /Too few to judge yet\.$/, 'under 200 picks, the page does not say they are too few');
+  assert.deepEqual(await says({ topHits: 60, topTot: 200, mds: 10 }), ['60 of 200 top picks booked', 'That is 30%, from 10 rounds graded on the current method.']);
+  assert.deepEqual(await says({ topHits: 0, topTot: 20, mds: 1 }), ['0 of 20 top picks booked', 'That is 0%, from the first round graded on the current method. Too few to judge yet.']);
+  for (const over of [{ topTot: 0, topHits: 0 }, { topHits: 60 }, { topHits: -1 }, { topHits: null }, { topTot: '53' }, { topTot: NaN }, { mds: 0 }, { mds: undefined }, { topHits: 1.5 }, { configured: false }, null, 'x', []]) {
+    assert.equal(await says(over), null, `the record is shown for ${JSON.stringify(over)}`);
+  }
+  for (const reply of [() => Promise.reject(new Error('offline')), () => { throw new Error('refused'); }, () => Promise.resolve({ ok: false, json: () => Promise.resolve(real_) }), () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('html')) })]) {
+    assert.equal(await says({}, reply), null, 'a failed request leaves the section up');
+  }
+  /* What the figures are, held to the function that counts them. */
+  const fnSrc = read('netlify/functions/model-calibration.js');
+  assert.match(fnSrc, /byMd\[md\]\.sort\(\(a, b\) => b\.p - a\.p\)\.slice\(0, 20\)/, 'the page says up to 20 a round, and the record counts something else');
+  const section = /<section[^>]*id="frontRecord"[\s\S]*?<\/section>/.exec(markup)[0];
+  assert.match(text(section), /most likely to be booked, up to 20 for each round number, all leagues together\./); assert.match(section, /href="\/record"/);
+  /* Drawn again for a late league, it is not asked for again. */
+  const d = light(), p = open({ late: ['laliga'], data: { ...d, laliga: {} }, reply: () => Promise.resolve({ ok: true, json: () => Promise.resolve(real_) }) });
+  p.run(15000); await p.paint(); assert.deepEqual([p.fetched, p.el('frontRecord').hidden], [[], true], 'the record is asked for before the picks');
+  p.run(6000); await p.paint(); p.arrive('laliga', d.laliga); p.run(1100); await p.paint();
+  assert.deepEqual([p.fetched.length, p.el('frontRecHead').textContent, p.el('frontRecord').hidden], [1, '15 of 53 top picks booked', false]);
+}
+
 /* ---- 9. small sums and small words ---------------------------------------- */
 {
   const d = three();
@@ -711,4 +890,4 @@ for (const f of ['today.html', 'index.html', 'eflc.html', 'laliga.html', 'seriea
 }
 
 console.log(`check-home OK: 12 addresses, 8 old links, the four picks${compared ? ' match the shipped list' : ' (no match day left to compare)'}, `
-  + 'only regular players lead, only this season is printed, the day is named, a slow league is waited for, a page left open moves on, and a missing league is said');
+  + 'only regular players lead, only this season is printed, the day is named, a slow league is waited for, a page left open moves on, a missing league is said, the two pictures are the share buttons\' own, and the record has its sample size');

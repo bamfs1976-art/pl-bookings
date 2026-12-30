@@ -1257,6 +1257,16 @@ assert.equal((todayCode.match(/S\.roundCard\(/g) || []).length, 1,
   'today.html must build the combined card in exactly one place');
 assert.equal((todayCode.match(/S\.matchdayCard\(/g) || []).length, 1,
   'today.html must build the matchday card in exactly one place');
+assert.equal((todayCode.match(/S\.jointMatchCard\(/g) || []).length, 1,
+  'today.html must build the joint match card in exactly one place');
+/* The homepage shows both cards as pictures. They come from the functions the
+   share buttons call, so a picture and its button cannot be two cards. */
+for (const [maker, button] of [['dayCardFor', 'shareDay'], ['matchCardFor', 'shareFixture']]) {
+  assert.equal((todayCode.match(new RegExp(`function ${maker}\\(`, 'g')) || []).length, 1, `no pictures: today.html has no ${maker}()`);
+  assert.ok(new RegExp(`${maker}\\(`).test(body(button)), `${button}() builds a card of its own`);
+  assert.ok(new RegExp(`${maker}\\(`).test(body('cardsShow')), `the homepage does not use ${maker}()`);
+}
+assert.ok(!/#day/.test(body('dayCardFor')), 'dayCardFor reads the #day dropdown');
 const share = /function shareDay\(([^)]*)\)([\s\S]*?)\n  \}/.exec(todayCode);
 assert.ok(share, 'today.html has no shareDay()');
 assert.ok(/^\s*key\b/.test(share[1]),
@@ -1992,7 +2002,7 @@ for (const [page, needle] of [
     const box = { S: share, C: PC, PLDCore: PC, CV: Views, SHARE_META: {}, window: {}, console, p, pricedFor: () => p, paletteFor: () => ({}),
       cornersOf: () => (league === 'EFLC' || !played ? null : corners), XI_SHEETS: null,
       Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } } };
-    vm.runInNewContext(`${['esc', 'fmtWhen', 'fmtDay', 'dayKey', 'calledOff', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornersNote', 'rolesFor', 'injuryMark', 'playerStatus', 'riskList', 'legList', 'cardName', 'forCard', 'shareFixture'].map(fn).join('\n')}\nshareFixture('7','${league}',null)`, box);
+    vm.runInNewContext(`${['esc', 'fmtWhen', 'fmtDay', 'dayKey', 'calledOff', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornersNote', 'rolesFor', 'injuryMark', 'playerStatus', 'riskList', 'legList', 'cardName', 'forCard', 'matchCardFor', 'shareFixture'].map(fn).join('\n')}\nshareFixture('7','${league}',null)`, box);
     await new Promise((done) => setTimeout(done, 5));
     return got;
   };
@@ -2261,7 +2271,7 @@ for (const [page, needle] of [
       $: (q) => assert.fail(`shareDay reads ${q}`), CORNER_CACHE: {}, building: (_b, p, f) => { got.file = f; got.p = p; },
       candidates: (p) => [{ name: `Man ${p.fx.id}`, prob: 0.4 }], cornersOf: (p) => (cc && p.c != null ? { exp: { total: p.c } } : null),
       Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } } };
-    vm.runInNewContext(`${['sortKey', 'rowsFor', 'calledOff', 'playable', 'leaguesOn', 'fmtDay', 'dayKey', 'clubName', 'kickedOff', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'shareDay'].map(fn).join('\n')}
+    vm.runInNewContext(`${['sortKey', 'rowsFor', 'calledOff', 'playable', 'leaguesOn', 'fmtDay', 'dayKey', 'clubName', 'kickedOff', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'dayCardFor', 'shareDay'].map(fn).join('\n')}
       shareDay('${KEY}', {}); order = rowsFor('${KEY}').map(function (p) { return p; });`, box);
     await got.p;
     got.screen = box.order;
@@ -2485,7 +2495,7 @@ for (const [page, needle] of [
     assert.equal(asked(q), want, `${q || 'no query'} asks for ${asked(q)}`);
   }
   assert.equal(asked('?sheet=PL', 'home'), null, 'a sheet opens on a page that has no way back to it');
-  assert.ok(!/innerHTML/.test(['sheetOpen', 'sheetSay', 'sheetFill', 'sheetFresh', 'sheetDay', 'sheetDraw', 'sheetSpec', 'sheetClosed', 'sheetClose', 'sheetShow', 'sheetSend'].map(fn).join('')), 'the preview writes HTML');
+  assert.ok(!/innerHTML/.test(['sheetOpen', 'sheetSay', 'sheetFill', 'sheetFresh', 'sheetDay', 'sheetDraw', 'sheetSpec', 'sheetClosed', 'sheetClose', 'sheetShow', 'sheetSend', 'sendPicture'].map(fn).join('')), 'the preview writes HTML');
 
   /* Its states, run. */
   const run = ({ lose = [], share = {}, noCorners = false, due = 10, now = NOW, fail = false, edit = () => {} } = {}) => {
@@ -2544,7 +2554,7 @@ for (const [page, needle] of [
   { // Sharing: sent straight from the tap, and only then looked at again.
     const order = [], box = { SHEET: { code: 'PL', blob: {}, name: 'a.png', busy: 0, missed: false }, window: {}, navigator: { userAgent: '' }, sheetSay() {}, sheetFresh: () => order.push('fresh'),
       S: { download: () => { order.push('send'); box.SHEET.missed = true; return Promise.resolve('share'); } } };
-    vm.runInNewContext(fn('sheetSend'), box); box.sheetSend(true);
+    vm.runInNewContext(`${fn('sendPicture')}\n${fn('sheetSend')}`, box); box.sheetSend(true);
     assert.deepEqual(order, ['send'], 'the picture is not sent inside the tap'); assert.equal(box.SHEET.busy, 1);
     await new Promise((res) => setTimeout(res, 5)); assert.deepEqual(order, ['send', 'fresh']); assert.equal(box.SHEET.busy, 0); assert.equal(box.SHEET.missed, false);
   }

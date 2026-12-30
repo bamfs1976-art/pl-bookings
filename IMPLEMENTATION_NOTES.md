@@ -25,6 +25,12 @@ most cards, the most corners and a double. The list is unchanged and is now at
   ninety minutes of kick-off has no readable sheet for both sides.
 - **A team sheet that cannot be read** lets only its matched starters lead here.
   The match list still treats that side as having no sheet.
+- **Cards to share.** The day's card and the most cards match's card, drawn
+  after the picks from the functions the share buttons on `/matches` call. A
+  late league draws them again; a picture from the old numbers is dropped.
+- **How we are doing** is `topHits` of `topTot` from `/api/model-calibration`:
+  up to 20 players for each round number, all leagues pooled. Under 200 it says
+  they are too few to judge. A failed or unreadable reply hides the section.
 - **Old links to `/`** go to the page that reads them. Referee alerts now open
   `/pl` directly; they had been landing on the match list.
 - **Not changed:** any price, model, acca, record job or data file.
