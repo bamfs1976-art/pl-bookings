@@ -20,8 +20,9 @@ most cards, the most corners and a double. The list is unchanged and is now at
   treated as unknown. After five appearances there it cannot tell.
 - **Slow connections.** The page waits up to 20 seconds for every league, then
   says what is still loading and corrects itself as each one arrives.
-- **Left open.** Seen again on a new UK day, or after a match it counted has
-  started, the page loads or draws again.
+- **Left open.** Seen again, the page loads again on a new UK day, once a match
+  it counted has started, or when it is over ten minutes old and a match within
+  ninety minutes of kick-off has no readable sheet for both sides.
 - **A team sheet that cannot be read** lets only its matched starters lead here.
   The match list still treats that side as having no sheet.
 - **Old links to `/`** go to the page that reads them. Referee alerts now open

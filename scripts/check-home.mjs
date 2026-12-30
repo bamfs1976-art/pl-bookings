@@ -132,7 +132,7 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
     for (;;) {
       queue.sort((a, b) => a[0] - b[0]);
       if (!queue.length || queue[0][0] > end) break;
-      const [t, f] = queue.shift(); at = t; f();
+      const [t, f] = queue.shift(); at = Math.max(at, t); f();   // overdue after a sleep: run now, not then
     }
     at = end;
   };
@@ -579,28 +579,70 @@ const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
 }
 
 /* ---- 8c. a page left open -------------------------------------------------- */
+/* Without the Premier League file, which is the slow one to price: none of this
+   turns on it. */
+const small = () => ({ ...three(), pl: {} });
 for (const event of ['visibilitychange', 'pageshow']) {
-  const page = (now = '2026-12-30T10:00:00Z') => { const p = open({ data: three(), now }); return p; };
+  const page = (now = '2026-12-30T10:00:00Z', more = {}) => open({ data: small(), now, ...more });
   const count = (p) => { let n = 0, v = p.el('frontPicks').innerHTML; Object.defineProperty(p.el('frontPicks'), 'innerHTML', { get: () => v, set(x) { n++; v = x; } }); return () => n; };
+  /* Whole sheets for both sides of a match, or for the home side alone, or
+     with one name on the away side that the squad does not have. */
+  const sheet = (id, key, h, a, how) => {
+    const squad = small()[key].players, side = (c) => { const n = squad.filter((x) => x.c === c).map((x) => x.n); return { start: n.slice(0, 11), sub: n.slice(11) }; };
+    const out = { [h]: side(h) };
+    if (how !== 'one side') out[a] = side(a);
+    if (how === 'unread') out[a].start[4] = 'Nobody Known';
+    return { [id]: out };
+  };
+  const first = (how) => sheet(1, 'laliga', 'AAA', 'BBB', how);
+
+  /* Nothing has changed: hours from kick-off, nothing moves. */
   let p = page(), n = count(p);
-  p.resume('2026-12-30T16:00:00Z', event); p.resume('2026-12-30T16:59:00Z', event);
+  p.resume('2026-12-30T10:20:00Z', event); p.resume('2026-12-30T15:29:00Z', event);
   assert.deepEqual([p.went, n()], [[], 0], `${event}: the page moved when nothing had changed`);
+
+  /* A new day, on an old page and on one fifteen minutes old. */
   p.resume('2026-12-31T09:00:00Z', event);
   assert.deepEqual(p.went, [['reload']], `${event}: still on yesterday's standouts the next morning`);
-  p = page(); p.resume('2026-12-30T17:01:00Z', event);
-  assert.deepEqual(p.went, [['reload']], `${event}: a match has started and seven hours have passed, and the page did not load again`);
-  /* Under an hour old, it is drawn again where it stands, once. */
-  p = page('2026-12-30T16:40:00Z'); n = count(p); p.resume('2026-12-30T17:01:00Z', event);
-  const drawn = n(); assert.ok(drawn > 0); assert.deepEqual(p.went, []);
-  assert.match(text(p.el('frontIntro').innerHTML), /3 matches still to start, first kick-off 19:45\./, `${event}: a match that has started is still counted`);
-  p.resume('2026-12-30T17:02:00Z', event); assert.equal(n(), drawn, `${event}: drawn again with nothing changed`);
-  /* Midnight in the UK, on a page fifteen minutes old. */
   p = page('2026-12-30T23:50:00Z'); p.resume('2026-12-31T00:05:00Z', event);
   assert.deepEqual(p.went, [['reload']], `${event}: a new day was drawn from the old day's data`);
-  /* A page already on another day has a new today too. */
   p = page('2026-12-30T21:00:00Z'); p.resume('2026-12-31T08:00:00Z', event); assert.deepEqual(p.went, [['reload']]);
+
+  /* A counted match has started. The page's team sheets are as old as it is, so
+     it loads again however young it is, and never draws from what it holds. */
+  for (const from of ['2026-12-30T10:00:00Z', '2026-12-30T16:40:00Z', '2026-12-30T16:55:00Z']) {
+    p = page(from, { sheets: first() }); n = count(p); p.resume('2026-12-30T17:01:00Z', event);
+    assert.deepEqual([p.went, n()], [[['reload']], 0], `${event}: loaded ${from}, a match has started, and the page did not load again`);
+  }
+
+  /* Nothing has started, but a team sheet may be out that the page has not
+     seen: ninety minutes to kick-off, and ten since it was loaded. */
+  const due = (from, when, sheets) => { const q = page(from, { sheets }); q.resume(when, event); return q.went.length; };
+  assert.equal(due('2026-12-30T15:00:00Z', '2026-12-30T15:30:00Z'), 1, `${event}: ninety minutes from kick-off, the page keeps the sheets it was loaded with`);
+  assert.equal(due('2026-12-30T15:00:00Z', '2026-12-30T15:29:00Z'), 0, `${event}: loaded again before a sheet could be out`);
+  assert.equal(due('2026-12-30T16:00:00Z', '2026-12-30T16:10:00Z'), 0, `${event}: a page ten minutes old loaded again, which is how it would go round and round`);
+  assert.equal(due('2026-12-30T16:00:00Z', '2026-12-30T16:10:01Z'), 1);
+  assert.equal(due('2026-12-30T15:45:00Z', '2026-12-30T16:10:00Z', first()), 0, `${event}: both sheets are in and the page loaded again for them`);
+  assert.equal(due('2026-12-30T15:45:00Z', '2026-12-30T16:10:00Z', first('one side')), 1, `${event}: one side's sheet is still to come`);
+  assert.equal(due('2026-12-30T15:45:00Z', '2026-12-30T16:10:00Z', first('unread')), 1, `${event}: a sheet that cannot be read is counted as in`);
+
+  /* Asleep before anything was drawn, and woken the next day: the leagues come
+     in then, but the page and its sheets are from the day before. */
+  p = open({ data: {}, late: Object.keys(LEAGUES), now: '2026-12-30T23:00:00Z' }); p.run(1000);
+  p.resume('2026-12-30T23:05:00Z', event); assert.deepEqual(p.went, [], `${event}: a page still loading was loaded again`);
+  p = open({ data: {}, late: Object.keys(LEAGUES), now: '2026-12-30T23:00:00Z' }); p.run(1000);
+  p.resume('2026-12-31T08:00:00Z', 'nothing'); const d = small(); Object.keys(LEAGUES).forEach((k) => p.arrive(k, d[k])); p.run(1100);
+  assert.notEqual(p.el('frontPicks').innerHTML, '', 'the case no longer draws after waking');
+  assert.match(text(p.el('frontIntro').innerHTML), /^No matches today/, 'the case no longer draws on the day it woke');
+  p.resume('2026-12-31T08:00:05Z', event);
+  assert.deepEqual(p.went, [['reload']], `${event}: drawn today from yesterday's load, the page takes itself for today's`);
 }
-assert.deepEqual((() => { const p = open({ path: '/matches', data: three() }); p.went.length = 0; p.resume('2026-12-31T09:00:00Z'); return p.went; })(), [], '/matches reloads itself');
+/* Both events come with one return, and the page loads once. */
+{
+  const p = open({ data: small() }); p.resume('2026-12-31T09:00:00Z'); p.resume('2026-12-31T09:00:00Z', 'pageshow');
+  assert.deepEqual(p.went, [['reload']], 'one return loads the page more than once');
+}
+assert.deepEqual((() => { const p = open({ path: '/matches', data: small() }); p.went.length = 0; p.resume('2026-12-31T09:00:00Z'); return p.went; })(), [], '/matches reloads itself');
 
 /* ---- 9. small sums and small words ---------------------------------------- */
 {

@@ -1879,10 +1879,11 @@
   }
 
   /* What the homepage has drawn. `got` holds each league's rows once priced, or
-     null for one whose files are there but broken. `day` is the UK day it was
-     drawn on, and `open` the matches it counted as still to start. */
-  var FRONT = { from: Date.now(), waiting: null, got: {}, day: null, open: [] };
-  var FRONT_WAIT = 20000, FRONT_OLD = 3600000;
+     null for one whose files are there but broken. `from` is when the page
+     was loaded, and so how old its data and team sheets are. `open` is the
+     matches it counted as still to start. */
+  var FRONT = { from: Date.now(), waiting: null, got: {}, open: [], leaving: false };
+  var FRONT_WAIT = 20000, SHEETS_OLD = 600000, SHEETS_DUE = 5400000;
 
   /* The leagues, prepared and priced one at a time, so that a broken file costs
      this page its own league and nothing else. Each is priced once, however
@@ -1921,16 +1922,27 @@
     }
   }
 
-  /* A PAGE LEFT OPEN, looked at when it is seen again. A new UK day needs new
-     data, so the page loads again. A match it counted that has since started
-     needs a new choice: from the data here if the page is under an hour old,
-     and otherwise from a fresh load, as team sheets will have come out. */
+  /* A PAGE LEFT OPEN, looked at when it is seen again. It loads again, rather
+     than being drawn again from what it holds, because its team sheets are as
+     old as it is: one that has come out since can leave out the very man the
+     page is leading with. It does so when
+       the UK day is not the one it was loaded on;
+       a match it counted has started; or
+       it is over ten minutes old, and a match it counted is within ninety
+       minutes of kick-off without a sheet it can read for both sides.
+     A page just loaded is not ten minutes old, which is what stops the last of
+     these going round and round while a sheet is late. */
   function frontFresh() {
-    if (document.visibilityState !== 'visible' || !FRONT.day) return;
-    var now = Date.now(), newDay = sheetDay(now) !== FRONT.day;
-    if (!newDay && FRONT.open.every(toStart)) return;
-    if (newDay || now - FRONT.from >= FRONT_OLD) { location.reload(); return; }
-    frontDraw();
+    if (document.visibilityState !== 'visible' || FRONT.leaving) return;
+    var now = Date.now(), old = now - FRONT.from > SHEETS_OLD;
+    if (sheetDay(now) === sheetDay(FRONT.from) && FRONT.open.every(toStart)
+        && !(old && FRONT.open.some(function (p) { return sheetsDue(p, now); }))) return;
+    FRONT.leaving = true;
+    location.reload();
+  }
+  function sheetsDue(p, now) {
+    return !unconfirmed(p.L, p.fx) && Date.parse(p.fx.d) - now <= SHEETS_DUE
+      && !(rolesFor(p.L, p.fx, p.fx.h) && rolesFor(p.L, p.fx, p.fx.a));
   }
 
   function frontStart() {
@@ -1948,7 +1960,7 @@
   function renderFront() {
     var intro = $('#frontIntro'), all = $('#frontAll'), note = $('#frontNote');
     frontLoad();
-    FRONT.day = sheetDay(Date.now()); FRONT.open = [];
+    FRONT.open = [];
     /* As it is in the markup, because this may not be the first drawing. */
     $('#frontTitle').textContent = 'The day\u2019s standouts';
     $('#frontPicks').innerHTML = '';
@@ -1965,7 +1977,7 @@
       intro.textContent = 'The match data could not be loaded. Reload the page to try again.';
       return;
     }
-    var key = frontDay(), today = FRONT.day;
+    var key = frontDay(), today = sheetDay(Date.now());
     /* Another day's matches are only next if no league still to come plays today. */
     if (coming.length && key !== today) {
       intro.textContent = 'This is taking longer than usual. The standouts will appear here when the numbers arrive.';
