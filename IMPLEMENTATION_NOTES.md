@@ -20,6 +20,8 @@ and what deliberately did not change are in
 - **The old address** gets a forwarding site, `ops/old-address`.
 - **Five Premier League cards had the logo before last.** `index.html` drew its
   own fanned cards. It now calls `drawMark` in `share.js`.
+- **On the same cards** a long match title ran into the mark, and the 18+ line ran
+  under the wordmark. Both now shrink to fit, and `check-brand.mjs` holds it.
 - **The "Top risk" column cut "(DOUBT)" off long names.** Fixed and guarded.
 - **`/record` was wider than a phone.** Its tables now scroll inside themselves.
 - **Not changed:** any price, model, record job or data file.

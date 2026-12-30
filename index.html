@@ -2837,13 +2837,21 @@ function shareBrandBand(x,W,P,body,disp,title,subtitle){
   x.fillStyle=g; x.fillRect(0,0,W,168);
   drawCardsMark(x,W-P-30,84,86);
   x.fillStyle="rgba(255,255,255,.82)"; x.font=`700 22px ${body}`; x.fillText("FLAG & CARD · PREMIER LEAGUE",P,66);
-  x.fillStyle="#ffffff"; x.font=`800 46px ${disp}`;
-  let t=title; while(x.measureText(t).width>W-P-150&&t.length>4) t=t.slice(0,-1);
-  x.fillText(t+(t!==title?"…":""),P,126);
+  // The title shrinks before it is cut, and always stops short of the mark.
+  const room=W-2*P-90;
+  x.fillStyle="#ffffff"; let fs=46; x.font=`800 ${fs}px ${disp}`;
+  while(x.measureText(title).width>room&&fs>34) x.font=`800 ${--fs}px ${disp}`;
+  let t=title; while(x.measureText(t).width>room&&t.length>4) t=t.replace(/…$/,"").slice(0,-1)+"…";
+  x.fillText(t,P,126);
   x.fillStyle="#586275"; x.font=`600 22px ${body}`; x.fillText(subtitle,P,210);
 }
 function shareFooter(x,W,P,H,body,disp,note){
-  x.fillStyle="#8b94a5"; x.font=`600 18px ${body}`; x.fillText("18+ · "+note+" · begambleaware.org",P,H-50);
+  // The 18+ line shrinks to stop short of the wordmark; it used to run under it.
+  x.font=`800 20px ${disp}`; const room=W-2*P-x.measureText("PL BOOKINGS").width-20;
+  const line="18+ · "+note+" · begambleaware.org"; let fs=18;
+  x.fillStyle="#8b94a5"; x.font=`600 ${fs}px ${body}`;
+  while(x.measureText(line).width>room&&fs>12){ fs-=.5; x.font=`600 ${fs}px ${body}`; }
+  x.fillText(line,P,H-50);
   x.fillStyle="#3d195b"; x.font=`800 20px ${disp}`; x.textAlign="right"; x.fillText("PL BOOKINGS",W-P,H-50); x.textAlign="left";
 }
 // One match: teams, referee, heat and the fixture-aware booking candidates.
