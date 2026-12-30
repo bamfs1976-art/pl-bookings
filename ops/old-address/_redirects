@@ -3,7 +3,9 @@
 #
 # A program does not reliably follow a redirect, so anything a program calls is
 # answered here with the new site's answer (200). Everything a person opens
-# moves to the new address with its path kept (301).
+# moves to the new address with its path kept. That is a 302 to begin with,
+# because browsers remember a 301 and would keep forwarding after an undo.
+# Change it to 301 once the move has settled.
 #
 # sw.js beside this file is served as a file, because Netlify looks for one
 # before it reads an unforced rule and a browser will not follow a redirect for
@@ -12,4 +14,4 @@
 /api/*                  https://flagandcard.netlify.app/api/:splat                 200
 /.netlify/functions/*   https://flagandcard.netlify.app/.netlify/functions/:splat  200
 /data/*                 https://flagandcard.netlify.app/data/:splat                200
-/*                      https://flagandcard.netlify.app/:splat                     301
+/*                      https://flagandcard.netlify.app/:splat                     302

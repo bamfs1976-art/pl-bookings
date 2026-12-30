@@ -329,7 +329,7 @@ for (const [f, uid] of [['index.html', '`UID:plb-${fx.id}-${player?"p":"m"}@book
     const want = [
       ['/mcp', at + '/api/mcp', '200'], ['/api/*', at + '/api/:splat', '200'],
       ['/.netlify/functions/*', at + '/.netlify/functions/:splat', '200'], ['/data/*', at + '/data/:splat', '200'],
-      ['/*', at + '/:splat', '301'],
+      ['/*', at + '/:splat', '302'],
     ];
     ok(JSON.stringify(rules) === JSON.stringify(want), `${dir}_redirects: ${JSON.stringify(rules)}`);
     ok(readdirSync(join(root, dir)).every((f) => ['_redirects', 'sw.js', 'netlify.toml'].includes(f)), `${dir} holds a file that would be served instead of being forwarded`);
