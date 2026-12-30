@@ -63,10 +63,9 @@
     var n = 1 / p;
     return 'about 1 in ' + (n < 20 ? Math.round(n) : Math.round(n / 5) * 5).toLocaleString('en-GB');
   }
-  function points(d) {
-    var v = Math.round(d * 100);
-    return (v > 0 ? '+' : '') + v;
-  }
+  /* Our chance less the market's, as the reader would work it out from the two
+     whole percentages beside it. */
+  function gap(l) { return l.market == null ? null : Math.round(l.ours * 100) - Math.round(l.market * 100); }
   function times(n) { return n === 0 ? 'never' : n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'; }
   function matchesWord(n) { return n + ' priced match' + (n === 1 ? '' : 'es'); }
 
@@ -151,8 +150,8 @@
     var rows = p.lines.map(function (l) {
       var cells = ['Over ' + l.line, pct(l.ours)];
       if (market) {
-        var cls = l.diff == null ? '' : l.diff >= 0.05 ? 'cn-up' : l.diff <= -0.05 ? 'cn-down' : '';
-        cells.push(pct(l.market), l.diff == null ? DASH : '<span class="' + cls + '">' + points(l.diff) + '</span>');
+        var d = gap(l), cls = d == null ? '' : d >= 5 ? 'cn-up' : d <= -5 ? 'cn-down' : '';
+        cells.push(pct(l.market), d == null ? DASH : '<span class="' + cls + '">' + (d > 0 ? '+' : '') + d + '</span>');
       }
       return row(cells);
     });
@@ -184,15 +183,28 @@
   function panel(L, fx, odds, now) {
     var body = !L ? note('Corners: no data for this match.')
       : has(OFF, fx.st) ? note(OFF[fx.st] + '. No corner chances.')
-        : numbers(L, fx, odds, now) + lastFive(L, fx, true);
+        : numbers(L, fx, odds, now) +
+          (L.tested && price(L, fx, odds, now) ? note('The model beats a simple league average in testing, but only by a small margin ' +
+            '(<a href="/corners/method">how it works</a>).') : '') + lastFive(L, fx, true);
     return '<section class="cn-panel"><h3>Corners</h3>' + body + '</section>';
+  }
+
+  /* For an untested league's line: what each side has averaged of late, at
+     this venue and before the day of the match. Averages only, no forecast. */
+  function recent(L, fx) {
+    var rows = core().before(L.played, fx.d);
+    return [[fx.h, 'home', 'at home'], [fx.a, 'away', 'away']].map(function (s) {
+      var f = core().form(rows, s[0], s[1], 5);
+      return f.games.length ? esc(s[0]) + ' ' + s[2] + ', last ' + f.games.length + ': won ' + one(f.won) +
+        ', conceded ' + one(f.conceded) : '';
+    }).filter(Boolean);
   }
 
   function line(L, fx, odds, now) {
     var parts;
     if (!L) parts = ['Corners: no data'];
     else if (has(OFF, fx.st)) parts = ['Corners: ' + OFF[fx.st].toLowerCase()];
-    else if (!L.tested) parts = [untested(L)];
+    else if (!L.tested) parts = [untested(L)].concat(recent(L, fx));
     else {
       var p = price(L, fx, odds, now);
       if (!p) parts = ['Corners: not enough games yet'];
@@ -234,6 +246,11 @@
       L.upcoming.forEach(function (fx) { list.push({ L: L, fx: fx }); });
     });
     out += note(resultsTo(shown) + ' Times are UK time.');
+    /* Links, because the picture needs the card numbers and Today has them. */
+    out += '<div class="cn-sheets"><span id="cnSheets">Cheat sheet to share</span><span class="cn-sheet-row" role="group" aria-labelledby="cnSheets">' +
+      ORDER.filter(function (k) { return core().TESTED.indexOf(k) !== -1; }).map(function (k) {
+        return '<a class="btn" href="/today?sheet=' + k + '">' + SHORT[k] + '</a>';
+      }).join('') + '</span></div>';
     if (!list.length) return out + empty('No matches in the next eight days.');
     list.sort(function (a, b) {
       return String(a.fx.d).localeCompare(String(b.fx.d)) || ORDER.indexOf(a.L.code) - ORDER.indexOf(b.L.code);
@@ -487,7 +504,7 @@
 
   var api = {
     matches: matches, accas: accas, clubs: clubs, clubIndex: clubIndex, club: club, method: method,
-    panel: panel, line: line, one: one, pct: pct, esc: esc
+    panel: panel, line: line, off: OFF, one: one, pct: pct, esc: esc
   };
   root.CornersViews = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -77,6 +77,10 @@
 # table, and no suspension ladder has been evidenced for it.
 /europe       /today.html   200
 
+# One match, /match?lg=PL&id=1557540. The same file again: it prices the match
+# with the code the Today row uses.
+/match        /today.html   200
+
 # The Premier League desk, moved off `/`. Its own internal routing is entirely
 # hash-based (#panel-...), so nothing inside it cares which path it is served
 # from — only the league bar's self-link had to change.

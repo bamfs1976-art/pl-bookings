@@ -1,6 +1,7 @@
 EFL Championship 2026-27 — build_eflc_data.py
-players: 730  by basis: EFLC=685, L1=12, NEW=33
+players: 730  by basis: EFLC=686, L1=11, NEW=33
 clubs with players: 24 of 24
+club fouls a game from match records: 24 of 24
 club rates from match records: 18 of 24
 referees: 30
 RESULT: WRITTEN eflc_data.js

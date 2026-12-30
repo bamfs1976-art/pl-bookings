@@ -3,7 +3,7 @@
    cache-first. Live FPL data (/api/fpl/*) and Supabase calls are never
    touched here — the app's own data layer decides what is fresh vs cached. */
 
-const VERSION = 'plb-v40';
+const VERSION = 'plb-v44';
 /* Every desk, not just the Premier League one. The shell decides what opens
    with no connection: installed on a phone, a page missing from here is a
    blank screen on the Underground even though it works perfectly on wifi.
@@ -37,6 +37,8 @@ const SHELL = [
   /* Europe. The route, because the Champions League ties are a view of
      today.html and `caches.match` matches on URL. */
   '/europe',
+  /* One match. Its address carries a query, which the offline fallback drops. */
+  '/match',
   /* The corners area and its three other tabs, one file behind all four. */
   '/corners',
   '/corners/accas',

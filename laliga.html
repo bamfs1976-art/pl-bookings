@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://media.api-sports.io; connect-src 'self'">
 <title>Bookings Desk · La Liga</title>
-<meta name="description" content="Player booking risk, club discipline and a referee watchlist for the 2026-27 Spanish La Liga, built on 2025-26 form.">
+<meta name="description" content="Player booking risk, club discipline and a referee watchlist for the 2026-27 Spanish La Liga, built mainly on 2026-27 form.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- PNG fallbacks. The SVG is the better icon where it is honoured, but
      Safari has never used one for a tab and several feed readers and
@@ -129,7 +129,7 @@
   <section class="hero">
     <h1>La Liga 2026-27</h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
-      Player booking risk, club discipline and a referee watchlist, built on 2025-26 form.
+      Player booking risk, club discipline and a referee watchlist, built mainly on 2026-27 form.
       Pick the official for a fixture and every probability rescales to his card rate.
     </p>
     <p class="combined-note">
@@ -277,6 +277,8 @@
         rather than estimated. The clubs promoted this summer were not in this division last season,
         have no such record, and show “—”; the app falls back to the league median for them rather
         than borrowing a number from a different competition.
+        Cards per game are from 2025-26. Fouls per game are from 2026-27: each club’s fouls divided by
+        the matches it has played, from API-Football match statistics.
       </p>
     </div>
   </section>
@@ -308,8 +310,8 @@
   <section class="panel" id="panel-guide" role="tabpanel" aria-labelledby="tab-guide" hidden>
     <div class="card guide">
       <h2 style="font-size:20px">How this desk works</h2>
-      <p>Every number here comes from 2025-26 form. The 2026-27 La Liga season starts in
-      mid-August; until it has minutes in it, this is a pre-season book.</p>
+      <p>Player rates come from 2026-27 form, apart from some players on 2025-26 Segunda form.
+      Club card rates are from 2025-26.</p>
       <p><b>La Liga is the most card-heavy of Europe's big five, and it is not close.</b> Over the
       six seasons to 2025-26 it produced 4.71 yellows a game against the Premier League's 3.64 —
       29% more — plus double the reds and the highest yellows-per-foul rate of the five. So the
@@ -347,10 +349,10 @@
 
       <h3>Fixtures, heat and the card markets</h3>
       <p><b>Booking heat</b> is the expected number of cards in the match. Every squad player's
-      chance of being carded is weighted by how likely he is to be on the pitch — last season's
-      minutes spread eleven starters across the squad — and the two sides are added together. On the
-      2025-26 squads it is calibrated against the card rate the division actually produced; the
-      Guide footer below reports the current figure on both sides of that comparison.</p>
+      chance of being carded is weighted by how likely he is to be on the pitch — the
+      minutes behind his rate spread eleven starters across the squad — and the two sides are added together. It is
+      calibrated against the card rate of the players as rated now. The Guide footer below sets
+      the price beside the yellow cards a match in this season's referee records.</p>
       <p>The over lines and <b>both teams carded</b> come from the same per-player probabilities,
       combined exactly rather than simulated. They assume the cards are independent given the
       referee, which is the usual simplification and is not quite true: a flashpoint produces two at
@@ -363,9 +365,9 @@
 
       <h3>What “basis” means</h3>
       <ul>
-        <li><span class="pill ll">LL</span> 2025-26 La Liga form. Same division, directly comparable.</li>
-        <li><span class="pill seg">SEG</span> The clubs promoted this summer, whose 2025-26 form is a
-        Segunda División record. Flagged because a foul rate earned in the second tier is not the
+        <li><span class="pill ll">LL</span> 2026-27 La Liga form. Same division, directly comparable.</li>
+        <li><span class="pill seg">SEG</span> Players rated on a 2025-26 Segunda División record, mostly at
+        the clubs promoted this summer. Flagged because a foul rate earned in the second tier is not the
         same evidence as one earned in the first — and on this league's numbers it will understate
         them, because La Liga's referees card more readily than Segunda's.</li>
         <li><span class="pill new">NEW</span> No usable record: minutes too few, or no fouls data. Rates
@@ -379,7 +381,7 @@
         API is app-only and needs a token that expires daily — so this desk is a static book until it
         is refreshed.
         <b>Nothing here knows who is injured, suspended, rested or dropped.</b> The fixture cards
-        name likely candidates from last season's minutes, not from a team sheet — a player who left
+        name likely candidates from minutes played, not from a team sheet — a player who left
         the club in the summer can still appear on one.
       </div>
       <ul>
@@ -431,7 +433,7 @@
     <div class="ft">
       <section class="ft-col" aria-labelledby="ftAbout">
         <h2 class="ft-h" id="ftAbout">About &amp; method</h2>
-        <p>A statistical filter for La Liga player-bookings markets, built on 2025-26 form. A sibling of <a href="/pl">Bookings Desk for the Premier League</a> — same risk formula, same tested core, different competition. It does not pick players or price markets.</p>
+        <p>A statistical filter for La Liga player-bookings markets, built mainly on 2026-27 form. A sibling of <a href="/pl">Bookings Desk for the Premier League</a> — same risk formula, same tested core, different competition. It does not pick players or price markets.</p>
         <ul class="ft-list">
           <li><a href="/pl">Premier League desk</a> &middot; <a href="/eflc">Championship desk</a> &middot; <a href="/">Today&rsquo;s matches</a></li>
         </ul>
@@ -439,7 +441,7 @@
       <section class="ft-col" aria-labelledby="ftData">
         <h2 class="ft-h" id="ftData">Data sources</h2>
         <ul class="ft-list">
-          <li><span class="ft-src">Player &amp; club form</span> — ScoutingStats, 2025-26</li>
+          <li><span class="ft-src">Player &amp; club form</span> — players from API-Football, 2026-27 (2025-26 Segunda form for some, mostly at promoted clubs); club card rates from football-data.co.uk, 2025-26</li>
           <li><span class="ft-src">Referees and match records</span> — public-domain <a href="https://www.football-data.co.uk/" target="_blank" rel="noopener noreferrer">football-data.co.uk</a></li>
           <li><span class="ft-src">Fixtures</span> — harvested schedule, absent until the harvest has run</li>
         </ul>
@@ -1041,7 +1043,7 @@
         + '<td><span class="clubcell">' + PLDProfile.crest(c)
         + esc(c.name)
         + ((c.ca != null && c.ca >= 2.0 && c.fm != null && c.fm >= 12.0)
-            ? ' <span title="Combustible — 2.0+ cards and 12.0+ fouls a game" aria-label="Combustible">\uD83D\uDD25</span>' : '')
+            ? ' <span title="Combustible — 2.0+ cards a game in 2025-26 and 12.0+ fouls a game in 2026-27" aria-label="Combustible">\uD83D\uDD25</span>' : '')
         + '</span></td>'
         + '<td><span class="pill ' + esc(String(c.basis || '').toLowerCase()) + '">' + esc(c.basis) + '</span></td>'
         + '<td class="num">' + n2(c.ca) + (c.ca == null ? '' : ' <span class="bar" style="display:inline-block;width:52px;vertical-align:middle"><i style="width:' + w + '%"></i></span>') + '</td>'
@@ -1533,7 +1535,9 @@
     } else {
       list.sort(function (a, b) { return String(a.fx.d).localeCompare(String(b.fx.d)); });
     }
-    $('#fxCount').textContent = list.length + ' fixtures';
+    var gone = list.filter(function (x) { return calledOff(x.fx); }).length;
+    $('#fxCount').textContent = list.length + ' fixtures' + (gone ? ', ' + gone + ' called off' : '');
+    offerCards(round, ['#fxShareBtn', '#fxBoardBtn', '#fxRefsBtn', '#fxPackBtn']);
 
     var refOpts = refOptions();
 
@@ -1677,6 +1681,8 @@
       var refLine = rl.title
         ? '<span title="' + esc(rl.title) + '">' + esc(rl.text) + '</span>'
         : esc(rl.text);
+      /* Listed, priced and said to be off, in the words Today uses. */
+      var off = calledOff(f);
       return '<div class="fx">'
         + '<div class="fx-top">'
         + '<div class="fx-topl">'
@@ -1696,12 +1702,14 @@
         + n1(x.m.expected) + '</span>'
         + '</div>'
         + '</div>'
+        + (off ? '<p class="fx-note"><b>' + esc(off) + '.</b> These card numbers do not apply.</p>' : '')
         + '<div class="fx-ref">' + refCell + '</div>'
         + '<div class="fx-cands">' + candidateList(x, ch, ca) + '</div>'
         + priceBlock(x)
         + '<div class="mkts">'
-        + '<button class="mkt fx-share" type="button" data-share="' + f.id + '">\u2b07 Share match</button>'
-        + '<button class="mkt fx-share" type="button" data-sheet="' + f.id + '">\u2b07 Stat sheet</button>'
+        + (off ? ''
+          : '<button class="mkt fx-share" type="button" data-share="' + f.id + '">\u2b07 Share match</button>'
+          + '<button class="mkt fx-share" type="button" data-sheet="' + f.id + '">\u2b07 Stat sheet</button>')
         + '<span class="mkt">Home <b>' + n1(x.m.expectedHome) + '</b></span>'
         + '<span class="mkt">Away <b>' + n1(x.m.expectedAway) + '</b></span>'
         + [3.5, 4.5, 5.5].map(function (l) {
@@ -1763,7 +1771,7 @@
           ? 'Counts are this season\'s, in La Liga only — RFEF art. 112 counts '
             + 'each competition separately, so Copa cautions never pool with these.'
           : '<b>No cautions have been played yet</b>, so these are forecasts from '
-            + '2025-26 form, not a live count.')
+            + 'stored form, not a live count.')
       + ' Spain bans at every fifth caution with no escalation and no matchday '
       + 'cut-off. How far that rule was verified is set out in '
       + '<code>docs/spain-suspensions.md</code>.';
@@ -1884,12 +1892,45 @@
       .then(function () { shareBusy(btn, false); });
   }
 
+  /* 'Postponed' and the like for a match that will not be played, or ''. The
+     list is the shared one in assets/accas.js. The labels here double as a
+     spare copy, because this page can meet an older accas.js, or none, for a
+     few minutes after a release and must still open. */
+  function calledOff(f) {
+    var label = { PST: 'Postponed', CANC: 'Cancelled', ABD: 'Abandoned',
+      AWD: 'Awarded without play', WO: 'Walkover' }[f.st];
+    var A = typeof PLDAccas !== 'undefined' ? PLDAccas : null;
+    if (A && typeof A.calledOff === 'function') return A.calledOff(f) ? label || 'Called off' : '';
+    return label || '';
+  }
+
+  /* No match left to draw, no card to offer: the button says so rather than
+     doing nothing. #fxRefsBtn looks after its own cursor. */
+  function offerCards(round, ids) {
+    var none = !FIXTURES.some(function (f) { return f.r === round && !calledOff(f); });
+    ids.forEach(function (id) {
+      var b = $(id);
+      if (!b) return;
+      b.disabled = none;
+      if (none) b.style.cursor = 'not-allowed';
+      else if (id !== '#fxRefsBtn') b.style.cursor = '';
+    });
+  }
+
+  /* A round's priced matches, less any that will not be played: what the share
+     cards, the stats pack and the matchday total are built from. The lists on
+     screen still show them all. */
+  function playable(round) {
+    return FIXTURES.filter(function (f) { return f.r === round && !calledOff(f); })
+      .map(priceFixture);
+  }
+
   /* Takes the round rather than reading #fxRound: This Matchday shares a
      round that is not the one selected on the Fixtures tab, and a function
      that read the dropdown would export the wrong matchday from there
      while succeeding. */
   function shareRound(round, btn) {
-    var list = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    var list = playable(round);
     list.sort(function (a, b) { return b.m.expected - a.m.expected; });
     if (!list.length) return;
     var ctx = Object.assign({}, SHARE_CTX, { round: round });
@@ -1906,7 +1947,7 @@
      referee appointed to this round's fixtures yet, deskRefsSpec returns no
      rows and we say so rather than hand over a blank ranking. */
   function shareBoard(round, btn) {
-    var list = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    var list = playable(round);
     if (!list.length) return;
     var ctx = Object.assign({}, SHARE_CTX, { round: round });
     var spec = S.deskBoardSpec(list, ctx);
@@ -1918,7 +1959,7 @@
   }
 
   function shareRefs(round, btn) {
-    var list = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    var list = playable(round);
     if (!list.length) return;
     var ctx = Object.assign({}, SHARE_CTX, { round: round });
     var spec = S.deskRefsSpec(list, ctx);
@@ -1938,7 +1979,7 @@
      season's per-game averages from the feed's per-fixture counts. */
   function openPack(round) {
     if (!S || !window.PLDStatPack || !S.statPackCard) return;
-    var rows = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture);
+    var rows = playable(round);
     if (!rows.length) return;
     var names = {};
     Object.keys(clubBy).forEach(function (k) { names[k] = (clubBy[k] || {}).name || k; });
@@ -2003,7 +2044,7 @@
          toasts, as a fallback for anyone who reaches it. */
       var refreshRefsBtn = function () {
         var round = Number($('#fxRound').value);
-        var ok = FIXTURES.filter(function (f) { return f.r === round; }).map(priceFixture)
+        var ok = playable(round)
           .some(function (p) { var r = p.ref || {}; return r.appointed && r.ref && r.ref.n && r.ref.ypg != null; });
         rfb.style.opacity = ok ? '' : '0.5';
         rfb.style.cursor = ok ? '' : 'not-allowed';
@@ -2049,8 +2090,8 @@
        of an official borrowed from another division. */
     var avg = C.leagueRates(REFLIST).avgYpg;
     if (avg == null) return '';
-    return ' Prices ' + n2(sum / n) + ' cards a match against the '
-      + n2(avg) + ' the division produced last season.';
+    return ' Prices ' + n2(sum / n) + ' cards a match. This season\u2019s referee records show '
+      + n2(avg) + ' yellow cards a match.';
   }
 
   /* ---- sample confidence and card form ---------------------------------- */
@@ -2236,7 +2277,9 @@
         if (ap !== bp) return ap - bp;
         return b.m.expected - a.m.expected;
       });
-    var cards = list.reduce(function (a, x) { return a + (x.m.expected || 0); }, 0);
+    var on = list.filter(function (x) { return !calledOff(x.fx); });
+    var gone = list.length - on.length;
+    var cards = on.reduce(function (a, x) { return a + (x.m.expected || 0); }, 0);
     var withRef = list.filter(function (x) { return x.ref.appointed; }).length;
     var dates = list.map(function (x) { return x.fx.d; }).filter(Boolean).sort();
     var dfmt = function (d) {
@@ -2250,9 +2293,9 @@
           ? ' – ' + dfmt(dates[dates.length - 1]) : '')
       : '';
     $('#mdStats').innerHTML = [
-      ['<b>' + list.length + '</b><span>matches</span>'],
+      ['<b>' + list.length + '</b><span>matches' + (gone ? ', ' + gone + ' called off' : '') + '</span>'],
       ['<b>' + cards.toFixed(1) + '</b><span>cards expected</span>'],
-      ['<b>' + (list.length ? (cards / list.length).toFixed(2) : '—') + '</b><span>a match</span>'],
+      ['<b>' + (on.length ? (cards / on.length).toFixed(2) : '—') + '</b><span>a match</span>'],
       ['<b>' + withRef + ' of ' + list.length + '</b><span>referees appointed</span>']
     ].map(function (h) { return '<div class="stat">' + h + '</div>'; }).join('');
 
@@ -2286,6 +2329,7 @@
     if (lk) lk.onclick = function () { if (window.PLDLineLog) window.PLDLineLog.open(); };
     var pk = $('#mdPackBtn');
     if (pk) pk.onclick = function () { openPack(r); };
+    offerCards(r, ['#mdShareBtn', '#mdPackBtn']);
   }
 
   $('#prov').textContent = 'Dataset: ' + PLAYERS.length + ' players across ' + CLUBLIST.length

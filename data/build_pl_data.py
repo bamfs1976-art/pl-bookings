@@ -586,6 +586,7 @@ def _reconcile_against_feed(rows, squads=None, *,
             shirts.setdefault(f["wtoks"], []).append(f)
 
     moved, kept, retired, ambiguous = [], set(), [], []
+    claims = {}   # id(row) -> the ONE feed player it answers to
     for r in rows:
         toks = name_tokens(r.get("n"))
         hits, seen_ids = [], set()
@@ -608,6 +609,8 @@ def _reconcile_against_feed(rows, squads=None, *,
             kept.update(id(h) for h in hits)
             continue
         f = hits[0]
+        if len(hits) == 1:
+            claims[id(r)] = f
         kept.update(id(h) for h in hits)
         if f["c"] != r["c"]:
             moved.append((r["n"], r["c"], f["c"]))
@@ -686,6 +689,62 @@ def _reconcile_against_feed(rows, squads=None, *,
         return (len(ta) >= 2 and len(tb) >= 2 and len(ta) != len(tb)
                 and ta[0] == tb[0] and ta[-1] == tb[-1]
                 and (_covers(ta, tb) or _covers(tb, ta)))
+
+    # AND A PLAYER KNOWN BY ONE NAME, OR BY HALF OF HIS. "Emersonn" and
+    # "Emersonn Correia da Silva" share no surname, nor do "G. Simeone" and
+    # "Giuliano Simeone Baldini", so both rules above let both rows through
+    # even though the pass above had already joined them to one feed player.
+    # A looser NAME rule would fold Gabriel into Gabriel Jesus, so this one
+    # asks the feeds instead:
+    #   - the same provider id, read off the photograph address, on names that
+    #     agree (a photograph can be filled by initial and surname, so the id
+    #     alone could be another man's face). Id 0 is a blank picture, and one
+    #     worn anywhere on names that disagree is a placeholder; or
+    #   - FPL's own entry: one row is its shirt name exactly, the other its
+    #     full name exactly, neither row fits anybody else in the feed, nobody
+    #     else in the division wears that name, and no two ids disagree.
+    # Two rows the feed gives to two different players are never joined.
+    wearers = {}
+    for r in out:
+        if provider_id(r.get("ph")):
+            wearers.setdefault(provider_id(r["ph"]), []).append(name_tokens(r.get("n")))
+    shared = {i for i, names in wearers.items()
+              if any(not same_tokens(x, y) for x in names for y in names)}
+
+    def same_record(a, z):
+        ia, iz = provider_id(a.get("ph")), provider_id(z.get("ph"))
+        ta, tz = name_tokens(a.get("n")), name_tokens(z.get("n"))
+        f, fz = claims.get(id(a)), claims.get(id(z))
+        if f is not None and fz is not None and f is not fz:
+            return False
+        if ia and iz and ia != iz:
+            return False
+        if ia and iz and ia not in shared and same_tokens(ta, tz):
+            return True
+        if f is None or fz is not f or not f.get("wtoks"):
+            return False
+        return (len(shirts[f["wtoks"]]) == 1
+                and sorted((ta, tz)) == sorted((f["wtoks"], f["toks"])))
+
+    same_man = []
+    for r in out:
+        i = next((i for i, k in enumerate(same_man)
+                  if k["c"] == r["c"] and same_record(k, r)), None)
+        if i is None:
+            same_man.append(r)
+            continue
+        stays, goes = same_man[i], r
+        if evidence(r) > evidence(stays):
+            stays, goes = r, stays
+        # HIS PHOTOGRAPH STAYS WITH HIM, unless it is only a placeholder.
+        face = provider_id(goes.get("ph"))
+        if not stays.get("ph") and face and face not in shared:
+            stays["ph"] = goes["ph"]
+        same_man[i] = stays
+    if len(same_man) < len(out):
+        print(f"    {len(out) - len(same_man)} row(s) for a player already "
+              "listed under another form of his name collapsed")
+    out = same_man
 
     best, canon = {}, {}
     for r in out:
@@ -979,6 +1038,13 @@ def name_tokens(name):
     """The name as folded, accent-stripped, alphabetic tokens."""
     flat = fold_letters(leagues.strip_accents(name or "")).lower()
     return tuple("".join(ch if ch.isalpha() else " " for ch in flat).split())
+
+
+def provider_id(photo):
+    """API-Football's player id, which is the file name of his photograph.
+    None for id 0, which is a blank face and nobody's."""
+    m = re.search(r"api-sports\.io/football/players/0*(\d+)\.", photo or "")
+    return m.group(1) if m and m.group(1) != "0" else None
 
 
 def _covers(small, big):
@@ -1417,6 +1483,51 @@ def club_games(season=None):
             games[f["h"]] += 1
             games[f["a"]] += 1
     return games
+
+
+# Below this many counted matches a fouls-a-game average is noise. Six is also
+# the round at which the player form flips to the season being played.
+MIN_FOUL_MATCHES = 6
+
+
+def club_fouls_pg(stem, folder=None):
+    """{short: fouls a game this season} for one desk, off its match records.
+
+    For the Championship, La Liga and Serie A. They summed their players' fouls
+    and divided by a full season, 46 or 38, which was right while the form was
+    a completed season. Once it became the season being played, half a season
+    over a full one halved the column on all three desks. The player rows are
+    also the wrong thing to add up: they follow a player to his new club, and
+    at a promoted club they hold last season's fouls.
+
+    So count what each side committed in each finished match, from the fixture
+    file and the match stats this repository already ships. Both halves of the
+    division come from the same matches, so a match with no count yet, or one
+    left over from another season, cannot skew it. A club with too few counted
+    matches is absent, and a missing or unreadable file gives {}: that costs
+    the column, not the build."""
+    folder = Path(folder or DATA)
+    const = stem.upper()
+    fx_path, st_path = folder / f"{stem}_fixtures.js", folder / f"{stem}_fxstats.js"
+    try:
+        fixtures = js_array(fx_path.read_text(encoding="utf-8"), f"{const}_FIXTURES",
+                            label=fx_path.name)
+        text, mark = st_path.read_text(encoding="utf-8"), f"const {const}_FXSTATS = "
+        stats, _ = json.JSONDecoder().raw_decode(text, text.index(mark) + len(mark))
+        total, played = Counter(), Counter()
+        for f in fixtures:
+            if f.get("st") != "FT":
+                continue
+            sides = stats.get(str(f["id"])) or {}
+            for club in (f["h"], f["a"]):
+                n = (sides.get(club) or {}).get("fouls")
+                if n is not None:
+                    total[club] += n
+                    played[club] += 1
+    except (OSError, ValueError, SystemExit, AttributeError, KeyError, TypeError) as e:
+        print(f"WARNING: no club fouls a game for {const}: {e!r}")
+        return {}
+    return {c: round(total[c] / n, 1) for c, n in played.items() if n >= MIN_FOUL_MATCHES}
 
 
 def build_clubs(players, games=None):

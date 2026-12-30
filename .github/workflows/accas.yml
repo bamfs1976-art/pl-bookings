@@ -51,6 +51,9 @@ jobs:
       # silently leaves an acca open forever and quietly flatters the record by
       # omitting a loss.
       - name: Settle anything that has finished
+        # A failed step above must not cost the round its forecasts: with runs up to
+        # a day apart there may be no second chance. The job still goes red.
+        if: ${{ !cancelled() }}
         run: node scripts/accas.mjs settle
 
       # THE CALIBRATION SET. Every candidate the model rated for the upcoming
@@ -64,9 +67,11 @@ jobs:
       # Write-once and pre-kick-off only, so a forecast cannot be revised into
       # a better one after the fact.
       - name: Log the round's forecasts
+        if: ${{ !cancelled() }}
         run: node scripts/accas.mjs predict
 
       - name: Grade the ones that have been played
+        if: ${{ !cancelled() }}
         run: node scripts/accas.mjs grade
 
       # THE MATCH-LEVEL RECORD. The step above grades the desk on PLAYERS. The
@@ -80,7 +85,9 @@ jobs:
       # grading is one API-Football call per fixture, the same call the player
       # grader already makes.
       - name: Log the round's match forecasts
+        if: ${{ !cancelled() }}
         run: node scripts/accas.mjs match-predict
 
       - name: Grade the matches that have finished
+        if: ${{ !cancelled() }}
         run: node scripts/accas.mjs match-grade

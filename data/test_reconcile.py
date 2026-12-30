@@ -254,6 +254,114 @@ for short, full, club in (("M. Cho", "Mohamed-Ali Cho", "HUL"), ("S. Egeli", "Si
     got = [r["n"] for r in out if r["c"] == club and r["n"] in (short, full)]
     ok(got == [short], f"{short} and {full} are one player, with the rate kept; got {got}")
 
+# A PLAYER KNOWN BY ONE NAME. Ipswich shipped "Emersonn" (his Premier League
+# record) beside "Emersonn Correia da Silva" (the promoted-club fill, no cards
+# recorded over 930 minutes), and Florentino the same way. Both rows joined the
+# one player FPL lists, but the surnames differ, so no collapse rule saw them.
+# FPL prints the shirt name beside the full name on ONE player, and that is the
+# evidence: a name rule alone would fold Gabriel into Gabriel Jesus.
+def one_name(short, full, web, extra=(), **kw):
+    rows = [shipped(short, "IPS", y=0.1, **kw),
+            shipped(full, "IPS", b="NEW", y=None, f=None, yc=None, min=930)]
+    out = {}
+    for order in (rows, rows[::-1]):
+        got = b.reconcile_squads([dict(r) for r in order], league(extra=[
+            {"c": "IPS", "n": full, "w": web, "pos": "Attacker"}, *extra]))
+        out[len(out)] = sorted((r["n"], r["yc"]) for r in got
+                               if r["c"] == "IPS" and r["n"] in (short, full))
+    ok(out[0] == out[1], f"the order of the rows must not matter; got {out}")
+    return out[0]
+
+
+for short, full in (("Emersonn", "Emersonn Correia da Silva"),
+                    ("Florentino", "Florentino Ibrain Morris Luís"),
+                    ("Costinha", "João Pedro Loureiro da Costa")):
+    got = one_name(short, full, short)
+    ok(got == [(short, 4)], f"{short} and {full} are one player, with the rate kept; got {got}")
+got = one_name("Emersonn", "Emersonn Correia da Silva", "Correia")
+ok(len(got) == 2, f"without the shirt name to say so, one shared name joins nobody; got {got}")
+got = one_name("Danilo", "Danilo Correia da Silva", "Danilo",
+               [{"c": "LEE", "n": "Danilo Pereira Santos", "w": "Danilo", "pos": "Defender"}])
+ok(len(got) == 2, f"a shirt name two players share joins neither; got {got}")
+got = one_name("Danilo", "Danilo Correia da Silva", "Danilo",
+               [{"c": "IPS", "n": "Danilo Pereira Santos", "w": "Pereira", "pos": "Defender"}])
+ok(len(got) == 2, f"nor does one that also fits a team-mate; got {got}")
+
+# THE SAME PROVIDER ID IS THE SAME MAN. The other desks' feed has no shirt
+# name, but its photograph address is the player's id. Atletico Madrid shipped
+# "G. Simeone" beside "Giuliano Simeone Baldini" on one id.
+def face(i):
+    return f"https://media.api-sports.io/football/players/{i}.png"
+
+
+def by_id(a, ia, z, iz):
+    got = b.reconcile_squads(
+        [shipped(a, "IPS", y=0.1, ph=face(ia)),
+         shipped(z, "IPS", b="NEW", y=None, f=None, yc=None, min=0, ph=face(iz))],
+        league(extra=[{"c": "IPS", "n": z, "pos": "Attacker"}, {"c": "IPS", "n": a, "pos": "Attacker"}]))
+    return sorted(r["n"] for r in got if r["c"] == "IPS" and r["n"] in (a, z))
+
+
+for a, z, i in (("G. Simeone", "Giuliano Simeone Baldini", 323935),
+                ("Pablo Barrios", "Pablo Barrios Rivas", 336594),
+                ("Pablo Maffeo", "Pablo Carmine Maffeo Becerra", 26302)):
+    got = by_id(a, i, z, i)
+    ok(got == [a], f"{a} and {z} share a provider id, so they are one player; got {got}")
+got = by_id("Luismi", 47491, "Luismi Cruz", 188445)
+ok(len(got) == 2, f"two provider ids are two players, however alike the names; got {got}")
+got = by_id("Joan García", 7, "Jorge García", 7)
+ok(len(got) == 2, "a photograph is filled by initial and surname, so an id on names that "
+   f"disagree is a wrong face, not one man; got {got}")
+
+
+# AN ID THAT NAMES NOBODY IS NO EVIDENCE. The provider serves a blank face at
+# id 0, and one picture on names that disagree is a placeholder too.
+got = by_id("Danilo", 0, "Danilo Pereira", 0)
+ok(len(got) == 2, f"photograph 0 is a blank, not a player; got {got}")
+got = b.reconcile_squads(
+    [shipped("Danilo", "IPS", y=0.1, ph=face(5)),
+     shipped("Danilo Pereira", "IPS", b="NEW", y=None, yc=None, ph=face(5)),
+     shipped("Marcus Webb", "LEE", ph=face(5))],
+    league(extra=[{"c": "IPS", "n": n, "pos": "Attacker"} for n in ("Danilo", "Danilo Pereira")]
+           + [{"c": "LEE", "n": "Marcus Webb", "pos": "Attacker"}]))
+ok(len([r for r in got if r["n"].startswith("Danilo")]) == 2,
+   "a picture an unrelated player also wears is a placeholder")
+
+
+def faced(rows, feed):
+    """Both orders of the rows; the names left, with their photographs."""
+    out = [sorted((r["n"], r.get("ph")) for r in b.reconcile_squads([dict(r) for r in o], league(extra=feed))
+                  if r["c"] == "IPS" and not r["n"].startswith("Firstname")) for o in (rows, rows[::-1])]
+    ok(out[0] == out[1], f"the order of the rows must not matter; got {out}")
+    return out[0]
+
+
+# Two rows the feed gives to two different players are two players, whatever
+# picture they share.
+got = faced([shipped("Marcus Webb", "IPS", y=0.1, ph=face(9)),
+             shipped("Marcus Webb Dunn", "IPS", y=None, yc=None, ph=face(9))],
+            [{"c": "IPS", "n": "Marcus Webb Lee", "pos": "Attacker"},
+             {"c": "IPS", "n": "Webb Dunn", "pos": "Attacker"}])
+ok(len(got) == 2, f"two feed players, two rows; got {got}")
+# One id on names with nothing in common still leaves the shirt name to ask.
+got = faced([shipped("Costinha", "IPS", y=0.1, ph=face(9)),
+             shipped("João Pedro Loureiro da Costa", "IPS", b="NEW", y=None, f=None, yc=None, ph=face(9))],
+            [{"c": "IPS", "n": "João Pedro Loureiro da Costa", "w": "Costinha", "pos": "Attacker"}])
+ok(got == [("Costinha", face(9))], f"the shirt name joins them when the names cannot; got {got}")
+# The row that goes leaves its photograph to the one that stays without one.
+got = faced([shipped("Emersonn", "IPS", y=0.1),
+             shipped("Emersonn Correia da Silva", "IPS", b="NEW", y=None, f=None, yc=None, ph=face(9))],
+            [{"c": "IPS", "n": "Emersonn Correia da Silva", "w": "Emersonn", "pos": "Attacker"}])
+ok(got == [("Emersonn", face(9))], f"the photograph went with the spare row; got {got}")
+got = faced([shipped("Emersonn", "IPS", y=0.1, ph=face(8)),
+             shipped("Emersonn Correia da Silva", "IPS", b="NEW", y=None, f=None, yc=None, ph=face(0))],
+            [{"c": "IPS", "n": "Emersonn Correia da Silva", "w": "Emersonn", "pos": "Attacker"}])
+ok(got == [("Emersonn", face(8))], f"a blank face neither blocks the join nor replaces a real one; got {got}")
+got = faced([shipped("Emersonn", "IPS", y=0.1),
+             shipped("Emersonn Correia da Silva", "IPS", b="NEW", y=None, f=None, yc=None, ph=face(0))],
+            [{"c": "IPS", "n": "Emersonn Correia da Silva", "w": "Emersonn", "pos": "Attacker"}])
+ok(got == [("Emersonn", None)], f"a blank face is not worth keeping; got {got}")
+
 print("reconcile: a signing does not demote the club he joins")
 # club_basis labels the TEAM aggregate. Before the reconcile, a NEW row could
 # only appear at a promoted club, so "not all PL" and "no Premier League data"

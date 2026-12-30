@@ -191,11 +191,11 @@ html[data-theme="dark"].lg-corners{--accent:var(--corners);--ring:var(--accent)}
    and a route rather than a page. */
 .lb-europe .lb-dot{background:var(--ucl)}
 .lb-corners .lb-dot{background:var(--corners)}
-/* ONE FILE, SEVEN ROUTES. today.html serves `/` (today's matches), /today (the
+/* ONE FILE, EIGHT ROUTES. today.html serves `/` (today's matches), /today (the
    season calendar), /accas (every combination), /derbies (every derby, all
    three divisions), /record (what the desk rated against what turned up),
-   /booked (the cards actually shown) and /europe (the Champions League ties
-   both desks hold); an early script in its head stamps <html data-route>.
+   /booked (the cards actually shown), /europe (the Champions League ties
+   both desks hold) and /match (one match); an early script in its head stamps <html data-route>.
    Anything marked data-for shows only on its own route. Every block is in the
    markup so the page has real headings before any script has run — the
    selection is presentational, not a rebuild.
@@ -216,6 +216,7 @@ html[data-theme="dark"].lg-corners{--accent:var(--corners);--ring:var(--accent)}
 [data-route="record"] [data-for]:not([data-for~="record"]),
 [data-route="booked"] [data-for]:not([data-for~="booked"]),
 [data-route="europe"] [data-for]:not([data-for~="europe"]),
+[data-route="match"] [data-for]:not([data-for~="match"]),
 /* corners.html, which stamps `accas` too for its own accas tab. */
 [data-route="corners"] [data-for]:not([data-for~="corners"]),
 [data-route="clubs"] [data-for]:not([data-for~="clubs"]),
@@ -561,6 +562,24 @@ a.fx-teams:hover b{text-decoration:underline}
 a.fx-teams:focus-visible{outline:2px solid var(--ring);outline-offset:3px;border-radius:8px}
 .fx-teams b{letter-spacing:.01em}
 .fx-when{font-size:12px;color:var(--text-2)}
+.fx-match{color:var(--text);text-decoration:underline;text-underline-offset:2px;margin-left:6px}
+.fx-match:hover{color:var(--accent-ink)}
+/* On a phone the link is 32px high. The rest of its 44px tap area reaches into
+   the gap below it and 4px up, so the row grows no taller. */
+@media (pointer:coarse),(max-width:700px){
+  .fx-match{display:inline-block;padding:7px 4px;position:relative}
+  .fx-match::after{content:"";position:absolute;inset:-4px 0 -8px;min-height:44px}
+}
+.fx-note{font-size:12.5px;color:var(--text-2);margin:8px 0 0}
+/* The match page: one .fx box the width of the page. */
+#matchBody{padding-top:16px}
+#matchBody > h1{font-size:clamp(20px,3vw,28px)}
+/* For a screen reader only, where the look needs no words. */
+.mt-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.mt-teams{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;margin:0 0 6px;font-size:clamp(20px,3vw,28px)}
+.mt-teams > span{display:inline-flex;align-items:center;gap:7px}
+.mt-share{margin:14px 0 0}
 /* A badge, like the Premier League card's, not a stacked number with a
    caption. Same thresholds: 4.2 and up is hot. */
 .fx-heat{display:inline-block;font-family:var(--mono);font-weight:800;font-size:15px;
@@ -1770,6 +1789,8 @@ tr[data-club]:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
   cursor:help}
 .avail-out{background:var(--danger-bg,#fee2e2);color:var(--danger-ink,#b91c1c)}
 .avail-doubt{background:var(--warn-bg,#fef3c7);color:var(--warn-ink,#92400e)}
+/* On the bench, from the team sheet. A role, not a warning, so no colour. */
+.avail-sub{background:var(--surface-3);color:var(--text)}
 
 /* The live chip. Deliberately not the loudest thing on the card: it reports
    what has happened beside a forecast that is still worth reading, and a
