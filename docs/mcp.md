@@ -33,7 +33,7 @@ model is not yet backtested, no bet before the lineup is confirmed.
 - One deliberate difference from the acca logger: the default round is the
   earliest with at least half its fixtures unstarted (a lone straggler is not
   "this round").
-- The record began again at zero in January 2027, when it started saving the pages'
+- The record began again at zero when it started saving the pages'
   numbers. Results from before are given apart, as `older`, and never added in.
 - A confirmed team sheet reprices a fixture the way the pages do: both
   sheets must resolve against the squads (`PLDCore.lineupRoles`), and then

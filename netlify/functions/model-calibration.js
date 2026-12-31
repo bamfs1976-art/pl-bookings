@@ -78,7 +78,7 @@ function score(rows) {
 }
 
 /* What each round's top 20 was drawn from. A round is saved on one method from
-   January 2027 (savedRounds in scripts/accas.mjs). Before that a method could
+   the record began again on the pages' numbers (savedRounds in scripts/accas.mjs). Before that a method could
    change partway through one: the players already logged stayed on the old one
    (`older`), and only those added later are in that round's top 20. */
 function roundsOf(rows, older) {

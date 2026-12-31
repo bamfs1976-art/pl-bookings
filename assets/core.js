@@ -2715,18 +2715,22 @@
      one version at a time: two are never added together.
 
      `page` means the number is the page's own, from assets/pricing.js. Rows saved
-     before January 2027 start `desk`: they came from a separate copy of the sums,
+     before that start `desk`: they came from a separate copy of the sums,
      which left out players' share of the match and who was out. The rest is built
      from the constants, so changing one changes the stamp by itself. The Premier
      League counts two earlier seasons (HISTORY_K) and says so. */
-  const RECORD_BASIS = 'page';
+  /* CHANGING HOW A MATCH IS PRICED? Then this changes too, or old and new forecasts
+     are added together. scripts/check-record-basis.mjs goes red until it does. Put
+     the old value in RECORD_BEFORE, and give the reason for the change where the
+     pages explain the older method. */
+  const RECORD_BASIS = 'page', RECORD_BEFORE = 'desk';
   function recordVersion(code) {
     const v = RECORD_BASIS + '-' + CARD_CONVERSION + '/k' + SHRINK_MATCHES;
     return code === 'PL' ? v + '/hist' + HISTORY_K : v;
   }
   /* The one before it: what the record's headline counted until then. The pages
      show it apart, as the older method. */
-  function olderRecordVersion(code) { return recordVersion(code).replace(RECORD_BASIS, 'desk'); }
+  function olderRecordVersion(code) { return recordVersion(code).replace(RECORD_BASIS, RECORD_BEFORE); }
   function onPageBasis(version) { return String(version || '').indexOf(RECORD_BASIS + '-') === 0; }
 
   function isDerby(home, away, league) {

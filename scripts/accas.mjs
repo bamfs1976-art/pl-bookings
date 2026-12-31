@@ -25,7 +25,7 @@
  *
  * THE NUMBERS ARE THE PAGE'S. Every chance and every match total comes from
  * assets/pricing.js, which today.html prices with too, over the same data files.
- * This file had a copy of those sums until January 2027 and the two drifted.
+ * This file had a copy of those sums once and the two drifted.
  * It now decides only what is saved and when. scripts/check-record-basis.mjs
  * holds the saved numbers to the page's, on a made-up league, and
  * scripts/compare-record.mjs does it for the real matches still to come.

@@ -334,6 +334,7 @@
 
 
 <main class="wrap" id="main">
+  <p class="note" id="noPrices" hidden>The card numbers did not load. Reload the page to try again.</p>
   <!-- THE HOMEPAGE, `/`. Drawn by renderFront() from the rows the match list
        prices. The heading names no day until the page knows which one it is. -->
   <section class="front" data-for="front">
@@ -1073,7 +1074,40 @@
      ordinary state — sheets publish about an hour before kick-off — and an
      absent file must leave every number on this page exactly where it was. */
   var XI_SHEETS = (typeof window !== 'undefined' && window.LINEUP_SHEETS) || null;
-  var PRICING = window.PLDPricing.make(C, window.PLModel, XI_SHEETS);
+  /* pricing.js can fail to arrive. Then no match has a card number and the page
+     says so. Its fixtures, corners, record and results are still here. */
+  var UNPRICED = {
+    prepare: function (L) {
+      L.clubBy = {}; L.clubs.forEach(function (c) { L.clubBy[c.short] = c; });
+      L.refBy = {}; (L.refs || []).forEach(function (r) { L.refBy[r.n] = r; });
+      L.refFor = function (n) { var hit = n && (L.refBy[n] ? n : C.matchRefName(n, Object.keys(L.refBy))); return (hit && L.refBy[hit]) || null; };
+    },
+    price: function () { return null; }, rolesFor: function () { return null; }, sideProbs: function () { return null; },
+    inMatch: function () { return null; }, injuryMark: function () { return null; },
+    playerStatus: function () { return function () { return { listed: true, mark: null, canStart: false }; }; },
+    riskList: function () { return []; }, legList: function () { return []; }
+  };
+  var PRICING = window.PLDPricing ? window.PLDPricing.make(C, window.PLModel, XI_SHEETS) : UNPRICED;
+  function noPrices() { return PRICING === UNPRICED; }
+  /* The matches of the week ahead, with no card number on any of them. */
+  function drawUnpriced() {
+    var now = Date.now(), rows = [];
+    LEAGUES.forEach(function (L) {
+      (L.fixtures || []).forEach(function (fx) {
+        var at = Date.parse(fx.d);
+        if (!calledOff(fx) && at > now && at < now + 7 * 86400000) rows.push({ L: L, fx: fx, at: at });
+      });
+    });
+    rows.sort(function (a, b) { return a.at - b.at; });
+    ['#stats', '#statsSeason'].forEach(function (id) { $(id).innerHTML = ''; });
+    ['#day', '#shareBtn', '#strongBtn', '#sortBy', '#multiChk'].forEach(function (id) { $(id).disabled = true; });
+    $('#empty').hidden = !!rows.length;
+    $('#empty').textContent = 'No matches in the next seven days.';
+    $('#list').innerHTML = rows.map(function (r) {
+      return '<p class="note"><span class="lg ' + esc(r.L.code) + '">' + esc(r.L.code) + '</span> ' + esc(kickoffText(r.L, r.fx))
+        + ' <a href="/match?lg=' + esc(r.L.code) + '&amp;id=' + esc(r.fx.id) + '">' + esc(clubName(r.L, r.fx.h)) + ' v ' + esc(clubName(r.L, r.fx.a)) + '</a></p>';
+    }).join('');
+  }
   var prepare = PRICING.prepare, rolesFor = PRICING.rolesFor, sideProbs = PRICING.sideProbs, inMatch = PRICING.inMatch,
     price = PRICING.price, injuryMark = PRICING.injuryMark, playerStatus = PRICING.playerStatus, riskList = PRICING.riskList,
     legList = PRICING.legList;
@@ -1585,7 +1619,8 @@
         + '<p class="note" id="matchNote" role="status">' + esc(cell.note) + '</p>'
         + (pre ? '<p class="note">The pre-match corner numbers are worked out now, using only matches played before this one.</p>' : '') + '</section>';
     } else if (!p) {
-      cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">Not enough player records to price cards for this match.</p></section>';
+      cards = '<section class="cn-panel"><h3>Cards</h3><p class="note">' + (noPrices() ? 'The card numbers did not load. Reload the page to try again.'
+        : 'Not enough player records to price cards for this match.') + '</p></section>';
     } else {
       var side = function (name, k) {
         var top = riskList(p, k);
@@ -2208,6 +2243,7 @@
       intro.textContent = 'This is taking longer than usual. The standouts will appear here when the numbers arrive.';
       return;
     }
+    if (noPrices()) { intro.textContent = 'The standouts need the card numbers. You can still use the links below.'; return; }
     if (!key) { intro.textContent = 'There are no more matches to show yet.'; return; }
 
     var at = function (opts) {
@@ -3634,6 +3670,9 @@
       + '<td class="num">' + Math.round(b.fcOver35 * 100) + '%</td></tr>';
   }
 
+  /* About two rounds. Before that the spread is itself a guess from a few matches,
+     so the page does not say what is noise and what is not. */
+  var FEW_MATCHES = 20;
   /* The figures for one set of graded matches: the record, or the older method. */
   function recordStatsHtml(d) {
     var o = d.overall;
@@ -3641,14 +3680,14 @@
        the number somebody will want to correct the model by, and on a sample
        this size it is usually indistinguishable from zero. A figure printed
        without its spread invites exactly that mistake. */
-    var sig = o.se ? Math.abs(o.bias / o.se) : 0;
+    var sig = o.se ? Math.abs(o.bias / o.se) : 0, few = o.n < FEW_MATCHES || o.se == null;
     return ''
-      + '<div class="stat"><b>' + o.n + '</b><span>matches graded</span></div>'
+      + '<div class="stat"><b>' + o.n + '</b><span>' + (o.n === 1 ? 'match graded' : 'matches graded') + '</span></div>'
       + '<div class="stat"><b>' + o.rated.toFixed(2) + ' \u2192 ' + o.actual.toFixed(2)
       + '</b><span>rated, then actual</span></div>'
       + '<div class="stat"><b>' + (o.bias > 0 ? '+' : '') + o.bias.toFixed(2)
-      + ' \u00b1 ' + (o.se == null ? '?' : o.se.toFixed(2))
-      + '</b><span>bias a match ' + (sig >= 2 ? '(real)' : '(inside the noise)') + '</span></div>'
+      + (few ? '</b><span>bias a match, too early to judge</span></div>'
+         : ' \u00b1 ' + o.se.toFixed(2) + '</b><span>bias a match ' + (sig >= 2 ? '(real)' : '(inside the noise)') + '</span></div>')
       + '<div class="stat"><b>' + Math.round(o.hitOver35 * 100) + '%</b>'
       + '<span>hit 4+, against ' + Math.round(o.fcOver35 * 100) + '% forecast</span></div>'
       + '<div class="rec-scroll" role="region" tabindex="0" aria-label="Record by band"><table class="rec-table"><caption>By the band the card shows</caption>'
@@ -4203,7 +4242,7 @@
   var TRACK = { by: {}, legs: {} };
 
   function accaMeta(row, legs) {
-    return { resultsTo: resultsTo(legs.map(function (l) { return l.league || row.league; })), madeAt: new Date().toISOString(), older: !trackIsNew(legs) };
+    return { resultsTo: resultsTo(legs.map(function (l) { return l.league || row.league; })), madeAt: new Date().toISOString(), older: legs.length > 0 && !trackIsNew(legs) };
   }
   function shareAcca(id, btn) {
     var row = TRACK.by[id];
@@ -4242,14 +4281,19 @@
     accas.forEach(function (a) { TRACK.by[a.id] = a; });
 
     /* Two methods, two records. Every leg has to be the page's own number for an
-       acca to count as the new one. */
+       acca to count as the new one. The legs say which it is, so an acca whose legs
+       did not load is in neither, and is shown first with that said. */
+    var bare = accas.filter(function (a) { return !(legsBy[a.id] || []).length; });
     var fresh = accas.filter(function (a) { return trackIsNew(legsBy[a.id]); });
-    var older = accas.filter(function (a) { return fresh.indexOf(a) < 0; });
+    var older = accas.filter(function (a) { return fresh.indexOf(a) < 0 && bare.indexOf(a) < 0; });
     var rows = function (list) {
       return list.map(function (a) { return accaRowHTML(a, legsBy[a.id] || []); }).join('');
     };
-    $('#trackSum').innerHTML = trackSumHTML(fresh);
-    $('#trackList').innerHTML = (fresh.length ? rows(fresh)
+    $('#trackSum').innerHTML = !fresh.length && bare.length ? '' : trackSumHTML(fresh);
+    $('#trackList').innerHTML = (!bare.length ? ''
+      : '<p class="note" style="margin-bottom:10px">The picks in ' + (bare.length === 1 ? 'this acca' : 'these accas')
+        + ' did not load, so we cannot add ' + (bare.length === 1 ? 'it' : 'them') + ' to a record. Reload the page to try again.</p>' + rows(bare))
+      + (fresh.length ? rows(fresh) : bare.length ? ''
       : '<p class="note">No accas yet. We now use the same numbers our pages show, so this record starts again from zero. '
         + 'The first ones will be here when the next rounds open.</p>')
       + (older.length ? '<h3 class="rec-oldh">Older method</h3><p class="note" style="margin-bottom:10px">These used numbers worked out separately from the ones on '
@@ -4340,6 +4384,8 @@
         var ids = accas.map(function (a) { return '"' + a.id + '"'; }).join(',');
         return fetch(SUPA.url + '/rest/v1/plb_acca_legs?select=*&order=leg.asc&acca_id=in.(' + ids + ')', { headers: h })
           .then(function (r) { return r.ok ? r.json() : []; })
+          /* The accas are shown without them. renderTrack says so. */
+          .catch(function () { return []; })
           .then(function (legs) {
             var by = {};
             legs.forEach(function (l) { (by[l.acca_id] = by[l.acca_id] || []).push(l); });
@@ -4914,6 +4960,7 @@
     } catch (e) { /* the DOM itself is gone; nothing useful left to do */ }
   }
 
+  $('#noPrices').hidden = !noPrices();
   if (sheetAsked()) sheetOpen(sheetAsked());
   /* The homepage has none of the controls below, writes nothing to its address,
      and waits for its leagues in its own way. */
@@ -4949,6 +4996,10 @@
       + 'data-refresh workflow; this page combines whatever it finds.';
     $('#shareBtn').disabled = true;
     $('#day').disabled = true;
+  } else if (noPrices() && ['home', 'season', 'accas'].indexOf(ROUTE) >= 0) {
+    markRoute();
+    drawUnpriced();
+    loadTrack();
   } else {
     /* EACH PAGE'S OWN NUMBERS. The season counts — 128 match dates, 52 of them
        with more than one league — are the calendar's summary and read as a

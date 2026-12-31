@@ -39,7 +39,7 @@ match (`PLDCore.cardLambda`, `CARD_CONVERSION = 'full90'`). The smoothing
 towards the position average went from 6 matches of evidence to **20**
 (`PLDCore.SHRINK_MATCHES`, one value everywhere, `scripts/check-shrink.mjs`).
 The record's model version became `desk-full90/k20`, so nothing pools with
-`desk-hazard/k6`. (Since January 2027 it is `page-full90/k20`: the record saves
+`desk-hazard/k6`. (It is now `page-full90/k20`: the record saves
 the pages' own numbers, through `assets/pricing.js`. See `RECORD_BASIS` in
 `assets/core.js`.) Results are graded on **players' cards only**: cards shown to
 managers and staff no longer count, as in bookmakers' card markets.

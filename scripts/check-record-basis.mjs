@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* THE RECORD SAVES WHAT THE PAGE SHOWS, and starts again when that began.
  *
- * Until January 2027 scripts/accas.mjs had sums of its own. They left out the
+ * Before this scripts/accas.mjs had sums of its own. They left out the
  * Premier League's model, the derby increase on players and who was injured, so the
  * record graded numbers no page had shown. This runs the real commands in a copy of
  * the repository, on made-up leagues with a made-up clock and a record in memory:
@@ -13,8 +13,13 @@
  *   5. nothing saved is rewritten, and old rows are still graded
  *   6. every reader keeps the two methods apart
  *   7. the version stamp moves when a number behind it does
+ *   8. the prices themselves are the fixed answers in record-answers.json, which
+ *      belong to one version stamp. The page and the record share one file, so
+ *      comparing them cannot see it change. This can.
+ *   9. release-check.mjs names what an early release would lose
  *
  *     node scripts/check-record-basis.mjs
+ *     node scripts/check-record-basis.mjs --answers    prints the answers for part 8
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -23,7 +28,9 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { differences, pagePrices } from './page-prices.mjs';
+import { plan, say } from './release-check.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), need = createRequire(import.meta.url);
 const C = need('../assets/core.js'), V = need('../netlify/lib/versions.js');
@@ -38,7 +45,7 @@ const ok = (t) => console.log('  ok  ' + t);
    likeliest of all to be booked is out injured, and the next has no minutes. */
 const CODES = { PL: ['pl', 'PL', 'EFL'], EFLC: ['eflc', 'EFLC', 'L1'], LL: ['laliga', 'LALIGA', 'SEG'], SA: ['seriea', 'SERIEA', 'SB'] };
 const SEASON = '2026-27', KICK = '2027-03-06T15:00:00+00:00', T0 = Date.parse(KICK), H = 3600000;
-const clubsOf = (code) => { const d = C.DERBIES_BY_LEAGUE[code] ? C.DERBIES_BY_LEAGUE[code][0] : ['ARS', 'TOT']; return [...d, 'QAA', 'QBB', 'QCC', 'QDD', 'QEE', 'QFF']; };
+const clubsOf = (code) => { const d = C.DERBIES_BY_LEAGUE[code] ? C.DERBIES_BY_LEAGUE[code][0].slice(0, 2) : ['ARS', 'TOT']; return [...d, 'QAA', 'QBB', 'QCC', 'QDD', 'QEE', 'QFF']; };
 assert.ok(C.isDerby(...clubsOf('PL').slice(0, 2), 'PL'), 'the made-up Premier League has no derby');
 const name = (c, k) => `${'ABCDEFGHIJKLMNO'[k]}. ${['Ash', 'Birch', 'Cedar', 'Dogwood', 'Elm', 'Fir', 'Gorse', 'Hazel', 'Ivy', 'Juniper', 'Kapok', 'Larch', 'Maple', 'Oak', 'Pine'][k]}${c.toLowerCase()}`;
 const OUT = 1, IDLE = 2, DOUBT = 3;
@@ -260,6 +267,15 @@ const oldLeg = (code, r, over = {}) => { const p = oldPlayer(code, r, 1); return
   for (const code of Object.keys(begun)) assert.equal(mine(d.plb_match_predictions, code).length + mine(d.plb_card_predictions, code).length,
     seed.plb_match_predictions.filter((r) => r.league === code).length + seed.plb_card_predictions.filter((r) => r.league === code).length, `${code}: a postponed match of an old round was saved on the new method`);
   assert.equal(mine(d.plb_match_predictions, 'SA').length, 1, 'a postponed match of a round nobody had begun was not saved');
+  /* ANY other version, not only the last one: a round could have been begun on one
+     from before that, or by a row with no version on it. */
+  lay();
+  for (const v of ['a version before that', null]) {
+    const other = { plb_accas: [], plb_card_predictions: [oldPlayer('PL', 30, 0, { model_version: v })], plb_match_predictions: [oldMatch('EFLC', 30, 2, { model_version: v })], plb_acca_legs: [oldLeg('LL', 30, { model_version: v, acca_id: 'LL:x' })] };
+    set(other); run(JOB, T0 - H); const got = db();
+    for (const code of ['PL', 'EFLC', 'LL']) for (const t of TABLES) assert.deepEqual(mine(got[t], code), mine(other[t], code), `${code}: round 30 has a row saved as ${v}, and ${t} was added to`);
+    assert.equal(mine(got.plb_match_predictions, 'SA').length, 4);
+  }
   /* A record that cannot be read is not an empty one. */
   lay();
   for (const [cmd, t] of [['build', 'plb_card_predictions'], ['build', 'plb_acca_legs'], ['predict', 'plb_match_predictions'], ['match-predict', 'plb_card_predictions']]) {
@@ -309,23 +325,35 @@ ok('rows on the older method are still graded, and nothing in them is rewritten'
   const legsOf = (id, vs) => vs.map((v, i) => ({ acca_id: id, leg: i + 1, league: 'LL', player: 'P', club: 'QAA', prob: 0.3, fair_odds: 3, priced_odds: 3, carded: false, model_version: v }));
   const now = C.recordVersion('LL'), legs = [...legsOf('new', [now, now]), ...legsOf('old', [older('LL'), null]), ...legsOf('mixed', [now, older('PL')])];
   const told = await R.accasFor(null, async (url) => ({ ok: true, json: async () => (url.includes('plb_acca_legs') ? legs : slips) }));
-  assert.deepEqual(told.accas.map((a) => [a.id, a.method]), [['new', 'current'], ['old', 'older'], ['mixed', 'older'], ['bare', 'older']], 'the connector gives a slip the wrong method');
-  assert.match(told.method_note, /never add their profit together/);
+  assert.deepEqual(told.accas.map((a) => [a.id, a.method]), [['new', 'current'], ['old', 'older'], ['mixed', 'older'], ['bare', 'unknown']], 'the connector gives a slip the wrong method');
+  assert.match(told.method_note, /never add their profit together/); assert.match(told.method_note, /could not be read/);
+  const unread = await R.accasFor(null, async (url) => ({ ok: !url.includes('plb_acca_legs'), json: async () => slips }));
+  assert.deepEqual(unread.accas.map((a) => a.method), Array(4).fill('unknown'), 'a failed read gives an acca a method');
   /* The accas page, by its own functions. */
   const today = readFileSync(join(root, 'today.html'), 'utf8');
   const fn = (n) => { const a = today.indexOf(`\n  function ${n}(`); assert.ok(a > 0, `today.html has lost ${n}`); return today.slice(a, today.indexOf('\n  }\n', a) + 5); };
   const by = {}; for (const l of legs) (by[l.acca_id] = by[l.acca_id] || []).push(l);
-  const draw = (list) => {
+  const draw = (list, by_ = by) => {
     const els = {}, $ = (id) => (els[id] = els[id] || { innerHTML: '', textContent: '', hidden: true });
     new Function('C', '$', 'list', 'by', `var TRACK = {}, STAKE = 0.5; function money(v) { return (v < 0 ? '-' : '') + '£' + Math.abs(v).toFixed(2); } function accaRowHTML(a) { return '[' + a.id + ']'; }
-      ${['trackIsNew', 'trackSumHTML', 'renderTrack'].map(fn).join('')} renderTrack(list, by);`)(C, $, list, by);
+      ${['trackIsNew', 'trackSumHTML', 'renderTrack'].map(fn).join('')} renderTrack(list, by);`)(C, $, list, by_);
     const plain = (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), [top, under] = $('#trackList').innerHTML.split('Older method');
     return { sum: plain($('#trackSum').innerHTML), top: plain(top), under: under == null ? null : plain(under) };
   };
   const page = draw(slips);
   assert.match(page.sum, /^0 of 1 landed · staked £0\.50 · -£0\.50/, 'the headline of the accas page counts the older slips');
-  assert.equal(page.top, '[new]'); assert.match(page.under, /1 of 3 landed · staked £1\.50 · £2\.50 .*\[old\]\[mixed\]\[bare\]$/); assert.match(page.under, /two did not always match/);
-  const start = draw(slips.slice(1));
+  assert.match(page.top, /^The picks in this acca did not load.*\[bare\]\[new\]$/); assert.match(page.under, /1 of 2 landed · staked £1\.00 · £3\.00 .*\[old\]\[mixed\]$/); assert.match(page.under, /two did not always match/);
+  /* NOT ONE LEG LOADED. The accas are there, in no record, and it says why. */
+  const failed = draw(slips, {});
+  assert.deepEqual([failed.sum, failed.under], ['', null], 'accas with no picks loaded are in a record');
+  assert.match(failed.top, /^The picks in these accas did not load.*\[new\]\[old\]\[mixed\]\[bare\]$/); assert.ok(!/No accas yet|from zero/.test(failed.top));
+  /* And the page gets that far when the request for them fails, either way. */
+  const src = fn('trackRows'), one = [{ id: 'a' }];
+  for (const legs_ of [async () => ({ ok: false }), async () => { throw new Error('offline'); }]) {
+    const got = await new Function('fetch', 'SUPA', `${src} return trackRows();`)(async (u) => (u.includes('plb_acca_legs') ? legs_() : { ok: true, json: async () => one }), { url: '', key: '' });
+    assert.deepEqual(got, { accas: one, by: {} }, 'a failed request for the picks loses the accas');
+  }
+  const start = draw(slips.slice(1, 3));
   assert.equal(start.sum, 'none logged yet'); assert.match(start.top, /starts again from zero/); assert.ok(start.under.includes('[old]'));
   assert.equal(draw(slips.slice(0, 1)).under, null, 'an older method with nothing in it');
   for (const code of V.LEAGUES) assert.ok(V.currentVersion(code) !== V.olderVersion(code) && C.onPageBasis(V.currentVersion(code)) && !C.onPageBasis(V.olderVersion(code)), code);
@@ -345,5 +373,90 @@ ok('every answer keeps the older method apart, and starts from nought');
   }
 }
 ok('the version stamp moves with the numbers behind it');
+
+/* ---- 8. the prices, against fixed answers -------------------------------------------------- */
+{
+  /* A league of its own for this. The sixth man of each side came up from the division
+     below: his minutes are last season's, and he has played three games here. The
+     seventh came up and has not played. Every fixture has two halves that differ. */
+  const up = (code) => squad(code).map((p) => {
+    const k = 'ABCDEFGHIJKLMNO'.indexOf(p.n[0]), i = clubsOf(code).indexOf(p.c), now = { ...p, sm: p.min };
+    return k === 5 || k === 6 ? { ...now, b: CODES[code][2], min: 2900, yc: 12 - k, sm: k === 5 ? 270 : null, ph: `https://x.test/players/${i * 100 + k}.png` } : now;
+  });
+  const apps = (code) => clubsOf(code).map((c, i) => ({ c, id: String(i * 100 + 5), n: name(c, 5), m: [90, 90, 90] }));
+  const books = () => { for (const [code, [file, k]] of Object.entries(CODES)) put(`${file}_bookings.js`, `const ${k}_BOOKINGS = ${JSON.stringify({ season: SEASON, rounds: 29, players: [], form: {}, apps: apps(code) })};\n`); };
+  const men = Object.fromEntries(Object.keys(CODES).map((c) => [c, up(c)]));
+  const at = (sheets, players = men) => { lay({ sheets, players }); books(); set(); run(JOB, T0 - 2 * H); return db(); };
+  const plain = at(null), named = at(someSheets);
+  const byMatch = (d, id) => d.plb_match_predictions.find((r) => r.fixture_id === id);
+  const sum = (d) => { let h = 0; const s = JSON.stringify(TABLES.map((t) => d[t].map((r) => { const { logged_at, created_at, model_version, ...x } = r; return x; }))); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16); };
+  const read = (d) => Object.fromEntries(Object.keys(CODES).map((code) => [code, fixtures(code).filter((f) => f.r === 30).map((f) => {
+    const m = byMatch(d, f.id), top = d.plb_card_predictions.filter((r) => r.fixture_id === f.id && r.club === f.h)[0];
+    return `${f.h} ${m.exp_cards_home} ${f.a} ${m.exp_cards_away} o3.5 ${m.p_over_3_5} pts ${m.exp_points} ${top.player} ${top.prob}`;
+  })]));
+  const answers = { 'no team sheets': read(plain), 'team sheets for the first match': read(named), 'every row': [sum(plain), sum(named)] };
+  if (process.argv.includes('--answers')) { console.log(JSON.stringify({ [C.recordVersion('PL')]: answers }, null, 2)); process.exit(0); }
+  const pins = JSON.parse(readFileSync(join(root, 'scripts', 'record-answers.json'), 'utf8')), stamp = C.recordVersion('PL');
+  assert.ok(pins[stamp], `the record has a new version, ${stamp}, with no fixed answers. Add them to scripts/record-answers.json with --answers, and leave the old ones there`);
+  assert.deepEqual(answers, pins[stamp], `a match is priced differently and the record's version is still ${stamp}. Old and new forecasts would be added together. `
+    + 'Change RECORD_BASIS in assets/core.js, then add the new answers beside these. Only if nothing has been saved on this version yet may its answers be replaced');
+  const all = Object.values(pins).map((p) => JSON.stringify(p)); assert.equal(new Set(all).size, all.length, 'two versions have the same answers');
+
+  /* BOTH SHEETS OR NEITHER. One side's sheet alone changes no price. It does say who is
+     not in the squad, so that side's list can be other men, each at the same chance. */
+  const chance = new Map(plain.plb_card_predictions.map((r) => [`${r.fixture_id}|${r.player}`, r.prob]));
+  const half = (side) => Object.fromEntries(Object.entries(someSheets).map(([id, s]) => [id, Object.fromEntries([Object.entries(s)[side]])]));
+  for (const side of [0, 1]) {
+    const d = at(half(side)), both = d.plb_card_predictions.filter((r) => chance.has(`${r.fixture_id}|${r.player}`));
+    assert.deepEqual(d.plb_match_predictions, plain.plb_match_predictions, 'a match is priced on one team sheet');
+    assert.ok(both.length > 200 && both.every((r) => r.prob === chance.get(`${r.fixture_id}|${r.player}`)), 'a player is priced on one team sheet');
+  }
+  for (const code of Object.keys(CODES)) assert.notEqual(answers['no team sheets'][code][0], answers['team sheets for the first match'][code][0], `${code}: two team sheets change nothing`);
+
+  /* A MAN WITH NO MINUTES IS IN NO LIST AND NO TOTAL: without him in the squad at all
+     every number is the same. */
+  const gone = at(null, Object.fromEntries(Object.entries(men).map(([c, l]) => [c, l.filter((p) => p.min > 0)])));
+  assert.deepEqual(gone.plb_match_predictions, plain.plb_match_predictions, 'a man with no minutes is in a total');
+  assert.ok(![...plain.plb_card_predictions, ...plain.plb_acca_legs].some((r) => r.player === name(r.club, IDLE)), 'a man with no minutes is on a list');
+  /* In the Premier League one up from below who has not played is no different. */
+  const shy = at(null, { ...men, PL: men.PL.filter((p) => p.n !== name(p.c, 6)) });
+  assert.deepEqual(mine(shy.plb_match_predictions, 'PL').map((r) => r.p_over_3_5), mine(plain.plb_match_predictions, 'PL').map((r) => r.p_over_3_5), 'one who has not played this season is in a total');
+
+  /* WHAT THE SUMS ARE GIVEN. The league's own ledger and its own fixture list, which
+     says which season it is, in every league and in the Premier League's model. */
+  const asked = [], given = [], spy = { ...C, shareMinutes: (...a) => { asked.push(a); return C.shareMinutes(...a); } };
+  const scope = { PLDCore: spy, console }; scope.window = scope; scope.globalThis = scope; vm.createContext(scope);
+  for (const f of ['plmodel', 'pricing']) vm.runInContext(readFileSync(join(root, 'assets', `${f}.js`), 'utf8'), scope);
+  const PM = scope.PLModel, P = scope.PLDPricing.make(spy, { ...PM, create: (o) => { given.push(o); return PM.create(o); } }, null);
+  for (const code of Object.keys(CODES)) {
+    const L = { code, clubs: clubsOf(code).map((c) => ({ short: c })), refs: REFS, players: up(code), fixtures: fixtures(code), fxstats: stats(code), bookings: { rounds: 29, apps: apps(code) }, injuries: null, model: MODEL, sim: null };
+    asked.length = 0; P.prepare(L);
+    assert.ok(asked.length > 0 && asked.every((a) => a[0] === L.players && a[1] === L.bookings && a[2] === L.fixtures), `${code}: whose minutes count is asked without the league's ledger or its fixtures`);
+  }
+  assert.ok(given.length === 1 && given[0].fixtures && given[0].fixtures[0].id === fixtures('PL')[0].id && given[0].ledger, 'the Premier League model is not given its fixtures');
+}
+ok('the prices are the fixed answers for this version of the record');
+
+/* ---- 9. what an early release would lose, and one run at a time ------------------------------ */
+{
+  const now = T0 - 24 * H, fx = fixtures('LL', { refs: ['Strict Official', null, 'Nobody Knows', 'Mild Official'] });
+  const rows = fx.filter((f) => f.r === 30).map((f) => ({ fixture_id: f.id, matchday: 30, kickoff: f.d, home: f.h, away: f.a, referee: f.ref, ref_carded: /Official/.test(f.ref || '') }));
+  const go = (o = {}) => plan({ code: 'LL', rows, accas: [], graded: [], fixtures: fx, now, ...o }), id = (l) => l.map((r) => r.fixture_id % 10);
+  const clean = go(); assert.deepEqual([clean.rounds[0].begun, clean.rounds[0].lost.length, clean.starts], [false, 0, 30], 'a round with nothing saved would lose something');
+  const begun = { acca: { accas: [{ league: 'LL', matchday: 30, legs: [{}] }] }, all: { accas: [{ league: 'ALL', matchday: null, kickoff_first: KICK, legs: [{ league: 'LL', club: fx[2].h }] }] }, graded: { graded: [{ league: 'LL', md: 30 }] } };
+  for (const [why, o] of Object.entries(begun)) {
+    const p = go(o); assert.deepEqual([p.rounds[0].begun, id(p.rounds[0].lost), id(p.rounds[0].should), p.starts], [true, [1, 2], [0, 3], 31], `begun by ${why}: the wrong matches would be lost`);
+    assert.match(say(p, now), /WOULD BE LOST if released now: .*no referee named/); assert.match(say(p, now), /First round on the new method: 31\./);
+  }
+  const soon = (ms) => go({ ...begun.acca, now: Math.min(...rows.map((r) => Date.parse(r.kickoff))) - 12 * H - ms }).rounds[0].lost.length;
+  assert.ok(soon(60000) === 2 && soon(0) < 2, 'the old job waits until twelve hours before, no more and no less');
+  assert.deepEqual(id(go({ ...begun.acca, now: T0 - 12 * H }).rounds[0].lost), [], 'twelve hours before, the old job saves them all');
+  assert.equal(go({ accas: [{ league: 'PL', matchday: 30, legs: [{}] }] }).rounds[0].begun, false, "another league's acca begins this one's round");
+  const tool = readFileSync(join(root, 'scripts', 'release-check.mjs'), 'utf8');
+  assert.ok(!/supabase|SERVICE_ROLE|rest\/v1/i.test(tool.slice(tool.indexOf('import '))), 'release-check reads the database');
+  const job = readFileSync(join(root, '.github', 'workflows', 'accas.yml'), 'utf8').replace(/^\s*#.*$/gm, '');
+  assert.match(job, /^concurrency:\n\s+group: accas\n\s+cancel-in-progress: false$/m, 'two runs of the record can overlap, or one can be stopped half way');
+}
+ok('an early release is told what it would lose, and two runs cannot overlap');
 assert.ok(existsSync(join(root, 'scripts', 'compare-record.mjs')), 'the command that compares the real matches has gone');
 console.log('check-record-basis: the record saves what the page shows, and starts again where that began');

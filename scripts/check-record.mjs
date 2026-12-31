@@ -136,13 +136,13 @@ assert.ok(d.overall.se != null && d.overall.sd != null,
   const load = async (reply) => {
     const els = {}, shown = {}, $ = (id) => (els[id] = els[id] || { hidden: true, textContent: '', innerHTML: '' });
     const names = ['recordRowHtml', 'recordListHtml', 'renderRecord', 'recordCovers', 'recordBandRow', 'recordStatsHtml', 'renderRecordStats', 'renderRecordOld', 'loadRecord'];
-    new Function('fetch', '$', 'onRoute', 'console', `var RECORD = null, C = { refLabel: function (r) { return { text: r.name || 'ref' }; } };
+    new Function('fetch', '$', 'onRoute', 'console', `var RECORD = null, FEW_MATCHES = ${Number(/var FEW_MATCHES = (\d+);/.exec(page)[1])}, C = { refLabel: function (r) { return { text: r.name || 'ref' }; } };
       function esc(s) { return String(s); } function n1(v) { return Number(v).toFixed(1); } function refAbbr(s) { return s; }
       function dayOf() { return 'day'; } function fmtTime() { return 'time'; } function monthOf() { return 'month'; }
       ${names.map(part).join('')} loadRecord();`)(async () => ({ ok: true, json: async () => reply }), $, () => true, { warn: (m, e) => { throw e; } });
     await new Promise((ok) => setTimeout(ok, 0));
     for (const id of ['#recordCovers', '#recordCard', '#recordOld']) shown[id.slice(1)] = !$(id).hidden;
-    const graded = (id) => (/<b>(\d+)<\/b><span>matches graded/.exec($(id).innerHTML) || [])[1];
+    const graded = (id) => (/<b>(\d+)<\/b><span>match(?:es)? graded/.exec($(id).innerHTML) || [])[1];
     return { says: shown.recordCovers ? $('#recordCovers').textContent : null, list: shown.recordCard && $('#recordBody').innerHTML.split('rec-nums').length - 1,
       stats: Number(graded('#statsRecord') ?? NaN), old: shown.recordOld && { why: $('#recordOldWhy').textContent, sum: $('#recordOldSum').textContent,
         stats: Number(graded('#recordOldStats')), list: $('#recordOldBody').innerHTML.split('rec-nums').length - 1 },
@@ -171,6 +171,15 @@ assert.ok(d.overall.se != null && d.overall.sd != null,
   const both = await load(await answerFor([...rows, ...was(60)]));
   assert.deepEqual([both.stats, both.list, both.old.stats, both.old.list], [4, 4, 60, 60]);
   for (const x of [four, first, both]) assert.ok(!/NaN|undefined|null|Infinity/.test(x.html), 'the record page prints a broken value');
+  /* A FEW RESULTS. The spread of one match is nothing at all and of five is a guess,
+     so neither is printed, and nothing is called real or noise. */
+  for (const n of [1, 2, 19, 20]) {
+    const x = await load(await answerFor(Array.from({ length: n }, (_, i) => row('PL', 4 + i % 3, 4, true, 0.5)))), few = n < 20;
+    assert.equal(/<b>1<\/b><span>match graded</.test(x.html), n === 1, 'one match is not said as one');
+    assert.equal(/too early to judge/.test(x.html), few, `${n} graded: judged too early, or never`);
+    assert.equal(/\u00b1|inside the noise|\(real\)/.test(x.html), !few, `${n} graded: a spread from too few matches`);
+    assert.ok(!/\?</.test(x.html));
+  }
   /* Nothing graded at all, or a failed read, is not a change of method. */
   for (const reply of [await answerFor([]), { configured: true, n: 0 }, { configured: false, n: 0 }]) {
     const x = await load(reply); assert.deepEqual([x.says, x.stats, x.list, x.old], [null, NaN, false, false]);

@@ -98,7 +98,7 @@ function stuck(path) {
   console.error(`check-home FAILED: ${path} never stops. A card that cannot be drawn is being tried again and again.`);
   process.exit(1);
 }
-function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, disk = false, core = null, late = [], share = null, reply = null, nav = {}, store = {}, near = null, ties = null }) {
+function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, disk = false, core = null, late = [], share = null, reply = null, nav = {}, store = {}, near = null, ties = null, without = [] }) {
   let at = Date.parse(now), queue = [];
   const went = [], logged = [], els = {}, fetched = [], frames_ = [], drawn = [], saved = [], files_ = new Map();
   class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } }
@@ -191,6 +191,7 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
     if (f === 'data/ucl_ties.js' && ties) { ctx.UCL_TIES = ties; continue; }
     /* The other data files are the site's own too: only section 4 reads them. */
     if (f.startsWith('data/') && !disk) continue;
+    if (without.includes(f)) continue;
     if (existsSync(join(root, f))) vm.runInContext(read(f), ctx, { filename: f });
     if (f === 'assets/core.js' && stale) delete ctx.PLDCore.standouts;
     if (f === 'assets/core.js' && core) core(ctx.PLDCore);
@@ -634,6 +635,24 @@ const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
 
   /* Five minutes of an older core.js. */
   p = open({ data: three(), stale: true }); clean(p, 'an older core.js');
+  /* A FILE THAT DID NOT ARRIVE. Without pricing.js there is no card number, and the page
+     says that and not that there are no matches. Without plmodel.js there still are.
+     An older plmodel.js or core.js has neither the names on its board nor whose minutes
+     count. */
+  for (const path of ['/', '/matches', '/season', '/accas', '/derbies', '/record', '/booked', '/europe', '/cards']) {
+    const q = open({ path, data: three(), without: ['assets/pricing.js'] }); await q.paint(); clean(q, `${path} without pricing.js`);
+    assert.equal(q.el('noPrices').hidden, false, `${path}: pricing.js did not load and the page does not say so`);
+    if (['/matches', '/season', '/accas'].includes(path)) {
+      assert.match(q.el('list').innerHTML, /href="\/match\?lg=LL&amp;id=1">AAA Town v BBB Town</, `${path}: without card numbers the matches have gone too`);
+      assert.equal(q.el('empty').hidden, true, `${path}: says there are no matches`);
+    }
+    if (path === '/') assert.match(q.el('frontIntro').textContent, /^The standouts need the card numbers\./);
+    if (path === '/derbies') assert.ok(q.el('statsDerbies').innerHTML.includes('derby fixtures'));
+  }
+  for (const [why, more] of [['every file', {}], ['no plmodel.js', { without: ['assets/plmodel.js'] }], ['an older core.js', { core: (c) => { for (const k of ['shareMinutes', 'recordVersion', 'onPageBasis', 'squadStatus']) delete c[k]; } }]]) {
+    const q = open({ path: '/matches', data: three(), ...more }); clean(q, why);
+    assert.equal(q.el('noPrices').hidden, true, why); assert.match(q.el('list').innerHTML, /class="fx-grid"/, `${why}: the matches are not priced`);
+  }
   assert.equal(p.el('frontPicks').innerHTML, '');
   assert.match(text(p.el('frontIntro').innerHTML), /^The standouts could not be worked out\. Reload the page in five minutes, or use the links below\.$/);
 
