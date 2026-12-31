@@ -317,6 +317,12 @@ jobs:
       - name: Strongest games share card
         run: node scripts/check-strongest.mjs
 
+      # The day's referees against their own league's average: who is listed, in
+      # what order, and when there is no card. Also that the strongest games,
+      # season and acca cards say when their results are from.
+      - name: Share cards for the day's referees, and the foot of the older cards
+        run: node scripts/check-share-cards.mjs
+
       # The referee factor: seven Premier League seasons walked forward. It is
       # priced by decision while it underperforms "no factor"; this fails the
       # day that changes, so the Methodology note cannot go stale.

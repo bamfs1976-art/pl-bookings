@@ -627,6 +627,10 @@
   function longDate(d, zone) {
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: zone });
   }
+  /* "Sun 4 Apr", which is how every newer card writes a day. */
+  function shortDate(d) {
+    return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: UK }).replace(',', '');
+  }
   function ukTime(d) {
     return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: UK });
   }
@@ -662,6 +666,13 @@
     x.fillText('18+ · begambleaware.org', P, h - 32);
     x.fillStyle = th.ink; x.font = '800 26px ' + DISP;
     x.textAlign = 'right'; x.fillText(SITE, w - P, h - 32); x.textAlign = 'left';
+  }
+
+  /* The older cards' foot. Given the results date and the time it was made, the
+     same one the newer cards have. A nine-fold sends neither and keeps its own. */
+  function eitherFooter(x, th, meta, note) {
+    if (meta) jointFooter(x, th, { resultsTo: meta.resultsTo, madeAt: meta.madeAt, note: note });
+    else footer(x, th, note);
   }
 
   /* One of the two equal panels: a total, each side's share of it, then either
@@ -1588,14 +1599,57 @@
 
   /* ---- the day's referees -------------------------------------------------
    * Every league on one day, so a referee is set against his own league's
-   * average: a raw rate would only rank the leagues. */
+   * average: a raw rate would only rank the leagues. PLDCore.dayReferees says
+   * who is on it, and this puts it into words.
+   *
+   * rows = [{ ref, league, home, away, time }], in the page's order. meta =
+   * { key: 'YYYY-MM-DD', madeAt } and resultsTo, a date or a function given the
+   * league codes on the card. Null when there is no card to draw. */
+  function dayRefsSpec(rows, meta, C) {
+    var got = C && C.dayReferees ? C.dayReferees(rows) : null;
+    if (!got) return null;
+    var averages = {};
+    var row = function (r) {
+      averages[r.league] = r.average;
+      return {
+        name: refDisplay(r.ref.n, r.league), fixture: r.home + ' v ' + r.away,
+        when: (!r.time || r.time === 'TBC' ? 'Time to be confirmed' : r.time) + ' \u00b7 ' + r.ref.matches + ' matches this season',
+        rate: r.rate.toFixed(2), diff: (r.diff > 0 ? '+' : '\u2212') + Math.abs(r.diff).toFixed(2)
+      };
+    };
+    var groups = [
+      { more: true, title: 'More cards than average', rows: got.more.map(row) },
+      { more: false, title: 'Fewer cards than average', rows: got.fewer.map(row) }
+    ].filter(function (g) { return g.rows.length; });
+    var codes = Object.keys(averages).sort(function (a, b) { return (LEAGUE_NAME[a] || a) < (LEAGUE_NAME[b] || b) ? -1 : 1; });
+    var day = new Date(meta.key + 'T12:00:00Z');
+    return {
+      league: 'ALL', title: 'Refs to Watch',
+      subtitle: (isNaN(day) ? String(meta.key) : day.toLocaleDateString('en-GB',
+        { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(',', ''))
+        + ' \u00b7 each against their league\u2019s average',
+      groups: groups,
+      notes: [
+        'League averages: ' + codes.map(function (c, i) {
+          return (LEAGUE_NAME[c] || c) + ' ' + averages[c].toFixed(2) + (i ? '' : ' cards a game');
+        }).join(', ') + '. Five matches or more only.',
+        'Past cards, not a forecast. Our test found a referee\u2019s record barely predicts bookings.'
+      ],
+      meta: { resultsTo: typeof meta.resultsTo === 'function' ? meta.resultsTo(codes) : meta.resultsTo, madeAt: meta.madeAt },
+      filename: 'flag-and-card-refs-' + slug(meta.key) + '.png'
+    };
+  }
+
   function dayRefsCard(spec) {
     return ready().then(function () {
       var th = theme('ALL'), k = canvas(), x = k.x;
       brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34]);
       var groups = spec.groups.filter(function (g) { return g.rows.length; });
       var n = groups.reduce(function (t, g) { return t + g.rows.length; }, 0);
-      var top = 236, foot = 1186 - spec.notes.length * 30, head = 62, gap = 22;
+      x.font = '600 22px ' + BODY;
+      /* Wrapped, never cut: four leagues' averages do not fit on one line. */
+      var notes = spec.notes.reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
+      var top = 236, foot = 1186 - notes.length * 30, head = 62, gap = 22;
       var rh = Math.min(150, (foot - top - groups.length * head - (groups.length - 1) * gap) / Math.max(1, n));
       var c1 = W - P - 190, c2 = W - P, y = top;
       groups.forEach(function (g) {
@@ -1621,10 +1675,8 @@
         });
         y += gap;
       });
-      spec.notes.forEach(function (t, i) {
-        x.fillStyle = '#586275';
-        x.fillText(fitFont(x, t, W - 2 * P, '600', [22, 20], BODY), P, foot + 24 + i * 30);
-      });
+      x.fillStyle = '#586275'; x.font = '600 22px ' + BODY;
+      notes.forEach(function (t, i) { x.fillText(t, P, foot + 24 + i * 30); });
       jointFooter(x, th, spec.meta);
       return toBlob(k.c);
     });
@@ -1905,13 +1957,13 @@
       x.fillText('DATE', P + 34, top - 16);
       x.fillText('FIXTURE', P + 210, top - 16);
       x.fillText('TOP RISK', P + 560, top - 16);
-      x.textAlign = 'right'; x.fillText('HEAT', W - P, top - 16); x.textAlign = 'left';
+      x.textAlign = 'right'; x.fillText('CARDS', W - P, top - 16); x.textAlign = 'left';
 
       if (!rows.length) {
         x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
         x.fillText('No fixtures to show.', P, top + 40);
       }
-      var rh = Math.min(76, (944 - top) / Math.max(1, rows.length));
+      var rh = Math.min(76, (900 - top) / Math.max(1, rows.length));
       rows.forEach(function (f, i) {
         var y = top + i * rh, mid = y + rh / 2;
         if (i % 2 === 0) {
@@ -1950,15 +2002,15 @@
       var cov = spec.coverage || {};
       if (cov.matches) {
         x.fillStyle = '#8b94a5'; x.font = '600 17px ' + BODY;
-        var line = 'Hottest ' + rows.length + ' of ' + cov.matches + ' match'
+        var line = 'Most cards expected: ' + rows.length + ' of ' + cov.matches + ' match'
           + (cov.matches === 1 ? '' : 'es') + ' across ' + cov.dates + ' date'
           + (cov.dates === 1 ? '' : 's') + (cov.filter ? ' · ' + cov.filter : '');
-        x.fillText(fit(x, line, W - 2 * P), P, 966);
+        x.fillText(fit(x, line, W - 2 * P), P, 924);
       }
 
-      accaStrip(x, th, (spec.legs || []), 1046,
+      accaStrip(x, th, (spec.legs || []), 1002,
                 spec.accaHeading || 'ACCA BUILDER · ACROSS DATES', 'ALL BOOKED');
-      footer(x, th, spec.note ||
+      eitherFooter(x, th, spec.meta, spec.note ||
         'Legs on different days · research, not a guarantee');
       return toBlob(k.c);
     });
@@ -2708,15 +2760,19 @@
       var STACKED_MIN = 76;
       var ideal = Math.floor(avail / Math.max(1, legs.length));
       var compact = ideal < STACKED_MIN;
-      var rowH = Math.max(compact ? 56 : STACKED_MIN, Math.min(170, ideal));
+      var rowH = Math.max(compact ? 56 : STACKED_MIN, Math.min(190, ideal));
+      /* What the rows leave is shared above and below them, and a taller row
+         has larger words, so two or three legs still fill the card. */
+      var legsTop = LEGS_TOP + Math.max(0, (avail - rowH * legs.length) / 2);
+      var big = compact ? 1 : Math.min(1.35, Math.max(1, rowH / 118));
+      var px = function (v) { return Math.round(v * big); };
       legs.forEach(function (l, i) {
-        var top = LEGS_TOP + i * rowH, mid = top + rowH / 2;
-        /* The stripe is capped rather than filling the row slot. Rows stretch
-           to fill the card, and a stripe that stretched with them drew a 158px
-           panel around two lines of text — which reads as a box that failed to
-           load its contents, not as banding. */
-        var bh = Math.min(rowH - (compact ? 8 : 12), 104);
-        x.fillStyle = i % 2 ? '#f7f9fc' : '#ffffff';
+        var top = legsTop + i * rowH, mid = top + rowH / 2;
+        /* The stripe is capped rather than filling the row slot: a 158px panel
+           around two small lines reads as a box that failed to load. Its cap
+           grows with the words in it. */
+        var bh = Math.min(rowH - (compact ? 8 : 12), compact ? 104 : px(112));
+        x.fillStyle = compact && i % 2 === 0 ? '#ffffff' : '#f7f9fc';
         roundRect(x, P - 12, mid - bh / 2, W - 2 * P + 24, bh, 14); x.fill();
 
         x.fillStyle = '#c3cad6'; x.font = '800 30px ' + DISP;
@@ -2751,13 +2807,13 @@
           x.fillText(tag, P + 44 + (tagW - 12) / 2, mid + 5); x.textAlign = 'left';
         }
 
-        x.fillStyle = '#0c1322'; x.font = '800 ' + (compact ? 28 : 34) + 'px ' + DISP;
+        x.fillStyle = '#0c1322'; x.font = '800 ' + (compact ? 28 : px(34)) + 'px ' + DISP;
         /* The right-hand reserve is the percentage, the price and the gap
            between them — bigger in a compact row because they sit side by side
            there rather than stacked. */
         var nameMax = W - P - textX - (compact ? 210 : 200);
         var name = fit(x, line1, nameMax);
-        x.fillText(name, textX, mid + (compact ? 10 : -2));
+        x.fillText(name, textX, mid + (compact ? 10 : -px(4)));
 
         if (compact) {
           /* The market beside the fixture, not under it. Measured off the DRAWN
@@ -2767,8 +2823,8 @@
           x.fillText(fit(x, String(line2 || ''), W - P - textX - nw - 224),
                      textX + nw + 14, mid + 10);
         } else {
-          x.fillStyle = '#586275'; x.font = '600 20px ' + BODY;
-          x.fillText(String(line2 || ''), P + 44, mid + 28);
+          x.fillStyle = '#586275'; x.font = '600 ' + px(20) + 'px ' + BODY;
+          x.fillText(String(line2 || ''), P + 44, mid + px(28));
         }
 
         /* The league tag, when the leg is not from the card's own division.
@@ -2780,14 +2836,14 @@
         /* Stacked rows tag AFTER the club, on the second line, where there is
            room — the compact branch above has already drawn its own. */
         if (tagged && !compact) {
-          x.font = '600 20px ' + BODY;
+          x.font = '600 ' + px(20) + 'px ' + BODY;
           var tw = x.measureText(String(line2 || '')).width;
           x.font = '800 15px ' + DISP;
           var tgw = x.measureText(tag).width + 18;
           x.fillStyle = '#e6eaf1';
-          roundRect(x, P + 56 + tw, mid + 12, tgw, 24, 8); x.fill();
+          roundRect(x, P + 56 + tw, mid + px(28) - 18, tgw, 24, 8); x.fill();
           x.fillStyle = '#586275'; x.textAlign = 'center';
-          x.fillText(tag, P + 56 + tw + tgw / 2, mid + 29); x.textAlign = 'left';
+          x.fillText(tag, P + 56 + tw + tgw / 2, mid + px(28) - 1); x.textAlign = 'left';
         }
 
         /* Probability and price on the right, price under it: the percentage
@@ -2804,10 +2860,10 @@
           x.fillText(Math.round(l.prob * 100) + '%', rx - 84, mid + 10);
         } else {
           x.fillStyle = probHex(l.prob);
-          x.font = '800 34px ' + DISP;
-          x.fillText(Math.round(l.prob * 100) + '%', rx, mid - 2);
-          x.fillStyle = '#586275'; x.font = '700 22px ' + BODY;
-          x.fillText(Number(l.odds).toFixed(2), rx, mid + 28);
+          x.font = '800 ' + px(34) + 'px ' + DISP;
+          x.fillText(Math.round(l.prob * 100) + '%', rx, mid - px(2));
+          x.fillStyle = '#586275'; x.font = '700 ' + px(22) + 'px ' + BODY;
+          x.fillText(Number(l.odds).toFixed(2), rx, mid + px(28));
         }
         x.textAlign = 'left';
 
@@ -2823,7 +2879,7 @@
         x.fillStyle = '#b91c1c'; x.font = '700 19px ' + BODY;
         x.fillText('+ ' + cut + ' more leg' + (cut > 1 ? 's' : '')
           + ' not shown — the price below is for all ' + all.length + '.',
-          P, LEGS_TOP + legs.length * rowH + 24);
+          P, legsTop + legs.length * rowH + 24);
       }
 
       /* ---- what the price is actually worth ------------------------------
@@ -2896,7 +2952,8 @@
          mid-word on every card. */
       /* Short enough to survive the widest wordmark ("CHAMPIONSHIP BOOKINGS"),
          which is the one that truncated the previous draft mid-word. */
-      footer(x, th, spec.note || 'Model price, margin per leg. Set pre-KO.');
+      eitherFooter(x, th, spec.meta, spec.note || (spec.meta
+        ? 'Model price, with a margin on each leg. Set before kick-off.' : 'Model price, margin per leg. Set pre-KO.'));
       /* A BLOB, like every other card here. Returning the canvas would have
          worked right up to `download()`, which hands it to PLDSave.file() and
          gets a File constructed from an object with no bytes — a 0-byte PNG
@@ -2918,14 +2975,15 @@
    * "across the leagues on one date" from "matchday 3", so it is read rather
    * than defaulted away.
    */
-  function accaRowSpec(row, legs) {
+  function accaRowSpec(row, legs, meta) {
     var th = theme(row.league);
     var md = row.matchday == null;
     var day = String(row.kickoff_first || '').slice(0, 10);
     return {
       league: row.league,
       title: md ? 'Across the leagues' : 'Matchday ' + row.matchday,
-      subtitle: [row.season, day].filter(Boolean).join(' · '),
+      subtitle: [row.season && row.season + ' season', shortDate(new Date(row.kickoff_first || NaN))].filter(Boolean).join(' · '),
+      meta: meta || null,
       legs: (legs || []).map(function (l) {
         return {
           player: l.player, club: l.club, legLeague: l.league || null,
@@ -3137,7 +3195,9 @@
         x.fillText(r.o35 == null ? '—' : Math.round(r.o35 * 100) + '%', W - P, y + rh / 2 + 14);
         x.textAlign = 'left';
       });
-      footer(x, th, spec.note || 'Research, not advice · prices are model estimates');
+      var note = spec.note || 'Research, not advice · prices are model estimates';
+      if (spec.meta) jointFooter(x, th, Object.assign({}, spec.meta, { note: note }));
+      else footer(x, th, note);
       return toBlob(k.c);
     });
   }
@@ -3145,7 +3205,7 @@
   root.PLDShare = {
     W: W, H: H, PAD: P,
     THEMES: THEMES, theme: theme,
-    matchdaySpec: matchdaySpec, matchdayCard: matchdayCard, dayRefsCard: dayRefsCard,
+    matchdaySpec: matchdaySpec, matchdayCard: matchdayCard, dayRefsSpec: dayRefsSpec, dayRefsCard: dayRefsCard,
     cheatSheetSpec: cheatSheetSpec, cheatSheetCard: cheatSheetCard,
     jointMatchSpec: jointMatchSpec, jointMatchCard: jointMatchCard, jointFooter: jointFooter, ukTime: ukTime,
     matchCard: matchCard, roundCard: roundCard, calendarCard: calendarCard,
