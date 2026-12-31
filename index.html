@@ -12,6 +12,28 @@
 <meta name="apple-mobile-web-app-title" content="Flag &amp; Card">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://resources.premierleague.com https://media.api-sports.io; connect-src 'self' https://knodunjnsxelmpziupwk.supabase.co">
 <title>Flag &amp; Card · Premier League</title>
+<!-- FIRST, before any other script. A link Supabase emails (password reset,
+     sign-up confirmation) arrives with a sign-in token in the address. This
+     takes it out at once, so the router never reads it as a page and it is
+     not left in the address bar, the history or a copied link. The account
+     section uses what it found. scripts/check-accounts.mjs runs it. -->
+<script>
+window.PLDAuthLink={first:null,take:function(){
+  var h,q,src,url,out,names=["access_token","refresh_token","provider_token","provider_refresh_token","expires_in","expires_at","token_type","type","error","error_code","error_description","sb"];
+  function has(p){ return p.has("access_token")||p.has("refresh_token")||p.has("error_code")||p.has("error_description")||p.has("error")||p.get("type")==="recovery"||p.get("type")==="signup"; }
+  try{ h=new URLSearchParams(location.hash.slice(1)); q=new URLSearchParams(location.search); }catch(e){ return null; }
+  var inHash=has(h), inQuery=has(q);
+  if(!inHash&&!inQuery) return null;
+  src=inHash?h:q;
+  out={type:src.get("type")||"",access:src.get("access_token")||"",refresh:src.get("refresh_token")||"",
+    failed:src.has("error")||src.has("error_code")||src.has("error_description"),expired:src.get("error_code")==="otp_expired"};
+  if(inQuery) names.forEach(function(n){ q.delete(n); });
+  url=location.pathname+(inQuery?(q.toString()?"?"+q.toString():""):location.search)+(inHash?"":location.hash);
+  history.replaceState(null,"",url);
+  return out;
+}};
+window.PLDAuthLink.first=window.PLDAuthLink.take();
+</script>
 <meta name="description" content="Premier League 2026-27 player-bookings analysis. Player card risk, club discipline, referees, fixtures and a suspension watch, on live FPL data.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- PNG fallbacks. The SVG is the better icon where it is honoured, but
@@ -3374,7 +3396,9 @@ function applyHash(){
 }
 // Following a link that only changes the hash doesn't reload the page, so
 // re-apply the state (writeHash uses replaceState and never re-triggers this).
-window.addEventListener("hashchange",()=>{ applyHash(); renderPlayers(); if(LIVE&&gwInit&&PENDING_GW){ if([...$("gwSelect").options].some(o=>o.value===PENDING_GW)) $("gwSelect").value=PENDING_GW; PENDING_GW=null; renderFixtures(); } });
+// An emailed account link opened in this tab lands here too, and is not a page.
+window.addEventListener("hashchange",()=>{ const link=PLDAuthLink.take(); if(link){ writeHash(); onAuthLink(link); return; }
+  applyHash(); renderPlayers(); if(LIVE&&gwInit&&PENDING_GW){ if([...$("gwSelect").options].some(o=>o.value===PENDING_GW)) $("gwSelect").value=PENDING_GW; PENDING_GW=null; renderFixtures(); } });
 
 // ---- events ----
 ["search","clubFilter","posFilter","hideLow","watchOnly"].forEach(id=>$(id).addEventListener("input",()=>{ renderPlayers(); writeHash(); }));
@@ -6480,6 +6504,9 @@ $("fxPackBtn").addEventListener("click",()=>{ const gw=Number($("gwSelect").valu
 // (RLS keeps each user to their own rows) and follow you across devices.
 // ═══════════════════════════════════════════════════════════
 const SUPA={url:"https://knodunjnsxelmpziupwk.supabase.co",key:"sb_publishable_xCECe0czArDwwIBtR8Mzxg_tuhyGYu-"};
+/* Where emailed links come back to. NOT the bare origin: that is the home page,
+   which has no account code. Supabase must list the address it is on. */
+const AUTH_RETURN=location.origin+"/pl";
 let sb=null,SESSION=null,SYNCED_UID=null;
 
 /* ── Stale-client guard ────────────────────────────────────────────────
@@ -6510,9 +6537,19 @@ function setReadOnly(on,why){
   if(CLOUD_RO&&why&&window.console) console.warn("[plb] cloud sync read-only:",why);
 }
 function uid(){ return SESSION&&SESSION.user?SESSION.user.id:null; }
+/* detectSessionInUrl is OFF. The client would read the link itself, but only
+   after the router has rewritten the address, and it clears the address by
+   adding a history entry, which leaves the token one Back away. PLDAuthLink
+   takes the link first and openLink() below hands it over. */
+let AUTH_READY=false;
 function initAuth(){
-  if(!(window.supabase&&window.supabase.createClient)) return;
-  try{ sb=window.supabase.createClient(SUPA.url,SUPA.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}); }catch(e){ return; }
+  AUTH_READY=true;
+  const link=PLDAuthLink.first; PLDAuthLink.first=null;
+  if(window.supabase&&window.supabase.createClient){
+    try{ sb=window.supabase.createClient(SUPA.url,SUPA.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}); }catch(e){ sb=null; }
+  }
+  if(link) onAuthLink(link); else if(sb) resumeReset();
+  if(!sb) return;
   sb.auth.getSession().then(({data})=>onAuthChange(data&&data.session)).catch(()=>{});
   sb.auth.onAuthStateChange((_e,s)=>onAuthChange(s));
 }
@@ -6600,10 +6637,11 @@ function cloudToPick(r){
 }
 
 // ---- account modal ----
-function acctErr(m){ const e=$("acctErr"); if(e) e.textContent=m; }
+function acctErr(m,good){ const e=$("acctErr"); if(e){ e.textContent=m; e.style.color=good?"var(--good-ink)":""; } }
 function openAccount(){
   const body=$("acctBody");
-  if(SESSION){
+  if(RESET) renderReset(body);
+  else if(SESSION){
     body.innerHTML=
       '<h2 id="acctTitle" style="margin:0 0 .3rem;font-size:1.15rem">You\'re signed in</h2>'+
       '<p class="muted" style="margin:0 0 .4rem;font-size:.85rem">'+esc(SESSION.user.email||"")+'</p>'+
@@ -6633,9 +6671,182 @@ function openAccount(){
     $("acctPass").addEventListener("keydown",e=>{ if(e.key==="Enter") doAuth("in"); });
   }
   $("acctModal").classList.add("show");
-  setTimeout(()=>{ const f=$("acctModal").querySelector("input,button"); if(f) f.focus(); },60);
+  setTimeout(()=>{ const f=$("acctModal").querySelector("input:not([hidden]),button"); if(f) f.focus(); },60);
 }
-function closeAccount(){ $("acctModal").classList.remove("show"); }
+/* A half-finished reset is kept, so a stray Escape does not waste a link that
+   works once: the account button brings it back. A finished one is dropped. */
+function closeAccount(){ $("acctModal").classList.remove("show"); if(RESET&&(RESET.kind==="done"||RESET.kind==="dead")) RESET=null; }
+
+/* ── Links from an email: password reset and sign-up confirmation ──────
+   The sign-in in a reset link belongs to ITS OWN client, never to `sb`:
+     - `sb` is shared by every tab. If another tab signed in as somebody else
+       while the form was open, updateUser on `sb` would set THAT person's
+       password. This client only ever holds the account the link was for.
+     - opening a link changes nothing until a password is saved. Whoever was
+       signed in still is, and no picks are merged.
+   It lives in sessionStorage so a reload keeps the form: the link itself is
+   used up by then. Other tabs do not see it, and it lasts an hour. */
+const RESET_KEY="plb_reset", RESET_AT="plb_reset_at", RESET_MS=3600e3;
+let RESET=null;
+function linkClient(keep){
+  let store=null;
+  if(keep) try{ sessionStorage.setItem(RESET_AT,sessionStorage.getItem(RESET_AT)||String(Date.now())); store=sessionStorage; }catch(e){ store=null; }
+  const auth={persistSession:!!store,autoRefreshToken:false,detectSessionInUrl:false,storageKey:RESET_KEY};
+  if(store) auth.storage=store;
+  return window.supabase.createClient(SUPA.url,SUPA.key,{auth:auth});
+}
+/* Forget, not sign out: signing out would end the session just handed to sb. */
+function dropReset(){
+  if(RESET&&RESET.rc) RESET.rc.auth.dispose().catch(()=>{});
+  RESET=null;
+  try{ sessionStorage.removeItem(RESET_KEY); sessionStorage.removeItem(RESET_AT); }catch(e){}
+}
+function showReset(r,open){ RESET=r; if(open||$("acctModal").classList.contains("show")) openAccount(); }
+function offline(e){ return !!e&&!e.status&&(e.name==="AuthRetryableFetchError"||e.name==="TypeError"); }
+/* Supabase's own wording never reaches the page. */
+function authWords(e,otherwise){
+  if(offline(e)) return "We could not reach the server. Check your connection and try again.";
+  if(e&&e.status===429) return "Too many requests just now. Wait a few minutes and try again.";
+  const c=e&&e.code;
+  if(c==="same_password") return "That is already your password. Choose a different one, or close this window and sign in with it.";
+  if(c==="weak_password") return "Choose a stronger password. A longer one that you do not use anywhere else is best.";
+  return otherwise;
+}
+function onAuthLink(link){ if(AUTH_READY) openLink(link); else PLDAuthLink.first=link; }
+async function openLink(link){
+  if(!link.failed&&link.type!=="recovery"&&link.type!=="signup") return;   // not a link this site asks for
+  dropReset();
+  if(!sb){ showReset({kind:"dead",why:"Accounts are unavailable right now, so the link could not be used. Try again later with a new one."},true); return; }
+  if(link.failed||!link.access||!link.refresh){ showReset({kind:"dead",expired:link.expired},true); return; }
+  const mine={kind:"checking"}; showReset(mine,true);
+  let rc=null, session=null, error=null;
+  try{
+    rc=linkClient(link.type==="recovery");
+    const res=await rc.auth.setSession({access_token:link.access,refresh_token:link.refresh});
+    session=res.data&&res.data.session; error=res.error;
+  }catch(e){ error=e; }
+  if(RESET!==mine) return;                          // a newer link took over
+  if(error||!session){
+    if(rc) mine.rc=rc;
+    dropReset();
+    showReset(offline(error)?{kind:"offline",link:link}:{kind:"dead",expired:true});
+    return;
+  }
+  if(link.type==="recovery"){ showReset(await resetForm(rc,session)); return; }
+  const r=await adopt(session);
+  if(RESET!==mine) return;
+  mine.rc=rc; dropReset();
+  const who=esc(session.user.email||"");
+  showReset({kind:"done",title:"Your email is confirmed",text:
+    r.other?"The account for "+who+" is ready. You are still signed in here as "+esc(r.other)+". Sign out first to use the new one."
+    :r.ok?"You are signed in as "+who+". Your picks now follow you to every device you sign in on."
+    :"The account for "+who+" is ready. Sign in with your email and password."});
+}
+async function currentSession(){ try{ const {data,error}=await sb.auth.getSession(); return {s:data&&data.session,error}; }catch(e){ return {s:null,error:e}; } }
+async function resetForm(rc,session){
+  const now=(await currentSession()).s;
+  return {kind:"form",rc:rc,email:session.user.email||"",other:now&&now.user.id!==session.user.id?(now.user.email||"another account"):""};
+}
+/* Sign this browser in, unless it is already signed in as somebody else:
+   swapping them would merge one person's picks into the other's account. */
+async function adopt(session){
+  const now=await currentSession();
+  if(now.error) return {ok:false};
+  if(now.s&&now.s.user.id!==session.user.id) return {ok:false,other:now.s.user.email||"another account"};
+  try{ const {error}=await sb.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token}); return {ok:!error}; }
+  catch(e){ return {ok:false}; }
+}
+/* After a reload the form comes back, in this tab only. */
+async function resumeReset(){
+  let at=0; try{ at=Number(sessionStorage.getItem(RESET_AT))||0; }catch(e){}
+  if(!at) return;
+  if(Date.now()-at>RESET_MS){ dropReset(); return; }
+  let rc=null, s=null;
+  try{ rc=linkClient(true); s=(await rc.auth.getSession()).data.session; }catch(e){}
+  if(RESET) return;
+  if(!s){ dropReset(); return; }
+  const r=await resetForm(rc,s);
+  if(!RESET) showReset(r,true);
+}
+function renderReset(body){
+  const r=RESET, h=t=>'<h2 id="acctTitle" style="margin:0 0 .3rem;font-size:1.15rem">'+t+'</h2>',
+    p=t=>'<p class="muted" style="margin:0 0 .8rem;font-size:.85rem;overflow-wrap:anywhere">'+t+'</p>',
+    row='<div style="display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:.8rem">',
+    shut='<button type="button" class="btn btn-ghost" data-acct-close>Close</button>';
+  if(r.kind==="checking"){ body.innerHTML=h("Checking your link")+'<p class="muted" role="status" style="margin:0;font-size:.85rem">This takes a moment.</p>'+row+shut+'</div>'; return; }
+  if(r.kind==="done"){ body.innerHTML=h(r.title)+'<div role="status">'+p(r.text)+'</div>'+row+'<button type="button" class="btn btn-primary" data-acct-close>Close</button></div>'; return; }
+  if(r.kind==="offline"){
+    body.innerHTML=h("We could not check your link")+p("Check your connection and try again. Keep this page open, because the link only works once.")+row+shut+
+      '<button type="button" class="btn btn-primary" id="acctRetry">Try again</button></div>';
+    $("acctRetry").addEventListener("click",()=>openLink(r.link)); return;
+  }
+  if(r.kind==="dead"){
+    body.innerHTML=h("That link did not work")+
+      p(r.why||(r.expired?"It has expired or has already been used. ":"")+"Links work once and only for a short time. To set a new password, enter your email and we will send a new link.")+
+      (r.why?"":p("Confirming a new account? Try signing in first, because it may already be confirmed."))+
+      '<label for="acctEmail" style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">Email</label>'+
+      '<input id="acctEmail" type="email" inputmode="email" autocomplete="email" style="font-size:16px">'+
+      '<div class="modal-err" id="acctErr" role="alert"></div>'+row+
+      '<button type="button" class="btn btn-ghost" id="acctToSignin">Sign in</button>'+
+      '<button type="button" class="btn btn-primary" id="acctReset">Send a new link</button></div>';
+    $("acctReset").addEventListener("click",doReset);
+    $("acctEmail").addEventListener("keydown",e=>{ if(e.key==="Enter") doReset(); });
+    $("acctToSignin").addEventListener("click",()=>{ RESET=null; openAccount(); });
+    return;
+  }
+  /* The hidden email is for password managers, so they save against the right
+     account. No field has a name, so nothing could go into an address. */
+  body.innerHTML=h("Set a new password")+
+    p("For <b>"+esc(r.email)+"</b>. This account is shared with Gameweek Edge, so the new password works there too.")+
+    (r.other?p("You are signed in here as <b>"+esc(r.other)+"</b>. That account will not change."):"")+
+    '<form id="acctNewForm" method="post" novalidate>'+
+    '<input type="email" autocomplete="username" readonly hidden id="acctNewFor">'+
+    '<label for="acctNew" style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">New password (min 6 characters)</label>'+
+    '<input id="acctNew" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-describedby="acctErr" style="font-size:16px">'+
+    '<label style="display:flex;align-items:center;gap:.5rem;min-height:44px;font-size:.85rem"><input id="acctShow" type="checkbox" style="width:auto">Show password</label>'+
+    '<div class="modal-err" id="acctErr" role="alert" style="margin-top:0"></div>'+row+
+    '<button type="button" class="btn btn-ghost" id="acctCancel">Cancel</button>'+
+    '<button type="submit" class="btn btn-primary" id="acctSave">Save</button></div></form>';
+  $("acctNewFor").value=r.email;
+  $("acctNewForm").addEventListener("submit",e=>{ e.preventDefault(); return saveNewPass(); });
+  $("acctShow").addEventListener("change",()=>{ $("acctNew").type=$("acctShow").checked?"text":"password"; });
+  $("acctCancel").addEventListener("click",()=>{ dropReset(); closeAccount(); });
+  resetBusy(r);
+}
+function resetBusy(r){
+  const save=$("acctSave"), cancel=$("acctCancel"); if(!save) return;
+  save.disabled=cancel.disabled=!!r.busy; save.textContent=r.busy?"Saving":"Save";
+}
+async function saveNewPass(){
+  const r=RESET; if(!r||r.kind!=="form"||r.busy) return;
+  const pass=$("acctNew").value||"";
+  if(pass.length<6){ acctErr("Password must be at least 6 characters."); return; }
+  acctErr(""); r.busy=true; resetBusy(r);
+  let error=null, session=null;
+  try{
+    error=(await r.rc.auth.updateUser({password:pass})).error;
+    if(!error) session=(await r.rc.auth.getSession()).data.session;
+  }catch(e){ error=e; }
+  r.busy=false;
+  if(RESET!==r) return;
+  const shown=$("acctModal").classList.contains("show");
+  if(error){
+    if(error.name==="AuthSessionMissingError"||error.status===401||error.status===403||/^(session_|refresh_token_|bad_jwt|user_not_found)/.test(error.code||"")){
+      dropReset(); showReset({kind:"dead",expired:true});
+      if(!shown) RESET=null;
+    }else{ resetBusy(r); acctErr(authWords(error,"We could not save that password. Try again in a few minutes.")); }
+    if(!shown) toast("Your new password was not saved");
+    return;
+  }
+  const a=session?await adopt(session):{ok:false};
+  if(RESET!==r) return;
+  dropReset();
+  if(!$("acctModal").classList.contains("show")){ toast("Your new password is saved"); return; }
+  showReset({kind:"done",title:"Your new password is saved",text:
+    (a.other?"It is for "+esc(r.email)+". You are still signed in here as "+esc(a.other)+"."
+    :a.ok?"You are signed in as "+esc(r.email)+".":"Sign in with it to sync your picks.")+
+    " Use the same password on Gameweek Edge."});
+}
 async function doAuth(mode){
   if(!sb){ acctErr("Accounts are unavailable right now."); return; }
   const email=($("acctEmail").value||"").trim(), pass=$("acctPass").value||"";
@@ -6650,20 +6861,30 @@ async function doAuth(mode){
       if(error) throw error;
       closeAccount(); toast("Signed in");
     }else{
-      const {data,error}=await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:location.origin}});
+      const {data,error}=await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:AUTH_RETURN}});
       if(error) throw error;
       if(data.session) closeAccount();
-      else acctErr("Account created — check your email to confirm, then sign in.");
+      else acctErr("Check your email for a link to confirm your account. Opening it signs you in here.",true);
     }
   }catch(e){ acctErr((e&&e.message)||"Something went wrong."); }
   finally{ btn.disabled=false; btn.textContent=label; }
 }
+/* Supabase RETURNS most errors rather than throwing them. The answer is the
+   same whether or not the address has an account, and that includes its
+   "you can only request this after N seconds", which only an address with an
+   account ever gets. A link went out moments ago, so the answer is still true. */
 async function doReset(){
-  if(!sb) return;
-  const email=($("acctEmail").value||"").trim();
+  if(!sb){ acctErr("Accounts are unavailable right now."); return; }
+  const email=($("acctEmail").value||"").trim(), btn=$("acctReset");
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ acctErr("Enter your email above first."); return; }
-  try{ await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin}); acctErr("Password reset link sent — check your email."); }
-  catch(e){ acctErr((e&&e.message)||"Could not send reset email."); }
+  if(btn.disabled) return;
+  acctErr(""); btn.disabled=true;
+  let error=null;
+  try{ error=(await sb.auth.resetPasswordForEmail(email,{redirectTo:AUTH_RETURN})).error; }catch(e){ error=e; }
+  btn.disabled=false;
+  if(error&&(error.code==="user_not_found"||/only request this after/i.test(error.message||""))) error=null;
+  if(error) acctErr(authWords(error,"We could not send the link. Try again in a few minutes."));
+  else acctErr("If that address has an account, a link is on its way. Check your spam folder too.",true);
 }
 async function doSignOut(){
   if(sb) try{ await sb.auth.signOut(); }catch(e){}

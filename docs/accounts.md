@@ -6,7 +6,17 @@
 
 Sign-in is optional and everything works signed out. The app uses the same Supabase project as Gameweek Edge (the publishable key is public-safe; RLS does the protecting). Picks live in `plb_picks`, locked to `auth.uid() = user_id` on every policy. On first sign-in, local and cloud picks merge (a settled result beats pending), then the merged set is pushed back up.
 
-One-time setup in the Supabase project: run `supabase/plb_picks.sql` in the SQL editor, and add the deployed site URL to Authentication → URL Configuration → Redirect URLs so confirmation and reset emails return here. Until the table exists, sign-in still works and picks simply stay local.
+One-time setup in the Supabase project: run `supabase/plb_picks.sql` in the SQL editor, and add the deployed site URL, followed by `/**`, to Authentication → URL Configuration → Redirect URLs so confirmation and reset emails return here. Leave the Site URL alone, because it belongs to Gameweek Edge. Until the table exists, sign-in still works and picks simply stay local.
+
+### Links in emails
+
+Password reset and sign-up confirmation both return to `/pl`, the only page with account code. `scripts/check-accounts.mjs` checks all of this.
+
+- The first script in `index.html` (`PLDAuthLink`) takes the sign-in out of the address before the router runs. The Supabase client's own `detectSessionInUrl` is off. It reads the address too late, and it clears it by adding a history entry, which leaves the token one Back away.
+- A reset link's sign-in is held by a separate client, not the shared one, until a password is saved. So a sign-in in another tab can't change whose password is set, and opening a link signs nobody out.
+- Escape or a tap outside hides the form, and the account button brings it back. Cancel ends it. A reload keeps it, in that tab only, for an hour from opening the link.
+- If the browser is already signed in as somebody else, that person stays signed in and is named. Swapping them would merge one person's picks into the other's account.
+- The answer to "Forgot password?" is the same whether or not the address has an account.
 
 ## AI review of picks (optional)
 
