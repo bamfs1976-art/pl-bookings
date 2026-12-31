@@ -244,10 +244,10 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
     assert.deepEqual(await kept(onSheet, squad), [onSheet], `${onSheet} was read as absent, but the bench has ${squad}`);
   }
   assert.deepEqual(await lists([['Yehor Yarmoliuk', 0.3]], { sheet: sheet([], [...bench, 'Tom Yates', 'Yan Tielemans']) }), [], 'one matching first letter is not enough');
-  // Eleven starters that do not all resolve: no sheet at all.
-  assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet(['Who Isthis'], bench) }), ['Bosun Lawal DOUBT', 'Zed Unrelated']);
-  // With one starter we do not list, the men the sheet names are still marked, and the rest stay on the feed's marks.
-  assert.deepEqual(await lists(spurs, { injuries: [['K. Danso', 'Missing Fixture']], sheet: sheet(['Who Isthis', 'K. Danso'], ['R. Bentancur']) }), ['K. Danso', 'R. Bentancur SUB', 'O. Boscagli']);
+  // One starter is not in our list, and the sheet names neither of these. They are listed, and say so.
+  assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet(['Who Isthis'], bench) }), ['Bosun Lawal NOT IN', 'Zed Unrelated NOT IN']);
+  // With one starter we do not list, the men the sheet names are marked, and so are the rest.
+  assert.deepEqual(await lists(spurs, { injuries: [['K. Danso', 'Missing Fixture']], sheet: sheet(['Who Isthis', 'K. Danso'], ['R. Bentancur']) }), ['K. Danso', 'R. Bentancur SUB', 'O. Boscagli NOT IN']);
   assert.deepEqual(await lists([['Bad <i>Man', 0.3]], { sheet: sheet([], ['Bad <i>Man']) }), ['Bad <i>Man SUB']);
 }
 

@@ -1209,7 +1209,11 @@
       if (role === 'sub') {
         return { listed: true, mark: { text: 'SUB', cls: 'avail-sub', title: 'Named as a substitute. This does not change the card price.' } };
       }
-      if (C.unknownStarters(roles)) return { listed: true, unnamed: true, mark: injuryMark(L, pl, fx.id), canStart: false };
+      if (C.unknownStarters(roles)) {
+        var hurt = injuryMark(L, pl, fx.id);
+        return { listed: true, unnamed: true, canStart: false, mark: hurt && hurt.text === 'OUT' ? hurt
+          : { text: 'NOT IN', cls: 'avail-sub', title: 'Not on the team sheet we have.' } };
+      }
       return maybeHim(pl) ? feed(pl) : { listed: false, mark: null };
     };
   }
