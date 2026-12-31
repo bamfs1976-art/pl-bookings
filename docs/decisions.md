@@ -721,6 +721,46 @@ settled" was set the same day.
 
 ---
 
+## Name and logo (2026-12-30)
+
+**The site is Flag & Card.** It covers corners as well as cards, and "Bookings
+Desk" only said one of them. The address moves to `flagandcard.netlify.app`.
+
+- **What was checked.** The owner searched the UK trade mark register for
+  "Flag & Card" three ways and found nothing. Only that exact name was searched,
+  not similar ones. One similar mark was seen: "Cup & Card", UK00004343841,
+  registered, classes 28, 30, 35 and 43. That is a note, not legal advice.
+- **What did not change.** Browser storage keys, `LEAGUE_SLUG`, database tables,
+  `/api/` paths, the connector's id (`bookings-desk`) and tool names, the ids of
+  calendar events, and the `plb-` cache prefix. Changing any of them would lose
+  what a reader has saved. `scripts/check-brand.mjs` holds the list.
+- **What is written where.** `Flag &amp; Card` in HTML and SVG, `Flag & Card` in
+  scripts, JSON and cards, `flag-and-card` in file names.
+- **The old address** gets its own small forwarding site, `ops/old-address`.
+  See [deploy.md](deploy.md).
+- **The alerts' contact address** (`VAPID_SUBJECT`'s default in `push-cron.js`)
+  still names an older address. It is a detail of the alerts, left for the owner.
+
+**The logo is a card that is also a corner flag.** It replaces the Risk Card
+mark below. Desk Ink `#0E1A2B` and Card Yellow `#FFC72C` stay.
+
+- **Geometry, before the 15 degree tilt.** Card 147.68 by 213.9, corner radius
+  17.8. Pole 24 wide, from the card's left edge to 97.05 below it, radius 9.
+  Three bars 23 wide, radius 4.8, at 32.84, 66.84 and 100.84 from the left edge,
+  starting 142.55, 109.45 and 71.25 below the top edge and all ending at 188.45.
+  Card and pole are one outline. `drawMark` in `assets/share.js` uses the same
+  numbers, and `check-brand.mjs` reads the shape back.
+- **Under 32px** `icons/brand.svg#bd-mark-small` has two bars, because three
+  close up.
+- **App icons** keep the whole mark inside the safe area, so a round or squircle
+  icon does not cut the pole.
+- **The wordmark** is Inter Display Black Italic, outlined, so no font file is
+  loaded. Inter is under the SIL Open Font License 1.1, which allows this.
+- **The icons are committed artwork.** `gen-favicons.mjs` and `gen-icons.mjs`
+  still refuse to run.
+
+---
+
 ## Logo (2026-10-21)
 
 **The Risk Card logo replaces the purple fanned-cards mark.** Bookings Desk is
@@ -748,4 +788,6 @@ degrees, with BOOKINGS DESK in Inter Display Black Italic, outlined. Desk Ink
   `gen-favicons.mjs` and `gen-icons.mjs` now refuse to run, because running
   them would restore the old mark.
 - **Not yet done:** a UK IPO trademark search on the name and the mark.
+
+*Replaced on 30 December 2026 by the name and logo above.*
 

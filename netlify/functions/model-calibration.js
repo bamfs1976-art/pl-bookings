@@ -1,4 +1,4 @@
-/* Bookings Desk — public model-calibration read (the calibration loop).
+/* Flag & Card: public model-calibration read (the calibration loop).
    Returns AGGREGATE accuracy of the logged forecasts vs actual bookings:
    sample size, observed booking rate, Brier score, log loss, a reliability
    curve, and the top-20-per-matchday hit rate — server-verified and shared

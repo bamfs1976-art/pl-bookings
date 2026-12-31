@@ -119,10 +119,10 @@
     bits.push(rec.name + (rec.prob != null ? ' \u2014 ' + Math.round(rec.prob * 100) + '% for a card' : ''));
     if (f.ref) bits.push('Referee ' + f.ref);
     if (f.derby) bits.push('Derby');
-    bits.push('Via Bookings Desk \u2014 18+, research not betting advice.');
+    bits.push('Via Flag & Card. 18+, research not betting advice.');
     var uid = 'pld-' + String(f.iso).replace(/\W/g, '') + '-'
       + String(rec.name).replace(/\W/g, '').slice(0, 12) + '@bookings-desk';
-    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bookings Desk//EN', 'CALSCALE:GREGORIAN',
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Flag & Card//EN', 'CALSCALE:GREGORIAN',
       'BEGIN:VEVENT', 'UID:' + uid,
       'DTSTAMP:' + icsStamp(Date.now()), 'DTSTART:' + icsStamp(start), 'DTEND:' + icsStamp(end),
       'SUMMARY:' + icsEscape(home + ' v ' + away),

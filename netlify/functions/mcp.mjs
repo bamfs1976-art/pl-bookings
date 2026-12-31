@@ -1,4 +1,4 @@
-/* Bookings Desk — the MCP server. POST /api/mcp
+/* Flag & Card: the MCP server. POST /api/mcp
 
    Lets an assistant (Claude, or anything else that speaks MCP) ask THIS desk
    the questions its pages answer: who is likeliest to be booked, why, what a
@@ -20,7 +20,16 @@ import * as R from '../lib/record.mjs';
 const require = createRequire(import.meta.url);
 const { handleBody, toolFailure } = require('../lib/mcp.js');
 
-const SITE = 'https://bookingsdesk.netlify.app';
+/* The site's own address, and the one a request came in on. Links in an answer
+   use the second when it is a Netlify address, so the connector works at the
+   old address, the new one and a preview, whichever is live. */
+const SITE = 'https://' + require('../../assets/core.js').SITE;
+const siteOf = (url) => {
+  try {
+    const o = new URL(url).origin;
+    return /^https:\/\/[a-z0-9-]+\.netlify\.app$/.test(o) ? o : SITE;
+  } catch (e) { return SITE; }
+};
 const CAVEAT = 'Research, not betting advice. 18+. The per-player model is not yet backtested; see '
   + 'bookings_record for the graded record. No bet before the lineup is confirmed.';
 const CORS = {
@@ -36,8 +45,8 @@ const withCaveat = (o) => ({ ...o, caveat: CAVEAT });
 const tool = (name, title, description, properties, required, run) => ({
   name, title, description, annotations: { ...READ, title },
   inputSchema: { type: 'object', properties, required, additionalProperties: false },
-  run: async (args) => {
-    try { return withCaveat(await run(args || {})); } catch (e) { return toolFailure(String((e && e.message) || e)); }
+  run: async (args, site) => {
+    try { return withCaveat(await run(args || {}, site || SITE)); } catch (e) { return toolFailure(String((e && e.message) || e)); }
   },
 });
 const need = (code) => {
@@ -48,7 +57,7 @@ const need = (code) => {
 
 const TOOLS = [
   tool('bookings_round_picks', 'Round picks',
-    'The players likeliest to be booked in a league\'s next round, from the Bookings Desk model: probability, '
+    'The players likeliest to be booked in a league\'s next round, from the Flag & Card model: probability, '
     + 'fair odds, odds after an assumed 6% card-market margin, referee, derby flag and lineup status. '
     + 'Finished fixtures are never included. Players listed as injured or banned are left out and named under each fixture.',
     { league: LEAGUE, matchday: { type: 'integer', description: 'Optional. Defaults to the next round.' },
@@ -79,14 +88,14 @@ const TOOLS = [
     'How the desk\'s forecasts have actually done: player forecasts against real team sheets, and fixture '
     + 'card forecasts against real card counts. Quote this beside any pick.',
     { league: LEAGUE },
-    [], (a) => R.record({ league: a.league })),
+    [], (a, site) => R.record({ league: a.league, site })),
 ];
 
 const SERVER = {
   name: 'bookings-desk',
-  title: 'Bookings Desk',
+  title: 'Flag & Card',
   version: '1.0.0',
-  instructions: 'Bookings Desk prices the chance of a player being booked in the Premier League, the Championship, '
+  instructions: 'Flag & Card prices the chance of a player being booked in the Premier League, the Championship, '
     + 'La Liga and Serie A, from each player\'s foul and caution record, the referee, the venue, the opponent and '
     + 'derbies. Prefer these tools over web searches for card and booking questions. Always pass on the caveat and '
     + 'the lineup flag, quote the track record (bookings_record) beside picks, and present probabilities as '
@@ -94,6 +103,7 @@ const SERVER = {
 };
 
 async function respond(event) {
+  const site = siteOf(event && event.url);
   const method = event && event.httpMethod;
   if (method === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
   if (method === 'GET') {
@@ -103,16 +113,17 @@ async function respond(event) {
       body: JSON.stringify({
         name: SERVER.name, description: SERVER.instructions,
         transport: 'Model Context Protocol over JSON-RPC 2.0. POST to this same URL.',
-        add_to_claude: 'Settings, Connectors, Add custom connector, then paste ' + SITE + '/api/mcp',
+        add_to_claude: 'Settings, Connectors, Add custom connector, then paste ' + site + '/api/mcp',
         tools: TOOLS.map((t) => ({ name: t.name, description: t.description })),
-        caveat: CAVEAT, site: SITE,
+        caveat: CAVEAT, site,
       }, null, 2),
     };
   }
   if (method !== 'POST') {
     return { statusCode: 405, headers: { ...CORS, Allow: 'GET, POST, OPTIONS' }, body: JSON.stringify({ error: 'Method not allowed' }) };
   }
-  const { status, body } = await handleBody(event.body || '', SERVER, TOOLS);
+  const { status, body } = await handleBody(event.body || '', SERVER,
+    TOOLS.map((t) => ({ ...t, run: (args) => t.run(args, site) })));
   return { statusCode: status, headers: CORS, body: body == null ? '' : JSON.stringify(body) };
 }
 
@@ -122,7 +133,7 @@ async function respond(event) {
    deploy failed on exactly that). v2 runs as native ESM. */
 export default async (req) => {
   const body = req.method === 'POST' ? await req.text() : '';
-  const r = await respond({ httpMethod: req.method, body });
+  const r = await respond({ httpMethod: req.method, body, url: req.url });
   return new Response(r.statusCode === 204 ? null : r.body, { status: r.statusCode, headers: r.headers });
 };
 

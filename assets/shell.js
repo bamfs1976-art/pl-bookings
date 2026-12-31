@@ -60,7 +60,7 @@
     side.appendChild(el('div', 'as-brand',
       '<svg class="bd-mark bd-mark-lg" aria-hidden="true" focusable="false">'
       + '<use href="/icons/brand.svg#bd-mark"/></svg>'
-      + '<div class="brand-lockup"><svg class="bd-word" role="img" aria-label="Bookings Desk"'
+      + '<div class="brand-lockup"><svg class="bd-word" role="img" aria-label="Flag &amp; Card"'
       + ' focusable="false"><use href="/icons/brand.svg#bd-word"/></svg>'
       + '<div class="as-brand-tag">' + (cfg.name || '') + '</div></div>'));
     var nav = el('nav', 'as-nav');
@@ -200,7 +200,7 @@
       });
       var panel = area.panels.filter(function (p) { return p.id === pid; })[0] || area.panels[0];
       /* Two lines, area over panel, like the Premier League topbar — not one
-         run-on string. Inline it rendered as "Bookings DeskMatchday › This
+         run-on string. Inline it rendered as "Flag & CardMatchday › This
          Matchday", because the crumb sits directly beside the title with
          nothing between them. */
       crumb.innerHTML = '<span class="as-crumb-area">' + area.label + '</span>'

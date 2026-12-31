@@ -1,6 +1,6 @@
 # Handover: where things stand (9 December 2026)
 
-For the next session. Branch `claude/scouting-stats-premier-league-zrqp53`; main is live at bookingsdesk.netlify.app.
+For the next session. Branch `claude/scouting-stats-premier-league-zrqp53`; main is live at flagandcard.netlify.app.
 
 ## On the branch, NOT yet merged (owner says "merge" to ship)
 

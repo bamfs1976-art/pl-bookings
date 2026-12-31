@@ -1,3 +1,8 @@
+# The forwarding site for the old address lives in this repository but is its own
+# Netlify site. Netlify publishes this whole tree, and serves a file that exists
+# before it reads an unforced rule, so the bang is what keeps the folder off
+# this site. First, so nothing below can answer for it.
+/ops/*        /data-not-found.txt   404!
 /api/fpl/*    /.netlify/functions/fpl        200
 /api/insights /.netlify/functions/insights   200
 /api/model-calibration /.netlify/functions/model-calibration 200

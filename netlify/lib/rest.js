@@ -1,4 +1,4 @@
-/* Bookings Desk — read every row of a PostgREST query, a page at a time.
+/* Flag & Card: read every row of a PostgREST query, a page at a time.
 
    WHY. Supabase's PostgREST returns at most 1,000 rows per request, whatever
    `limit=` asks for, and says nothing when it stops short. The player record

@@ -1,4 +1,4 @@
-/* Bookings Desk — public match-record read (the MATCH-level calibration loop).
+/* Flag & Card: public match-record read (the MATCH-level calibration loop).
    Returns, per league and overall: how many fixtures the desk rated in each
    heat band, what those fixtures actually produced, and the fixtures
    themselves — rated against actual, named.

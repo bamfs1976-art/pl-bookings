@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the Serie A Bookings Desk dataset for 2026-27.
+Build the Serie A Flag & Card dataset for 2026-27.
 
 The fifth desk, built by the La Liga builder with a different configuration.
 Nothing about the arithmetic differs between Spain and Italy: both divisions

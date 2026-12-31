@@ -25,10 +25,25 @@ jobs:
         with:
           node-version: 24
 
+      # The site moved from the old address to the new one in 2026. Until the
+      # switch is made the new one is empty, and somebody else could take the
+      # old one afterwards, so each is asked for this site's own service worker.
+      - name: Which address is the site at?
+        run: |
+          for site in https://flagandcard.netlify.app https://bookingsdesk.netlify.app; do
+            if curl -sSf "$site/sw.js" 2>/dev/null | grep -q "const VERSION = 'plb-v"; then
+              echo "SITE=$site" >> "$GITHUB_ENV"
+              echo "checking $site"
+              exit 0
+            fi
+          done
+          echo "::error::the site did not answer at either address"
+          exit 1
+
       - name: Is the live page the file we committed?
         run: |
           for f in laliga.html seriea.html eflc.html today.html assets/core.js; do
-            curl -sS "https://bookingsdesk.netlify.app/$f" -o /tmp/live.$$ || exit 1
+            curl -sS "$SITE/$f" -o /tmp/live.$$ || exit 1
             if diff -q "$f" /tmp/live.$$ >/dev/null; then
               echo "same as committed: $f"
             else

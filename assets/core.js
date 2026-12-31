@@ -2575,8 +2575,12 @@
    */
   const PACK_TOP = 3;
   const DISCORD_LIMIT = 2000;
+  /* The site's address. Printed, never fetched from: pages use relative paths,
+     so the same files work at any address. assets/share.js loads without this
+     file and holds its own copy; scripts/check-brand.mjs keeps the two equal. */
+  const SITE = 'flagandcard.netlify.app';
   const PACK_FOOTER = '18+ only. Research, not advice: a modelled chance is not a certainty. '
-    + 'Help: BeGambleAware.org. bookingsdesk.netlify.app';
+    + 'Help: BeGambleAware.org. ' + SITE;
 
   /* The feed hands some names over HTML-encoded ("O&apos;Nien"). A page
      that sets them through innerHTML shows the apostrophe; a canvas card and
@@ -3272,7 +3276,7 @@
     matchLegOptions, simLegOptions, accaAllocate, accaPrice,
     bookedForm, bookedFormHtml, foulForm, FORM_MIN, refSeason,
     statPack, packTeamForm, packLeagueAvg, statPackMarkdown, statPackDiscord, packKickoff,
-    statPackCardRows, packAvgLine, packTitle, PACK_PER_CARD, PACK_TOP, DISCORD_LIMIT, PACK_FOOTER,
+    statPackCardRows, packAvgLine, packTitle, PACK_PER_CARD, PACK_TOP, DISCORD_LIMIT, PACK_FOOTER, SITE,
     lineEntry, settleLine, lineSummary, LINE_STATUSES,
     cardClock, clockShare, inPlayChance, inPlayStates, inPlayFixture, CLOCK_MIN_CARDS,
     priceSteps,

@@ -1,0 +1,6 @@
+# Used only if this folder is linked to a Netlify site through GitHub, with
+# "Base directory" set to ops/old-address. Without this file, Netlify would read the main site's one
+# at the top of the repository and publish a second copy of the whole site.
+[build]
+  publish = "."
+  command = ""

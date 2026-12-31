@@ -223,6 +223,19 @@ assert.ok(/\.add\([^)]*\)\.catch/.test(sw),
   }
 }
 
+/* A TABLE OF NUMBERS SCROLLS INSIDE ITSELF. The record's two tables have seven
+   columns and sat straight in the page, so /record measured 393px on a 390px
+   phone and the whole page slid sideways. Each needs a wrapper that scrolls,
+   and one that may be narrower than what is in it. */
+{
+  const today = codeOnly(read('today.html')), css = read('assets/tw.css');
+  const tables = [...today.matchAll(/'(<div class="rec-scroll"[^>]*>)?<table class="rec-table">/g)];
+  assert.ok(tables.length >= 2, 'today.html no longer draws the record tables this checks');
+  for (const m of tables) assert.ok(m[1], 'today.html: a record table is not inside .rec-scroll, so a phone page grows to its width');
+  assert.equal((today.match(/<\/table><\/div>'/g) || []).length >= tables.length, true, 'today.html: a .rec-scroll wrapper is not closed');
+  assert.match(css, /\.rec-scroll\{[^}]*min-width:0[^}]*overflow-x:auto/, 'assets/tw.css: .rec-scroll does not scroll, or cannot be narrower than its table');
+}
+
 console.log(
   `check-mobile OK: ${PAGES.length} pages installable and share-sheet capable, ` +
   `no bare download anchors, ${paths.length} shell entries all present`

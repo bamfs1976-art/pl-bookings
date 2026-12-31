@@ -1,4 +1,4 @@
-/* Bookings Desk — the pricing the MCP connector serves.
+/* Flag & Card: the pricing the MCP connector serves.
 
    NO MATHS LIVES HERE. Every probability is produced by the functions
    scripts/accas.mjs already exports (the one server-side pricing path, which

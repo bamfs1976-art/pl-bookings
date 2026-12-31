@@ -3,7 +3,8 @@
    repo's dev containers do not. */
 import { chromium } from 'playwright';
 
-const SITE = 'https://bookingsdesk.netlify.app';
+/* The workflow finds which address the site is at and passes it in. */
+const SITE = process.env.SITE || 'https://flagandcard.netlify.app';
 const b = await chromium.launch();
 let bad = 0;
 

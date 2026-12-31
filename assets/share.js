@@ -49,30 +49,30 @@
   var THEMES = {
     PL: {
       from: '#3d195b', to: '#e90052', ink: '#3d195b',
-      strap: 'BOOKINGS DESK · PREMIER LEAGUE', mark: 'PL BOOKINGS DESK',
-      slug: 'pl-bookings', tag: 'PL', lg: 'lg-pl'
+      strap: 'FLAG & CARD · PREMIER LEAGUE', mark: 'PL BOOKINGS',
+      slug: 'flag-and-card-pl', tag: 'PL', lg: 'lg-pl'
     },
     EFLC: {
       /* ink was #4c1d95 — a violet a shade off the #4b2e83 the desk itself
          wears. Near enough to look deliberate and far enough to be wrong. */
       from: '#1e1b4b', to: '#7c3aed', ink: '#4b2e83',
-      strap: 'BOOKINGS DESK · EFL CHAMPIONSHIP', mark: 'CHAMPIONSHIP BOOKINGS',
-      slug: 'eflc-bookings', tag: 'EFLC', lg: 'lg-eflc'
+      strap: 'FLAG & CARD · EFL CHAMPIONSHIP', mark: 'CHAMPIONSHIP BOOKINGS',
+      slug: 'flag-and-card-eflc', tag: 'EFLC', lg: 'lg-eflc'
     },
     LL: {
       from: '#7f1d1d', to: '#ea580c', ink: '#9a3412',
-      strap: 'BOOKINGS DESK · LA LIGA', mark: 'LA LIGA BOOKINGS',
-      slug: 'laliga-bookings', tag: 'LL', lg: 'lg-ll'
+      strap: 'FLAG & CARD · LA LIGA', mark: 'LA LIGA BOOKINGS',
+      slug: 'flag-and-card-laliga', tag: 'LL', lg: 'lg-ll'
     },
     SA: {
       from: '#052e16', to: '#16a34a', ink: '#14532d',
-      strap: 'BOOKINGS DESK · SERIE A', mark: 'SERIE A BOOKINGS',
-      slug: 'seriea-bookings', tag: 'SA', lg: 'lg-sa'
+      strap: 'FLAG & CARD · SERIE A', mark: 'SERIE A BOOKINGS',
+      slug: 'flag-and-card-seriea', tag: 'SA', lg: 'lg-sa'
     },
     ALL: {
       from: '#0f172a', to: '#0891b2', ink: '#0e7490',
-      strap: 'BOOKINGS DESK · ALL LEAGUES', mark: 'BOOKINGS DESK',
-      slug: 'bookings-desk', tag: 'ALL', lg: 'lg-all'
+      strap: 'FLAG & CARD · ALL LEAGUES', mark: 'FLAG & CARD',
+      slug: 'flag-and-card', tag: 'ALL', lg: 'lg-all'
     },
     /* THE ONE THEME WITHOUT A DESK BEHIND IT. Europe is not a division: the
        club list changes with the draw, there is no table, no season card
@@ -82,8 +82,8 @@
        against a desk accent for the same reason. */
     UCL: {
       from: '#0b1437', to: '#2563eb', ink: '#1d4ed8',
-      strap: 'BOOKINGS DESK · CHAMPIONS LEAGUE', mark: 'CHAMPIONS LEAGUE',
-      slug: 'ucl-bookings', tag: 'UCL', lg: 'lg-all'
+      strap: 'FLAG & CARD · CHAMPIONS LEAGUE', mark: 'CHAMPIONS LEAGUE',
+      slug: 'flag-and-card-ucl', tag: 'UCL', lg: 'lg-all'
     }
   };
   function theme(code) { return THEMES[code] || THEMES.ALL; }
@@ -166,27 +166,51 @@
     return [two.slice(0, k).join(sep), two.slice(k).join(sep)].filter(Boolean);
   }
 
-  /* The brand mark: the Risk Card logo (Oct 2026). A Card Yellow card tilted
-     15 degrees, cut by three rising bars. The bars are HOLES, filled with the
-     even-odd rule, so the band's own gradient shows through them exactly as
-     the reversed logo shows the page behind it. Drawn rather than loaded, so a
-     card never waits on an image that may not arrive. Geometry is the logo
-     kit's, in its own units: card 116 x 168, radius 14, bars 20 wide. */
+  /* The "Top risk" column: the name, and his chance under it. A mark that says
+     he may not play is never cut with a long name: nameLines shortens the name
+     instead, and the mark moves to the line below. */
+  function topRisk(x, top, left, y1, y2, max, sizes, small) {
+    var mark = / \((SUB|OUT|DOUBT)\)$/.exec(top.name);
+    x.fillStyle = '#0c1322';
+    var name = nameLines(x, [top.name], '', max, '700', sizes, DISP)[0];
+    x.fillText(name, left, y1);
+    x.fillStyle = probHex(top.prob); x.font = '700 ' + small + 'px ' + BODY;
+    x.fillText((top.prob * 100).toFixed(0) + '% card'
+      + (mark && name.indexOf(mark[0]) < 0 ? ' \u00b7 ' + mark[1] : ''), left, y2);
+  }
+
+  /* The brand mark: the Flag & Card logo (December 2026). A Card Yellow card on
+     a pole, as a corner flag, tilted 15 degrees and cut by three rising bars.
+     The bars are HOLES, filled with the even-odd rule, so the band's own
+     gradient shows through them exactly as the reversed logo shows the page
+     behind it. Card and pole are ONE outline: drawn as two shapes, the even-odd
+     rule would cut a hole where they overlap. Drawn rather than loaded, so a
+     card never waits on an image that may not arrive.
+     Geometry is icons/brand.svg's, in the logo kit's units before the tilt. */
   function drawMark(x, cx, cy, h) {
-    var s = h / 192.3;  /* 192.3 = the tilted card's height in kit units */
-    var CW = 116 * s, CH = 168 * s;
-    var bars = [[18, 112, 20, 36], [48, 86, 20, 62], [78, 56, 20, 92]];
-    function sub(a, b, w, hh, r) {
-      x.moveTo(a + r, b);
-      x.arcTo(a + w, b, a + w, b + hh, r); x.arcTo(a + w, b + hh, a, b + hh, r);
-      x.arcTo(a, b + hh, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath();
+    var s = h / 301.8;                       /* the tilted mark's full height */
+    var ox = -69 * s, oy = -141.2 * s;       /* its middle, from the card's top left */
+    var CW = 147.68 * s, CH = 213.9 * s, r = 17.8 * s, pw = 24 * s, foot = CH + 97.05 * s, pr = 9 * s;
+    var bars = [[32.84, 142.55], [66.84, 109.45], [100.84, 71.25]];
+    function sub(a, b, w, hh, q) {
+      x.moveTo(a + q, b);
+      x.arcTo(a + w, b, a + w, b + hh, q); x.arcTo(a + w, b + hh, a, b + hh, q);
+      x.arcTo(a, b + hh, a, b, q); x.arcTo(a, b, a + w, b, q); x.closePath();
     }
     /* Scaled by hand rather than with ctx.scale(), so the card draws the same
        through every canvas the share adapters and their guard use. */
     x.save(); x.translate(cx, cy); x.rotate(15 * Math.PI / 180);
-    x.beginPath(); sub(-CW / 2, -CH / 2, CW, CH, 14 * s);
+    x.beginPath();
+    x.moveTo(ox + r, oy);
+    x.arcTo(ox + CW, oy, ox + CW, oy + CH, r);
+    x.arcTo(ox + CW, oy + CH, ox + pw, oy + CH, r);
+    x.lineTo(ox + pw, oy + CH);
+    x.arcTo(ox + pw, oy + foot, ox, oy + foot, pr);
+    x.arcTo(ox, oy + foot, ox, oy, pr);
+    x.arcTo(ox, oy, ox + CW, oy, r);
+    x.closePath();
     for (var i = 0; i < bars.length; i++) {
-      sub(-CW / 2 + bars[i][0] * s, -CH / 2 + bars[i][1] * s, bars[i][2] * s, bars[i][3] * s, 4 * s);
+      sub(ox + bars[i][0] * s, oy + bars[i][1] * s, 23 * s, (188.45 - bars[i][1]) * s, 4.8 * s);
     }
     x.fillStyle = '#FFC72C'; x.fill('evenodd');
     x.restore();
@@ -268,7 +292,7 @@
   function footer(x, th, note, w, h) {
     w = w || W; h = h || H;
     /* MEASURE the wordmark rather than reserving a guessed width for it.
-       A fixed 300px reserve was fine for "PL BOOKINGS DESK" and ran straight
+       A fixed 300px reserve was fine for "PL BOOKINGS" and ran straight
        through "CHAMPIONSHIP BOOKINGS" — the note is the piece that must give
        way, since the mark is what identifies the card. */
     /* The 18+ / BeGambleAware line is drawn FIRST and never truncated; the
@@ -589,7 +613,7 @@
 
 
   /* ---- cards and corners for one match ----------------------------------- */
-  var CORNERS_INK = '#0b6e4f', SITE = 'bookingsdesk.netlify.app', NONE = '\u2013';
+  var CORNERS_INK = '#0b6e4f', SITE = 'flagandcard.netlify.app', NONE = '\u2013';
 
   /* An expected number or a chance as the match page prints it. one() is
      CornersViews.one, and check-share.mjs holds the two together. */
@@ -1619,7 +1643,7 @@
         resultsTo: ctx.resultsTo, madeAt: ctx.madeAt, note: 'Research estimates, not a guarantee.',
         warning: rows.some(function (r) { return r.state === 'live'; }) ? 'Kicked off: these numbers do not use the live match.' : null
       },
-      filename: 'bookings-desk-' + slug(L.name) + '-cheat-sheet-' + new Date(dates[0]).toLocaleDateString('en-CA', { timeZone: UK }) + '.png'
+      filename: 'flag-and-card-' + slug(L.name) + '-cheat-sheet-' + new Date(dates[0]).toLocaleDateString('en-CA', { timeZone: UK }) + '.png'
     };
   }
 
@@ -1749,10 +1773,7 @@
           x.fillStyle = th.to; x.font = '700 14px ' + BODY; x.fillText(ch, nx, mid + 5);
         });
         if (f.top) {
-          x.fillStyle = '#0c1322';
-          x.fillText(fitFont(x, f.top.name, 250, '700', [22, 20, 18, 16], DISP), P + 430, mid - 2);
-          x.fillStyle = probHex(f.top.prob); x.font = '700 17px ' + BODY;
-          x.fillText((f.top.prob * 100).toFixed(0) + '% card', P + 430, mid + 22);
+          topRisk(x, f.top, P + 430, mid - 2, mid + 22, 250, [22, 20, 18, 16], 17);
         } else {
           x.fillStyle = '#8b94a5'; x.font = '600 18px ' + BODY;
           x.fillText('—', P + 430, mid + 6);
@@ -1866,10 +1887,7 @@
         if (f.tag) leagueChip(x, P + 342, mid, f.tag, 62);
 
         if (f.top) {
-          x.fillStyle = '#0c1322';
-          x.fillText(fitFont(x, f.top.name, 210, '700', [20, 18, 16], DISP), P + 560, mid - 1);
-          x.fillStyle = probHex(f.top.prob); x.font = '700 15px ' + BODY;
-          x.fillText((f.top.prob * 100).toFixed(0) + '% card', P + 560, mid + 20);
+          topRisk(x, f.top, P + 560, mid - 1, mid + 20, 210, [20, 18, 16], 15);
         } else {
           x.fillStyle = '#8b94a5'; x.font = '600 17px ' + BODY;
           x.fillText('—', P + 560, mid + 6);
@@ -3095,6 +3113,6 @@
     refDisplay: refDisplay,
     download: download, slug: slug,
     heatHex: heatHex, probHex: probHex, textOn: textOn,
-    roundRect: roundRect, fit: fit, drawMark: drawMark
+    roundRect: roundRect, fit: fit, drawMark: drawMark, SITE: SITE
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

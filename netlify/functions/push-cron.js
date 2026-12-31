@@ -1,4 +1,4 @@
-/* Bookings Desk — referee appointment alerts (Netlify Scheduled Function).
+/* Flag & Card: referee appointment alerts (Netlify Scheduled Function).
  *
  * TWO ALERTS, ONE JOB. Both are things the desk already knew and could only
  * tell you if you happened to open the page:
@@ -55,7 +55,7 @@ const PLDCore = require('../../assets/core.js');
 exports.config = { schedule: '@hourly' };
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://knodunjnsxelmpziupwk.supabase.co').replace(/\/+$/, '');
-const UA = 'Mozilla/5.0 (compatible; PLBookingsDesk/1.0; +https://plbookings.netlify.app)';
+const UA = 'Mozilla/5.0 (compatible; FlagAndCard/1.0; +https://flagandcard.netlify.app)';
 
 /* ── pure: what changed ────────────────────────────────────────────────
    `prev` maps fixture id -> the official assigned last time we looked.

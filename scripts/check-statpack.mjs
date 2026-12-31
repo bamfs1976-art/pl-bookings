@@ -109,7 +109,7 @@ for (const L of A.LEAGUES) {
   for (const [name, text] of [['Reddit', md], ['Discord', discord.join('\n')],
     ['card', JSON.stringify(cards)]]) {
     assert.ok(!/&(apos|#39|quot|amp|lt|gt);/.test(text), `${L.code}: the ${name} output prints an HTML code instead of a character`);
-    const hit = BANNED.exec(text.replace(/bookingsdesk\.netlify\.app/g, ''));
+    const hit = BANNED.exec(text.replace(/flagandcard\.netlify\.app/g, ''));
     assert.ok(!hit, `${L.code}: the ${name} output says "${hit && hit[0]}", which is tipping language`);
   }
 }

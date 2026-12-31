@@ -161,7 +161,7 @@ assert.equal(mk['Home expected'], '1.9');
 assert.equal(mk['Away expected'], '2.1');
 assert.equal(mk['Over 3.5'], '59%');
 assert.equal(mk['Both teams carded'], '78%');
-assert.ok(/\.png$/.test(spec.filename) && spec.filename.startsWith('eflc-bookings-'), spec.filename);
+assert.ok(/\.png$/.test(spec.filename) && spec.filename.startsWith('flag-and-card-eflc-'), spec.filename);
 
 /* ---- the basis the price was computed on travels with the card ---------- */
 /* A card is read by people who cannot see the desk it came from, so a
@@ -292,7 +292,7 @@ assert.ok(/not yet appointed/i.test(noRef.refLine), noRef.refLine);
      reader can hold one against the other. */
   assert.deepEqual(u.markets.map((m) => m.label), spec.markets.map((m) => m.label),
     'the European card asks different questions from the domestic one');
-  assert.ok(u.filename.startsWith('ucl-bookings-'), u.filename);
+  assert.ok(u.filename.startsWith('flag-and-card-ucl-'), u.filename);
 
   drawn.length = 0;
   await S.matchCard(u);
@@ -647,7 +647,7 @@ const board = S.deskBoardSpec([priced], { ...ctx, round: 1 });
 assert.ok(board.title.includes('Booking Board'), board.title);
 assert.equal(board.rows.length, 2, JSON.stringify(board.rows));
 assert.equal(board.rows[0].name, 'A One', 'the board is not ranked by probability');
-assert.ok(board.filename.startsWith('eflc-bookings-') && /board/.test(board.filename),
+assert.ok(board.filename.startsWith('flag-and-card-eflc-') && /board/.test(board.filename),
   board.filename);
 drawn.length = 0;
 const bBlob = await S.bookingBoardCard(board);
@@ -669,7 +669,7 @@ const refs = S.deskRefsSpec([priced], { ...ctx, round: 1 });
 assert.equal(refs.rows.length, 1, JSON.stringify(refs.rows));
 assert.equal(refs.rows[0].name, 'A Referee');
 assert.equal(refs.rows[0].ypg, 4.86);
-assert.ok(refs.filename.startsWith('eflc-bookings-') && /refs/.test(refs.filename),
+assert.ok(refs.filename.startsWith('flag-and-card-eflc-') && /refs/.test(refs.filename),
   refs.filename);
 /* GATING: a round whose fixtures have no appointed referee with a record
    yields no rows — the page refuses to invent a list. */
@@ -708,7 +708,7 @@ await S.roundCard({
 const text3 = drawn.join('\n');
 assert.ok(text3.includes('EFLC') && text3.includes('LL'),
   'the combined card did not label which league each fixture is from');
-assert.ok(text3.includes('BOOKINGS DESK'), 'the combined card lost its wordmark');
+assert.ok(text3.includes('FLAG & CARD'), 'the combined card lost its wordmark');
 
 /* ---- the calendar card --------------------------------------------------- */
 /* This one summarises ~1,300 fixtures in eight rows, so the assertions are
@@ -793,7 +793,7 @@ assert.notEqual(aSpec.odds, accaRow.fair_odds,
   'the card is showing the fair price — nobody could have backed that number');
 assert.equal(aSpec.legs.length, 3);
 assert.equal(aSpec.legs[0].odds, 3.62, 'a leg lost its priced odds');
-assert.ok(/\.png$/.test(aSpec.filename) && aSpec.filename.startsWith('pl-bookings-'),
+assert.ok(/\.png$/.test(aSpec.filename) && aSpec.filename.startsWith('flag-and-card-pl-'),
   aSpec.filename);
 
 /* matchday null is not missing data — it is what makes an acca the
@@ -812,7 +812,7 @@ assert.ok(openBlob && openBlob.__blob,
   'accaCard did not produce a blob — download() would save a 0-byte PNG');
 const aOpen = drawn.join('\n');
 for (const need of ['Matchday 1', 'James Garner', 'EVE', 'Ethan Ampadu',
-                    '26%', '3.62', '£0.50', '60.36', '£30.18', 'PL BOOKINGS DESK']) {
+                    '26%', '3.62', '£0.50', '60.36', '£30.18', 'PL BOOKINGS']) {
   assert.ok(aOpen.includes(need), `the open acca card never drew ${JSON.stringify(need)}`);
 }
 assert.ok(aOpen.includes('OPEN · 3 LEGS'), 'the open card does not say it is open');
@@ -867,7 +867,7 @@ await S.accaCard(S.accaRowSpec(
    { ...accaLegs[2], club: 'QPR', league: 'EFLC' }]));
 const aAll = drawn.join('\n');
 /* Asserted on the LEG list, not the whole card: the wordmark and strap say
-   "BOOKINGS DESK · ALL LEAGUES", and an earlier version of this check passed
+   "FLAG & CARD · ALL LEAGUES", and an earlier version of this check passed
    on the strap alone with every per-leg tag deleted. */
 const legTags = drawn.filter((t) => t === 'LL' || t === 'EFLC');
 assert.ok(legTags.filter((t) => t === 'LL').length === 2
@@ -1014,7 +1014,7 @@ assert.ok(/fair odds/i.test(aNF) && /margin/i.test(aNF),
 
 /* AND THE NOTE HAS TO SURVIVE THE WIDEST WORDMARK. footer() gives the note
    whatever room the 18+ line and the mark leave and truncates the remainder,
-   so a note written against "BOOKINGS DESK · ALL LEAGUES" was cut mid-word on
+   so a note written against "FLAG & CARD · ALL LEAGUES" was cut mid-word on
    the Premier League card ("Research, not …"). Checked on the card with the
    longest mark, not on a convenient one. */
 {
@@ -1846,7 +1846,7 @@ for (const [page, needle] of [
     assert.ok((await box.PLDShare.jointMatchCard(spec)).__blob, 'the match card did not produce a blob');
     assert.deepEqual(sizes, [[1080, 1350]], 'the match card is not 1080 by 1350');
     /* What stands on every card, whatever the match. */
-    for (const need of ['18+ · begambleaware.org', 'bookingsdesk.netlify.app', 'CARDS', 'CORNERS']) {
+    for (const need of ['18+ · begambleaware.org', 'flagandcard.netlify.app', 'CARDS', 'CORNERS']) {
       assert.ok(text.includes(need), `the match card never drew ${JSON.stringify(need)} whole`);
     }
     for (const r of at) assert.ok(r.x0 >= 0 && r.x1 <= 1080, `"${r.t}" runs off the match card (${r.x0} to ${r.x1})`);
@@ -1912,7 +1912,7 @@ for (const [page, needle] of [
     assert.deepEqual(pl.text.filter((t) => t.startsWith(`${c} Man`)), [1, 2, 3].map((n) => `${c} Man ${n}`), `not three risks for ${c}`);
   }
   assert.match(pl.all, /Referee: J\. Brooks · 4\.86 yellows a game/);
-  assert.equal(pl.spec.filename, 'pl-bookings-eve-mci.png');
+  assert.equal(pl.spec.filename, 'flag-and-card-pl-eve-mci.png');
 
   const ef = await draw(match(), null, { league: 'EFLC', cornersNote: 'Championship corners: not tested' });
   assert.match(ef.panel.join(' '), /Championship corners: not tested/, 'the Championship card does not say its corners are not tested');
@@ -2067,6 +2067,21 @@ for (const [page, needle] of [
       if (/[A-Z]\. |José/.test(r.t)) assert.ok(Number(/(\d+)px/.exec(r.f)[1]) >= 15, `${card}: a name at ${r.f}`);
     }
   }
+  /* THE "TOP RISK" COLUMN of the season card and the older day card. It was cut
+     to its width, and a cut name loses its end, which is where the mark is: a
+     doubtful player then reads as a certain starter. */
+  for (const [card, left, right] of [['roundCard', 494, 744], ['calendarCard', 624, 834]]) {
+    for (const [name, mark] of [['José María Andrés Baixauli (DOUBT)', 'DOUBT'], ['M. Pellegrino Matarrazzo (SUB)', 'SUB'], ['B. Norton-Cuffy (OUT)', 'OUT']]) {
+      const at = (await draw(card, { league: 'ALL', title: 't', subtitle: 's', legs: [], fixtures: [{ home: 'AAA', away: 'BBB', heat: 4, top: { name, prob: 0.31 } }] })).filter((r) => r.x0 === left && r.t !== 'TOP RISK');
+      const text = at.map((r) => r.t).join(' ');
+      assert.equal(at.length, 2, `${card}: the top risk is not a name with a chance under it: ${text}`);
+      assert.ok(text.includes(mark), `${card} drops ${mark} from ${name}: ${text}`);
+      assert.match(at[1].t, /^31% card/);
+      for (const r of at) assert.ok(r.x1 <= right, `${card}: "${r.t}" runs out of its column`);
+    }
+    const at = (await draw(card, { league: 'ALL', title: 't', subtitle: 's', legs: [], fixtures: [{ home: 'AAA', away: 'BBB', heat: 4, top: { name: 'B. Two (SUB)', prob: 0.31 } }] })).filter((r) => r.x0 === left && r.t !== 'TOP RISK');
+    assert.deepEqual(at.map((r) => r.t), ['B. Two (SUB)', '31% card'], `${card}: a mark that fits is not left with the name`);
+  }
   /* Short names are drawn as they always were. */
   const plain = (await draw('roundCard', round(['A One', 'B Two', 'C Three']))).find((r) => r.t === 'A One + B Two + C Three');
   assert.ok(plain && /26px/.test(plain.f), 'names that fitted have changed');
@@ -2093,7 +2108,7 @@ for (const [page, needle] of [
   const require = createRequire(import.meta.url);
   const Core = require('../assets/corners.js'), Views = require('../assets/cornersviews.js'), PC = require('../assets/core.js');
   const size = (font) => Number((/(\d+)px/.exec(font || '') || [0, 20])[1]);
-  const SITE = 'bookingsdesk.netlify.app', NONE = '\u2013';
+  const SITE = 'flagandcard.netlify.app', NONE = '\u2013';
   const META = { key: '2026-12-29', sort: 'cards', resultsTo: '2026-12-28', madeAt: '2026-12-29T14:05:00Z' };
 
   const draw = async (rows, over) => {
@@ -2259,7 +2274,7 @@ for (const [page, needle] of [
     assert.deepEqual(plain(g.args[0]), expects(g.screen), `sorted by ${sort}, the card is not the list on screen`);
     assert.equal(g.args[1].sort, sort); assert.equal(g.args[1].total, 12); assert.equal(g.args[1].key, KEY);
     assert.equal(g.args[1].resultsTo, '2026-12-28', 'the data time is not the newest match'); assert.equal(Date.parse(g.args[1].madeAt), NOW);
-    assert.equal(g.file, `bookings-desk-${KEY}.png`);
+    assert.equal(g.file, `flag-and-card-${KEY}.png`);
     const drawnRows = seen(await draw(g.args[0], g.args[1]));
     assert.deepEqual(drawnRows, g.screen.slice(0, 10).map((p) => ({ teams: `${p.L.clubBy[p.fx.h]?.name || p.fx.h} v ${p.fx.a}`, cards: p.m.expected.toFixed(1), corners: p.c == null ? NONE : Views.one(p.c) })));
   }
@@ -2373,7 +2388,7 @@ for (const [page, needle] of [
     assert.ok((await box.PLDShare.cheatSheetCard(spec)).__blob, 'the cheat sheet did not produce a blob');
     glyph = () => 11;
     assert.deepEqual(sizes, [[1080, 1920]], 'the cheat sheet is not 1080 by 1920');
-    for (const need of ['18+ · begambleaware.org', 'bookingsdesk.netlify.app', 'CARDS', 'CORNERS', `${L.name} cheat sheet`,
+    for (const need of ['18+ · begambleaware.org', 'flagandcard.netlify.app', 'CARDS', 'CORNERS', `${L.name} cheat sheet`,
       'Results to 28 Dec 2026 · made 29 Dec 2026, 14:05 UK time', 'Research estimates, not a guarantee.', 'MOST WON', 'MOST CONCEDED']) {
       assert.ok(text.includes(need), `the cheat sheet never drew ${JSON.stringify(need)} whole: ${text.join(' | ')}`);
     }

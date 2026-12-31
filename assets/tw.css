@@ -371,7 +371,7 @@ html[data-theme="dark"].lg-corners{--accent:var(--corners);--ring:var(--accent)}
 @supports(padding:max(0px)){@media (max-width:900px){.as-bottom{padding-bottom:max(4px,env(safe-area-inset-bottom))}}}
 /* The breadcrumb the PL topbar carries: area, then panel. */
 /* Area over panel, with a rule separating it from the desk title. Inline and
-   flush against the title it read "Bookings DeskMatchday › This Matchday". */
+   flush against the title it read "Flag & CardMatchday › This Matchday". */
 .as-crumb{display:flex;flex-direction:column;justify-content:center;min-width:0;
   margin-left:14px;padding-left:14px;border-left:1px solid var(--border-2);line-height:1.25}
 .as-crumb-area{font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
@@ -901,7 +901,7 @@ a{color:var(--accent-ink);text-decoration:none}
   min-width:0}
 /* The title is a SPAN, not a bare text node beside the dot. A text node in a
    flex container becomes an anonymous flex item, which cannot be given
-   text-overflow — so "La Liga Bookings Desk" wrapped to three lines inside a
+   text-overflow — so a long name wrapped to three lines inside a
    60px bar and the third was clipped off. It fitted in two on the Championship
    desk, which is why it was never noticed. */
 .brand .bname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -917,11 +917,11 @@ a{color:var(--accent-ink);text-decoration:none}
    underneath as live text, which replaces the old two-letter league badge. */
 .bd-mark{display:block;flex:none;height:30px;width:24px}
 .bd-mark-lg{height:38px;width:31px}
-.bd-word{display:block;height:13px;width:153px;max-width:100%;color:var(--text)}
+.bd-word{display:block;height:13px;width:121px;max-width:100%;color:var(--text)}
 .brand-lockup{display:flex;flex-direction:column;gap:4px;min-width:0}
 .brand-lockup .btag{font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
   color:var(--accent-ink);line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:420px){ .brand .bd-word{height:11px;width:130px} }
+@media (max-width:420px){ .brand .bd-word{height:11px;width:102px} }
 
 .btn{font:inherit;font-size:13px;font-weight:600;padding:7px 12px;
   border-radius:9px;border:1px solid var(--border-2);background:var(--surface);
@@ -1697,6 +1697,8 @@ tr[data-club]:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
 .rec-arrow{color:var(--text-2);margin:0 .35rem;font-size:13px}
 .drb.rec-over{box-shadow:inset 3px 0 0 var(--danger-ink)}
 .drb.rec-under{box-shadow:inset 3px 0 0 var(--text-2)}
+/* Seven columns: on a phone the table scrolls inside this, not the page. */
+.rec-scroll{flex:1 1 100%;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .rec-table{width:100%;max-width:640px;border-collapse:collapse;margin:.7rem 0 0;
   font-size:13px}
 .rec-table caption{text-align:left;font-size:12.5px;color:var(--text-2);
@@ -1705,6 +1707,7 @@ tr[data-club]:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
   text-align:left}
 .rec-table td.num,.rec-table th[scope=col]:not(:first-child){text-align:right}
 .rec-table th[scope=row]{font-weight:600;color:var(--text)}
+@media (max-width:560px){.rec-table{font-size:12px}.rec-table th,.rec-table td{padding:.3rem .25rem}}
 
 /* ── Most booked: three ranked tables off one ledger ────────────────────── */
 .bk-block,.bk-club{margin:0 0 1.1rem}

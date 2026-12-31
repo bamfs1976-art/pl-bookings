@@ -1,10 +1,30 @@
 # Implementation notes
 
-The running log for work on the Bookings Desk. One dated heading per piece of
+The running log for work on Flag & Card, called Bookings Desk until 30 December
+2026. Entries before then keep the old name. One dated heading per piece of
 work, newest first: what changed, what was deferred and why. Everything before
 8 September 2026 (the July audit follow-up and the August portfolio review) is
 in [docs/decisions.md](docs/decisions.md); the audit itself is
 [docs/audit-2026-07.md](docs/audit-2026-07.md).
+
+## Renamed Flag & Card (2026-12-30)
+
+Every place a reader sees the name, every card and the connector's title now say
+Flag & Card, and the address is `flagandcard.netlify.app`. The reasons, the logo
+and what deliberately did not change are in
+[docs/decisions.md](docs/decisions.md), "Name and logo (2026-12-30)".
+
+- **It works at either address.** The code can be merged before the Netlify site
+  is renamed. Pages fetch by relative path, the connector answers with the
+  address it was asked at, and the live check tries both.
+- **The old address** gets a forwarding site, `ops/old-address`.
+- **Five Premier League cards had the logo before last.** `index.html` drew its
+  own fanned cards. It now calls `drawMark` in `share.js`.
+- **On the same cards** a long match title ran into the mark, and the 18+ line ran
+  under the wordmark. Both now shrink to fit, and `check-brand.mjs` holds it.
+- **The "Top risk" column cut "(DOUBT)" off long names.** Fixed and guarded.
+- **`/record` was wider than a phone.** Its tables now scroll inside themselves.
+- **Not changed:** any price, model, record job or data file.
 
 ## The Championship lost every face, and the guard that found it was too late (2026-09-10)
 

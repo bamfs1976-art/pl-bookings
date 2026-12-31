@@ -1,4 +1,4 @@
-/* Bookings Desk — the MCP wire protocol, on its own. Copied unchanged from
+/* Flag & Card: the MCP wire protocol, on its own. Copied unchanged from
    Gameweek Edge (netlify/lib/mcp.js, same owner) so both connectors speak
    the protocol identically.
 
