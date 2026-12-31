@@ -946,7 +946,7 @@ select,input[type=search],input[type=number],input[type=text],input:not([type]){
   border:1px solid var(--border-2);background:var(--surface);color:var(--text)}
 /* A select is as wide as its longest option. The pages cap that for touch, and
    a narrow window with a mouse was still pushed sideways by it. */
-@media (max-width:389px){ select{max-width:100%} }
+@media (max-width:390px){ select{max-width:100%} }
 label.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;
   color:var(--text-2);cursor:pointer}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
