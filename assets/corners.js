@@ -267,10 +267,11 @@
   }
 
   /* Everything one league's share card shows. null when there is no league
-     data, the league is not tested, no match is due or none can be priced. */
-  function shareCard(L, now) {
+     data, the league is not tested, no match is due or none can be priced.
+     `chosen` is a round the reader picked, in place of the next one. */
+  function shareCard(L, now, chosen) {
     if (!L) return null;
-    var fixtures = nextRound(L.ahead || L.upcoming, now).map(function (fx) {
+    var fixtures = (chosen || nextRound(L.ahead || L.upcoming, now)).map(function (fx) {
       var p = priceIn(L, fx, null);
       return p && { fx: fx, exp: p.exp, home: form(L.played, fx.h, 'home', 999), away: form(L.played, fx.a, 'away', 999) };
     }).filter(Boolean).sort(function (a, b) { return b.exp.total - a.exp.total; });

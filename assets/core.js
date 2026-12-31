@@ -262,6 +262,59 @@
     };
   }
 
+  /* WHO IS LISTED FOR ONE SIDE OF A MATCH, and the mark beside each name.
+   * o = { squad (the club's names as we spell them), club, sheet (the club's team
+   * sheet, or nothing), injuries (the feed's list), fxId }. Gives a function from
+   * a name to { listed, mark: { text, title } or null, canStart, unnamed }.
+   *
+   * A team sheet that is out beats the injury feed, which has had men OUT who
+   * were starting. A man certainly not on it is not listed. Where we cannot be
+   * sure it is not him, he stays and the feed speaks for him.
+   *
+   * One rule for every page and every share card, so they name the same men. */
+  function squadStatus(o) {
+    const said = (name) => {
+      const lab = availabilityLabel(unavailable(name, o.club, o.injuries, o.fxId));
+      return lab && { text: lab.text, title: lab.title };
+    };
+    const roles = o.sheet ? lineupRoles(o.sheet, o.squad) : null;
+    const feed = (name) => ({ listed: true, mark: said(name), canStart: !roles });
+    if (!roles) return feed;
+    const start = o.sheet.start, bench = o.sheet.sub || [], on = start.concat(bench);
+    const parts = (n) => ((playerKeys(n) || {}).full || '').split(' ');
+    const taken = {}, unknown = unknownStarters(roles);
+    let unplaced = null;
+    const maybeHim = (name) => {
+      const his = parts(name);
+      unplaced = unplaced || on.filter((n, i) => {
+        const hit = matchSquadName(n, o.squad), fresh = hit && !taken[hit];
+        if (hit) taken[hit] = true;
+        return !fresh && i >= start.length;
+      }).map(parts);
+      return !bench.length
+        || on.some((n) => matchSquadName(n, [name]))
+        || unplaced.some((theirs) => his.length < 2 || theirs.length < 2
+          || (his[0][0] === theirs[0][0] && his[1][0] === theirs[1][0])
+          || theirs.some((w) => w.length > 1 && his.indexOf(w) >= 0));
+    };
+    return (name) => {
+      const role = roles[name];
+      if (role === 'start') {
+        const was = unknown ? said(name) : null;
+        return { listed: true, mark: null, canStart: !(was && was.text === 'OUT') };
+      }
+      if (role === 'sub') {
+        return { listed: true, mark: { text: 'SUB', title: 'Named as a substitute. This does not change the card price.' } };
+      }
+      if (unknown) {
+        const hurt = said(name);
+        return { listed: true, unnamed: true, canStart: false, mark: maybeHim(name) || (hurt && hurt.text === 'OUT') ? hurt
+          : { text: 'NOT IN', title: 'Not on the team sheet we have.' } };
+      }
+      return maybeHim(name) ? feed(name) : { listed: false, mark: null };
+    };
+  }
+
   /* One club's sheet as a squad-name -> role map, or NULL.
    *
    * ALL ELEVEN OR NONE, and this is the rule that stops the conservation above
@@ -1094,6 +1147,74 @@
         picks: (r.picks || []).filter((x) => x && x.prob > 0)
           .slice().sort((a, b) => b.prob - a.prob).slice(0, 3)
       }));
+  }
+
+  /* The rounds a league has really played, in the order it played them. A round
+     counts once half its matches have finished, and takes its place from the
+     day of its middle one. So two matches of round 23 brought forward to
+     December do not make round 23 the latest, and one match moved to the spring
+     does not move its round. */
+  function roundsPlayed(fixtures) {
+    const by = {};
+    (fixtures || []).forEach((f) => {
+      if (f && f.r != null && f.d) (by[f.r] = by[f.r] || []).push(f);
+    });
+    return Object.keys(by).map((r) => {
+      const done = by[r].filter(isPlayed).map((f) => Date.parse(f.d)).sort((a, b) => a - b);
+      return done.length && done.length * 2 >= by[r].length ? { r: Number(r), at: done[(done.length - 1) >> 1] } : null;
+    }).filter(Boolean).sort((a, b) => a.at - b.at || a.r - b.r).map((x) => x.r);
+  }
+  /* "rounds 13–17", or "rounds 3, 5–8" when they are not next to each other. */
+  function roundsText(rounds) {
+    const list = (rounds || []).slice().sort((a, b) => a - b), runs = [];
+    list.forEach((r) => {
+      const last = runs[runs.length - 1];
+      if (last && r === last[1] + 1) last[1] = r; else runs.push([r, r]);
+    });
+    return !list.length ? '' : (list.length > 1 ? 'rounds ' : 'round ')
+      + runs.map(([a, b]) => (a === b ? a : a + '\u2013' + b)).join(', ');
+  }
+
+  /* The date of the last finished match with corner counts, as 'YYYY-MM-DD', or
+     null. What a card means by "Results to", the same as the corners pages. */
+  function resultsTo(fixtures, stats) {
+    return (fixtures || []).reduce((to, f) => {
+      const s = (stats || {})[f.id] || {}, has = (c) => s[c] && s[c].corners != null;
+      const day = String(f.d).slice(0, 10);
+      return isPlayed(f) && has(f.h) && has(f.a) && (!to || day > to) ? day : to;
+    }, null);
+  }
+
+  /* ---- one day's referees, each against his own league ----
+     Every league is on the card, and they do not card alike, so a plain rate
+     would only rank the leagues. `sl` is the league average the referee rule
+     uses (refCardFactor). Worked in the two decimals the card prints, so the
+     difference is always the one between the two numbers a reader can see.
+     A borrowed record belongs to another division's average, so it is left out.
+     rows = [{ ref, league, ... }]. Null when fewer than DAY_REFS_MIN can be
+     listed. */
+  const DAY_REFS_MATCHES = 5, DAY_REFS_MIN = 3, DAY_REFS_EACH = 3;
+  function dayReferees(rows) {
+    const cents = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v * 100) : null);
+    const order = (a, b) => b.ref.matches - a.ref.matches || String(a.ref.n).localeCompare(String(b.ref.n));
+    const all = [];
+    (rows || []).forEach((row) => {
+      const ref = row && row.ref;
+      if (!ref || !ref.n || ref.borrowed || !(ref.matches >= DAY_REFS_MATCHES)) return;
+      const rate = cents(ref.ypg), average = cents(ref.sl);
+      if (rate == null || average == null || rate === average) return;
+      all.push(Object.assign({}, row, { rate: rate / 100, average: average / 100, diff: (rate - average) / 100 }));
+    });
+    /* One man can have two matches, or a record in two leagues under two
+       spellings. The record with more matches is the one kept. */
+    const kept = [];
+    all.slice().sort((a, b) => b.ref.matches - a.ref.matches).forEach((row) => {
+      if (!matchRefName(row.ref.n, kept.map((k) => k.ref.n))) kept.push(row);
+    });
+    if (kept.length < DAY_REFS_MIN) return null;
+    const side = (sign) => kept.filter((r) => r.diff * sign > 0)
+      .sort((a, b) => Math.round((b.diff - a.diff) * sign * 100) || order(a, b)).slice(0, DAY_REFS_EACH);
+    return { more: side(1), fewer: side(-1) };
   }
 
   /* ---- the opponent: card magnets ----
@@ -2861,35 +2982,6 @@
   }
   const packFA = (a, b) => `${packN1(a)} / ${packN1(b)}`;
 
-  /* The image card's text, line for line. Built here so the card draws only
-     strings that came out of the same pack and the same formatting as the two
-     text blocks, and so the guard can check the card without a canvas. */
-  function statPackCardRows(pack) {
-    const side = (code, t) => `${code}  yellows ${packFA(t.yellowsFor, t.yellowsAgainst)}`
-      + ` · fouls ${packFA(t.foulsFor, t.foulsAgainst)}`
-      + ` · corners ${packFA(t.cornersFor, t.cornersAgainst)}  (${t.played} games)`;
-    return (pack.fixtures || []).map((f) => {
-      const r = f.referee, m = f.model || {};
-      return {
-        home: f.home, away: f.away, homeName: f.homeName, awayName: f.awayName,
-        kickoff: packKickoff(f.kickoff),
-        ref: !r ? 'Referee not yet appointed'
-          : r.yellowsPerGame == null ? `Ref ${r.name} · no card record yet`
-            : `Ref ${r.name} · ${packN2(r.yellowsPerGame)} yellows a game`
-              + (r.matches != null ? ` (${r.matches})` : '')
-              + (r.factor != null ? ` · ×${packN2(r.factor)}` : ''),
-        homeLine: side(f.home, f.teams.home),
-        awayLine: side(f.away, f.teams.away),
-        expected: packN1(m.expectedCards),
-        model: `Over 3.5 cards ${packPct(m.over35)} · both carded ${packPct(m.bothCarded)}`,
-        top: f.top && f.top.length
-          ? f.top.map((t) => `${t.name} (${t.club}) ${packPct(t.prob)}`).join(' · ')
-          : 'No priced players',
-      };
-    });
-  }
-  const PACK_PER_CARD = 5;
-
   /* Reddit: one table per fixture. */
   function statPackMarkdown(pack) {
     const out = [`## ${packTitle(pack)}`, '', packAvgLine(pack), ''];
@@ -2994,8 +3086,14 @@
     const pls = (ledger.players || []).filter(same);
     if (pls.some((pl) => pl.rds && Number(pl.rds[String(entry.round)]) > 0)) return done('booked');
     const rounds = [];
+    /* `from` is the date of the oldest appearance the ledger still holds. It
+       decides when it is there, because a match brought forward keeps its high
+       round number and one moved back its low one. */
+    const froms = (ledger.apps || []).filter(same).map((a) => Date.parse(a.from)).filter(isFinite);
     (ledger.apps || []).filter(same).forEach((a) => (Array.isArray(a.r) ? a.r : []).forEach((x) => rounds.push(Number(x))));
     if (rounds.indexOf(Number(entry.round)) >= 0) return done('not booked');
+    const at = Date.parse(entry.kickoff);
+    if (froms.length && isFinite(at)) return done(at < Math.max.apply(null, froms) ? 'unknown' : 'void');
     if (rounds.length >= 5 && Math.min.apply(null, rounds) > Number(entry.round)) return done('unknown');
     return done('void');
   }
@@ -3457,7 +3555,7 @@
     rotationRisk, rotationBand,
     restDays, restBucket, previousMatch, euroAway72h,
     isDerby, derbyName, derbyPairs, DERBIES, DERBIES_BY_LEAGUE,
-    riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, availabilityLabel, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
+    riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, availabilityLabel, squadStatus, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
     per90, liveRate, joinLooksRight, foldLetters, MIN_LIVE_MINUTES,
     lineupMinutes, xiWeights, SUBS_USED, SUB_MINUTES,
     playerKeys, matchSquadName, lineupRoles, unknownStarters, fillUnknownStarter, unlistedScale,
@@ -3467,7 +3565,7 @@
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
     minuteWeights, matchLambdas, lambdasFromWeights,
-    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, kickoffTbc,
+    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, roundsPlayed, roundsText, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,
     HOME_FACTOR, AWAY_FACTOR,
@@ -3481,7 +3579,7 @@
     matchLegOptions, simLegOptions, accaAllocate, accaPrice,
     bookedForm, bookedFormHtml, foulForm, FORM_MIN, refSeason,
     statPack, packTeamForm, packLeagueAvg, statPackMarkdown, statPackDiscord, packKickoff,
-    statPackCardRows, packAvgLine, packTitle, PACK_PER_CARD, PACK_TOP, DISCORD_LIMIT, PACK_FOOTER, SITE,
+    packAvgLine, packTitle, PACK_TOP, DISCORD_LIMIT, PACK_FOOTER, SITE,
     lineEntry, settleLine, lineSummary, LINE_STATUSES,
     cardClock, clockShare, inPlayChance, inPlayStates, inPlayFixture, CLOCK_MIN_CARDS,
     priceSteps,

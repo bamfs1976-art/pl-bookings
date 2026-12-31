@@ -27,8 +27,10 @@ harvest what it may skip. The two halves are the same list.
 ROUNDS, NOT DATES. "The last five games" is per LEAGUE, and a league plays a
 round at a time; using dates would make a Friday-night fixture and the
 following Monday's part of different windows depending on when the page was
-opened. `rounds` is the highest round the ledger has seen, and the window is
-the five rounds ending there.
+opened. `rounds` is the highest round the ledger has seen. It is NOT where the
+window ends: a match of round 23 can be brought forward to round 14's week. The
+page works out which rounds the league has really played from its fixtures
+(roundsPlayed in assets/core.js).
 
 APPEARANCES, FOR "BOOKED IN X OF LAST 5". A card count alone cannot say
 how often a player is booked when he plays: two cards in five appearances and
@@ -36,7 +38,9 @@ two in five rounds he mostly sat out read the same. So the ledger also keeps,
 for every player who got on the pitch, the rounds of his last five
 appearances (`apps`). Five, not the season: that is all the badge asks, and
 it keeps the file a few kilobytes rather than a few hundred. Rounds are a set,
-so a re-walked fixture adds nothing it has not already added.
+so a re-walked fixture adds nothing it has not already added. LAST BY DATE, not
+by round number, or a match brought forward would count as his latest for weeks
+(play_dates). `from` is the date of the oldest one kept, once any is dropped.
 
 THE BADGE IS JOINED HERE, like the faces. `form` maps each squad player, as
 the desk's own dataset spells him, to his last appearances most recent first:
@@ -82,6 +86,15 @@ DATA_FOR = {
 }
 
 
+# The fixture list each ledger takes its match dates from.
+FIXTURES_FOR = {
+    "PL": ("pl_fixtures.js", "PL_FIXTURES"),
+    "EFLC": ("eflc_fixtures.js", "EFLC_FIXTURES"),
+    "LL": ("laliga_fixtures.js", "LALIGA_FIXTURES"),
+    "SA": ("seriea_fixtures.js", "SERIEA_FIXTURES"),
+}
+
+
 # How many appearances the ledger keeps per player, and so the most the
 # badge can ever show. The page reads it back as the length of each string.
 APPS_KEEP = 5
@@ -92,6 +105,21 @@ def played(row):
     player booked in the match was in it, and without that a booked row could
     fall outside his own appearances and show as 3 of 2."""
     return int(row.get("min") or 0) > 0 or cards_in(row) > 0
+
+
+def play_dates(fixtures):
+    """{(club, round): kick-off} from a fixture list."""
+    return {(f[side], int(f["r"])): str(f["d"]) for f in fixtures for side in ("h", "a")
+            if f.get(side) and f.get("r") is not None and f.get("d")}
+
+
+def play_order(club, rounds, when):
+    """His rounds in the order they were played, oldest first. By round number
+    if any of them has no date: half an order is a wrong one."""
+    rounds = sorted(int(r) for r in rounds)
+    if when and all((club, r) in when for r in rounds):
+        rounds.sort(key=lambda r: when[(club, r)])
+    return rounds
 
 
 def cards_in(row):
@@ -223,7 +251,7 @@ def identities(names, ids):
     return canon
 
 
-def merge(shipped, rows, season):
+def merge(shipped, rows, season, when=None):
     """Fold a player-matches harvest into the shipped ledger."""
     by_key = {}
     ids = {}
@@ -243,7 +271,10 @@ def merge(shipped, rows, season):
     # files, and a booking without the minutes it came in would overstate the
     # player's rate.
     mins = {}
+    froms = {}
     for a in shipped.get("apps") or []:
+        if a.get("from"):
+            froms[(a["c"], a["n"])] = a["from"]
         fl = a.get("f") or [None] * len(a.get("r") or [])
         apps[(a["c"], a["n"])] = {int(x): (None if v is None else int(v))
                                   for x, v in zip(a.get("r") or [], fl)}
@@ -302,6 +333,9 @@ def merge(shipped, rows, season):
     # read twice is still one booking. Runs on every build, so the shipped
     # ledgers heal on their next run and stay healed.
     canon = identities(sorted(set(by_key) | set(apps)), ids)
+    spellings = {}
+    for (c, n), cn in canon.items():
+        spellings.setdefault((c, cn), []).append((c, n))
     folded = {}
     for (c, n), e in by_key.items():
         cn = canon[(c, n)]
@@ -334,6 +368,22 @@ def merge(shipped, rows, season):
               **({"id": pid_of[(e["c"], e["n"])]} if (e["c"], e["n"]) in pid_of else {}))
          for e in by_key.values() if e["rds"]),
         key=lambda p: (-sum(p["rds"].values()), p["c"], p["n"]))
+    app_rows = []
+    for (c, n), rs in sorted(apps.items()):
+        if not rs:
+            continue
+        kept = play_order(c, rs, when)[-APPS_KEEP:]
+        r = sorted(kept)
+        a = {"c": c, "n": n, "r": r, "f": [rs[k] for k in r],
+             "m": [mins.get((c, n), {}).get(k) for k in r]}
+        since = [v for v in (froms.get(k) for k in spellings.get((c, n), [])) if v]
+        if len(kept) < len(rs) and when and all((c, k) in when for k in rs):
+            a["from"] = when[(c, kept[0])]
+        elif since:
+            a["from"] = max(since)
+        if (c, n) in pid_of:
+            a["id"] = pid_of[(c, n)]
+        app_rows.append(a)
     rounds = max([int(k) for p in players for k in p["rds"]] or [0])
     return {
         "season": season or shipped.get("season"),
@@ -345,32 +395,29 @@ def merge(shipped, rows, season):
         # the next, so the same two rows were "different ids, never joined"
         # one morning and joined by name the next. Atlético's "M. Llorente"
         # (feed id unlike Marcos Llorente's 753) is the case that showed it.
-        "apps": [dict({"c": c, "n": n, "r": sorted(rs)[-APPS_KEEP:],
-                       "f": [rs[k] for k in sorted(rs)[-APPS_KEEP:]],
-                       "m": [mins.get((c, n), {}).get(k) for k in sorted(rs)[-APPS_KEEP:]]},
-                      **({"id": pid_of[(c, n)]} if (c, n) in pid_of else {}))
-                 for (c, n), rs in sorted(apps.items()) if rs],
+        "apps": app_rows,
         "apps_fouls": apps_fouls,
     }
 
 
 def form_string(rounds, rds):
-    """His last appearances, most recent first: "1" booked, "0" not."""
+    """His last appearances, most recent first: "1" booked, "0" not. The
+    rounds come in the order played, oldest first (play_order)."""
     return "".join("1" if int(rds.get(str(r), 0) or 0) > 0 else "0"
-                   for r in sorted(rounds, reverse=True)[:APPS_KEEP])
+                   for r in list(rounds)[::-1][:APPS_KEEP])
 
 
 def fouls_string(rounds, fouls):
     """Fouls committed in his last appearances, most recent first, one digit
     each (9 means nine or more). None if any of them is not known: a strip
     with a gap in it would read the gap as a clean game."""
-    pairs = sorted(zip(rounds, fouls), reverse=True)[:APPS_KEEP]
+    pairs = list(zip(rounds, fouls))[::-1][:APPS_KEEP]
     if not pairs or any(f is None for _, f in pairs):
         return None
     return "".join(str(min(9, int(f))) for _, f in pairs)
 
 
-def attach_form(led, league):
+def attach_form(led, league, when=None):
     """Join each squad player to his appearances, the way attach_photos joins
     a face, and write `form` keyed "club|name" as the DESK spells him.
 
@@ -434,7 +481,7 @@ def attach_form(led, league):
                 # max, not sum: a round is one match, so two spellings of it
                 # are the same booking seen twice, never two bookings.
                 booked[str(r)] = max(int(v or 0), int(booked.get(str(r), 0)))
-        keep = sorted(rounds)[-APPS_KEEP:]
+        keep = play_order(found[0]["c"], rounds, when)[-APPS_KEEP:]
         led["form"][key] = form_string(keep, booked)
         fs = fouls_string(keep, [fouls_by.get(r) for r in keep])
         if fs:
@@ -555,14 +602,18 @@ def main():
         print(f"{L.name}: no ledger and nothing harvested — nothing to write.")
         return
     before = len(shipped.get("players") or [])
-    led = merge(shipped, rows, args.season)
+    fx_name, fx_konst = FIXTURES_FOR[args.league]
+    fx_src = DATA / fx_name
+    when = play_dates(P.js_array(fx_src.read_text(encoding="utf-8"), fx_konst, label=fx_name)) \
+        if fx_src.exists() else None
+    led = merge(shipped, rows, args.season, when)
     # AFTER the merge, and every run. merge() rebuilds each row from n, c and
     # rds alone, so a photograph never survives from the shipped file — which
     # is what makes this self-healing: a player the squad feed had no face for
     # in August picks one up on the first build after it does, and a player
     # who has moved clubs loses one that is no longer his.
     faces, of = attach_photos(led, args.league)
-    formed, form_of = attach_form(led, args.league)
+    formed, form_of = attach_form(led, args.league, when)
 
     total = sum(sum(int(v) for v in p["rds"].values()) for p in led["players"])
     print(f"{L.name}: {len(rows)} player-match rows folded in")

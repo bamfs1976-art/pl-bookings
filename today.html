@@ -47,7 +47,7 @@
        here or on the Premier League desk, scattered: the day's acca under
        today's fixture list, the week's nine-fold under the calendar, the
        record under both, and the doubles and trebles nowhere at all except as
-       pixels on an exported share card. Nobody could find them. /accas is
+       pixels on a share card. Nobody could find them. /accas is
        where they are.
        /derbies is the same problem one layer down. Which fixtures are derbies
        was written down in FOUR places — core.js, plmodel.js, eflc.html and
@@ -65,6 +65,7 @@
       : p === '/booked' || p === '/booked.html' ? 'booked'
       : p === '/europe' || p === '/europe.html' ? 'europe'
       : p === '/match' || p === '/match.html' ? 'match'
+      : p === '/cards' || p === '/cards.html' ? 'cards'
       : (p === '/today' || p === '/season' || p === '/today.html') ? 'season'
       : 'home';
     document.documentElement.setAttribute('data-route', route);
@@ -82,6 +83,8 @@
       ? 'Flag & Card · Most booked: every league, every club'
       : route === 'match'
       ? 'Flag & Card · Match'
+      : route === 'cards'
+      ? 'Flag & Card · All share cards'
       : route === 'season'
       ? 'Flag & Card · Every date, all season'
       : "Flag & Card · Today's matches";
@@ -167,7 +170,8 @@
   /* The first rule is in tw.css with the other routes. It is here as well
      because that file can be five minutes older than this one, and without it
      every other view's heading would show on the homepage. */
-  [data-route="front"] [data-for]:not([data-for~="front"]){display:none}
+  [data-route="front"] [data-for]:not([data-for~="front"]),
+  [data-route="cards"] [data-for]:not([data-for~="cards"]){display:none}
   /* The picks are filled in above whatever a returning reader was looking at.
      Without this the browser holds on to what is below them and scrolls away. */
   [data-route="front"]{overflow-anchor:none}
@@ -243,6 +247,23 @@
     #frontRecWhy{min-height:2.9em}
   }
   @media (min-width:1160px){ #frontRecWhy{min-height:1.45em} }
+
+  /* ---- all share cards: /cards ------------------------------------------ */
+  /* Two a row on a phone, and one when it is narrower than about 350. */
+  .sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:22px 16px;align-items:start}
+  @media (min-width:600px){ .sc-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,244px),1fr))} }
+  /* Until the cards come, so the foot of the page is not seen and then moved. */
+  #scNote[data-wait]{min-height:100vh}
+  .sc{min-width:0;max-width:400px}
+  .sc h3{margin:10px 0 0;font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+  .sc-what{margin:2px 0 10px;font-size:15px;line-height:1.45;color:var(--text-2)}
+  .sc .btn{width:100%;justify-content:center;min-height:44px;font-size:15.5px;font-weight:700;border-radius:12px}
+  .sc [aria-disabled="true"]{opacity:.55;cursor:default}
+  .sc .btn:focus-visible,.sc-pick select:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+  .sc-tall .fc-pic{aspect-ratio:9/16}
+  .sc-wide .fc-pic{aspect-ratio:10/7}
+  .sc-pick{display:block;max-width:400px;margin:0 0 14px;font-size:14.5px;font-weight:600;color:var(--text-2)}
+  .sc-pick select{display:block;width:100%;min-height:44px;margin-top:4px;font-size:16px}
 
   /* ---- iPhone ---------------------------------------------------------- */
   /* The viewport is declared viewport-fit=cover, which extends the page under
@@ -341,7 +362,16 @@
           </div>
           <p class="fc-say" id="fcMatchSay" role="status"></p>
         </div>
+        <div class="fc" id="fcRefs">
+          <div class="fc-pic"><img id="fcRefsImg" alt="" hidden></div>
+          <div class="fc-btns">
+            <button class="btn primary" id="fcRefsShare" type="button" aria-disabled="true" aria-label="Share the card for the referees">Share</button>
+            <button class="btn" id="fcRefsSave" type="button" aria-disabled="true" aria-label="Save the card for the referees">Save</button>
+          </div>
+          <p class="fc-say" id="fcRefsSay" role="status"></p>
+        </div>
       </div>
+      <p class="fr-name fr-go"><a href="/cards">See all share cards</a></p>
     </section>
     <section id="frontRecord" aria-labelledby="fcRec" hidden>
       <h2 id="fcRec">How we are doing</h2>
@@ -370,6 +400,112 @@
   </section>
   <!-- END OF THE HOMEPAGE -->
 
+  <!-- ALL SHARE CARDS, /cards. A place for each card, shown when there is one to
+       draw. See scStart(). -->
+  <section class="front" data-for="cards">
+    <h1>All share cards</h1>
+    <p class="fr-intro">Pick a card, then share it or save it. Every card uses the latest numbers.</p>
+    <p class="fr-note" id="scNote" role="status" data-wait>Working out the numbers.</p>
+    <section id="scDay" aria-labelledby="scDayHead" hidden>
+      <h2 id="scDayHead">The day</h2>
+      <div class="sc-grid">
+        <div class="sc" id="scAll" hidden>
+          <div class="fc-pic"><img id="scAllImg" alt="" hidden></div>
+          <h3 id="scAllName">The day&rsquo;s matches</h3>
+          <p class="sc-what" id="scAllWhat"></p>
+          <button class="btn primary" id="scAllSend" type="button" aria-disabled="true" aria-describedby="scAllName">Share or save</button>
+          <p class="fc-say" id="scAllSay" role="status"></p>
+        </div>
+        <div class="sc" id="scRefs" hidden>
+          <div class="fc-pic"><img id="scRefsImg" alt="" hidden></div>
+          <h3 id="scRefsName">Refs to Watch</h3>
+          <p class="sc-what" id="scRefsWhat"></p>
+          <button class="btn primary" id="scRefsSend" type="button" aria-disabled="true" aria-describedby="scRefsName">Share or save</button>
+          <p class="fc-say" id="scRefsSay" role="status"></p>
+        </div>
+        <div class="sc" id="scAcca" hidden>
+          <div class="fc-pic"><img id="scAccaImg" alt="" hidden></div>
+          <h3 id="scAccaName">Recommended acca</h3>
+          <p class="sc-what" id="scAccaWhat"></p>
+          <button class="btn primary" id="scAccaSend" type="button" aria-disabled="true" aria-describedby="scAccaName">Share or save</button>
+          <p class="fc-say" id="scAccaSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section id="scWeek" aria-labelledby="scWeekHead" hidden>
+      <h2 id="scWeekHead">The week</h2>
+      <div class="sc-grid">
+        <div class="sc" id="scStrong" hidden>
+          <div class="fc-pic"><img id="scStrongImg" alt="" hidden></div>
+          <h3 id="scStrongName">Week ahead</h3>
+          <p class="sc-what" id="scStrongWhat"></p>
+          <button class="btn primary" id="scStrongSend" type="button" aria-disabled="true" aria-describedby="scStrongName">Share or save</button>
+          <p class="fc-say" id="scStrongSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section id="scOne" aria-labelledby="scOneHead" hidden>
+      <h2 id="scOneHead">One match</h2>
+      <label class="sc-pick">Match<select id="scMatchPick"></select></label>
+      <div class="sc-grid">
+        <div class="sc" id="scMatch" hidden>
+          <div class="fc-pic"><img id="scMatchImg" alt="" hidden></div>
+          <h3 id="scMatchName">Match card</h3>
+          <p class="sc-what" id="scMatchWhat"></p>
+          <button class="btn primary" id="scMatchSend" type="button" aria-disabled="true" aria-describedby="scMatchName">Share or save</button>
+          <p class="fc-say" id="scMatchSay" role="status"></p>
+        </div>
+        <div class="sc sc-wide" id="scSheet" hidden>
+          <div class="fc-pic"><img id="scSheetImg" alt="" hidden></div>
+          <h3 id="scSheetName">Stat sheet</h3>
+          <p class="sc-what" id="scSheetWhat"></p>
+          <button class="btn primary" id="scSheetSend" type="button" aria-disabled="true" aria-describedby="scSheetName">Share or save</button>
+          <p class="fc-say" id="scSheetSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section id="scLeague" aria-labelledby="scLeagueHead" hidden>
+      <h2 id="scLeagueHead">One league</h2>
+      <label class="sc-pick">League<select id="scLeaguePick"></select></label>
+      <div class="sc-grid">
+        <div class="sc sc-tall" id="scRound" hidden>
+          <div class="fc-pic"><img id="scRoundImg" alt="" hidden></div>
+          <h3 id="scRoundName">League round</h3>
+          <p class="sc-what" id="scRoundWhat"></p>
+          <button class="btn primary" id="scRoundSend" type="button" aria-disabled="true" aria-describedby="scRoundName">Share or save</button>
+          <p class="fc-say" id="scRoundSay" role="status"></p>
+        </div>
+        <div class="sc" id="scBoard" hidden>
+          <div class="fc-pic"><img id="scBoardImg" alt="" hidden></div>
+          <h3 id="scBoardName">Players to watch</h3>
+          <p class="sc-what" id="scBoardWhat"></p>
+          <button class="btn primary" id="scBoardSend" type="button" aria-disabled="true" aria-describedby="scBoardName">Share or save</button>
+          <p class="fc-say" id="scBoardSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section id="scPlayers" aria-labelledby="scPlayersHead" hidden>
+      <h2 id="scPlayersHead">Players</h2>
+      <div class="sc-grid">
+        <div class="sc" id="scRank" hidden>
+          <div class="fc-pic"><img id="scRankImg" alt="" hidden></div>
+          <h3 id="scRankName">Most booked this season</h3>
+          <p class="sc-what" id="scRankWhat"></p>
+          <button class="btn primary" id="scRankSend" type="button" aria-disabled="true" aria-describedby="scRankName">Share or save</button>
+          <p class="fc-say" id="scRankSay" role="status"></p>
+        </div>
+        <div class="sc" id="scStreak" hidden>
+          <div class="fc-pic"><img id="scStreakImg" alt="" hidden></div>
+          <h3 id="scStreakName">Booking streaks</h3>
+          <p class="sc-what" id="scStreakWhat"></p>
+          <button class="btn primary" id="scStreakSend" type="button" aria-disabled="true" aria-describedby="scStreakName">Share or save</button>
+          <p class="fc-say" id="scStreakSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <p class="fr-18">18+ only. Research, not betting advice. <a href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer">BeGambleAware.org</a></p>
+  </section>
+
   <!-- TWO HEROES, one shown per route by CSS on <html data-route>. Both are in
        the markup rather than written by JS so the page has real headings for a
        reader, a crawler and a screen reader before any script has run. -->
@@ -378,11 +514,12 @@
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
       Every match on today&rsquo;s card across the Premier League, Championship, La Liga and Serie A,
       <span data-by="cards">ranked by booking heat — the expected number of cards in the match — hottest at the
-      top.</span><span data-by="corners" hidden>ranked by expected corners, most at the top. Matches with no corner number come last.</span> One combined share card across the lot. Below the list, <b>the day&rsquo;s acca</b>:
+      top.</span><span data-by="corners" hidden>ranked by expected corners, most at the top. Matches with no corner number come last.</span> One share card covers the whole day. Below the list, <b>the day&rsquo;s acca</b>:
       the likeliest market in each match, one leg a match, so unlike a same-match combo the
       legs are close to genuinely independent. Priced with the bookmaker&rsquo;s margin left in.
       For every other date, see the <a href="/today">season calendar</a>.
     </p>
+    <p class="fr-name fr-go"><a href="/cards">See all share cards</a></p>
     <div class="stats" id="stats"></div>
   </section>
 
@@ -390,7 +527,7 @@
     <h1>Every date, all season</h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
       The whole season consolidated into one calendar — every date any of the four
-      divisions plays, each <span data-by="cards">still ranked by booking heat</span><span data-by="corners" hidden>ranked by expected corners, matches with no corner number last,</span> and each still exporting its own
+      divisions plays, each <span data-by="cards">still ranked by booking heat</span><span data-by="corners" hidden>ranked by expected corners, matches with no corner number last,</span> and each with its own
       share card. Below it, <b>the week&rsquo;s nine-fold</b>: three to win, three both teams
       carded and three over 2.5 cards, all nine from different matches across the seven days
       ahead. Priced with the bookmaker&rsquo;s margin left in.
@@ -402,13 +539,11 @@
   <section class="hero" data-for="accas">
     <h1>Accas, all in one place</h1>
     <p class="muted" style="margin:8px 0 0;max-width:70ch">
-      Every combination this desk builds, gathered — because until now they were
-      scattered across two pages and a share card. <b>The day&rsquo;s acca</b>: the
+      Every combination this desk builds, on one page. <b>The day&rsquo;s acca</b>: the
       likeliest market in each of today&rsquo;s matches, one leg a match.
       <b>The week&rsquo;s nine-fold</b>: three to win, three both teams carded and three
       over 2.5 cards, nine different matches across the seven days ahead.
-      <b>Doubles and trebles</b> over the players likeliest to be booked, which until
-      now only ever appeared on an exported image. And <b>the record</b> — every acca
+      <b>Doubles and trebles</b> over the players likeliest to be booked. And <b>the record</b> — every acca
       logged before kick-off and settled against real cards.
       Every price has the bookmaker&rsquo;s margin left in, because that is the honest
       argument against another leg.
@@ -496,8 +631,6 @@
   <section class="card" id="bookedRecentCard" data-for="booked" style="margin-top:14px" hidden>
     <div class="controls" style="margin-bottom:4px">
       <h2 style="font-size:16px">Top 10 in the last five rounds</h2>
-      <span class="spacer"></span>
-      <button class="mkt" type="button" data-book-share="recent">&#11015; Share</button>
     </div>
     <p class="faint" id="bookedRecentSub" style="font-size:12.5px;margin:0"></p>
     <div id="bookedRecent"></div>
@@ -523,7 +656,6 @@
         League
         <select id="bookedClubLeague"></select>
       </label>
-      <button class="mkt" type="button" data-book-share="clubs">&#11015; Share</button>
     </div>
     <div id="bookedClubs"></div>
   </section>
@@ -560,8 +692,7 @@
         <select id="sortBy"><option value="cards">Cards</option><option value="corners">Corners</option></select>
       </label>
       <button class="btn primary" id="shareBtn" type="button">⬇ Share the day</button>
-      <button class="btn primary" id="calBtn" type="button" hidden>⬇ Share the calendar</button>
-      <button class="btn" id="strongBtn" type="button" hidden>⬇ Share strongest games</button>
+      <button class="btn" id="strongBtn" type="button" hidden>⬇ Share the week ahead</button>
       <label id="multiOnly" hidden style="font-size:13px;display:inline-flex;align-items:center;gap:6px">
         <input type="checkbox" id="multiChk"> more than one league only
       </label>
@@ -595,11 +726,8 @@
   </section>
 
   <!-- DOUBLES AND TREBLES over the players likeliest to be booked.
-       NEW HERE, and that is the point: these have existed for a long time and
-       could only ever be seen by exporting a share card and looking at the
-       picture. The combos themselves come from assets/accas.js, the same
-       module the share cards call, so the image and the page cannot print
-       different legs. /accas only. -->
+       Only here: no share card draws them any more. The combos come from
+       assets/accas.js. /accas only. -->
   <section class="card" id="comboCard" data-for="accas" style="margin-top:14px" hidden>
     <div class="controls" style="margin-bottom:4px">
       <h2 style="font-size:16px">Doubles and trebles &mdash; players to be booked</h2>
@@ -674,7 +802,6 @@
     <div class="controls" style="margin-bottom:4px">
       <h2 style="font-size:16px" id="nineHead">The week's card nine-fold</h2>
       <span class="spacer"></span>
-      <button class="btn" id="nineShare" type="button" hidden>&#11015; Share</button>
     </div>
     <p class="faint" id="nineSub" style="font-size:12.5px;margin:0"></p>
     <div class="acca-legs" id="nineLegs"></div>
@@ -737,7 +864,7 @@
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
 <dialog class="cs-dlg" id="csDlg" aria-labelledby="csTitle">
-  <div class="cs-head"><h2 id="csTitle">Cheat sheet</h2><button class="btn" id="csClose" type="button">Close</button></div>
+  <div class="cs-head"><h2 id="csTitle">League round</h2><button class="btn" id="csClose" type="button">Close</button></div>
   <div class="cs-body"><p id="csSay" role="status"></p><button class="btn" id="csAgain" type="button" hidden>Try again</button><img id="csImg" alt="" hidden></div>
   <div class="cs-foot" id="csFoot" hidden><button class="btn primary" id="csSave" type="button">Save</button><button class="btn" id="csShare" type="button">Share</button></div>
 </dialog>
@@ -782,6 +909,11 @@
   var $ = function (s) { return document.querySelector(s); };
   var C = window.PLDCore, S = window.PLDShare;
   var CC = window.CornersCore, CV = window.CornersViews;
+  /* FIVE MINUTES AFTER A RELEASE a browser can still hold the last core.js or
+     share.js. The two are changed together, so with either one old this page
+     makes no cards, and shows everything else. */
+  var OLD_FILES = !!S && !(S.leagueCards && C && C.resultsTo && C.squadStatus);
+  if (OLD_FILES) S = null;
 
   /* ---- the order of the matches ----------------------------------------
      Cards unless the reader has picked Corners, here or before. Anything else
@@ -1201,9 +1333,10 @@
   /* The same players as the match's row, for the cards. With `legs`, only those
      who can go into a double or treble. A man a team sheet leaves out is on
      neither. */
-  function candidates(p, legs) {
-    var named = function (s) { return !s.unnamed; };
-    var list = !legs ? rowList(p, named) : legList(p, 'home').concat(legList(p, 'away'))
+  /* `fit` leaves out anybody marked OUT, so the next player moves up. */
+  function candidates(p, legs, fit) {
+    var named = function (s) { return !s.unnamed && !(fit && s.mark && s.mark.text === 'OUT'); };
+    var list = !legs ? rowList(p, named, fit) : legList(p, 'home').concat(legList(p, 'away'))
       .sort(function (a, b) { return b.prob - a.prob; });
     return list.map(function (t) {
       return { name: cardName(p, t), club: t.p.c, prob: t.prob, sub: (t.p.p || '') + ' · ' + p.L.code };
@@ -1364,42 +1497,17 @@
      NOT IN unless a bench name we could not place may be his. */
   function playerStatus(L, fx, short) {
     var roles = rolesFor(L, fx, short);
-    var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id), canStart: !roles }; };
-    if (!roles) return feed;
-    var sheet = XI_SHEETS[String(fx.id)][short], bench = sheet.sub || [], on = sheet.start.concat(bench);
-    var squad = L.players.filter(function (q) { return q.c === short; }).map(function (q) { return q.n; });
-    var parts = function (n) { return ((C.playerKeys(n) || {}).full || '').split(' '); };
-    var taken = {}, unplaced = null;
-    var maybeHim = function (pl) {
-      var his = parts(pl.n);
-      unplaced = unplaced || on.filter(function (n, i) {
-        var hit = C.matchSquadName(n, squad), fresh = hit && !taken[hit];
-        if (hit) taken[hit] = true;
-        return !fresh && i >= sheet.start.length;
-      }).map(parts);
-      return !bench.length
-        || on.some(function (n) { return C.matchSquadName(n, [pl.n]); })
-        || unplaced.some(function (theirs) {
-          return his.length < 2 || theirs.length < 2
-            || (his[0][0] === theirs[0][0] && his[1][0] === theirs[1][0])
-            || theirs.some(function (w) { return w.length > 1 && his.indexOf(w) >= 0; });
-        });
-    };
+    /* No team sheet, or an older core.js that cannot read one for this: the feed
+       alone, and while a sheet is out nobody is offered as a leg. */
+    if (!roles || typeof C.squadStatus !== 'function') {
+      return function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id), canStart: !roles }; };
+    }
+    var says = C.squadStatus({ club: short, sheet: XI_SHEETS[String(fx.id)][short], injuries: L.injuries, fxId: fx.id,
+      squad: L.players.filter(function (q) { return q.c === short; }).map(function (q) { return q.n; }) });
     return function (pl) {
-      var role = roles[pl.n];
-      if (role === 'start') {
-        var said = C.unknownStarters(roles) ? feed(pl).mark : null;
-        return { listed: true, mark: null, canStart: !(said && said.text === 'OUT') };
-      }
-      if (role === 'sub') {
-        return { listed: true, mark: { text: 'SUB', cls: 'avail-sub', title: 'Named as a substitute. This does not change the card price.' } };
-      }
-      if (C.unknownStarters(roles)) {
-        var hurt = injuryMark(L, pl, fx.id);
-        return { listed: true, unnamed: true, canStart: false, mark: maybeHim(pl) || (hurt && hurt.text === 'OUT') ? hurt
-          : { text: 'NOT IN', cls: 'avail-sub', title: 'Not on the team sheet we have.' } };
-      }
-      return maybeHim(pl) ? feed(pl) : { listed: false, mark: null };
+      var s = says(pl.n), m = s.mark;
+      return m ? Object.assign({}, s, { mark: { text: m.text, title: m.title,
+        cls: m.text === 'OUT' ? 'avail-out' : m.text === 'DOUBT' ? 'avail-doubt' : 'avail-sub' } }) : s;
     };
   }
 
@@ -1421,10 +1529,10 @@
      side, chosen as the match page chooses them. A side with no team sheet,
      which is nearly every side of the season, takes the ready-made list. Its
      players have no `mark`, and candHTML asks the injury feed for the few shown. */
-  function rowList(p, keep) {
+  function rowList(p, keep, fit) {
     var sheet = (XI_SHEETS && XI_SHEETS[String(p.fx.id)]) || {}, all = [];
     ['home', 'away'].forEach(function (k) {
-      all = all.concat(sheet[p.fx[k === 'home' ? 'h' : 'a']] ? riskList(p, k, 4, keep) : p[k].top || []);
+      all = all.concat(fit || sheet[p.fx[k === 'home' ? 'h' : 'a']] ? riskList(p, k, 4, keep) : p[k].top || []);
     });
     return all.sort(function (a, b) { return b.prob - a.prob; }).slice(0, 5);
   }
@@ -1631,14 +1739,7 @@
   }
   /* The same for its card, in UK time and in English on every device, because
      a card is read far from the phone that made it. */
-  function kickoffUK(L, fx) {
-    var tbc = C.kickoffTbc(L.fixtures).has(String(fx.id));
-    var d = new Date(tbc ? dayKey(fx.d) + 'T12:00:00Z' : fx.d || NaN);
-    if (isNaN(d)) return 'Time to be confirmed';
-    var day = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' };
-    if (tbc) day.year = 'numeric';
-    return d.toLocaleDateString('en-GB', day) + ', ' + (tbc ? 'time to be confirmed' : S.ukTime(d));
-  }
+  function kickoffUK(L, fx) { return S.kickoffUK(C, L.fixtures, fx); }
   /* The kick-off is the fixture list's placeholder. Kept a league at a time,
      because the calendar asks for every match of the season. */
   function unconfirmed(L, fx) {
@@ -1647,7 +1748,7 @@
   }
   /* Past its kick-off time, when that time is known. */
   function kickedOff(L, fx) {
-    return !C.kickoffTbc(L.fixtures).has(String(fx.id)) && Date.parse(fx.d) <= Date.now();
+    return Date.parse(fx.d) <= Date.now() && !C.kickoffTbc(L.fixtures).has(String(fx.id));
   }
 
   /* The whole page for one address, before any match record has arrived. */
@@ -1990,14 +2091,16 @@
   /* The leagues, prepared and priced one at a time, so that a broken file costs
      this page its own league and nothing else. Each is priced once, however
      often the page is drawn, and the days are built again from nothing. */
+  function frontPrice(L) {
+    ALL = [];
+    try { prepare(L); indexLeague(L); FRONT.got[L.code] = ALL; } catch (e) { FRONT.got[L.code] = null; }
+  }
   function frontLoad() {
-    LEAGUES = readFrames().filter(function (L) {
-      if (!(L.code in FRONT.got)) {
-        ALL = [];
-        try { prepare(L); indexLeague(L); FRONT.got[L.code] = ALL; } catch (e) { FRONT.got[L.code] = null; }
-      }
-      return !!FRONT.got[L.code];
-    });
+    LEAGUES = readFrames().map(function (L) {
+      if (!(L.code in FRONT.got)) frontPrice(L);
+      /* The one its rows were priced from, which has the clubs by code. */
+      return FRONT.got[L.code] && FRONT.got[L.code].length ? FRONT.got[L.code][0].L : L;
+    }).filter(function (L) { return !!FRONT.got[L.code]; });
     ALL = []; DAYS = {};
     LEAGUES.forEach(function (L) { ALL = ALL.concat(FRONT.got[L.code]); });
     indexDays();
@@ -2051,11 +2154,13 @@
      lose a share and never say how it ended, so after three minutes it no longer
      counts. */
   var BUSY_FOR = 180000;
-  var CARDS = { turn: 0, day: cardSlot('fcDay'), match: cardSlot('fcMatch') };
+  var CARDS = { turn: 0, day: cardSlot('fcDay'), match: cardSlot('fcMatch'), refs: cardSlot('fcRefs') };
+  var FC = [CARDS.day, CARDS.match, CARDS.refs];
   function cardSlot(id) { return { id: id, blob: null, name: '', busy: 0 }; }
   function cardBusy(c) { return !!c.busy && Date.now() - c.busy < BUSY_FOR; }
   function cardReady(c) {
-    ['Share', 'Save'].forEach(function (b) {
+    /* /cards has one button to a card. */
+    (ROUTE === 'cards' ? ['Send'] : ['Share', 'Save']).forEach(function (b) {
       /* Not `disabled`, which would drop the focus of whoever just pressed it. */
       $('#' + c.id + b).setAttribute('aria-disabled', String(!c.blob || cardBusy(c)));
     });
@@ -2070,8 +2175,11 @@
       if (what.match) {
         jobs.push({ c: CARDS.match, alt: matchAlt, make: function () { return matchCardFor(what.match.id, what.match.league); } });
       }
+      /* Worked out now, because no card means no place held for one. */
+      var refs = attempt(function () { return refsCardFor(what.key); });
+      if (refs) jobs.push({ c: CARDS.refs, alt: refsAlt, make: function () { return refs; } });
     }
-    [CARDS.day, CARDS.match].forEach(function (c) {
+    FC.forEach(function (c) {
       var img = $('#' + c.id + 'Img');
       c.blob = null; img.hidden = true; img.removeAttribute('src'); img.alt = '';
       cardSay(c, ''); cardReady(c);
@@ -2086,7 +2194,7 @@
     var made;
     Promise.resolve().then(function () {
       made = job.make();
-      return made.draw();
+      return inTime(made.draw());
     }).then(function (blob) {
       if (!blob) throw new Error('no picture');
       return pictureURL(blob).then(function (url) {
@@ -2100,8 +2208,31 @@
       if (turn !== CARDS.turn) return;
       if (window.console && console.error) console.error(e);
       $('#' + c.id).hidden = true;
-      $('#frontCards').hidden = $('#fcDay').hidden && $('#fcMatch').hidden;
+      $('#frontCards').hidden = FC.every(function (o) { return $('#' + o.id).hidden; });
     }).then(function () { setTimeout(function () { cardsNext(turn, jobs); }, 0); });
+  }
+  /* A card that cannot be worked out is left out, and says so in the console. */
+  function attempt(make) {
+    try { return make() || null; } catch (e) {
+      if (window.console && console.error) console.error(e);
+      return null;
+    }
+  }
+  /* ONE DRAWING AT A TIME, so one that never finishes would hold up every card
+     after it. It is given up on after fifteen seconds, counted one by one: a
+     phone that is put away stops the clock, and comes back to where it was. */
+  var DRAW_SECONDS = 15;
+  function inTime(drawing) {
+    return new Promise(function (ok, no) {
+      var left = DRAW_SECONDS, over = false;
+      var end = function (then) { return function (v) { over = true; then(v); }; };
+      (function tick() {
+        if (over) return;
+        if (!left--) { end(no)(new Error('the drawing took too long')); return; }
+        setTimeout(tick, 1000);
+      })();
+      Promise.resolve(drawing).then(end(ok), end(no));
+    });
   }
   /* A data address, because the page's security policy does not allow blob
      ones. There is then nothing to release. */
@@ -2120,6 +2251,28 @@
     var said = [has(cards) ? cards + ' cards' : '', has(corners) ? corners + ' corners' : ''].filter(Boolean);
     return said.length ? said.join(' and ') + ' expected' : 'no numbers yet';
   }
+  /* The oldest results date among some leagues, which every one of them has. */
+  function resultsTo(codes) {
+    return LEAGUES.reduce(function (to, L) {
+      if (codes.indexOf(L.code) < 0) return to;
+      var played = (L.corners && L.corners.played) || [], last = played.length ? played[played.length - 1][0] : null;
+      return last && (!to || last < to) ? last : to;
+    }, null);
+  }
+  function refsCardFor(key) {
+    if (!S || !S.dayRefsSpec || !S.dayRefsCard) return null;
+    var rows = playable(DAYS[key] || []).slice().sort(function (a, b) { return Date.parse(a.fx.d) - Date.parse(b.fx.d); });
+    var spec = S.dayRefsSpec(rows.map(function (p) {
+      var d = dayRow(p);
+      return { ref: p.ref && p.ref.ref, name: p.ref && p.ref.name, league: p.L.code, home: d.home, away: d.away, time: d.time };
+    }), { key: key, resultsTo: resultsTo, madeAt: new Date().toISOString() }, C);
+    return spec && { spec: spec, file: spec.filename, draw: function () { return S.dayRefsCard(spec); } };
+  }
+  function refsAlt(spec) {
+    return 'Card for ' + spec.title + ', ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.groups.map(function (g) {
+      return g.title + ': ' + g.rows.map(function (r) { return r.name + ' ' + r.rate + ' yellows a game (' + r.diff + ')'; }).join(', ') + '.';
+    }).join(' ');
+  }
   function dayAlt(spec) {
     var r = spec.rows[0], n = spec.rows.length;
     return 'Card for ' + spec.title + '. ' + (spec.count || n + (n === 1 ? ' match' : ' matches')) + '. ' + spec.subtitle + '. '
@@ -2133,20 +2286,22 @@
       + (top ? ' Most likely to be booked: ' + top.name + ', ' + Math.round(top.prob * 100) + '%.' : '');
   }
   /* Called in the tap itself, because a phone shares nothing after it. */
-  function cardSend(c, share) {
+  /* `either` is /cards, whose one button does whichever the device can. */
+  function cardSend(c, share, either) {
     if (!c.blob || cardBusy(c)) return;
-    var turn = CARDS.turn, began = Date.now();
+    var blob = c.blob, began = Date.now();
     /* Only for the drawing it was sent from, and not once a newer one began. */
-    var say = function (text) { if (turn === CARDS.turn && c.busy === began) cardSay(c, text); };
+    var say = function (text) { if (blob === c.blob && c.busy === began) cardSay(c, text); };
     c.busy = began; cardReady(c); say('');
     setTimeout(function () { cardReady(c); }, BUSY_FOR);
     sendPicture(c.blob, c.name, share).then(function (how) {
-      if (share && how !== 'share' && how !== 'cancelled') say('This browser could not share the card, so it was saved.');
-    }).catch(function () { say('The card could not be ' + (share ? 'shared' : 'saved') + '. Try again.'); })
+      if (either) say(how === 'share' ? 'Shared.' : how === 'cancelled' ? 'Not shared.' : 'Saved to your device.');
+      else if (share && how !== 'share' && how !== 'cancelled') say('This browser could not share the card, so it was saved.');
+    }).catch(function () { say('The card could not be ' + (either ? 'shared or saved' : share ? 'shared' : 'saved') + '. Try again.'); })
       .then(function () {
         if (c.busy !== began) return;
         c.busy = 0; cardReady(c);
-        if (FRONT.missed && !cardBusy(CARDS.day) && !cardBusy(CARDS.match)) { FRONT.missed = false; frontFresh(); }
+        if (FRONT.missed && !(ROUTE === 'cards' ? SC.all : FC).some(cardBusy)) { FRONT.missed = false; (ROUTE === 'cards' ? scFresh : frontFresh)(); }
       });
   }
 
@@ -2208,12 +2363,14 @@
      again when it is done. */
   function frontFresh() {
     if (document.visibilityState !== 'visible' || FRONT.leaving) return;
-    if (cardBusy(CARDS.day) || cardBusy(CARDS.match)) { FRONT.missed = true; return; }
-    var now = Date.now(), old = now - FRONT.from > SHEETS_OLD;
-    if (sheetDay(now) === sheetDay(FRONT.from) && FRONT.open.every(toStart)
-        && !(old && FRONT.open.some(function (p) { return sheetsDue(p, now); }))) return;
+    if (FC.some(cardBusy)) { FRONT.missed = true; return; }
+    if (!frontOld(Date.now())) return;
     FRONT.leaving = true;
     location.reload();
+  }
+  function frontOld(now) {
+    return sheetDay(now) !== sheetDay(FRONT.from) || !FRONT.open.every(toStart)
+      || (now - FRONT.from > SHEETS_OLD && FRONT.open.some(function (p) { return sheetsDue(p, now); }));
   }
   function sheetsDue(p, now) {
     return !unconfirmed(p.L, p.fx) && Date.parse(p.fx.d) - now <= SHEETS_DUE
@@ -2225,7 +2382,7 @@
     if (window.PLDLeagueBar) window.PLDLeagueBar.center();
     document.addEventListener('visibilitychange', frontFresh);
     window.addEventListener('pageshow', frontFresh);
-    [CARDS.day, CARDS.match].forEach(function (c) {
+    FC.forEach(function (c) {
       $('#' + c.id + 'Share').addEventListener('click', function () { cardSend(c, true); });
       $('#' + c.id + 'Save').addEventListener('click', function () { cardSend(c, false); });
     });
@@ -2351,7 +2508,7 @@
       + '<span class="daymeta">' + rows.length + ' match' + (rows.length === 1 ? '' : 'es')
       + (off ? ', ' + off + ' called off' : '') + ' · ' + n1(cards) + ' cards expected</span>'
       + '<span class="spacer"></span>'
-      + (dayShares(rows) ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
+      + (S && dayShares(rows) ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
       + '</div>'
       + '<div class="fx-grid">' + rows.map(rowHTML).join('') + '</div>'
       + '</section>';
@@ -2663,11 +2820,6 @@
     return PLDCore.dateClock(d, undefined, ' ');
   }
 
-  /* The nine-fold currently on screen, held for the share button. The card
-     must draw THIS acca rather than rebuild one — a PNG that re-derived its
-     own legs could disagree with the page it was shared from, and nobody
-     looking at the image could tell. */
-  var NINE_BUILT = null;
 
   /* Can a window starting here fill the acca AT ALL? A cheap count, not a
      build: the binding constraint is always the three win legs, which need
@@ -2701,11 +2853,8 @@
 
   /* ---- doubles and trebles ----------------------------------------------
    *
-   * WHY THIS IS HERE AT ALL. These combos have been built for a long time and
-   * were only ever visible by exporting a share card and looking at the image
-   * — three variants of them, drawn onto a canvas, never once in the DOM. A
-   * reader could not select the names, a screen reader could not read them,
-   * and nobody who had not pressed a download button knew they existed.
+   * THIS IS THEIR ONLY HOME. Share cards used to draw them too; the one acca
+   * card left draws the recommended acca and nothing else.
    *
    * TWO KINDS, AND THE DIFFERENCE MATTERS MORE THAN THE ODDS DO.
    *
@@ -2818,7 +2967,7 @@
     card.hidden = false;
     $('#comboSub').textContent = 'Built from ' + rows.length + ' match'
       + (rows.length === 1 ? '' : 'es') + ' on ' + fmtDay($('#day').value)
-      + '. The same combos the share cards draw.';
+      + '.';
     $('#comboBody').innerHTML = html;
     $('#comboNote').textContent = 'Fair odds are 1/p with no margin, which no bookmaker '
       + 'offers. Priced odds shade every leg by the card margin this desk models, and '
@@ -3142,7 +3291,7 @@
        and this list is the whole of it in date order, so the top of it is
        history within a fortnight. A forecast shown beside a result nobody
        marked as one is the reader's mistake to make and the page's fault. */
-    var played = r.t.st === 'FT' || r.t.st === 'AET' || r.t.st === 'PEN';
+    var played = C.isPlayed(r.t);
     var when = (r.fx.d ? fmtTime(r.fx.d) : 'date to be confirmed')
       + (played ? ' · played' : '');
     var rl = C.refLabel(r.ref, refAbbr);
@@ -3171,7 +3320,8 @@
       + '<div class="fx-refline"' + (uclTitle(r) || rl.title
           ? ' title="' + esc(uclTitle(r) || rl.title) + '"' : '')
       + '>' + esc(rl.text) + '</div>'
-      + (S ? '<button class="fx-shareico" type="button"'
+      /* No card for a tie that is over or off, as for a league match. */
+      + (S && !C.isPlayed(r.t) && !calledOff(r.t) ? '<button class="fx-shareico" type="button"'
            + ' data-share-ucl="' + esc(String(r.fx.id)) + '"'
            + ' title="Download a shareable card of this tie"'
            + ' aria-label="Share ' + esc(r.fx.h) + ' versus ' + esc(r.fx.a) + '">'
@@ -3250,32 +3400,41 @@
    * question about a league, and a league plays a round at a time. Slicing on
    * dates would put a Friday fixture and the following Monday's in different
    * windows depending on when the page was opened, and the leaderboard would
-   * change under a reader who had not moved.
+   * change under a reader who had not moved. Which rounds have been played is
+   * C.roundsPlayed: never the highest number, because a match can be brought
+   * forward from a round months away.
    */
   var RECENT_ROUNDS = 5;
 
-  function bookedRows(L, fromRound) {
+  function roundsPlayed(L) {
+    var played = C.roundsPlayed ? C.roundsPlayed(L.fixtures) : [];
+    /* No fixture list to read, or an older core.js that cannot read it: the
+       ledger's own count is all there is. */
+    if (!played.length) for (var r = 1; r <= (Number((L.bookings || {}).rounds) || 0); r++) played.push(r);
+    return played;
+  }
+  function recentRounds(L) {
+    return roundsPlayed(L).slice(-RECENT_ROUNDS).sort(function (a, b) { return a - b; });
+  }
+  /* The season total holds every card shown, so a match played ahead of its
+     round is counted, and the label says so. */
+  function throughText(L) {
+    var last = Math.max.apply(null, [0].concat(roundsPlayed(L)));
+    var early = (L.fixtures || []).filter(function (f) { return f.r > last && C.isPlayed(f); }).length;
+    return 'through round ' + last + (early ? ', and ' + early + (early === 1 ? ' match from a later round' : ' matches from later rounds') : '');
+  }
+
+  /* `rounds` counts those rounds only. Without it, the season. */
+  function bookedRows(L, rounds) {
     var led = L.bookings;
     if (!led || !led.players || !led.players.length) return [];
     var out = [];
     led.players.forEach(function (p) {
-      var n = 0;
-      for (var k in p.rds) {
-        if (!Object.prototype.hasOwnProperty.call(p.rds, k)) continue;
-        if (fromRound != null && Number(k) < fromRound) continue;
-        n += Number(p.rds[k]) || 0;
-      }
+      /* THE ROUNDS THEMSELVES, not only the total, so the total and the cells
+         beside it are the same sum. */
+      var cells = (rounds || Object.keys(p.rds)).map(function (rd) { return Number(p.rds[String(rd)]) || 0; });
+      var n = cells.reduce(function (a, x) { return a + x; }, 0);
       if (n > 0) {
-        /* THE ROUNDS THEMSELVES, not only the total. Carried on every row so
-           the recent table and its share card read the same cells rather than
-           each deriving them — the totals and the cells are the same sum. */
-        var cells = null;
-        if (fromRound != null) {
-          cells = [];
-          for (var rd = fromRound; rd <= (led.rounds || 0); rd++) {
-            cells.push(Number(p.rds[String(rd)]) || 0);
-          }
-        }
         /* THE FACE COMES OFF THE ROW, joined at build time by
            data/build_bookings.py against this division's own squads. The page
            does no name matching: the ledger writes a player the player-match
@@ -3284,7 +3443,7 @@
            one in the pipeline. `ph` is absent for a man the join refused —
            which it does whenever two players at the club match — and a
            monogram is the honest answer there. */
-        out.push({ L: L, n: p.n, c: p.c, cards: n, cells: cells, ph: p.ph || null });
+        out.push({ L: L, n: p.n, c: p.c, cards: n, cells: rounds ? cells : null, ph: p.ph || null });
       }
     });
     /* Most cards first; ties by club then name, so the order is stable
@@ -3293,12 +3452,6 @@
       return b.cards - a.cards || (a.c < b.c ? -1 : a.c > b.c ? 1 : 0)
         || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0);
     });
-  }
-
-  function recentFrom(L) {
-    var led = L.bookings;
-    if (!led) return null;
-    return Math.max(1, (Number(led.rounds) || 0) - RECENT_ROUNDS + 1);
   }
 
   function leaguesWithLedger() {
@@ -3352,11 +3505,13 @@
   /* COMPACT ON PURPOSE: the weekday, the opponent, the venue and the
      referee's surname. With the full date and kick-off the line ran out of
      room on the card and lost the referee, which is the part that prices. */
-  function streakNext(r) {
+  /* On the card it has the date too, in the UK. */
+  function streakNext(r, card) {
     if (!r.fx) return '';
     var home = r.fx.h === r.c;
     var d = new Date(r.fx.d);
     var day = isNaN(d) ? '' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ';
+    if (card && day) day = cardDay(d) + ' ';
     var ref = r.ref ? String(refAbbr(r.ref)).replace(/^[A-Z]\.\s+/, '') : '';
     return day + 'v ' + (home ? r.fx.a : r.fx.h) + (home ? ' (H)' : ' (A)')
       + (ref ? ' · ' + ref : '');
@@ -3470,32 +3625,29 @@
 
     /* ---- top 10 in each division ---- */
     host.innerHTML = withLedger.map(function (L) {
-      var rows = bookedRows(L, null);
+      var rows = bookedRows(L);
       return '<div class="bk-block"><h3 class="bk-h">'
         + '<a class="lg ' + esc(L.code) + '" href="' + esc(L.href) + '">'
         + esc(L.code) + '</a> ' + esc(L.name)
-        + ' <span class="faint">' + rows.length + ' booked · through round '
-        + (L.bookings.rounds || 0) + '</span></h3>'
+        + ' <span class="faint">' + rows.length + ' booked · ' + throughText(L) + '</span></h3>'
         + bookedTable(rows, 10, {}) + '</div>';
     }).join('');
     $('#bookedCard').hidden = false;
 
     /* ---- top 10 in the last five rounds ---- */
     $('#bookedRecent').innerHTML = withLedger.map(function (L) {
-      var from = recentFrom(L);
-      var rows = bookedRows(L, from);
-      var heads = [];
-      for (var rd = from; rd <= (L.bookings.rounds || 0); rd++) heads.push(rd);
+      var heads = recentRounds(L);
+      var rows = bookedRows(L, heads);
       return '<div class="bk-block"><h3 class="bk-h">'
         + '<a class="lg ' + esc(L.code) + '" href="' + esc(L.href) + '">'
         + esc(L.code) + '</a> ' + esc(L.name)
-        + ' <span class="faint">rounds ' + from + '\u2013' + (L.bookings.rounds || 0)
-        + '</span></h3>'
+        + ' <span class="faint">' + (C.roundsText ? C.roundsText(heads) : 'rounds ' + heads.join(', ')) + '</span></h3>'
         + bookedTable(rows, 10, { rounds: heads }) + '</div>';
     }).join('');
-    $('#bookedRecentSub').textContent = 'The five most recent rounds each division has '
-      + 'played. Early in a season that is every round it has played, so this table and '
-      + 'the one above say the same thing until round six.';
+    $('#bookedRecentSub').textContent = 'The last five rounds each division has '
+      + 'played. Early in a season that is every round, so this table and the one above '
+      + 'say the same thing until round six. A match brought forward from a later round '
+      + 'is not counted here.';
     $('#bookedRecentCard').hidden = false;
 
     /* ---- booking streaks, every division together ---- */
@@ -3514,7 +3666,7 @@
       return !sel || !sel.value || L.code === sel.value;
     })[0] || withLedger[0];
     var byClub = {};
-    bookedRows(pick, null).forEach(function (r) {
+    bookedRows(pick).forEach(function (r) {
       (byClub[r.c] = byClub[r.c] || []).push(r);
     });
     /* EVERY club in the division, not only the ones with a booking. A club
@@ -3538,13 +3690,13 @@
     $('#bookedClubCard').hidden = false;
 
     var totals = withLedger.reduce(function (a, L) {
-      var rows = bookedRows(L, null);
+      var rows = bookedRows(L);
       a.players += rows.length;
       a.cards += rows.reduce(function (x, r) { return x + r.cards; }, 0);
       return a;
     }, { players: 0, cards: 0 });
     var top = withLedger.reduce(function (m, L) {
-      var r = bookedRows(L, null)[0];
+      var r = bookedRows(L)[0];
       return r && (!m || r.cards > m.cards) ? r : m;
     }, null);
     $('#statsBooked').innerHTML = ''
@@ -3555,102 +3707,37 @@
           + '</b><span>most booked</span></div>' : '');
   }
 
-  /* ---- the three share cards ---- */
-  /* All three go through S.rankCard, which chooses portrait or a landscape
-     grid from the number of panels. The page does not pick a shape; three
-     divisions and twenty-four clubs are different pictures and the data says
-     which. */
-  function bookedShare(kind, btn) {
-    if (!S || !S.rankCard) return;
-    var withLedger = leaguesWithLedger();
-    if (!withLedger.length) return;
+  /* ---- the two share cards: most booked this season, and streaks ---- */
+  /* { spec, file, draw } for one of them, or null. /cards shows the same two. */
+  function bookedCardFor(kind) {
+    var leagues = leaguesWithLedger(), palettes = {}, rows;
+    if (!S || !S.rankCard || !S.streakCard || !leagues.length) return null;
+    leagues.forEach(function (L) { palettes[L.code] = paletteFor(L.code); });
+    var of = function (codes) { return { resultsTo: resultsTo(codes), madeAt: new Date().toISOString() }; };
     if (kind === 'streaks') {
-      if (!S.streakCard) return;
-      var sspec = {
-        league: 'ALL',
-        title: 'Booking streaks',
-        subtitle: 'Booked in 3+ of their last 5 · '
-          + withLedger.map(function (L) { return L.code; }).join(' · ') + ' · 2026-27',
-        rows: streakRows().slice(0, 10).map(function (r) {
-          return { n: r.n, c: r.c, code: r.L.code, ph: r.ph, dots: r.f.dots,
-                   hit: r.f.x + '/' + r.f.n,
-                   season: r.y != null ? Number(r.y).toFixed(2) + ' yellows per 90' : '',
-                   next: streakNext(r), prob: r.prob };
-        })
-      };
-      if (btn) { btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent;
-                 btn.textContent = 'Building\u2026'; }
-      S.streakCard(sspec).then(function (b) {
-        S.download(b, 'flag-and-card-booking-streaks.png');
-      }).catch(function (e) {
-        console.warn('[Flag & Card] streaks card:', e);
-      }).then(function () {
-        if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
+      rows = streakRows().slice(0, 10).map(function (r) {
+        return { n: r.n, c: r.c, code: r.L.code, dots: r.f.dots, hit: r.f.x + '/' + r.f.n,
+          season: r.y != null ? Number(r.y).toFixed(2) + ' yellows per 90' : '',
+          next: streakNext(r, true), prob: r.prob };
       });
-      return;
+      if (!rows.length) return null;
+      var streaks = { title: 'Booking streaks', subtitle: 'Booked in 3 or more of the last 5 matches they played',
+        rows: rows, palettes: palettes, meta: of(rows.map(function (r) { return r.code; })) };
+      return { spec: streaks, file: 'flag-and-card-booking-streaks.png', draw: function () { return S.streakCard(streaks); } };
     }
-    var spec, sel = $('#bookedClubLeague');
-    if (kind === 'clubs') {
-      var pick = withLedger.filter(function (L) {
-        return !sel || !sel.value || L.code === sel.value;
-      })[0] || withLedger[0];
-      var byClub = {};
-      bookedRows(pick, null).forEach(function (r) {
-        (byClub[r.c] = byClub[r.c] || []).push(r);
-      });
-      var clubs = (pick.clubs || []).map(function (c) { return c.short; })
-        .filter(Boolean).sort();
-      if (!clubs.length) clubs = Object.keys(byClub).sort();
-      spec = {
-        league: pick.code, limit: 5,
-        title: 'Most booked at every club',
-        subtitle: pick.name + ' \u00b7 2026-27 \u00b7 through round ' + (pick.bookings.rounds || 0),
-        panels: clubs.map(function (short) {
-          var cb = pick.clubBy[short] || { short: short };
-          return { title: clubName(pick, short), short: short, img: cb.img || null,
-                   rows: (byClub[short] || []).slice(0, 5).map(function (r) {
-                     return { n: r.n, v: r.cards, ph: r.ph };
-                   }) };
-        })
-      };
-    } else {
-      var recent = kind === 'recent';
-      spec = {
-        league: 'ALL', limit: 10,
-        /* ONE COLUMN when the rows carry cells. Five round markers plus a name
-           does not fit a third of a portrait card at any font worth reading. */
-        cols: recent ? 1 : null,
-        title: recent ? 'Most booked, last five rounds' : 'Most booked this season',
-        subtitle: withLedger.map(function (L) { return L.code; }).join(' \u00b7 ')
-          + ' \u00b7 2026-27',
-        panels: withLedger.map(function (L) {
-          var from = recent ? recentFrom(L) : null;
-          var heads = null;
-          if (recent) {
-            heads = [];
-            for (var rd = from; rd <= (L.bookings.rounds || 0); rd++) heads.push('R' + rd);
-          }
-          return {
-            code: L.code, title: L.name,
-            sub: recent ? 'rounds ' + from + '\u2013' + (L.bookings.rounds || 0)
-                        : 'through round ' + (L.bookings.rounds || 0),
-            cells: heads,
-            rows: bookedRows(L, from).slice(0, 10).map(function (r) {
-              return { n: r.n, c: r.c, v: r.cards, cells: r.cells, ph: r.ph };
-            })
-          };
-        })
-      };
-    }
-    if (btn) { btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent;
-               btn.textContent = 'Building\u2026'; }
-    S.rankCard(spec).then(function (b) {
-      S.download(b, 'flag-and-card-' + S.slug(spec.title) + '.png');
-    }).catch(function (e) {
-      console.warn('[Flag & Card] booked card:', e);
-    }).then(function () {
-      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
-    });
+    var spec = {
+      title: 'Most booked this season', subtitle: '2026-27, players with the most cards in each league', palettes: palettes,
+      panels: leagues.map(function (L) {
+        return { code: L.code, title: SC_NAMES[L.code] || L.name, sub: throughText(L),
+          rows: bookedRows(L).slice(0, 10).map(function (r) { return { n: r.n, c: r.c, v: r.cards }; }) };
+      }),
+      meta: of(leagues.map(function (L) { return L.code; }))
+    };
+    return { spec: spec, file: 'flag-and-card-most-booked-this-season.png', draw: function () { return S.rankCard(spec); } };
+  }
+  function bookedShare(kind, btn) {
+    var made = bookedCardFor(kind);
+    if (made) building(btn, made.draw(), made.file);
   }
 
   /* ═══════════════════════════════════════════════════════════
@@ -3825,7 +3912,7 @@
        with the view that shows more than one; putting it under today's card
        made the home page several phone screens long for a slip about next
        weekend. On /accas it is the whole point of the visit. */
-    if (!onRoute('season accas')) { card.hidden = true; NINE_BUILT = null; return; }
+    if (!onRoute('season accas')) { card.hidden = true; return; }
     var from = $('#day').value;
     var pool = weekPool(from);
     var got = C.accaAllocate(NINE.map(function (b) {
@@ -3834,9 +3921,9 @@
     /* NINE OR NOTHING. A six-fold under a "nine-fold" heading is the page
        lying about what it is showing, and out of season or in a thin week
        that is the common case rather than the rare one. */
-    if (!got) { card.hidden = true; NINE_BUILT = null; explainNine(from); return; }
+    if (!got) { card.hidden = true; explainNine(from); return; }
     var price = C.accaPrice(got.picks, C.TYPICAL_CARD_MARGIN);
-    if (!price) { card.hidden = true; NINE_BUILT = null; explainNine(from); return; }
+    if (!price) { card.hidden = true; explainNine(from); return; }
     card.hidden = false;
 
     var end = new Date(from + 'T00:00:00Z');
@@ -3876,10 +3963,6 @@
       + 'nine times — that is the ' + (price.marginDrag * 100).toFixed(1) + '% above. '
       + 'Research, not betting advice.';
 
-    NINE_BUILT = { picks: got.picks, price: price, from: from };
-    /* Shown only when share.js loaded AND knows this spec shape — an older
-       cached copy of the module would draw a card with nine blank rows. */
-    $('#nineShare').hidden = !(S && typeof S.nineFoldSpec === 'function');
   }
 
   /* Only shown in the accas view: in the single-date view the nine-fold is one
@@ -3909,32 +3992,6 @@
       + '<p style="margin:.5rem 0 0;font-size:13px">The day\'s acca above is unaffected.</p>';
   }
 
-  function shareNine(btn) {
-    if (!NINE_BUILT || !S || typeof S.nineFoldSpec !== 'function') return;
-    var end = new Date(NINE_BUILT.from + 'T00:00:00Z');
-    end.setUTCDate(end.getUTCDate() + WEEK_DAYS - 1);
-    var spec = S.nineFoldSpec({
-      /* ALL, so every leg gets tagged with its own division: three of the
-         nine come from a different competition than the other six and a card
-         that did not say so would be six club pairs and a reader guessing. */
-      league: 'ALL',
-      title: 'Card nine-fold',
-      subtitle: fmtDay(NINE_BUILT.from) + ' \u2013 ' + fmtDay(end.toISOString().slice(0, 10)),
-      legs: NINE_BUILT.picks.map(function (o) {
-        return { fx: o.fx, market: o.label, prob: o.prob, code: o.code };
-      }),
-      price: NINE_BUILT.price,
-      note: 'Fair odds per leg; total margined '
-        + Math.round(C.TYPICAL_CARD_MARGIN * 100) + '%.'
-    });
-    btn.dataset.label = btn.dataset.label || btn.textContent;
-    btn.disabled = true; btn.textContent = 'Building\u2026';
-    S.accaCard(spec)
-      .then(function (b) { S.download(b, spec.filename); })
-      .catch(function (e) { console.error(e); })
-      .then(function () { btn.disabled = false; btn.textContent = btn.dataset.label; });
-  }
-
   /* WHICH VIEW THIS PAGE IS, from the route rather than from a control. The
      three-way switcher became two URLs: /matches is the day, /today is the season.
      Kept as a function returning the old vocabulary so every call site below
@@ -3946,7 +4003,7 @@
      add a route here is silent: the head stamps data-route correctly, the CSS
      shows the right blocks, and the SCRIPT quietly builds the home page
      underneath them. It cost this route a debugging session. */
-  if (['front', 'season', 'accas', 'derbies', 'record', 'booked', 'europe', 'match'].indexOf(ROUTE) < 0) ROUTE = 'home';
+  if (['front', 'season', 'accas', 'derbies', 'record', 'booked', 'europe', 'match', 'cards'].indexOf(ROUTE) < 0) ROUTE = 'home';
   /* The accas and derbies routes show no fixture list, so which LIST they
      would have shown is not a question they ask. Both index and price exactly
      as the other two do — the slips and the derby heat are built off the same
@@ -3968,7 +4025,8 @@
        is marked here rather than in the markup, because one file is two pages
        and only one of them is current at a time. */
     var cur = document.querySelector(
-      ROUTE === 'front' ? '.lb-home'
+      /* /cards has no tab of its own. The homepage leads to it. */
+      ROUTE === 'front' || ROUTE === 'cards' ? '.lb-home'
       : ROUTE === 'season' ? '.lb-season'
       : ROUTE === 'accas' ? '.lb-accas'
       : ROUTE === 'derbies' ? '.lb-derbies'
@@ -3991,8 +4049,7 @@
        `= all` alone would UN-hide it in single-date mode on a browser with no
        canvas, where boot had deliberately hidden it. */
     $('#shareBtn').hidden = all || accas || !S;
-    $('#strongBtn').hidden = all || accas || !S || !S.strongestCard;
-    $('#calBtn').hidden = !all || !S || !S.calendarCard;
+    $('#strongBtn').hidden = all || accas || !S || !S.weekSpec;
     $('#multiOnly').hidden = !all;
     if (!all) { $('#reveal').hidden = true; $('#reveal').innerHTML = ''; }
     /* The fixture LIST, not the card that holds it — the view switcher and the
@@ -4022,8 +4079,8 @@
 
   /* ---- the combined card ------------------------------------------------ */
   /* ONE FIXTURE'S CARD, through the desks' own adapter.
-     S.jointMatchSpec reads the same priced row as S.deskMatchSpec, which the
-     league pages call, and adds the corners this page shows for the match.
+     S.jointMatchSpec is what the league pages call too, so a match has one
+     card wherever it is shared from.
      The season label and round word come from the league the fixture belongs
      to — a La Liga match must not be captioned "EFL Championship" because the
      page it was shared from lists three divisions. */
@@ -4074,10 +4131,10 @@
     return out;
   }
 
-  function shareSheet(fid, code, btn) {
-    if (!S || !S.statSheetCard) return;
+  /* { spec, file, draw }, or null. /cards shows the same one. */
+  function sheetCardFor(fid, code) {
     var p = pricedFor(fid, code);
-    if (!p) return;
+    if (!S || !S.statSheetCard || !p) return null;
     var meta = SHARE_META[code] || {};
     var status = {};
     [p.fx.h, p.fx.a].forEach(function (c) { status[c] = playerStatus(p.L, p.fx, c); });
@@ -4087,7 +4144,7 @@
       seasonLabel: meta.seasonLabel || p.L.name,
       roundWord: meta.roundWord || 'Matchday',
       clubBy: p.L.clubBy,
-      whenText: fmtWhen,
+      whenText: function () { return kickoffUK(p.L, p.fx); },
       /* This page holds three datasets at once, so the squad lookup is the
          one belonging to the fixture's OWN division — not a global. */
       squadOf: function (short) {
@@ -4097,19 +4154,22 @@
           return s.listed && named(s);
         });
       },
-      /* Same portrait and same badge the row on this page draws — see the note
-         on SHARE_CTX in the single-division decks. */
-      photoUrl: function (q) { return (q && q.ph) || null; },
-      palette: paletteFor(code),
+      pricedOffXI: !!(p.m && p.m.xi), palette: paletteFor(code),
+      meta: { resultsTo: resultsTo([code]), madeAt: new Date().toISOString() },
       recentFor: function (short) { return recentCards(p.L, short, 5); },
       basis: (meta.seasonLabel || p.L.name) + ' only'
     });
-    var label = btn ? btn.getAttribute('aria-label') : null;
-    if (btn) { btn.disabled = true; }
-    S.statSheetCard(spec)
-      .then(function (b) { S.download(b, spec.filename); })
+    return { spec: spec, file: spec.filename, draw: function () { return S.statSheetCard(spec); } };
+  }
+  function shareSheet(fid, code, btn) { sendCard(sheetCardFor(fid, code), btn); }
+  /* The buttons on a match, which keep their own label. */
+  function sendCard(made, btn) {
+    if (!made) return;
+    if (btn) btn.disabled = true;
+    made.draw()
+      .then(function (b) { S.download(b, made.file); })
       .catch(function (e) { if (window.console) console.error(e); })
-      .then(function () { if (btn) { btn.disabled = false; if (label) btn.setAttribute('aria-label', label); } });
+      .then(function () { if (btn) btn.disabled = false; });
   }
 
   /* Why a match has no corner numbers, in the match page's words. */
@@ -4119,56 +4179,40 @@
       : 'Not enough games yet to price this match.';
   }
 
-  /* The joint card, or the cards-only one when the browser still holds a
-     share.js from before it (assets are kept for five minutes). { spec, file,
-     draw }, or null for a match with no card. The homepage shows the same one. */
+  /* { spec, file, draw }, or null for a match with no card. The homepage shows
+     the same one. */
   function matchCardFor(fid, code) {
     var p = pricedFor(fid, code);
     if (!S || !p || calledOff(p.fx) || C.isPlayed(p.fx)) return null;
     var meta = SHARE_META[code] || {};
-    var joint = !!(S.jointMatchSpec && S.jointMatchCard);
     var ctx = {
       league: code,
       seasonLabel: meta.seasonLabel || p.L.name,
       roundWord: meta.roundWord || 'Matchday',
       clubBy: p.L.clubBy,
-      whenText: function () { return (joint ? kickoffUK : kickoffText)(p.L, p.fx); },
+      whenText: function () { return kickoffUK(p.L, p.fx); },
       /* The basis the price was computed on, from the pricing rather than from
          a reader's mark — see the note in share.js. */
       pricedOffXI: !!(p.m && p.m.xi),
       palette: paletteFor(code)
     };
-    if (joint) {
-      /* The corner rows run oldest first, so the last one dates the data. */
-      var played = (p.L.corners && p.L.corners.played) || [];
-      ctx.resultsTo = played.length ? played[played.length - 1][0] : null;
-      ctx.madeAt = new Date().toISOString();
-      ctx.cornersNote = cornersNote(p.L);
-      /* The match page's own list, so the two name the same players. */
-      ctx.risks = {};
-      ['home', 'away'].forEach(function (k) {
-        ctx.risks[p.fx[k === 'home' ? 'h' : 'a']] = riskList(p, k).map(function (t) {
-          return { name: t.p.n, prob: t.prob, mark: t.mark ? t.mark.text : null };
-        });
+    /* The corner rows run oldest first, so the last one dates the data. */
+    var played = (p.L.corners && p.L.corners.played) || [];
+    ctx.resultsTo = played.length ? played[played.length - 1][0] : null;
+    ctx.madeAt = new Date().toISOString();
+    ctx.cornersNote = cornersNote(p.L);
+    /* The match page's own list, so the two name the same players. */
+    ctx.risks = {};
+    ['home', 'away'].forEach(function (k) {
+      ctx.risks[p.fx[k === 'home' ? 'h' : 'a']] = riskList(p, k).map(function (t) {
+        return { name: t.p.n, prob: t.prob, mark: t.mark ? t.mark.text : null };
       });
-      ctx.cardNote = kickedOff(p.L, p.fx) ? 'Kicked off. These numbers do not use the live match.' : null;
-    }
-    /* The older card makes a double and a treble out of the players it lists, so
-       it lists only those who can be in one. */
-    var spec = joint ? S.jointMatchSpec(p, cornersOf(p), ctx)
-      : S.deskMatchSpec(forCard(p, legList(p, 'home'), legList(p, 'away')), ctx);
-    return { spec: spec, file: spec.filename, draw: function () { return joint ? S.jointMatchCard(spec) : S.matchCard(spec); } };
+    });
+    ctx.cardNote = kickedOff(p.L, p.fx) ? 'Kicked off. These numbers do not use the live match.' : null;
+    var spec = S.jointMatchSpec(p, cornersOf(p), ctx);
+    return { spec: spec, file: spec.filename, draw: function () { return S.jointMatchCard(spec); } };
   }
-  function shareFixture(fid, code, btn) {
-    var made = matchCardFor(fid, code);
-    if (!made) return;
-    var label = btn ? btn.getAttribute('aria-label') : null;
-    if (btn) { btn.disabled = true; }
-    made.draw()
-      .then(function (b) { S.download(b, made.file); })
-      .catch(function (e) { if (window.console) console.error(e); })
-      .then(function () { if (btn) { btn.disabled = false; if (label) btn.setAttribute('aria-label', label); } });
-  }
+  function shareFixture(fid, code, btn) { sendCard(matchCardFor(fid, code), btn); }
 
   /* ONE EUROPEAN TIE'S CARD, through share.js's own European adapter.
    *
@@ -4205,14 +4249,10 @@
          the card says both. The tie's season and the season of the domestic form
          behind the player rates are stated separately. */
       formSeason: '2026-27',
-      clubBy: clubBy, whenText: fmtWhen, palette: palette
+      clubBy: clubBy, whenText: function (d) { return cardDay(d) + ', ' + S.ukTime(new Date(d)); }, palette: palette,
+      resultsTo: resultsTo([r.Lh.code, r.La.code]), madeAt: new Date().toISOString()
     });
-    var label = btn ? btn.getAttribute('aria-label') : null;
-    if (btn) { btn.disabled = true; }
-    S.matchCard(spec)
-      .then(function (b) { S.download(b, spec.filename); })
-      .catch(function (e) { if (window.console) console.error(e); })
-      .then(function () { if (btn) { btn.disabled = false; if (label) btn.setAttribute('aria-label', label); } });
+    sendCard({ file: spec.filename, draw: function () { return S.jointMatchCard(spec); } }, btn);
   }
 
   /* The long form of a kick-off, for a card that outlives the page. fmtTime
@@ -4234,16 +4274,15 @@
     return {
       time: tbc || isNaN(d) ? 'TBC' : S.ukTime(d), tag: p.L.code,
       home: clubName(p.L, p.fx.h), away: clubName(p.L, p.fx.a),
-      cards: done ? null : p.m.expected, corners: corners ? corners.exp.total : null,
+      cards: done ? null : p.m.expected, over35: p.m.over ? p.m.over[3.5] : null, both: p.m.bothCarded, corners: corners ? corners.exp.total : null,
       state: done ? 'finished' : kickedOff(p.L, p.fx) ? 'live' : null
     };
   }
 
   /* Whether a date's card would have a number on it. A finished match has only
-     its corners to show, and the older card has no corners. */
+     its corners to show. */
   function dayShares(rows) {
-    var joint = !!(S && S.matchdaySpec && S.matchdayCard);
-    return playable(rows).some(function (p) { return !C.isPlayed(p.fx) || (joint && !!cornersOf(p)); });
+    return playable(rows).some(function (p) { return !C.isPlayed(p.fx) || !!cornersOf(p); });
   }
 
   /* Takes the date rather than reading the dropdown, because in the calendar
@@ -4252,8 +4291,7 @@
      card, whichever view you asked from.
 
      The matchday card: the date's matches that are on, in the order they have
-     on screen. A browser that still holds a share.js from before this card
-     (assets are kept for five minutes) draws the older one.
+     on screen.
 
      dayCardFor gives { spec, file, draw }, or null for a date with no card.
      The homepage shows the same one. */
@@ -4264,51 +4302,25 @@
   function dayCardFor(key) {
     var all = rowsFor(key), rows = playable(all);
     if (!S || !dayShares(all)) return null;
-    var spec, joint = !!(S.matchdaySpec && S.matchdayCard);
-    if (joint) {
-      spec = S.matchdaySpec(rows.map(dayRow), {
-        key: key, sort: dayOrder(all), total: rows.length,
-        /* The newest match in the corner rows, which run oldest first. */
-        resultsTo: rows.reduce(function (to, p) {
-          var played = (p.L.corners && p.L.corners.played) || [], last = played.length ? played[played.length - 1][0] : null;
-          return last && (!to || last > to) ? last : to;
-        }, null),
-        madeAt: new Date().toISOString()
-      });
-    } else spec = oldDaySpec(key);
-    return { spec: spec, file: 'flag-and-card-' + S.slug(key) + '.png',
-      draw: function () { return joint ? S.matchdayCard(spec) : S.roundCard(spec); } };
-  }
-  function oldDaySpec(key) {
-    /* No finished matches: this card has nowhere to say what their number is. */
-    var rows = playable(rowsFor(key, 'cards')).filter(function (p) { return !C.isPlayed(p.fx); });
-    var legs = rows.map(function (p) { return candidates(p, true)[0]; })
-      .filter(function (l) { return l && l.prob > 0; })
-      .sort(function (a, b) { return b.prob - a.prob; });
-    return {
-      league: 'ALL',
-      title: fmtDay(key),
-      subtitle: leaguesOn(key).join(' · ') + ' · hottest fixtures first',
-      fixtures: rows.map(function (p) {
-        var top = candidates(p)[0];
-        return {
-          home: p.fx.h, away: p.fx.a, tag: p.L.code,
-          heat: p.m.expected, heatLabel: 'cards',
-          top: top ? { name: top.name, prob: top.prob } : null
-        };
-      }),
-      legs: legs,
-      accaHeading: 'ACCA BUILDER · ACROSS LEAGUES',
-      note: 'One leg a match across different leagues — closer to independent '
-          + 'than a same-match combo · research, not a guarantee'
-    };
+    var spec = S.matchdaySpec(rows.map(dayRow), {
+      key: key, sort: dayOrder(all), total: rows.length,
+      resultsTo: resultsTo(rows.map(function (p) { return p.L.code; })),
+      madeAt: new Date().toISOString()
+    });
+    return { spec: spec, file: 'flag-and-card-' + S.slug(key) + '.png', draw: function () { return S.matchdayCard(spec); } };
   }
 
-  /* ---- the strongest games card -----------------------------------------
-     The week ahead across every league, the most cards expected first, as one
+  /* ---- the week ahead card -----------------------------------------------
+     The next seven days across every league, the most cards expected first, as one
      shareable card. PLDCore.strongestGames does the choosing; every number it
      is given is this page's own price for the fixture, so the card and the
      rows on screen cannot disagree. Exposed for scripts/check-strongest.mjs. */
+  /* "Sun 4 Apr", as every card writes a day, whatever the reader's own style. */
+  function cardDay(at, year) {
+    var o = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' };
+    if (year) o.year = 'numeric';
+    return new Date(at).toLocaleDateString('en-GB', o).replace(',', '');
+  }
   function strongestRows() {
     var tbc = {};
     LEAGUES.forEach(function (L) { tbc[L.code] = C.kickoffTbc(L.fixtures); });
@@ -4319,33 +4331,29 @@
         code: p.L.code, id: p.fx.id, kickoff: p.fx.d,
         finished: !(st === 'NS' || st === 'TBD'),
         home: p.fx.h, away: p.fx.a, homeName: club(p.fx.h), awayName: club(p.fx.a),
-        when: tbc[p.L.code] && tbc[p.L.code].has(String(p.fx.id))
-          ? new Date(p.fx.d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · time TBC'
-          : fmtWhen(p.fx.d),
-        ref: p.ref && p.ref.ref ? p.ref.ref.n : (p.ref && p.ref.name) || null,
+        /* Like the picks, read only for the games chosen, not the whole season. */
+        get when() {
+          return tbc[p.L.code] && tbc[p.L.code].has(String(p.fx.id))
+            ? cardDay(p.fx.d) + ' · time TBC'
+            : cardDay(p.fx.d) + ', ' + S.ukTime(new Date(p.fx.d));
+        },
+        ref: (p.ref && (p.ref.name || (p.ref.ref && p.ref.ref.n))) || null,
         refFactor: p.factor,
         exp: p.m.expected, o35: p.m.over ? p.m.over[3.5] : null,
-        /* Read only for the games chosen, not for the whole season. */
-        get picks() { return candidates(p).slice(0, 3).map(function (t) { return { name: t.name, prob: t.prob }; }); }
+        get picks() { return candidates(p, false, true).slice(0, 3).map(function (t) { return { name: t.name, prob: t.prob }; }); }
       };
     });
   }
   function strongestSpec(now) {
     var rows = C.strongestGames(strongestRows(), { now: now || new Date().toISOString() });
-    return {
-      title: 'Strongest card games',
-      subtitle: 'Next ' + C.STRONGEST_DAYS + ' days · every league · most cards expected first',
-      rows: rows,
-      note: rows.some(function (r) { return r.refDriven; })
-        ? 'Referee-driven: adjustment ×' + C.STRONGEST_REF_FLAG.toFixed(2)
-          + '+, which our test found barely predicts bookings'
-        : 'Research, not advice · prices are model estimates'
-    };
+    return S.weekSpec(rows, { days: C.STRONGEST_DAYS, flag: C.STRONGEST_REF_FLAG,
+      resultsTo: resultsTo(rows.map(function (r) { return r.code; })), madeAt: new Date().toISOString() });
   }
   window.__strongestSpec = strongestSpec;
   function shareStrongest(btn) {
-    if (!S || !S.strongestCard) return;
-    building(btn, S.strongestCard(strongestSpec()), 'flag-and-card-strongest-games.png');
+    if (!S || !S.weekSpec) return;
+    var spec = strongestSpec();
+    building(btn, S.strongestCard(spec), spec.filename);
   }
 
   /* Shared so the two cards cannot disagree about what a button does while it
@@ -4361,98 +4369,6 @@
       .then(function (b) { S.download(b, filename); })
       .catch(function (e) { console.error(e); })
       .then(function () { btn.isBuilding = false; btn.disabled = false; btn.textContent = label; });
-  }
-
-  /* ---- the card for the whole calendar ---------------------------------- */
-  /*
-   * One card for the season rather than one per date. It cannot list the
-   * fixtures — there are ~1,300 of them — so it ranks the DATES by the total
-   * cards expected across everything played on them, and each row says how many
-   * matches its number is made of so the ranking reads as volume rather than
-   * intensity.
-   *
-   * It covers exactly what the calendar on screen covers. If you have filtered
-   * to multi-league dates, or folded away the ones already played, the card
-   * follows — a share button that quietly exported something other than what
-   * you were looking at would be worse than no button.
-   */
-  function shortDay(k) {
-    var d = new Date(k + 'T12:00:00Z');
-    return isNaN(d) ? k : d.toLocaleDateString(undefined,
-      { weekday: 'short', day: 'numeric', month: 'short' });
-  }
-
-  function shareCalendar() {
-    if (!S || !S.calendarCard) return;
-    var keys = calendarKeys();
-    if (!keys.length) return;
-
-    /* Every fixture in the calendar as it is currently filtered, hottest
-       first. Ranked as FIXTURES rather than as dates: a date's total is
-       dominated by how many matches happen to be scheduled on it, so ranking
-       dates sorts the fixture list rather than the football. */
-    var all = [];
-    keys.forEach(function (k) {
-      playable(rowsFor(k, 'cards')).forEach(function (p) { all.push({ k: k, p: p }); });
-    });
-    all.sort(function (a, b) { return b.p.m.expected - a.p.m.expected; });
-
-    /* CAPPED AT THREE A LEAGUE AND ONE A CLUB. Taken straight, the top eight
-       were eight La Liga fixtures, six of them Sevilla's — which is not a
-       finding about the season, it is two facts restated: Spain cards more
-       than England (4.41 a game against 3.71), and a club with a high rate
-       plays 38 times. A cross-league card whose every row is one league tells
-       a reader nothing they could act on, so the ranking is diversified and
-       the card says on its face that it was. */
-    var perLeague = {}, usedClub = {}, top = [];
-    all.forEach(function (r) {
-      if (top.length >= 8) return;
-      var code = r.p.L.code;
-      if ((perLeague[code] || 0) >= 3) return;
-      if (usedClub[code + r.p.fx.h] || usedClub[code + r.p.fx.a]) return;
-      perLeague[code] = (perLeague[code] || 0) + 1;
-      usedClub[code + r.p.fx.h] = usedClub[code + r.p.fx.a] = 1;
-      top.push(r);
-    });
-
-    var multi = keys.filter(function (k) { return leaguesOn(k).length > 1; }).length;
-    var three = keys.filter(function (k) { return leaguesOn(k).length > 2; }).length;
-
-    var spec = {
-      league: 'ALL',
-      title: 'The season\'s hottest cards',
-      subtitle: shortDay(keys[0]) + ' – ' + fmtDay(keys[keys.length - 1]),
-      stats: [
-        { value: keys.length, label: 'match dates' },
-        { value: all.length, label: 'fixtures priced' },
-        { value: multi, label: '2+ leagues' },
-        { value: three, label: 'all three' }
-      ],
-      fixtures: top.map(function (r) {
-        var t = candidates(r.p)[0];
-        return {
-          date: shortDay(r.k), home: r.p.fx.h, away: r.p.fx.a, tag: r.p.L.code,
-          heat: r.p.m.expected,
-          top: t ? { name: t.name, prob: t.prob } : null
-        };
-      }),
-      /* Legs drawn from the hottest fixtures, which sit on different dates in
-         different competitions — the most nearly independent set this site can
-         put on a card. accaStrip drops a repeated player, which matters here
-         and nowhere else: across dates the same name tops more than one. */
-      legs: top.map(function (r) { return candidates(r.p, true)[0]; })
-        .filter(function (l) { return l && l.prob > 0; })
-        .sort(function (a, b) { return b.prob - a.prob; }),
-      accaHeading: 'ACCA BUILDER · ACROSS DATES',
-      coverage: {
-        dates: keys.length, matches: all.length, shown: top.length,
-        filter: 'max 3 a league, 1 a club · '
-              + ($('#multiChk').checked ? 'multi-league dates only'
-                : (showPast ? 'whole season' : 'from today'))
-      },
-      note: 'Legs on different days · research, not a guarantee'
-    };
-    building($('#calBtn'), S.calendarCard(spec), 'flag-and-card-calendar.png');
   }
 
   /* ---- the acca record -------------------------------------------------
@@ -4478,10 +4394,13 @@
      the row above it. */
   var TRACK = { by: {}, legs: {} };
 
+  function accaMeta(row, legs) {
+    return { resultsTo: resultsTo(legs.map(function (l) { return l.league || row.league; })), madeAt: new Date().toISOString() };
+  }
   function shareAcca(id, btn) {
     var row = TRACK.by[id];
     if (!row || !S) return;
-    var spec = S.accaRowSpec(row, TRACK.legs[id] || []);
+    var legs = TRACK.legs[id] || [], spec = S.accaRowSpec(row, legs, accaMeta(row, legs));
     btn.dataset.label = btn.dataset.label || btn.textContent;
     btn.disabled = true; btn.textContent = 'Building…';
     S.accaCard(spec)
@@ -4586,29 +4505,33 @@
     if (b) shareAcca(b.dataset.shareAcca, b);
   });
 
-  function loadTrack() {
+  /* The logged accas and their legs, or null when there are none. */
+  function trackRows() {
     var h = { apikey: SUPA.key, Authorization: 'Bearer ' + SUPA.key };
     var q = '?select=*&order=kickoff_first.desc&limit=40';
-    fetch(SUPA.url + '/rest/v1/plb_accas' + q, { headers: h })
+    return fetch(SUPA.url + '/rest/v1/plb_accas' + q, { headers: h })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (accas) {
-        if (!accas.length) return;
+        if (!accas.length) return null;
         var ids = accas.map(function (a) { return '"' + a.id + '"'; }).join(',');
         return fetch(SUPA.url + '/rest/v1/plb_acca_legs?select=*&order=leg.asc&acca_id=in.(' + ids + ')', { headers: h })
           .then(function (r) { return r.ok ? r.json() : []; })
           .then(function (legs) {
             var by = {};
             legs.forEach(function (l) { (by[l.acca_id] = by[l.acca_id] || []).push(l); });
-            renderTrack(accas, by);
+            return { accas: accas, by: by };
           });
-      })
+      });
+  }
+  function loadTrack() {
+    trackRows().then(function (t) { if (t) renderTrack(t.accas, t.by); })
       /* A tracker that cannot load is hidden, not shown empty: an empty record
          reads as "nothing was ever recommended", which is a different and
          flattering claim. */
       .catch(function () { $('#trackCard').hidden = true; });
   }
 
-  /* ---- the league cheat sheets: /today?sheet=PL ---------------------------
+  /* ---- one league's round: /today?sheet=PL --------------------------------
    * /corners has a button for each league. That page carries no card numbers,
    * so its buttons come here. The preview opens at once and says what it is
    * waiting for, because the prices take a moment and may not come. */
@@ -4631,7 +4554,7 @@
   function sheetOpen(code) {
     var d = $('#csDlg');
     SHEET.code = code;
-    $('#csTitle').textContent = SHEET_LEAGUES[code] + ' cheat sheet';
+    $('#csTitle').textContent = SHEET_LEAGUES[code] + ' round';
     sheetSay('Getting the numbers ready.');
     $('#csClose').addEventListener('click', sheetClose);
     $('#csAgain').addEventListener('click', function () { location.reload(); });
@@ -4700,29 +4623,17 @@
     sheetSay('Getting the numbers ready.');
     sheetFill();
   }
-  /* What goes on the sheet, or the words to show when there is nothing to draw.
-     The card number, time and state of each match come from dayRow, as they do
+  /* What goes on the card, or the words to show when there is nothing to draw.
+     The card numbers, time and state of each match come from dayRow, as they do
      on the matchday card. */
   function sheetSpec(L) {
-    var now = new Date(), at = now.toISOString(), due = CC.nextRound(L.corners.ahead || L.corners.upcoming, at);
-    /* One or two matches are not a round, and nor are parts of two. */
-    if (due.length < 3 || due.some(function (f) { return f.r !== due[0].r; })) return 'No round to share yet';
-    var card = CC.shareCard(L.corners, at);
-    if (!card || card.fixtures.length < 3) return 'Not enough games yet to price this round.';
-    var byId = {}, rounds = {}, played = L.corners.played;
-    card.fixtures.forEach(function (f) {
-      var fx = L.fixtures.filter(function (g) { return g.id === f.fx.id; })[0];
-      var d = dayRow(pricedFor(fx.id, L.code) || price(L, fx));
-      d.referee = fx.ref ? S.refDisplay(fx.ref, L.code) : null;
-      byId[fx.id] = d; rounds[fx.r] = true;
+    var spec = S.leagueRoundSpec({
+      corners: L.corners, CC: CC, fixtures: L.fixtures, roundWord: (SHARE_META[L.code] || {}).roundWord,
+      palette: paletteFor(L.code), resultsTo: resultsTo([L.code]),
+      row: function (fx) { return dayRow(pricedFor(fx.id, L.code) || price(L, fx)); }
     });
-    SHEET.start = Math.min.apply(null, due.map(function (f) { return new Date(f.d).getTime(); }));
-    return S.cheatSheetSpec(L.corners, card, byId, {
-      roundWord: (SHARE_META[L.code] || {}).roundWord, palette: paletteFor(L.code),
-      /* The size of the round, without the called-off matches. */
-      total: L.fixtures.filter(function (f) { return rounds[f.r] && CC.CALLED_OFF.indexOf(f.st) < 0; }).length,
-      resultsTo: played.length ? played[played.length - 1][0] : null, madeAt: now.toISOString()
-    });
+    SHEET.start = spec.start || null;
+    return spec;
   }
   function sheetDraw(L) {
     var turn = ++SHEET.turn;
@@ -4730,9 +4641,9 @@
     var bad = function (e) {
       if (SHEET.turn !== turn) return;
       if (window.console && console.error) console.error(e);
-      sheetSay('The cheat sheet could not be drawn. Try again.', true);
+      sheetSay('The card could not be drawn. Try again.', true);
     };
-    if (!S || !S.cheatSheetSpec || !S.cheatSheetCard) {
+    if (!S || !S.leagueRoundSpec) {
       sheetSay('Part of this page is out of date or did not load. Wait five minutes, then try again.', true);
       return Promise.resolve();
     }
@@ -4782,12 +4693,361 @@
     if (!SHEET.blob || SHEET.busy) return;
     SHEET.busy = 1; sheetSay('');
     sendPicture(SHEET.blob, SHEET.name, share).then(function (how) {
-      if (share && how !== 'share' && how !== 'cancelled') sheetSay('This browser cannot share pictures, so the cheat sheet was saved.');
-    }).catch(function () { sheetSay('The cheat sheet could not be saved. Try again.'); })
+      if (share && how !== 'share' && how !== 'cancelled') sheetSay('This browser cannot share pictures, so the card was saved.');
+    }).catch(function () { sheetSay('The card could not be saved. Try again.'); })
       .then(function () {
         SHEET.busy = 0;
         if (SHEET.missed) { SHEET.missed = false; sheetFresh(); }
       });
+  }
+
+  /* ---- all share cards: /cards --------------------------------------------
+   * Every card the site can draw from what this page already holds. Each comes
+   * from the function its own button uses, so a card here and the same card
+   * there cannot differ.
+   *
+   * What each card says is worked out at once, because a card with nothing to
+   * draw has no place on the page. The picture is drawn as its place comes near
+   * the screen, one at a time. */
+  var SC = { all: [], by: {}, drawing: false, league: {}, asked: false, track: null, note: '', match: null, pick: null };
+  var SC_PARTS = { scDay: ['scAll', 'scRefs', 'scAcca'], scWeek: ['scStrong'], scOne: ['scMatch', 'scSheet'], scLeague: ['scRound', 'scBoard'], scPlayers: ['scRank', 'scStreak'] };
+  var SC_NAMES = { PL: 'Premier League', EFLC: 'Championship', LL: 'La Liga', SA: 'Serie A' };
+  Object.keys(SC_PARTS).forEach(function (part) {
+    SC_PARTS[part].forEach(function (id) {
+      var c = cardSlot(id);
+      c.made = null; c.turn = 0; c.near = false;
+      SC.by[id] = c; SC.all.push(c);
+    });
+  });
+
+  /* made = { spec, file, draw, alt, what, name }, or null to leave it out. */
+  function scPut(id, made) {
+    var c = SC.by[id], img = $('#' + id + 'Img');
+    c.made = made; c.turn++; c.blob = null; c.tried = false;
+    /* The old picture is let go of here, so changing cards does not pile up. */
+    img.hidden = true; img.removeAttribute('src'); img.alt = '';
+    cardSay(c, ''); cardReady(c);
+    $('#' + id).hidden = !made;
+    if (made) {
+      if (made.name) $('#' + id + 'Name').textContent = made.name;
+      $('#' + id + 'What').textContent = made.what;
+    }
+    scParts();
+  }
+  /* A part of the page with no cards left goes too, unless it has another match
+     or another league to pick. */
+  var SC_PICKS = { scOne: 'scMatchPick', scLeague: 'scLeaguePick' };
+  function scParts() {
+    if (SC.building) return;
+    Object.keys(SC_PARTS).forEach(function (part) {
+      var pick = SC_PICKS[part];
+      $('#' + part).hidden = !(pick && $('#' + pick).innerHTML) && SC_PARTS[part].every(function (id) { return !SC.by[id].made; });
+    });
+    var none = SC.all.every(function (c) { return !c.made; });
+    $('#scNote').removeAttribute('data-wait');
+    $('#scNote').textContent = SC.note || (none ? 'There are no cards to share yet.' : '');
+  }
+  function scNext() {
+    if (SC.drawing || SC.building) return;
+    var c = SC.all.filter(function (o) { return o.made && o.near && !o.blob && !o.tried; })[0];
+    if (!c) return;
+    /* Once each, so one that will not draw cannot go round for ever. */
+    c.tried = true;
+    var made = c.made, turn = c.turn;
+    SC.drawing = true;
+    Promise.resolve().then(function () { return inTime(made.draw()); }).then(function (blob) {
+      if (!blob) throw new Error('no picture');
+      return pictureURL(blob).then(function (url) {
+        /* Another match or another league was picked while this was drawn. */
+        if (turn !== c.turn) return;
+        var img = $('#' + c.id + 'Img');
+        img.src = url; img.alt = made.alt(made.spec); img.hidden = false;
+        c.blob = blob; c.name = made.file;
+        cardReady(c);
+      });
+    }).catch(function (e) {
+      if (window.console && console.error) console.error(e);
+      if (turn === c.turn) scPut(c.id, null);
+    }).then(function () {
+      SC.drawing = false;
+      setTimeout(scNext, 0);
+    });
+  }
+
+  /* ---- what each card is ---- */
+  function scDayOf(key, opts) {
+    return new Date(key + 'T12:00:00Z').toLocaleDateString('en-GB', opts || { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  }
+  function scRefs(key) {
+    var made = refsCardFor(key);
+    return made && Object.assign(made, { alt: refsAlt, what: 'Yellow cards a game for the referees on ' + scDayOf(key) + ', each against their league\u2019s average.' });
+  }
+  function scAll(key) {
+    var made = dayCardFor(key);
+    return made && Object.assign(made, { alt: dayAlt, what: 'Expected cards and corners for ' + scDayOf(key) + '.' });
+  }
+  function scStrong() {
+    var spec = S.weekSpec ? strongestSpec() : null, r = spec && spec.rows[0];
+    return r ? {
+      spec: spec, file: spec.filename, draw: function () { return S.strongestCard(spec); },
+      what: 'The matches with the most cards expected in the next ' + C.STRONGEST_DAYS + ' days.',
+      alt: function () {
+        return 'Card for the week ahead, most cards expected first. First, ' + r.homeName + ' v ' + r.awayName + ', ' + r.when + ': '
+          + Number(r.exp).toFixed(2) + ' cards expected.';
+      }
+    } : null;
+  }
+  /* The logged acca to share: open, whole, and with every match still to start.
+     The one across the leagues comes first, then the soonest. */
+  function scAccaPick(track) {
+    var now = Date.now();
+    return track.accas.filter(function (a) {
+      var legs = track.by[a.id] || [];
+      return a.status === 'open' && Date.parse(a.kickoff_first) > now && legs.length > 1 && legs.length === Number(a.legs)
+        && Number(a.fair_odds) > 1 && Number(a.priced_odds) > 1 && legs.every(function (l) {
+          var p = pricedFor(l.fixture_id, l.league || a.league);
+          if (!p || !toStart(p)) return false;
+          /* Nobody is recommended once he is known to be out. */
+          var him = p.L.players.filter(function (q) { return q.n === l.player && q.c === l.club; })[0];
+          var is = him && playerStatus(p.L, p.fx, l.club)(him);
+          return !is || (is.listed && !(is.mark && is.mark.text !== 'DOUBT'));
+        });
+    }).sort(function (a, b) {
+      return (a.matchday == null ? 0 : 1) - (b.matchday == null ? 0 : 1) || Date.parse(a.kickoff_first) - Date.parse(b.kickoff_first);
+    })[0] || null;
+  }
+  function scAcca(track) {
+    var row = track && S.accaCard && S.accaRowSpec ? scAccaPick(track) : null;
+    if (!row) return null;
+    var legs = track.by[row.id], spec = S.accaRowSpec(row, legs, accaMeta(row, legs));
+    /* The chance the card prints. */
+    var p = 1 / Number(row.fair_odds), chance = (p * 100).toFixed(2) + '%';
+    return {
+      spec: spec, file: spec.filename, draw: function () { return S.accaCard(spec); },
+      what: legs.length + ' players to be booked. Our numbers make the chance ' + chance
+        + (p < 0.5 ? ', so it is more likely to lose than win.' : '. It can still lose.'),
+      alt: function () {
+        return 'Card for a recommended acca, ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.legs.map(function (l) {
+          return l.player + ' ' + Math.round(l.prob * 100) + '%';
+        }).join(', ') + '. ' + spec.chance + ' Chance of all of them: ' + chance + '.';
+      }
+    };
+  }
+  function scMatch(value) {
+    var at = String(value).split('|'), made = matchCardFor(at[1], at[0]);
+    return made && Object.assign(made, { alt: matchAlt, name: made.spec.title, what: 'Cards, corners and the players most likely to be booked.' });
+  }
+  function scSheet(value) {
+    var at = String(value).split('|'), made = sheetCardFor(at[1], at[0]), spec = made && made.spec;
+    return made && Object.assign(made, { what: 'Every number behind the match, on one wide picture.', alt: function () {
+      var top = [spec.home, spec.away].map(function (t) { return t.panels[0].rows[0] && t.panels[0].rows[0].n + ' ' + t.panels[0].rows[0].v; }).filter(Boolean);
+      return 'Stat sheet for ' + spec.home.name + ' v ' + spec.away.name + ', ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. '
+        + Number(spec.match.expected).toFixed(1) + ' cards expected.' + (top.length ? ' Most likely to be booked: ' + top.join(', ') + '.' : '');
+    } });
+  }
+
+  /* ONE LEAGUE, ONE ROUND, and the same round on both cards: the next one, or
+     what is left of this one. By its code, not by the object: a league that
+     comes in late has every league read again, into new ones. */
+  function scLeft(L) {
+    if (!SC.league[L.code]) {
+      var due = CC && L.corners ? CC.nextRound(L.corners.ahead || L.corners.upcoming, new Date().toISOString()) : [];
+      var whole = due.length > 2 && due.every(function (f) { return f.r === due[0].r; });
+      var round = whole ? due[0].r : C.currentRound(L.fixtures);
+      SC.league[L.code] = { round: round, list: ALL.filter(function (p) { return p.L.code === L.code && p.fx.r === round && toStart(p); }) };
+    }
+    return SC.league[L.code];
+  }
+  function scRound(L) {
+    var spec = S.leagueRoundSpec && CC && L.corners ? sheetSpec(L) : '', f = spec.rows && spec.rows[0];
+    return f ? { spec: spec, file: spec.filename, draw: function () { return S.cheatSheetCard(spec); }, name: spec.title,
+      what: spec.corners ? 'Expected cards and corners for every match of the round.' : 'Expected cards for every match of the round.',
+      alt: function () {
+        return spec.title + ', ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. First, ' + f.home.name + ' v ' + f.away.name + ': ' + expectedText(f.cards, f.corners || '') + '.';
+      } } : null;
+  }
+  /* The players are the ones this page lists, so nobody marked OUT is here. */
+  function scBoard(L) {
+    var now = scLeft(L), meta = SHARE_META[L.code] || {}, word = meta.roundWord || 'Matchday';
+    if (!S.deskBoardSpec || !now.list.length) return null;
+    var spec = S.deskBoardSpec(now.list.map(function (p) { return forCard(p, legList(p, 'home'), legList(p, 'away')); }), {
+      league: L.code, round: now.round, roundWord: word, seasonLabel: meta.seasonLabel || L.name,
+      clubBy: L.clubBy, palette: paletteFor(L.code), meta: { resultsTo: resultsTo([L.code]), madeAt: new Date().toISOString() }
+    }), r = spec.rows[0];
+    return r ? { spec: spec, file: spec.filename, draw: function () { return S.bookingBoardCard(spec); },
+      what: SC_NAMES[L.code] + ', ' + word + ' ' + now.round + ', the players most likely to be booked.', alt: function () {
+        return 'Players to watch, ' + SC_NAMES[L.code] + ', ' + word + ' ' + now.round + '. Most likely to be booked: ' + r.name + ', ' + Math.round(r.prob * 100) + '%.';
+      } } : null;
+  }
+  /* Both cards for one league, and whether there was either. Worked out for the
+     league on show only: all four held a slow phone up for seconds. */
+  function scLeague(code) {
+    var L = LEAGUES.filter(function (l) { return l.code === code; })[0];
+    var made = [scRound, scBoard].map(function (make) { return L ? attempt(function () { return make(L); }) : null; });
+    scPut('scRound', made[0]); scPut('scBoard', made[1]);
+    return !!(made[0] || made[1]);
+  }
+  function scRank() {
+    var made = bookedCardFor('league');
+    return made && Object.assign(made, { what: 'The ten players with the most cards in each league.', alt: function (spec) {
+      return 'Card for the most booked players this season. ' + spec.panels.map(function (p) {
+        return p.title + ': ' + (p.rows[0] ? p.rows[0].n + ' ' + p.rows[0].v : 'nobody yet');
+      }).join('. ') + '.';
+    } });
+  }
+  function scStreak() {
+    var made = bookedCardFor('streaks');
+    return made && Object.assign(made, { what: 'Players booked in at least three of their last five matches.', alt: function (spec) {
+      return 'Card for booking streaks. ' + spec.rows.slice(0, 3).map(function (r) { return r.n + ' ' + r.hit; }).join(', ') + '.';
+    } });
+  }
+
+  /* ---- the page ---- */
+  function scMatches(key) {
+    var end = Date.now() + 7 * 86400000, days = {};
+    ALL.filter(function (p) { return toStart(p) && Date.parse(p.fx.d) <= end; })
+      .sort(function (a, b) { return Date.parse(a.fx.d) - Date.parse(b.fx.d); })
+      .forEach(function (p) { var k = sheetDay(p.fx.d); (days[k] = days[k] || []).push(p); });
+    /* The day the page is about is there even when it is more than a week off. */
+    if (key && !days[key]) days[key] = DAYS[key].filter(toStart);
+    var most = key && rowsFor(key, 'cards').filter(toStart)[0];
+    $('#scMatchPick').innerHTML = Object.keys(days).sort().map(function (k) {
+      return '<optgroup label="' + esc(scDayOf(k)) + '">' + days[k].map(function (p) {
+        return '<option value="' + p.L.code + '|' + esc(p.fx.id) + '">' + esc(clubName(p.L, p.fx.h) + ' v ' + clubName(p.L, p.fx.a)) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    /* A league that comes in late draws the page again. What was picked stays. */
+    var value = SC.match || (most ? most.L.code + '|' + most.fx.id : '');
+    $('#scMatchPick').value = value;
+    return value;
+  }
+  /* ONE STEP AT A TIME. Working out four leagues and ten cards in one go held a
+     slow phone still for seconds, so it gets its turn back between steps. The
+     page shows nothing new until the last one, so nothing moves under a thumb.
+     A league that comes in late starts again, and the old steps stop. */
+  function scSteps(steps) {
+    var turn = SC.building = {};
+    (function next() {
+      setTimeout(function () {
+        if (SC.building !== turn) return;
+        var step = steps.shift();
+        if (!step) { SC.building = null; return; }
+        try { step(); } catch (err) {
+          SC.building = null; bootFailed(err);
+          if (window.console && console.error) console.error('today boot failed', err);
+          return;
+        }
+        next();
+      }, 0);
+    })();
+  }
+  function scDraw() {
+    scSteps(readFrames().filter(function (L) { return !(L.code in FRONT.got); }).map(function (L) {
+      return function () { frontPrice(L); };
+    }).concat(scCards));
+  }
+  function scCards() {
+    frontLoad();
+    FRONT.open = ALL.filter(toStart);
+    SC.league = {};
+    var coming = FRONT.waiting.map(function (s) { return s.name; });
+    var missing = SOURCES.filter(function (s) {
+      return coming.indexOf(s.name) < 0 && !LEAGUES.some(function (L) { return L.code === s.code; });
+    }).map(function (s) { return s.name; });
+    SC.note = !LEAGUES.length && !coming.length ? 'The match data could not be loaded. Reload the page to try again.'
+      : [missing.length ? 'The ' + names(missing) + ' data could not be loaded, so these cards do not cover ' + (missing.length > 1 ? 'them.' : 'it.') : '',
+        coming.length ? 'Still loading: ' + names(coming) + '.' : ''].filter(Boolean).join(' ');
+    if (!S || !S.download) {
+      SC.note = OLD_FILES ? 'This page was updated a moment ago. Reload it in five minutes to see the cards.'
+        : 'The cards could not be loaded. Reload the page to try again.';
+      SC.building = null; scParts();
+      return;
+    }
+    var key = frontDay(), put = function (id, make) { return function () { scPut(id, attempt(make)); }; };
+    $('#scDayHead').textContent = key ? 'The day: ' + scDayOf(key) : 'The day';
+    scSteps([
+      put('scAll', function () { return key && scAll(key); }),
+      put('scRefs', function () { return key && scRefs(key); }),
+      put('scAcca', function () { return scAcca(SC.track); }),
+      put('scStrong', scStrong),
+      function () { SC.first = scMatches(key); scPut('scMatch', attempt(function () { return SC.first && scMatch(SC.first); })); },
+      put('scSheet', function () { return SC.first && scSheet(SC.first); }),
+      scLeagues,
+      put('scRank', scRank),
+      put('scStreak', scStreak),
+      scShow
+    ]);
+  }
+  /* Only the leagues with a match left in their round. The page opens on the
+     first that really has a card. */
+  function scLeagues() {
+    var codes = Object.keys(SC_NAMES).filter(function (code) {
+      var L = LEAGUES.filter(function (l) { return l.code === code; })[0];
+      return L && attempt(function () { return scLeft(L).list.length; });
+    });
+    if (SC.pick) scLeague(SC.pick);
+    else while (codes.length && !scLeague(codes[0])) codes.shift();
+    if (!codes.length) scLeague('');
+    $('#scLeaguePick').innerHTML = codes.map(function (code) { return '<option value="' + code + '">' + SC_NAMES[code] + '</option>'; }).join('');
+    $('#scLeaguePick').value = SC.pick || codes[0] || '';
+  }
+  function scShow() {
+    SC.building = null;
+    scParts();
+    afterPaint(scNext);
+    if (SC.asked) return;
+    SC.asked = true;
+    afterPaint(function () {
+      trackRows().then(function (track) {
+        SC.track = track;
+        scPut('scAcca', attempt(function () { return scAcca(track); }));
+        scNext();
+      }).catch(function () { /* No record, no acca card. */ });
+    });
+  }
+  function scWait() {
+    var waiting = SOURCES.filter(function (s) { return frameState(s) === 'loading'; });
+    var late = Date.now() - FRONT.from >= FRONT_WAIT;
+    if ((!waiting.length || late) && (FRONT.waiting === null || waiting.length !== FRONT.waiting.length)) {
+      FRONT.waiting = waiting;
+      try { scDraw(); } catch (err) {
+        bootFailed(err);
+        if (window.console && console.error) console.error('today boot failed', err);
+      }
+    }
+    if (waiting.length) setTimeout(scWait, late ? 1000 : 50);
+  }
+  /* Seen again: the homepage's own rule, over every match a card here can hold,
+     and never more than an hour old. */
+  function scFresh() {
+    if (document.visibilityState !== 'visible' || FRONT.leaving || FRONT.waiting === null) return;
+    if (SC.all.some(cardBusy)) { FRONT.missed = true; return; }
+    var now = Date.now();
+    if (!frontOld(now) && now - FRONT.from < 3600000) return;
+    FRONT.leaving = true;
+    location.reload();
+  }
+  function scStart() {
+    markRoute();
+    if (window.PLDLeagueBar) window.PLDLeagueBar.center();
+    document.addEventListener('visibilitychange', scFresh);
+    window.addEventListener('pageshow', scFresh);
+    var eye = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (seen) {
+      seen.forEach(function (e) { SC.by[e.target.id].near = e.isIntersecting; });
+      scNext();
+    }, { rootMargin: '400px 0px' }) : null;
+    SC.all.forEach(function (c) {
+      $('#' + c.id + 'Send').addEventListener('click', function () { cardSend(c, true, true); });
+      if (eye) eye.observe($('#' + c.id)); else c.near = true;
+    });
+    $('#scMatchPick').addEventListener('change', function () {
+      var v = SC.match = this.value;
+      scPut('scMatch', attempt(function () { return scMatch(v); }));
+      scPut('scSheet', attempt(function () { return scSheet(v); }));
+      scNext();
+    });
+    $('#scLeaguePick').addEventListener('change', function () { SC.pick = this.value; scLeague(SC.pick); scNext(); });
+    scWait();
   }
 
   /* ---- boot ------------------------------------------------------------ */
@@ -4802,6 +5062,11 @@
      is made to announce itself. A blank page tells nobody anything; a blank
      page that names the error can be read out over a phone. */
   function bootFailed(err) {
+    if (ROUTE === 'cards') {
+      $('#scNote').removeAttribute('data-wait');
+      $('#scNote').textContent = 'The cards could not be worked out. Reload the page to try again.';
+      return;
+    }
     if (ROUTE === 'front') {
       $('#frontPicks').innerHTML = '';
       $('#frontIntro').textContent = 'The standouts could not be worked out. Reload the page to try again, or use the links below.';
@@ -4828,6 +5093,7 @@
   /* The homepage has none of the controls below, writes nothing to its address,
      and waits for its leagues in its own way. */
   if (ROUTE === 'front') { frontStart(); return; }
+  if (ROUTE === 'cards') { scStart(); return; }
   whenReady(function () {
   try {
   /* BEFORE ANYTHING RENDERS. The crest fallback is a delegated `error`
@@ -4937,8 +5203,6 @@
     });
     $('#shareBtn').addEventListener('click', function () { shareDay($('#day').value); });
     $('#strongBtn').addEventListener('click', function () { shareStrongest($('#strongBtn')); });
-    $('#calBtn').addEventListener('click', shareCalendar);
-    $('#nineShare').addEventListener('click', function () { shareNine(this); });
     /* Delegated: the button is rebuilt by every render that fails to fill. */
     $('#nineEmpty').addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-nine-day]') : null;

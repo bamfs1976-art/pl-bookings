@@ -79,8 +79,9 @@ const CHILD_ROUTES = {
 };
 /* ROUTES WITH NO ITEM OF THEIR OWN, BY NAME. One match is a page inside Today,
    reached from its row, so it marks Today's item. Only the routes named here
-   may share a mark, and only with the item they are named with. */
-const SHARED_MARKS = { match: '.lb-today' };
+   may share a mark, and only with the item they are named with. The share
+   cards page marks Home, which leads to it. */
+const SHARED_MARKS = { match: '.lb-today', cards: '.lb-home' };
 /* The distinct files, for the per-page checks. */
 const DESKS = LINKS.filter((d, i) => LINKS.findIndex((x) => x.file === d.file) === i);
 
@@ -505,11 +506,12 @@ for (const f of ['eflc.html', 'laliga.html', 'seriea.html']) {
   const decls = (codeOnly(src).match(/function band\(/g) || []).length;
   assert.equal(decls, 1, `${f} declares band() ${decls} times — a duplicate hoists ` +
     'over the fixture cards\' banding and replaces it with garbage that still renders');
-  /* shareRound must take the round: This Matchday shares a round that is not
-     the one selected on the Fixtures tab. */
-  assert.ok(/function shareRound\(round, btn\)/.test(src),
-    `${f}'s shareRound reads a control instead of taking the round, so This ` +
-    'Matchday would export whatever the Fixtures tab has selected');
+  /* This Matchday shares a round that is not the one selected on the Fixtures
+     tab, so its button must hand over the round it shows. */
+  const landing = codeOnly(src.slice(src.indexOf('function renderMatchday'), src.indexOf("offerCards(r, ['#mdShareBtn']")));
+  assert.ok(/sendCard\(CARDS\.round\(r\), b\)/.test(landing) && !/#fxRound/.test(landing),
+    `${f}'s This Matchday button does not share the round it shows, so it ` +
+    'would export whatever the Fixtures tab has selected');
 }
 assert.ok(/\.as-main\{[^}]*min-width:0/.test(css),
   '.as-main can no longer shrink — the players table then forces the page ' +

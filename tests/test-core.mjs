@@ -1973,6 +1973,27 @@ t('unavailable: one fixture at a time, repeated rows still join', () => {
   assert.equal(core.unavailable('David Brooks', 'BOU', inj, 10), null);
 });
 
+t('squadStatus: one rule for who is listed, his mark, and who can start', () => {
+  const eleven = ['Al One', 'Bo Two', 'Cy Three', 'Di Four', 'Ed Five', 'Fi Six', 'Gus Seven', 'Hal Eight', 'Ian Nine', 'Jo Ten', 'Kit Eleven'];
+  const squad = [...eleven, 'Lee Bench', 'Moe Absent', 'Ned Hurt'];
+  const injuries = [{ c: 'AAA', n: 'Ned Hurt', type: 'Missing Fixture', reason: 'Knock', fx: 5 }, { c: 'AAA', n: 'Al One', type: 'Missing Fixture', reason: 'Knock', fx: 5 }, { c: 'AAA', n: 'Moe Absent', type: 'Questionable', reason: 'Knock', fx: 5 }];
+  const on = (sheet, more) => { const f = core.squadStatus({ club: 'AAA', squad, injuries, fxId: 5, sheet, ...more }); return (n) => { const s = f(n); return [s.listed, s.mark && s.mark.text, !!s.canStart]; }; };
+  // no team sheet: everyone is listed, with the feed's mark
+  let f = on(null);
+  assert.deepEqual([f('Bo Two'), f('Ned Hurt'), f('Moe Absent')], [[true, null, true], [true, 'OUT', true], [true, 'DOUBT', true]]);
+  // the feed is asked about this match only, and may not be there
+  assert.deepEqual(on(null, { fxId: 6 })('Ned Hurt'), [true, null, true]);
+  assert.deepEqual(on(null, { injuries: null })('Ned Hurt'), [true, null, true]);
+  // the sheet beats the feed, and a man certainly not on it is not listed
+  f = on({ start: eleven, sub: ['Lee Bench'] });
+  assert.deepEqual([f('Al One'), f('Lee Bench'), f('Moe Absent'), f('Ned Hurt')], [[true, null, true], [true, 'SUB', false], [false, null, false], [false, null, false]]);
+  // no bench on the sheet: he may be on it, so he stays, and cannot start
+  assert.deepEqual(on({ start: eleven, sub: [] })('Ned Hurt'), [true, 'OUT', false]);
+  // one starter we do not list: nobody else can be him, and the rest say so
+  const u = core.squadStatus({ club: 'AAA', squad, injuries, fxId: 5, sheet: { start: [...eleven.slice(0, 10), 'Zed Unknown'], sub: ['Lee Bench'] } });
+  assert.deepEqual([u('Bo Two').canStart, u('Al One').canStart, u('Moe Absent').unnamed, u('Moe Absent').mark.text, u('Ned Hurt').mark.text], [true, false, true, 'NOT IN', 'OUT']);
+});
+
 /* ---- the weekly stat pack ---- */
 console.log('stat pack');
 {
@@ -2138,6 +2159,15 @@ console.log('model v line');
   });
   t('a round older than the five appearances the ledger keeps is unknown, not void', () => {
     assert.equal(core.settleLine(mk('L. Old', 'AAA', 7), LEDGER).status, 'unknown');
+  });
+  t('a match brought forward that the ledger has dropped is unknown, not void', () => {
+    /* Round 23 was played before round 15, so five later matches push it out. */
+    const L3 = { fixtures: [50], players: [], apps: [{ n: 'J. Smith', c: 'AAA', r: [15, 16, 17, 18, 19], from: '2026-12-05T18:00:00+00:00' }] };
+    const at = (d, r) => ({ ...mk('J. Smith', 'AAA', r), kickoff: d });
+    assert.equal(core.settleLine(at('2026-12-02T18:00:00+00:00', 23), L3).status, 'unknown');
+    assert.equal(core.settleLine(at('2027-01-09T18:00:00+00:00', 20), L3).status, 'void', 'a match since then he missed');
+    /* And one moved back, with a low round number, that he missed. */
+    assert.equal(core.settleLine(at('2027-01-12T18:00:00+00:00', 3), L3).status, 'void');
   });
   t('a settled or hand-set entry is never re-settled', () => {
     const hand = { ...mk('J. Smith', 'AAA', 7), status: 'not booked', settledBy: 'hand' };
@@ -2537,6 +2567,48 @@ console.log('history rate: this season and the two before (research/form-history
       rate: { yc: 7, minutes: 3900, prior: 0.2, priorLabel: 'defender', strength: 25, span: 'This season and the two before' }, factors: [] });
     assert.ok(r.ok);
     assert.match(r.steps[0].sentence, /^This season and the two before: 7 yellow cards in 3900 minutes/);
+  });
+}
+
+console.log('the rounds a league has really played');
+{
+  /* Six matches a round, a round a week from Saturday 1 August. */
+  const day = (n) => new Date(Date.UTC(2026, 7, 1 + n, 15)).toISOString();
+  const league = (upTo, change) => {
+    const out = [];
+    for (let r = 1; r <= 12; r++) for (let i = 0; i < 6; i++) {
+      const f = { id: r * 100 + i, r, d: day((r - 1) * 7 + (i > 3 ? 1 : 0)), h: 'H' + i, a: 'A' + i, st: r <= upTo ? 'FT' : 'NS' };
+      out.push(Object.assign(f, change ? change(r, i) : null));
+    }
+    return out;
+  };
+  const same = (got, want) => assert.deepEqual([...got], want);
+  t('every round finished, in the order they were played', () => same(core.roundsPlayed(league(8)), [1, 2, 3, 4, 5, 6, 7, 8]));
+  t('two matches of round 12 brought forward do not make round 12 played', () => {
+    const f = league(8, (r, i) => (r === 12 && i < 2 ? { d: day(24), st: 'FT' } : null));
+    same(core.roundsPlayed(f), [1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+  t('one match of round 3 moved back leaves round 3 where it was', () => {
+    const f = league(8, (r, i) => (r === 3 && i === 0 ? { d: day(52) } : null));
+    same(core.roundsPlayed(f), [1, 2, 3, 4, 5, 6, 7, 8]);
+    same(core.roundsPlayed(league(8, (r, i) => (r === 3 && i === 0 ? { d: day(80), st: 'PST' } : null))), [1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+  t('a whole round moved back is the latest one played', () =>
+    same(core.roundsPlayed(league(8, (r, i) => (r === 3 ? { d: day(52 + (i > 3 ? 1 : 0)) } : null))), [1, 2, 4, 5, 6, 7, 8, 3]));
+  t('a round counts from half its matches, live ones not included', () => {
+    const part = (n) => core.roundsPlayed(league(8, (r, i) => (r === 9 && i < n ? { st: 'FT' } : r === 9 ? { st: '2H' } : null)));
+    same(part(2), [1, 2, 3, 4, 5, 6, 7, 8]);
+    same(part(3), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+  t('nothing played, or nothing to read', () => {
+    same(core.roundsPlayed(league(0)), []); same(core.roundsPlayed(null), []); same(core.roundsPlayed([{ st: 'FT' }]), []);
+  });
+  t('rounds in words', () => {
+    assert.equal(core.roundsText([4, 5, 6, 7, 8]), 'rounds 4\u20138');
+    assert.equal(core.roundsText([3, 5, 6, 7, 8]), 'rounds 3, 5\u20138');
+    assert.equal(core.roundsText([8, 3, 5]), 'rounds 3, 5, 8');
+    assert.equal(core.roundsText([1]), 'round 1');
+    assert.equal(core.roundsText([]), '');
   });
 }
 

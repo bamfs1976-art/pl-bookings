@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-/* The "Share strongest games" card on the home page: `node scripts/check-strongest.mjs`.
+/* The "Share the week ahead" card on /matches: `node scripts/check-strongest.mjs`.
  *
  * The card is a picture of the page, so it must print the page's numbers:
  *   1. the rows come from the page's own priced fixtures (p.m.expected,
- *      p.m.over[3.5], the same candidates list the rows print, p.factor), and
+ *      p.m.over[3.5], the candidates list the rows print less anybody OUT, p.factor), and
  *      the choosing is PLDCore.strongestGames, which tests/test-core.mjs pins;
  *   2. the referee-driven tag uses the shared threshold and the card says why;
  *   3. the card carries the 18+ line (footer) and no tipping language;
@@ -27,7 +27,7 @@ const block = page.slice(page.indexOf('function strongestRows()'), page.indexOf(
 assert.ok(block.length > 200, 'the home page has no strongest-games builder');
 assert.ok(/exp: p\.m\.expected/.test(block) && /o35: p\.m\.over \? p\.m\.over\[3\.5\]/.test(block),
   'the card does not take expected cards and over 3.5 from the page\'s own prices');
-assert.ok(/candidates\(p\)\.slice\(0, 3\)/.test(block), 'the card\'s picks are not the ones the rows print');
+assert.ok(/candidates\(p, false, true\)\.slice\(0, 3\)/.test(block), 'the card\'s picks are not the ones the rows print, without anybody marked OUT');
 assert.ok(/refFactor: p\.factor/.test(block), 'the referee tag does not read the factor the price used');
 assert.ok(/C\.strongestGames\(strongestRows\(\)/.test(block), 'the card chooses its games itself instead of PLDCore');
 assert.ok(/C\.kickoffTbc\(L\.fixtures\)/.test(block) && /time TBC/.test(block),
@@ -40,7 +40,7 @@ assert.ok(/\$\('#strongBtn'\)\.hidden = true;/.test(page), 'a browser without ca
 
 const share = read('assets/share.js');
 const card = share.slice(share.indexOf('function strongestCard('), share.indexOf('root.PLDShare = {'));
-assert.ok(/footer\(x, th,/.test(card), 'the card has no footer, so no 18+ line');
+assert.ok(/jointFooter\(x, th,/.test(card), 'the card has no footer, so no 18+ line');
 assert.ok(/18\+ · begambleaware\.org/.test(share), 'the shared footer lost its 18+ line');
 assert.ok(/REFEREE-DRIVEN/.test(card) && /r\.refDriven/.test(card), 'the card does not show the referee-driven tag');
 assert.ok(!BANNED.test(card.replace(/\/\*[\s\S]*?\*\//g, '')), 'the card drawing uses tipping language');

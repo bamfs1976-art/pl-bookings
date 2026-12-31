@@ -38,6 +38,17 @@ const files = readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f));
 const nameOf = (src) => (/^name:\s*(.+?)\s*$/m.exec(src) || [])[1];
 const byName = new Map(files.map((f) => [nameOf(read(f)), f]));
 
+/* ---- 0. a run that hangs stops itself ------------------------------------ */
+/* A check once looped for ever. Without a limit GitHub waits six hours. Only
+   ci.yml is held to this: a limit on a workflow that writes live data could
+   stop it half way, and needs a decision of its own. */
+{
+  const limits = [...read('ci.yml').matchAll(/^    timeout-minutes: (\d+)$/gm)].map((m) => Number(m[1]));
+  const jobs = (read('ci.yml').match(/^    runs-on:/gm) || []).length;
+  assert.ok(jobs && limits.length === jobs && limits.every((m) => m >= 10 && m <= 60),
+    'ci.yml: a job has no time limit of its own, so one that hangs runs for six hours');
+}
+
 /* ---- 1. every workflow that pushes runs every guard first --------------- */
 const pushers = files.filter((f) => /git push/.test(read(f)) && f !== 'ci.yml');
 assert.ok(pushers.length >= 3,

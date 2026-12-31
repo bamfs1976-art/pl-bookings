@@ -54,6 +54,7 @@
 # They were scattered across two routes and a share card, and nobody could find
 # them.
 /accas        /today.html   200
+/accas.html   /today.html   200
 
 # EVERY DERBY, ALL THREE DIVISIONS, IN DATE ORDER. A fourth view of the same
 # file, for the same reason: which fixtures are derbies was written down in
@@ -88,6 +89,14 @@
 # One match, /match?lg=PL&id=1557540. The same file again: it prices the match
 # with the code the Today row uses.
 /match        /today.html   200
+
+# Every share card in one place. The same file, because the cards are drawn from
+# the same rows by the same code.
+# /cards.html is what people type when a site has page names on it, and without
+# its own line it fell through to the Premier League page. Netlify itself treats
+# /cards/ as /cards, and the page then drops the slash.
+/cards        /today.html   200
+/cards.html   /today.html   200
 
 # The Premier League desk, moved off `/`. Its own internal routing is entirely
 # hash-based (#panel-...), so nothing inside it cares which path it is served
