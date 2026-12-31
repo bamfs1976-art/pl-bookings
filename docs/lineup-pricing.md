@@ -252,6 +252,56 @@ other and not with that number.)
 WOL v BLB, 14 August, referee Farai Hallam (factor 1.049): 4.07 expected
 cards, O3.5 60%, both-carded 79%. Priced off squad minute-weights.
 
+## One awkward name on the sheet (31 December 2026)
+
+One starter the join could not place used to void his whole side, and with it
+the match. On 30 December that was 4 of 14 sides. `PLDCore.lineupRoles` now
+does two more things. `matchSquadName` and its other callers are unchanged.
+
+**It tries leftover starters against squad players nobody on the sheet has
+claimed.** One squad player fits, and no other leftover name fits him, or there
+is no match. A name fits when:
+
+- the squad lists him by surname alone (Catena, Bremer, Hermoso);
+- the surname is the same once spaces and two ways of writing Cyrillic are set
+  aside (yu / iu, ie / e), and the first names agree as far as we can see;
+- the surname is the same and the squad's first name is "Junior".
+
+Two simpler rules were tested on all 804 different side sheets in the history
+of `data/lineups.js`, each against that commit's squads, and turned down:
+
+- **Same surname, only one left.** It pairs M. James with A. James (Wrexham)
+  and Arnau Martínez with M. Martinez (Valencia).
+- **One letter out.** Our four squad files hold 63 pairs of different surnames
+  of six letters or more that are one letter apart, such as Kamada and Kamara,
+  or Hernández and Fernández.
+
+**It carries one starter who is not in our list.** The side still has eleven
+starters, so nobody else's minutes move, and he counts as the average of the
+other ten. Tested by hiding each starter in turn on the 626 sides
+where we list and rate all eleven:
+
+| Side total, average miss in cards | PL | Championship | La Liga | Serie A |
+|---|---|---|---|---|
+| Leave him out | 0.166 | 0.164 | 0.189 | 0.133 |
+| Average starter (used) | 0.049 | 0.051 | 0.053 | 0.043 |
+| Ignore the sheet (as before) | 0.067 | 0.075 | 0.074 | 0.052 |
+
+Leaving him out is also low every time. This measures the miss against our own
+full-sheet price, not against cards shown.
+
+Two such starters void the side. So does one who might be somebody we do list:
+he shares a surname or a full first name with an unclaimed player (Álvaro
+Carreras is our Álvaro Fernández), or one of the two is a single word with the
+same first letter (Djené is D. Dakonam). Otherwise that player would be shown
+as not playing. This cannot catch everything. Sevilla's "Miguel Ángel" is
+probably our M. Sierra, and he is counted as an average starter.
+
+Sides used went from 669 to 728 of 804: 22 by a new match and 37 with an
+unlisted starter. No side that was already used changed. The logged record does
+not move: `scripts/accas.mjs` never reads a team sheet, so the model version
+stays as it is.
+
 ## How the sheets arrive in time (29 December 2026)
 
 GitHub ran the line-ups job one to four times a day out of the 39 asked for.

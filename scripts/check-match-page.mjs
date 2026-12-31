@@ -246,6 +246,8 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   assert.deepEqual(await lists([['Yehor Yarmoliuk', 0.3]], { sheet: sheet([], [...bench, 'Tom Yates', 'Yan Tielemans']) }), [], 'one matching first letter is not enough');
   // Eleven starters that do not all resolve: no sheet at all.
   assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet(['Who Isthis'], bench) }), ['Bosun Lawal DOUBT', 'Zed Unrelated']);
+  // With one starter we do not list, the men the sheet names are still marked, and the rest stay: one of them could be him.
+  assert.deepEqual(await lists(spurs, { injuries: [['K. Danso', 'Missing Fixture']], sheet: sheet(['Who Isthis', 'K. Danso'], ['R. Bentancur']) }), ['K. Danso', 'R. Bentancur SUB', 'O. Boscagli']);
   assert.deepEqual(await lists([['Bad <i>Man', 0.3]], { sheet: sheet([], ['Bad <i>Man']) }), ['Bad <i>Man SUB']);
 }
 

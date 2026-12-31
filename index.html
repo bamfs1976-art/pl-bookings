@@ -4668,7 +4668,7 @@ const XI_SHEETS=(typeof window!=="undefined"&&window.LINEUP_SHEETS)||null;
    Null covers no file, no sheet for this fixture, and a sheet whose XI does
    not fully resolve against the squad — the answer to all three is the same. */
 function rolesFor(fid,club){
-  if(!XI_SHEETS||fid==null||typeof PLDCore.lineupRoles!=="function") return null;
+  if(!XI_SHEETS||fid==null||typeof PLDCore.unknownStarters!=="function") return null;
   const sheet=XI_SHEETS[String(fid)];
   if(!sheet||!sheet[club]) return null;
   return PLDCore.lineupRoles(sheet[club],PL_PLAYERS.filter(p=>p.c===club).map(p=>p.n));
@@ -4692,9 +4692,10 @@ function plBoardSides(h,a,ref,derby,fid){
     /* THE ONLY BRANCH. Without roles this is the identical call it always was;
        with them the same clamp runs over XI weights instead. Both go through
        lambdasFromWeights, so the two paths cannot drift apart. */
+    const named=s.map(x=>(roles&&roles[x.p.n])||null);
     return roles
-      ? PLDCore.lambdasFromWeights(s.map(x=>x.prob),
-          PLDCore.xiWeights(s.map(x=>roles[x.p.n]||null)))
+      ? PLDCore.fillUnknownStarter(PLDCore.lambdasFromWeights(s.map(x=>x.prob),
+          PLDCore.xiWeights(named,PLDCore.unknownStarters(roles))),named,roles)
       : PLDCore.matchLambdas(s.map(x=>x.prob),s.map(x=>x.p.min));
   };
   /* Computed ONCE and handed to both markets. Calling side() twice would price
@@ -4717,6 +4718,7 @@ function teamCardBoard(h,a,ref,derby,fid){
      last season's minutes are different claims, and the reader cannot tell
      them apart from the figure alone. */
   board.xi=!!(rh&&ra);
+  board.xiUnknown=board.xi?PLDCore.unknownStarters(rh)+PLDCore.unknownStarters(ra):0;
   return board;
 }
 /* MATCH FOULS, the same shape as the card board beside it.
@@ -5494,6 +5496,7 @@ function plInPlayState(id){
   const players=[];
   S.hc.forEach((c,i)=>{ players.push({name:c.p.n,club:c.p.c,pre:c.prob,match:S.hp[i]}); el[c.p.c+"|"+c.p.n]=c.p.el; });
   S.ac.forEach((c,i)=>{ players.push({name:c.p.n,club:c.p.c,pre:c.prob,match:S.ap[i]}); el[c.p.c+"|"+c.p.n]=c.p.el; });
+  if(S.hp.length>S.hc.length||S.ap.length>S.ac.length) players.push(...PLDCore.unlistedStarter(M.h,S.hp,S.hc.length),...PLDCore.unlistedStarter(M.a,S.ap,S.ac.length));
   const fx=typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:[], st=typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:{};
   return {
     home:M.h, away:M.a, homeName:clubName(M.h), awayName:clubName(M.a),

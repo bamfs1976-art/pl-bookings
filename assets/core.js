@@ -144,12 +144,13 @@
   /* The weights themselves, aligned to whatever order the caller passed.
      `roles` is one entry per squad member: 'start', 'sub', or anything else
      (including null) for a player not in the squad list at all, who gets zero
-     because he is not at the ground. */
-  function xiWeights(roles) {
+     because he is not at the ground. `unknown` is how many starters are not in
+     our list: they take their minutes, so the listed ones keep only their own. */
+  function xiWeights(roles, unknown) {
     const list = Array.isArray(roles) ? roles : [];
     const ns = list.filter((r) => r === 'start').length;
     const nb = list.filter((r) => r === 'sub').length;
-    const m = lineupMinutes(ns, nb);
+    const m = lineupMinutes(ns && ns + (unknown || 0), nb);
     if (!m) return list.map(() => 0);
     return list.map((r) => (r === 'start' ? m.starter / MATCH_MINUTES
       : r === 'sub' ? m.sub / MATCH_MINUTES : 0));
@@ -368,25 +369,115 @@
     return !!fx && PLAYED_STATUS.indexOf(String(fx.st)) >= 0;
   }
 
+  /* ---- a starter the usual join cannot place -----------------------------
+   *
+   * One such name used to void his whole side, and with it the match: 4 of 14
+   * sides on 30 December 2026. So once matchSquadName has had every name on
+   * the sheet, a leftover starter is tried against the squad players nobody on
+   * the sheet has claimed. FOR TEAM SHEETS ONLY: matchSquadName's other callers
+   * have no sheet to rule the rest of the squad out with.
+   *
+   * WHAT IS NOT HERE MATTERS MORE. Both obvious rules pair different people:
+   *   - "same surname, only one of them left" makes M. James of Wrexham into
+   *     A. James, and Arnau Martínez of Valencia into M. Martinez;
+   *   - "one letter out" makes Kamada into Kamara, Hernández into Fernández
+   *     and Johnson into Johnston.
+   * So a surname must be the same once spaces and two ways of writing Cyrillic
+   * (yu / iu, ie / e) are set aside, and the first names must not disagree.
+   * The evidence is in docs/lineup-pricing.md. */
+  function nameWords(name) {
+    const k = playerKeys(name);
+    return k ? k.full.split(' ') : [];
+  }
+  function plainSpelling(word) {
+    return word.replace(/(^|[^aeiou])y(?=[aeiou])/g, '$1i').replace(/([^aeiou])ie/g, '$1e');
+  }
+  function sheetNameFits(published, squadName) {
+    const a = nameWords(published), b = nameWords(squadName);
+    if (a.length < 2 || !b.length) return false;
+    /* Squads list some players by surname alone: Catena, Bremer. */
+    if (b.length === 1) return b[0] === a[a.length - 1];
+    if (plainSpelling(a.slice(1).join('')) !== plainSpelling(b.slice(1).join(''))) return false;
+    const x = a[0], y = b[0];
+    if (y === 'junior') return true;        // Eli Junior Kroupi, listed as Junior Kroupi
+    if (x[0] !== y[0]) return false;
+    return x.length === 1 || y.length === 1 || x.replace(/y/g, 'i') === y.replace(/y/g, 'i');
+  }
+
+  /* Whether he might be this squad player without our being able to say so:
+     any of his surnames appears in the squad player's name, or they share a
+     first name written in full (Álvaro Carreras is our Álvaro Fernández). A
+     single word can be a nickname, so there one shared first letter is enough:
+     Getafe's Djené is D. Dakonam in our list. */
+  function mightBe(published, squadName) {
+    const his = nameWords(published).map(plainSpelling), theirs = nameWords(squadName).map(plainSpelling);
+    if (!theirs.length) return false;
+    if ((his.length === 1 || theirs.length === 1) && his[0][0] === theirs[0][0]) return true;
+    if (his[0].length > 1 && his[0] === theirs[0]) return true;
+    return (his.length > 1 ? his.slice(1) : his).some((w) => theirs.indexOf(w) >= 0);
+  }
+
+  /* The key a starter who is not in our list takes in the roles map. No squad
+     player has an empty name, so a page looking players up never meets it. */
+  const UNKNOWN_STARTER = '';
+  function unknownStarters(roles) {
+    return roles && roles[UNKNOWN_STARTER] ? 1 : 0;
+  }
+
+  /* ONE starter who is not in our list is carried, not two. The side still has
+     eleven starters, so nobody else's minutes move, and fillUnknownStarter
+     gives him the average starter's chance. If he might be somebody we do
+     list, the side is not used: that man would be priced as not playing. */
   function lineupRoles(sheet, squadNames) {
-    if (!sheet || !Array.isArray(sheet.start)) return null;
+    if (!sheet || !Array.isArray(sheet.start) || sheet.start.length !== XI_SIZE) return null;
     const squad = Array.isArray(squadNames) ? squadNames : [];
     if (!squad.length) return null;
+    const place = (n) => ({ n, hit: matchSquadName(n, squad) });
+    const start = sheet.start.map(place), sub = (sheet.sub || []).map(place);
+    const placed = start.concat(sub);
+    const free = squad.filter((s) => !placed.some((p) => p.hit === s));
+    const left = placed.filter((p) => !p.hit);
+    const fits = left.map((p) => free.filter((s) => sheetNameFits(p.n, s)));
+    left.forEach((p, i) => {
+      if (start.indexOf(p) < 0 || fits[i].length !== 1) return;
+      const only = fits[i][0];
+      if (fits.filter((f) => f.indexOf(only) >= 0).length === 1) p.hit = only;
+    });
+
     const roles = {};
-    for (const n of sheet.start) {
-      const hit = matchSquadName(n, squad);
-      if (!hit) return null;                 // an unresolved starter voids the sheet
-      roles[hit] = 'start';
+    for (const p of start) {
+      if (!p.hit && (!nameWords(p.n).length || free.some((s) => mightBe(p.n, s)))) return null;
+      roles[p.hit || UNKNOWN_STARTER] = 'start';
     }
-    /* Eleven DISTINCT squad members. Two feed names collapsing onto one squad
-       entry would leave the side ten strong and the check above would not see
-       it, because eleven names each resolved to something. */
-    if (Object.keys(roles).length !== 11) return null;
-    for (const n of (sheet.sub || [])) {
-      const hit = matchSquadName(n, squad);
-      if (hit && !roles[hit]) roles[hit] = 'sub';
-    }
+    /* Eleven DISTINCT entries. Two feed names collapsing onto one squad member,
+       or two starters we do not list, would leave the side ten strong. */
+    if (Object.keys(roles).length !== XI_SIZE) return null;
+    for (const p of sub) if (p.hit && !roles[p.hit]) roles[p.hit] = 'sub';
     return roles;
+  }
+
+  /* A side's chances with that starter added at the end, as the average of the
+     ten we do list. `list` is each player's role, in the order of `ps`. Leaving
+     him out reads about 0.16 cards low every time. The average is out by about
+     0.05 either way, which is less than pricing off season minutes. */
+  function fillUnknownStarter(ps, list, roles) {
+    if (!unknownStarters(roles)) return ps;
+    const known = ps.filter((p, i) => list[i] === 'start' && isFinite(p));
+    return known.length ? ps.concat(known.reduce((s, p) => s + p, 0) / known.length) : ps;
+  }
+
+  /* The same starter as a row for the live view, or no rows. `ps` is what
+     fillUnknownStarter returned and `listed` how many players it was given. */
+  function unlistedStarter(club, ps, listed) {
+    return ps.slice(listed).map((p) => ({ name: 'Starter not in our list', club, pre: p, match: p }));
+  }
+
+  /* What a page says about the team sheets behind a match's numbers. */
+  function lineupStatus(m) {
+    if (!m || !m.xi) return 'Line-ups not confirmed';
+    const n = m.xiUnknown || 0;
+    return 'Line-ups confirmed' + (!n ? '' : '. ' + (n === 1 ? '1 starter is' : n + ' starters are')
+      + ' not in our list, so we use an average starter\u2019s chance');
   }
 
   function joinLooksRight(vendoredName, feedName) {
@@ -3256,7 +3347,8 @@
     riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, availabilityLabel, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
     per90, liveRate, joinLooksRight, foldLetters, MIN_LIVE_MINUTES,
     lineupMinutes, xiWeights, SUBS_USED, SUB_MINUTES,
-    playerKeys, matchSquadName, lineupRoles, currentRound, isPlayed, PLAYED_STATUS,
+    playerKeys, matchSquadName, lineupRoles, unknownStarters, fillUnknownStarter,
+    unlistedStarter, lineupStatus, currentRound, isPlayed, PLAYED_STATUS,
     marketProb, marketProbDeVig, valuePoint, TYPICAL_CARD_MARGIN, TYPICAL_GOAL_MARGIN,
     cardCountDist, probOverCards, expectedCards, probBothCarded, probBothAtLeast, teamCardMarkets,
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
