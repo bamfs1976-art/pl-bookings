@@ -41,16 +41,19 @@ const ACCOUNT = between('const SUPA=', 'function toast(');
 
 const SITE = 'https://desk.example';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const token = (who) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'id-' + who, exp: Math.floor(Date.now() / 1000) + 3600 })}.${b64('sig-' + who)}`;
+const token = (who, life = 3600) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'id-' + who, exp: Math.floor(Date.now() / 1000) + life })}.${b64('sig-' + who)}`;
 const refresh = (who) => 'refresh-' + who;
 const linkFor = (who, type) => `#access_token=${token(who)}&expires_at=${Math.floor(Date.now() / 1000) + 3600}&expires_in=3600&refresh_token=${refresh(who)}&token_type=bearer&type=${type}&sb=`;
 const EXPIRED = '#error=access_denied&error_code=otp_expired&error_description=Email+link+RAWTEXT+is+invalid&sb=';
+/* 'odd' has an address no real person has, to catch one printed unescaped. */
+const mail = (who) => (who === 'odd' ? '<i>odd</i>' : who) + '@example.test';
+const pages = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const store = (seed = {}) => {
   const m = new Map(Object.entries(seed));
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); }, dump: () => [...m.entries()].join('\n'), copy: () => Object.fromEntries(m) };
 };
-const signedIn = (who) => ({ 'sb-knodunjnsxelmpziupwk-auth-token': JSON.stringify({ access_token: token(who), refresh_token: refresh(who), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'id-' + who, email: who + '@example.test' } }) });
+const signedIn = (who) => ({ 'sb-knodunjnsxelmpziupwk-auth-token': JSON.stringify({ access_token: token(who), refresh_token: refresh(who), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'id-' + who, email: mail(who) } }) });
 
 /* One page load. `net` answers a request: (method, path, headers, body). */
 async function open(address, { local = store(), session = store(), net = {}, boot = true, lib = true } = {}) {
@@ -68,6 +71,7 @@ async function open(address, { local = store(), session = store(), net = {}, boo
   };
   const history = { state: null, replaceState(_s, _t, u) { entries[entries.length - 1] = new URL(u, here()).href; } };
   const ids = {};
+  let focused = '';
   function el(id) {
     const cls = new Set(), on = {};
     let html = '', kids = [];
@@ -75,14 +79,15 @@ async function open(address, { local = store(), session = store(), net = {}, boo
       id, value: '', textContent: '', disabled: false, checked: false, type: '', options: [], style: {}, attrs: {}, on,
       classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c), toggle: (c, f) => (f ? cls.add(c) : cls.delete(c)) },
       addEventListener: (n, f) => { (on[n] = on[n] || []).push(f); },
-      setAttribute: (k, v) => { e.attrs[k] = String(v); }, getAttribute: (k) => e.attrs[k] ?? null,
-      querySelector: () => null, focus() {}, select() {}, closest: () => null,
+      hidden: false, setAttribute: (k, v) => { e.attrs[k] = String(v); }, getAttribute: (k) => e.attrs[k] ?? null,
+      querySelector: (q) => (id === 'acctModal' && q.includes('input') ? ids.acctBody.first(q) : null), focus() { focused = id; },
+      first: (q) => kids.map((k) => ids[k]).find((k) => (/^input$/.test(k.tag) && !(k.hidden && q.includes(':not([hidden])'))) || k.tag === 'button') || null, select() {}, closest: () => null,
       async fire(n, ev = {}) { for (const f of on[n] || []) await f({ preventDefault() {}, target: e, ...ev }); },
       get innerHTML() { return html; },
       set innerHTML(h) {
         html = h; kids.forEach((k) => delete ids[k]); kids = [];
         for (const m of h.matchAll(/<(\w+)([^>]*?)\bid="([^"]+)"([^>]*)>([^<]*)/g)) {
-          const k = el(m[3]), a = m[2] + m[4]; k.textContent = m[5];
+          const k = el(m[3]), a = m[2] + m[4]; k.textContent = m[5]; k.tag = m[1]; k.hidden = /(^|\s)hidden(\s|$)/.test(a);
           for (const x of a.matchAll(/([\w-]+)="([^"]*)"/g)) { k.attrs[x[1]] = x[2]; if (x[1] === 'type' || x[1] === 'value') k[x[1]] = x[2]; }
           ids[m[3]] = k; kids.push(m[3]);
         }
@@ -102,7 +107,11 @@ async function open(address, { local = store(), session = store(), net = {}, boo
     calls.push(c);
     const custom = net[`${c.method} ${c.path}`];
     if (custom) { const r = await custom(c); if (r) return reply(r[0], r[1]); }
-    if (c.path === '/auth/v1/user') return reply(200, { id: 'id-' + who, email: who + '@example.test' });
+    if (c.path === '/auth/v1/user') return reply(200, { id: 'id-' + who, email: mail(who) });
+    if (c.path === '/auth/v1/token') {
+      const w = String(c.body?.refresh_token).replace('refresh-', '');
+      return reply(200, { access_token: token(w, 9e4), refresh_token: refresh(w), token_type: 'bearer', expires_in: 9e4, expires_at: Math.floor(Date.now() / 1000) + 9e4, user: { id: 'id-' + w, email: mail(w) } });
+    }
     if (c.path === '/rest/v1/plb_picks') return reply(200, []);
     return reply(200, {});
   };
@@ -114,12 +123,13 @@ async function open(address, { local = store(), session = store(), net = {}, boo
     addEventListener: (n, f) => { (listeners[n] = listeners[n] || []).push(f); }, removeEventListener() {},
     /* What the account section and the router borrow from the rest of the page. */
     $: (i) => ids[i] || null, esc: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;'),
-    toast: (m) => toasts.push(m), renderTracker() {}, renderPlayers() {}, renderFixtures() {}, saveState() {},
+    $clock: { skew: 0 }, toast: (m) => toasts.push(m), renderTracker() {}, renderPlayers() {}, renderFixtures() {}, saveState() {},
     PANELMAP: { 'panel-gameweek': 1, 'panel-players': 1 }, resolvePanel: (p) => p, opened: []
   };
   g.window = g; g.self = g; g.globalThis = g;
   vm.createContext(g);
   const run = (code, name) => vm.runInContext(code, g, { filename: name });
+  run('Date.now=(f=>()=>f()+$clock.skew)(Date.now);', 'clock');
   run(HEAD, 'head');
   run('var state={picks:[{id:"p1",fixture:"Red v Blue",status:"pending",ts:5,uat:5}]},currentPanel="panel-gameweek",DK_VIEW="",LIVE=null,gwInit=false;function openPanel(p){opened.push(p);currentPanel=p;writeHash();}', 'stubs');
   run(ROUTER, 'router');
@@ -129,7 +139,9 @@ async function open(address, { local = store(), session = store(), net = {}, boo
   if (lib) run(client, 'client');
   if (boot) run('initAuth();', 'initAuth');
   await wait(25);
+  pages.push(calls);
   return {
+    focus: async () => { await wait(70); return focused; }, picks: () => calls.filter((c) => c.path === '/rest/v1/plb_picks'),
     g, ids, calls, logs, toasts, entries, atRouter, local, session, run,
     body: () => ids.acctBody.innerHTML, shown: () => ids.acctModal.classList.contains('show'),
     err: () => (ids.acctErr ? ids.acctErr.textContent : ''),
@@ -157,15 +169,14 @@ await test('asking for a link', async (is) => {
   const good = await ask(() => null);
   const call = good.calls.find((c) => c.path === '/auth/v1/recover');
   is(call && call.query.get('redirect_to') === SITE + '/pl', 'the link does not come back to /pl');
-  is(/on its way/.test(good.err()), 'a sent link is not reported');
-  is(/if .*account/i.test(good.err()), 'the message says whether the address has an account');
-  const limit = await ask(() => [429, { code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' }]);
-  is(/too many/i.test(limit.err()) && !/on its way|email rate limit/.test(limit.err()), 'a rate limit is reported as sent, or in raw words');
-  /* Supabase only gives this one to an address that HAS an account. */
-  const soon = await ask(() => [429, { code: 'over_email_send_rate_limit', message: 'For security purposes, you can only request this after 42 seconds.' }]);
-  is(soon.err() === good.err(), 'asking twice shows a different message for an address that has an account');
-  const broke = await ask(() => [400, { code: 'unexpected', message: 'RAWTEXT' }]);
-  is(broke.err() && !/on its way|RAWTEXT/.test(broke.err()), 'a refusal is reported as sent, or in raw words');
+  is(/^If that address has an account/.test(good.err()) && /junk/.test(good.err()) && !/\bsent\b|on its way/.test(good.err()), 'the answer claims a link was sent, or says whether the address has an account');
+  /* Every one of these only ever happens to an address that HAS an account. */
+  for (const [status, code, message] of [[429, 'over_email_send_rate_limit', 'email rate limit exceeded'], [429, 'over_email_send_rate_limit', 'For security purposes, you can only request this after 42 seconds.'], [500, 'unexpected_failure', 'Error sending recovery email'], [503, 'x', 'RAWTEXT'], [400, 'email_address_not_authorized', 'RAWTEXT']]) {
+    const p = await ask(() => [status, { code, message }]);
+    is(p.err() === good.err(), `${status} ${code} gets a different answer, which gives away that the address has an account`);
+  }
+  const limit = await ask(() => [429, { code: 'over_request_rate_limit', message: 'RAWTEXT' }]);
+  is(/too many/i.test(limit.err()) && !/RAWTEXT/.test(limit.err()), 'too many requests is not explained');
   const off = await ask(() => { throw new TypeError('fetch failed'); });
   is(/connection/.test(off.err()), 'no connection is not explained');
   const none = await ask(() => null, 'nonsense');
@@ -176,6 +187,7 @@ await test('creating an account', async (is) => {
   const p = await open('/pl');
   p.run('openAccount()'); p.ids.acctEmail.value = 'ann@example.test'; p.ids.acctPass.value = 'secret1'; await p.ids.acctCreate.fire('click'); await wait(5);
   is(p.calls.find((c) => c.path === '/auth/v1/signup')?.query.get('redirect_to') === SITE + '/pl', 'the confirmation link does not come back to /pl');
+  is(/^If this address is new/.test(p.err()), 'it claims an email was sent, which is untrue for an address that already has an account');
 });
 
 await test('a reset link', async (is) => {
@@ -188,10 +200,13 @@ await test('a reset link', async (is) => {
   is(/Gameweek Edge/.test(p.body()), 'it does not say the password is shared with Gameweek Edge');
   is(/<label[^>]*for="acctNew"/.test(p.body()) && p.ids.acctNew?.attrs.autocomplete === 'new-password', 'the field has no label, or no new-password hint');
   is(p.who() === null && !/ann/.test(p.local.dump()), 'opening the link signs in before a password is saved');
+  is((await p.focus()) === 'acctNew', 'the focus does not go to the password field');
+  is(/added to that account/.test(p.body()) && !p.picks().length, 'it does not say before Save that picks join the account, or sends them early');
   p.ids.acctShow.checked = true; await p.ids.acctShow.fire('change');
   is(p.ids.acctNew.type === 'text', 'the password cannot be shown');
   await p.save('five5');
   is(/6/.test(p.err()) && !p.calls.some((c) => c.method === 'PUT'), 'a short password is sent');
+  is(p.ids.acctNew.attrs['aria-invalid'] === 'true', 'the refused field is not marked');
   await p.save('longer-one');
   const put = p.calls.filter((c) => c.method === 'PUT');
   is(put.length === 1 && put[0].who === 'ann' && put[0].body.password === 'longer-one', 'the new password is not sent, or for the wrong person');
@@ -235,6 +250,22 @@ await test('no connection while the link is checked', async (is) => {
   is(/connection/.test(p.body()) && p.ids.acctRetry, 'the link is called expired, or cannot be tried again');
   down = false; if (p.ids.acctRetry) await p.ids.acctRetry.fire('click'); await wait(25);
   is(FORM.test(p.body()), 'trying again does not open the form');
+  /* A server fault says nothing about the link. */
+  for (const status of [429, 500, 503]) {
+    let bad = true;
+    const net = { 'GET /auth/v1/user': () => (bad ? [status, { code: 'x', message: 'RAWTEXT' }] : null) };
+    const f = await open('/pl' + linkFor('ann', 'recovery'), { net });
+    is(!/expired|RAWTEXT/.test(f.body()) && f.ids.acctRetry, `${status}: the link is called expired`);
+    const re = await open('/pl', { net, session: store(f.session.copy()) });
+    bad = false; await f.ids.acctRetry?.fire('click'); await wait(25);
+    is(FORM.test(f.body()), `${status}: trying again does not open the form`);
+    await re.ids.acctRetry?.fire('click'); await wait(25);
+    is(FORM.test(re.body()), `${status}: a reload loses the link`);
+  }
+  const hang = await open('/pl' + linkFor('ann', 'recovery'), { net: { 'GET /auth/v1/user': () => new Promise(() => {}) } });
+  const back = await open('/pl', { session: hang.session });
+  is(back.shown() && FORM.test(back.body()), 'a reload while the link is being checked loses it');
+  is(!/access/.test(back.session.dump().split('\n').filter((l) => /plb_reset_link/.test(l)).join()), 'the link is kept after it is checked');
   const noLib = await open('/pl' + linkFor('ann', 'recovery'), { lib: false });
   is(noLib.shown() && noLib.entries[0] === SITE + '/pl', 'without the client the link does nothing, or stays in the address');
 });
@@ -275,6 +306,17 @@ await test('closing, reloading and a second tab', async (is) => {
   r.g.sessionStorage.setItem('plb_reset_at', String(Date.now() - 3601e3));
   const late = await open('/pl', { session: old });
   is(!late.shown() && !/refresh-/.test(old.dump()), 'a reset left for over an hour is still open');
+  /* The same hour without a reload. */
+  const still = await open('/pl' + linkFor('ann', 'recovery'));
+  still.g.$clock.skew = 3601e3; await still.save('longer-one');
+  is(!still.calls.some((x) => x.method === 'PUT') && /expired/.test(still.body()), 'Save works after the hour is up');
+  const left = await open('/pl' + linkFor('ann', 'recovery'));
+  left.key('Escape'); left.g.$clock.skew = 3601e3; await left.ids.acctBtn.fire('click');
+  is(!FORM.test(left.body()), 'the account button brings back a form over an hour old');
+  /* Somebody signs out while another person's form is hidden. */
+  const out = await open('/pl' + linkFor('ann', 'recovery'), { local: store(signedIn('bob')) });
+  out.key('Escape'); out.run('onAuthChange(null)'); await out.ids.acctBtn.fire('click');
+  is(!FORM.test(out.body()) && !/refresh-/.test(out.session.dump()), 'signing out leaves a hidden reset for the next person');
   /* Closed while Save is on its way. */
   const c = await open('/pl' + linkFor('ann', 'recovery'));
   c.ids.acctNew.value = 'longer-one'; const going = c.ids.acctNewForm.fire('submit'); c.key('Escape'); await going; await wait(25);
@@ -291,12 +333,46 @@ await test('a link opened in a tab that is already on the page', async (is) => {
   is(!p.entries.some((u) => /access_token/.test(u)) && p.run('currentPanel') === 'panel-players', 'the token stays in the history, or moved the page');
 });
 
+/* Anybody can write a link with the sign-in of an account they own. */
+await test('a sign-up link this browser did not ask for', async (is) => {
+  const asks = (p) => /Sign in as/.test(p.body()) && p.ids.acctYes && p.ids.acctNo;
+  const quiet = (p) => p.who() === null && !p.picks().length && !/refresh-/.test(p.local.dump() + p.session.dump());
+  const p = await open('/pl' + linkFor('mal', 'signup'));
+  is(p.shown() && asks(p) && /mal@example\.test/.test(p.body()) && /picks saved in this browser will be added/.test(p.body()), 'it does not ask, name the account and say what happens to picks');
+  is(quiet(p), 'it signs in, stores a sign-in or sends picks before a click');
+  is(p.ids.acctYes?.attrs.class === p.ids.acctNo?.attrs.class && (await p.focus()) === 'acctNo', 'No is not an equal choice');
+  await p.ids.acctNo?.fire('click'); await wait(25);
+  is(!p.shown() && quiet(p), 'No does not forget the sign-in');
+  await p.ids.acctBtn.fire('click');
+  is(!asks(p), 'the question comes back after No');
+  const e = await open('/pl' + linkFor('mal', 'signup')); e.key('Escape'); await e.ids.acctBtn.fire('click');
+  is(!asks(e) && quiet(e), 'Escape is not a No');
+  const y = await open('/pl' + linkFor('cat', 'signup')); await y.ids.acctYes?.fire('click'); await wait(25);
+  is(y.who() === 'id-cat' && y.picks().some((c) => c.method === 'POST' && c.who === 'cat') && /signed in as/.test(y.body()), 'Sign in does not sign in and say so');
+  const asked = (email, ago) => store({ plb_signup_asked: JSON.stringify({ email, at: Date.now() - ago }) });
+  for (const [name, local] of [['another address', asked('ann@example.test', 1e3)], ['over a day ago', asked('mal@example.test', 24 * 3600e3 + 1e3)], ['a broken note', store({ plb_signup_asked: '{' })]]) {
+    const q = await open('/pl' + linkFor('mal', 'signup'), { local });
+    is(asks(q) && q.who() === null, `${name}: it signs in without asking`);
+  }
+});
+
 await test('a sign-up confirmation', async (is) => {
-  const p = await open('/pl' + linkFor('cat', 'signup'));
+  const first = await open('/pl');
+  first.run('openAccount()'); first.ids.acctEmail.value = 'Cat@Example.test'; first.ids.acctPass.value = 'secret1'; await first.ids.acctCreate.fire('click'); await wait(5);
+  const p = await open('/pl' + linkFor('cat', 'signup'), { local: first.local });
   is(p.who() === 'id-cat' && p.shown() && /confirmed/.test(p.body()) && /signed in/.test(p.body()), 'it does not sign in and say so');
   is(p.entries.join() === SITE + '/pl' && !leaked(p) && !FORM.test(p.body()), 'the token stays, or a reset form opens');
+  is(!/plb_signup_asked/.test(p.local.dump()), 'the note that this browser asked is not cleared once used');
   const b = await open('/pl' + linkFor('cat', 'signup'), { local: store(signedIn('bob')) });
   is(b.who() === 'id-bob' && /still signed in/.test(b.body()), 'it swaps out the person already signed in');
+});
+
+await test('an address with HTML in it', async (is) => {
+  const clean = (p, where) => is(/odd/.test(p.body()) && !/<i>/.test(p.body()), `${where} prints the address as HTML`);
+  const f = await open('/pl' + linkFor('odd', 'recovery')); clean(f, 'the form'); await f.save('longer-one'); clean(f, 'the saved message');
+  const o = await open('/pl' + linkFor('ann', 'recovery'), { local: store(signedIn('odd')) }); clean(o, 'the other-account line'); await o.save('longer-one'); clean(o, 'the still-signed-in line');
+  const a = await open('/pl' + linkFor('odd', 'signup')); clean(a, 'the question'); await a.ids.acctYes?.fire('click'); await wait(25); clean(a, 'the signed-in message');
+  const c = await open('/pl' + linkFor('odd', 'signup'), { local: store(signedIn('bob')) }); clean(c, 'the confirmation');
 });
 
 await test('ordinary addresses', async (is) => {
@@ -317,8 +393,17 @@ await test('the offline copy', async (is) => {
     let out; on.fetch({ request: req, respondWith: (p) => { out = p; } }); await out; await wait(1);
   }
   is(kept.length === 2 && kept[0] === SITE + '/pl', 'the token is saved with the offline copy');
+  /* Only this removes an address an older version stored, token and all. */
+  const now = readFileSync(join(root, 'sw.js'), 'utf8').match(/VERSION = '([^']+)'/)?.[1], gone = [];
+  sw.caches.keys = async () => ['plb-old', now]; sw.caches.delete = async (k) => { gone.push(k); return true; };
+  sw.self.clients.claim = async () => {};
+  let work; on.activate({ waitUntil: (p) => { work = p; } }); await work;
+  is(gone.join() === 'plb-old', 'an update does not delete the older copies, or deletes its own');
   is(kept[1] === SITE + '/corners/clubs?lg=PL', 'an ordinary page is saved under the wrong address');
 });
+
+/* A sign-out here would end the session just handed over, on every device. */
+ok(!pages.flat().some((c) => c.path === '/auth/v1/logout'), 'an emailed link sends a sign-out to Supabase');
 
 if (problems.length) {
   console.error(`check-accounts: ${problems.length} problem(s)`);

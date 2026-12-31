@@ -314,6 +314,10 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
   .modal-back.show{display:flex}
   .modal{max-width:380px;width:100%;border-radius:16px;padding:1.3rem;box-shadow:var(--shadow)}
   .modal input{width:100%}
+  /* Scrolls on a short screen, and stays clear of the phone's bottom bar. */
+  #acctModal{overflow-y:auto;align-items:flex-start}
+  #acctModal .modal{margin:auto}
+  @media(max-width:900px){#acctModal{padding-bottom:calc(5rem + env(safe-area-inset-bottom))}}
   .modal-err{color:var(--danger);font-size:.8rem;min-height:1.1rem;margin:.5rem 0 0}
   .acct-link{background:none;border:0;color:var(--accent-ink);cursor:pointer;font:inherit;font-size:.8rem;padding:0;margin-top:.7rem}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);opacity:0;transition:.25s;background:var(--accent);color:var(--on-accent);padding:.55rem 1rem;border-radius:10px;font-weight:600;font-size:.88rem;z-index:70;pointer-events:none}
@@ -6554,6 +6558,9 @@ function initAuth(){
   sb.auth.onAuthStateChange((_e,s)=>onAuthChange(s));
 }
 function onAuthChange(session){
+  /* Somebody signed out, here or in another tab: do not leave a hidden,
+     unfinished reset behind the account button for the next person. */
+  if(SESSION&&!session&&RESET&&!RESET.busy&&!$("acctModal").classList.contains("show")) dropReset();
   SESSION=session||null; updateAcctUI();
   if(uid()&&uid()!==SYNCED_UID) syncOnLogin();
   if(!uid()) SYNCED_UID=null;
@@ -6640,6 +6647,7 @@ function cloudToPick(r){
 function acctErr(m,good){ const e=$("acctErr"); if(e){ e.textContent=m; e.style.color=good?"var(--good-ink)":""; } }
 function openAccount(){
   const body=$("acctBody");
+  if(resetTooOld(RESET)){ dropReset(); RESET={kind:"dead",expired:true}; }
   if(RESET) renderReset(body);
   else if(SESSION){
     body.innerHTML=
@@ -6674,8 +6682,9 @@ function openAccount(){
   setTimeout(()=>{ const f=$("acctModal").querySelector("input:not([hidden]),button"); if(f) f.focus(); },60);
 }
 /* A half-finished reset is kept, so a stray Escape does not waste a link that
-   works once: the account button brings it back. A finished one is dropped. */
-function closeAccount(){ $("acctModal").classList.remove("show"); if(RESET&&(RESET.kind==="done"||RESET.kind==="dead")) RESET=null; }
+   works once: the account button brings it back. A finished one is dropped, and
+   closing "Sign in as X?" is a No. */
+function closeAccount(){ $("acctModal").classList.remove("show"); if(RESET&&!RESET.busy&&/^(done|dead|ask)$/.test(RESET.kind)) dropReset(); }
 
 /* ── Links from an email: password reset and sign-up confirmation ──────
    The sign-in in a reset link belongs to ITS OWN client, never to `sb`:
@@ -6685,9 +6694,27 @@ function closeAccount(){ $("acctModal").classList.remove("show"); if(RESET&&(RES
      - opening a link changes nothing until a password is saved. Whoever was
        signed in still is, and no picks are merged.
    It lives in sessionStorage so a reload keeps the form: the link itself is
-   used up by then. Other tabs do not see it, and it lasts an hour. */
-const RESET_KEY="plb_reset", RESET_AT="plb_reset_at", RESET_MS=3600e3;
+   used up by then. An ordinary new tab does not see it, though a duplicated
+   one gets a copy. It lasts an hour, in either.
+
+   ANYBODY CAN WRITE A LINK, with the sign-in of an account THEY own. Following
+   one must not sign a visitor in to it and send their picks there, so a
+   sign-up link asks first unless this browser asked for that same account
+   (SIGNUP_KEY), and a reset names the account and says what Save does. */
+const RESET_KEY="plb_reset", RESET_LINK="plb_reset_link", RESET_AT="plb_reset_at", RESET_MS=3600e3;
+const SIGNUP_KEY="plb_signup_asked", SIGNUP_MS=24*3600e3;
 let RESET=null;
+function resetTooOld(r){ return !!(r&&r.at&&!r.busy&&Date.now()-r.at>RESET_MS); }
+function signupAsked(email){ try{ localStorage.setItem(SIGNUP_KEY,JSON.stringify({email:email.toLowerCase(),at:Date.now()})); }catch(e){} }
+/* True once, for the address this browser signed up with in the last day. */
+function askedFor(email){
+  try{
+    const a=JSON.parse(localStorage.getItem(SIGNUP_KEY)||"null"); if(!a) return false;
+    const age=Date.now()-a.at, live=age>=0&&age<SIGNUP_MS, same=!!email&&a.email===email.toLowerCase();
+    if(!live||same) localStorage.removeItem(SIGNUP_KEY);
+    return live&&same;
+  }catch(e){ return false; }
+}
 function linkClient(keep){
   let store=null;
   if(keep) try{ sessionStorage.setItem(RESET_AT,sessionStorage.getItem(RESET_AT)||String(Date.now())); store=sessionStorage; }catch(e){ store=null; }
@@ -6699,10 +6726,12 @@ function linkClient(keep){
 function dropReset(){
   if(RESET&&RESET.rc) RESET.rc.auth.dispose().catch(()=>{});
   RESET=null;
-  try{ sessionStorage.removeItem(RESET_KEY); sessionStorage.removeItem(RESET_AT); }catch(e){}
+  try{ sessionStorage.removeItem(RESET_KEY); sessionStorage.removeItem(RESET_LINK); sessionStorage.removeItem(RESET_AT); }catch(e){}
 }
 function showReset(r,open){ RESET=r; if(open||$("acctModal").classList.contains("show")) openAccount(); }
 function offline(e){ return !!e&&!e.status&&(e.name==="AuthRetryableFetchError"||e.name==="TypeError"); }
+/* Says nothing about the link: worth trying again with the same one. */
+function serverFault(e){ return offline(e)||!!e&&(e.status===429||e.status>=500); }
 /* Supabase's own wording never reaches the page. */
 function authWords(e,otherwise){
   if(offline(e)) return "We could not reach the server. Check your connection and try again.";
@@ -6718,6 +6747,10 @@ async function openLink(link){
   dropReset();
   if(!sb){ showReset({kind:"dead",why:"Accounts are unavailable right now, so the link could not be used. Try again later with a new one."},true); return; }
   if(link.failed||!link.access||!link.refresh){ showReset({kind:"dead",expired:link.expired},true); return; }
+  /* Kept until the check is done, so a reload or a server fault does not lose
+     a link that works once. A sign-up link is never kept. */
+  link.at=link.at||Date.now();
+  if(link.type==="recovery") try{ sessionStorage.setItem(RESET_AT,String(link.at)); sessionStorage.setItem(RESET_LINK,JSON.stringify(link)); }catch(e){}
   const mine={kind:"checking"}; showReset(mine,true);
   let rc=null, session=null, error=null;
   try{
@@ -6725,27 +6758,35 @@ async function openLink(link){
     const res=await rc.auth.setSession({access_token:link.access,refresh_token:link.refresh});
     session=res.data&&res.data.session; error=res.error;
   }catch(e){ error=e; }
-  if(RESET!==mine) return;                          // a newer link took over
-  if(error||!session){
-    if(rc) mine.rc=rc;
-    dropReset();
-    showReset(offline(error)?{kind:"offline",link:link}:{kind:"dead",expired:true});
-    return;
+  if(RESET!==mine){ if(rc) rc.auth.dispose().catch(()=>{}); return; }   // a newer link took over
+  mine.rc=rc;
+  if(serverFault(error)){
+    if(rc) rc.auth.dispose().catch(()=>{});
+    showReset({kind:"retry",offline:offline(error),at:link.type==="recovery"?link.at:0,again:()=>openLink(link)}); return;
   }
-  if(link.type==="recovery"){ showReset(await resetForm(rc,session)); return; }
-  const r=await adopt(session);
+  if(error||!session){ dropReset(); showReset({kind:"dead",expired:true}); return; }
+  if(link.type==="recovery"){
+    try{ sessionStorage.removeItem(RESET_LINK); }catch(e){}
+    const f=await resetForm(rc,session,link.at); if(RESET===mine) showReset(f); return;
+  }
+  const email=session.user.email||"", now=await currentSession();
   if(RESET!==mine) return;
-  mine.rc=rc; dropReset();
-  const who=esc(session.user.email||"");
-  showReset({kind:"done",title:"Your email is confirmed",text:
-    r.other?"The account for "+who+" is ready. You are still signed in here as "+esc(r.other)+". Sign out first to use the new one."
-    :r.ok?"You are signed in as "+who+". Your picks now follow you to every device you sign in on."
+  if(!now.s&&!now.error&&!askedFor(email)){ showReset({kind:"ask",rc:rc,session:session,email:email}); return; }
+  await finishSignup(mine,session);
+}
+async function finishSignup(r,session){
+  const a=await adopt(session), who=esc(session.user.email||"");
+  if(RESET!==r) return;
+  dropReset();
+  showReset({kind:"done",title:a.ok&&r.kind==="ask"?"You are signed in":"Your email is confirmed",text:
+    a.other?"The account for "+who+" is ready. You are still signed in here as "+esc(a.other)+". Sign out first to use the new one."
+    :a.ok?"You are signed in as "+who+". Your picks now follow you to every device you sign in on."
     :"The account for "+who+" is ready. Sign in with your email and password."});
 }
 async function currentSession(){ try{ const {data,error}=await sb.auth.getSession(); return {s:data&&data.session,error}; }catch(e){ return {s:null,error:e}; } }
-async function resetForm(rc,session){
+async function resetForm(rc,session,at){
   const now=(await currentSession()).s;
-  return {kind:"form",rc:rc,email:session.user.email||"",other:now&&now.user.id!==session.user.id?(now.user.email||"another account"):""};
+  return {kind:"form",rc:rc,at:at,joins:!now,email:session.user.email||"",other:now&&now.user.id!==session.user.id?(now.user.email||"another account"):""};
 }
 /* Sign this browser in, unless it is already signed in as somebody else:
    swapping them would merge one person's picks into the other's account. */
@@ -6761,24 +6802,42 @@ async function resumeReset(){
   let at=0; try{ at=Number(sessionStorage.getItem(RESET_AT))||0; }catch(e){}
   if(!at) return;
   if(Date.now()-at>RESET_MS){ dropReset(); return; }
-  let rc=null, s=null;
-  try{ rc=linkClient(true); s=(await rc.auth.getSession()).data.session; }catch(e){}
+  let link=null; try{ link=JSON.parse(sessionStorage.getItem(RESET_LINK)||"null"); }catch(e){}
+  if(link){ openLink(link); return; }               // reloaded before the check finished
+  let rc=null, s=null, error=null;
+  try{ rc=linkClient(true); const res=await rc.auth.getSession(); s=res.data.session; error=res.error; }catch(e){ error=e; }
   if(RESET) return;
-  if(!s){ dropReset(); return; }
-  const r=await resetForm(rc,s);
+  if(!s){
+    if(rc) rc.auth.dispose().catch(()=>{});
+    if(serverFault(error)) showReset({kind:"retry",offline:offline(error),at:at,again:()=>{ RESET=null; return resumeReset(); }},true);
+    else dropReset();
+    return;
+  }
+  const r=await resetForm(rc,s,at);
   if(!RESET) showReset(r,true);
 }
 function renderReset(body){
-  const r=RESET, h=t=>'<h2 id="acctTitle" style="margin:0 0 .3rem;font-size:1.15rem">'+t+'</h2>',
+  const r=RESET, h=t=>'<h2 id="acctTitle" style="margin:0 0 .3rem;font-size:1.15rem;overflow-wrap:anywhere">'+t+'</h2>',
     p=t=>'<p class="muted" style="margin:0 0 .8rem;font-size:.85rem;overflow-wrap:anywhere">'+t+'</p>',
     row='<div style="display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:.8rem">',
     shut='<button type="button" class="btn btn-ghost" data-acct-close>Close</button>';
   if(r.kind==="checking"){ body.innerHTML=h("Checking your link")+'<p class="muted" role="status" style="margin:0;font-size:.85rem">This takes a moment.</p>'+row+shut+'</div>'; return; }
   if(r.kind==="done"){ body.innerHTML=h(r.title)+'<div role="status">'+p(r.text)+'</div>'+row+'<button type="button" class="btn btn-primary" data-acct-close>Close</button></div>'; return; }
-  if(r.kind==="offline"){
-    body.innerHTML=h("We could not check your link")+p("Check your connection and try again. Keep this page open, because the link only works once.")+row+shut+
+  if(r.kind==="retry"){
+    body.innerHTML=h("We could not check your link")+p((r.offline?"Check your connection and try again.":"The sign-in service had a problem. Wait a minute and try again.")+" Keep this page open, because the link only works once.")+row+shut+
       '<button type="button" class="btn btn-primary" id="acctRetry">Try again</button></div>';
-    $("acctRetry").addEventListener("click",()=>openLink(r.link)); return;
+    $("acctRetry").addEventListener("click",()=>r.again()); return;
+  }
+  if(r.kind==="ask"){
+    /* Two buttons of one kind, and the focus lands on No. */
+    body.innerHTML=h("Sign in as "+esc(r.email)+"?")+
+      p("The link you opened is for this account. If you sign in, any picks saved in this browser will be added to it.")+
+      p("If this is not your account, choose No. Nothing is added unless you choose Sign in.")+row+
+      '<button type="button" class="btn btn-ghost" id="acctNo">No</button>'+
+      '<button type="button" class="btn btn-ghost" id="acctYes">Sign in</button></div>';
+    $("acctNo").addEventListener("click",closeAccount);
+    $("acctYes").addEventListener("click",()=>{ if(r.busy) return; r.busy=true; $("acctNo").disabled=$("acctYes").disabled=true; return finishSignup(r,r.session); });
+    return;
   }
   if(r.kind==="dead"){
     body.innerHTML=h("That link did not work")+
@@ -6799,6 +6858,7 @@ function renderReset(body){
   body.innerHTML=h("Set a new password")+
     p("For <b>"+esc(r.email)+"</b>. This account is shared with Gameweek Edge, so the new password works there too.")+
     (r.other?p("You are signed in here as <b>"+esc(r.other)+"</b>. That account will not change."):"")+
+    (r.joins?p("Saving signs you in, and any picks saved in this browser will be added to that account. Not yours? Choose Cancel."):"")+
     '<form id="acctNewForm" method="post" novalidate>'+
     '<input type="email" autocomplete="username" readonly hidden id="acctNewFor">'+
     '<label for="acctNew" style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">New password (min 6 characters)</label>'+
@@ -6819,9 +6879,10 @@ function resetBusy(r){
 }
 async function saveNewPass(){
   const r=RESET; if(!r||r.kind!=="form"||r.busy) return;
-  const pass=$("acctNew").value||"";
-  if(pass.length<6){ acctErr("Password must be at least 6 characters."); return; }
-  acctErr(""); r.busy=true; resetBusy(r);
+  if(resetTooOld(r)){ openAccount(); return; }
+  const pass=$("acctNew").value||"", refused=m=>{ const f=$("acctNew"); acctErr(m); if(f){ f.setAttribute("aria-invalid","true"); f.focus(); } };
+  if(pass.length<6){ refused("Password must be at least 6 characters."); return; }
+  acctErr(""); $("acctNew").setAttribute("aria-invalid","false"); r.busy=true; resetBusy(r);
   let error=null, session=null;
   try{
     error=(await r.rc.auth.updateUser({password:pass})).error;
@@ -6835,7 +6896,9 @@ async function saveNewPass(){
   if(error){
     if(error.name==="AuthSessionMissingError"||error.status===401||error.status===403||/^(session_|refresh_token_|bad_jwt|user_not_found)/.test(error.code||"")){
       dropReset(); showReset({kind:"dead",expired:true},true);
-    }else{ if(!$("acctModal").classList.contains("show")) openAccount(); resetBusy(r); acctErr(authWords(error,"We could not save that password. Try again in a few minutes.")); }
+    }else{ if(!$("acctModal").classList.contains("show")) openAccount(); resetBusy(r);
+      const m=authWords(error,"We could not save that password. Try again in a few minutes.");
+      if(/^(same|weak)_password$/.test(error.code||"")) refused(m); else acctErr(m); }
     return;
   }
   const a=session?await adopt(session):{ok:false};
@@ -6863,15 +6926,22 @@ async function doAuth(mode){
       const {data,error}=await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:AUTH_RETURN}});
       if(error) throw error;
       if(data.session) closeAccount();
-      else acctErr("Check your email for a link to confirm your account. Opening it signs you in here.",true);
+      else{
+        signupAsked(email);
+        /* Supabase sends nothing to an address that already has an account, and
+           does not say so. These words are true either way. */
+        acctErr("If this address is new, look out for an email with a link to confirm it. Already have an account here or on Gameweek Edge? Sign in instead.",true);
+      }
     }
   }catch(e){ acctErr((e&&e.message)||"Something went wrong."); }
   finally{ btn.disabled=false; btn.textContent=label; }
 }
-/* Supabase RETURNS most errors rather than throwing them. The answer is the
-   same whether or not the address has an account, and that includes its
-   "you can only request this after N seconds", which only an address with an
-   account ever gets. A link went out moments ago, so the answer is still true. */
+/* ONE ANSWER for every outcome that could depend on the address. Supabase says
+   200 to an address with no account before it reaches the email limit or tries
+   to send, so over_email_send_rate_limit, "only request this after N seconds"
+   and a failed send only ever happen to an address that HAS one. The words are
+   advice, not a claim that something was sent, so they hold in every case.
+   over_request_rate_limit counts requests from here, whatever the address. */
 async function doReset(){
   if(!sb){ acctErr("Accounts are unavailable right now."); return; }
   const email=($("acctEmail").value||"").trim(), btn=$("acctReset");
@@ -6881,13 +6951,12 @@ async function doReset(){
   let error=null;
   try{ error=(await sb.auth.resetPasswordForEmail(email,{redirectTo:AUTH_RETURN})).error; }catch(e){ error=e; }
   btn.disabled=false;
-  if(error&&(error.code==="user_not_found"||/only request this after/i.test(error.message||""))) error=null;
-  if(error) acctErr(authWords(error,"We could not send the link. Try again in a few minutes."));
-  else acctErr("If that address has an account, a link is on its way. Check your spam folder too.",true);
+  if(error&&(offline(error)||error.code==="over_request_rate_limit")) acctErr(authWords(error,""));
+  else acctErr("If that address has an account, look out for an email with a reset link. If nothing arrives in a few minutes, check your junk folder, then try again in an hour.",true);
 }
 async function doSignOut(){
   if(sb) try{ await sb.auth.signOut(); }catch(e){}
-  SESSION=null; SYNCED_UID=null; updateAcctUI(); closeAccount(); toast("Signed out");
+  dropReset(); SESSION=null; SYNCED_UID=null; updateAcctUI(); closeAccount(); toast("Signed out");
 }
 $("acctBtn").addEventListener("click",openAccount);
 $("acctModal").addEventListener("click",e=>{ if(e.target.id==="acctModal"||e.target.closest("[data-acct-close]")) closeAccount(); });
