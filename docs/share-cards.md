@@ -31,7 +31,7 @@ card number, which would be today's rating. It has no acca strip: the accas have
 their own cards on `/accas`.
 
 **The day's referees** (31 December 2026): `dayRefsSpec` and `dayRefsCard`, from
-`PLDCore.dayReferees`. Each referee's cards a game this season is set against
+`PLDCore.dayReferees`. Each referee's yellow cards a game this season is set against
 the average of the league the match is in, at most three on each side. A referee
 needs five matches in that league this season, and the card needs three
 referees. Otherwise there is no card and nothing says so.
@@ -39,8 +39,15 @@ referees. Otherwise there is no card and nothing says so.
 **`/cards` has them all.** Every card there comes from the function its own
 button uses, or for one league from the desk's adapter in `assets/share.js`. A
 card with nothing to draw has no place on the page. Pictures are drawn one at a
-time as they come near the screen. "Results to" on the referee, strongest games,
-season and acca cards is the oldest results date among the leagues on the card.
+time as they come near the screen, each tried once and given fifteen seconds.
+"Results to" on every card is the oldest results date among the leagues on it:
+the last finished match with corner counts, from `PLDCore.resultsTo` on a league
+page. The booking heat, booking board and refs cards have the same foot wherever
+they are drawn. An appointed referee is named as the match names him.
+
+**Fonts.** A canvas does not make a browser fetch a font, so `ready()` in
+`assets/share.js` asks for every weight the cards use before drawing, and waits
+three seconds at most.
 
 **Today combines them.** One date, every league that plays on it, ranked by
 expected cards or, if the reader picks it, expected corners, with the matchday

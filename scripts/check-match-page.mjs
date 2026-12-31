@@ -324,7 +324,7 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   assert.deepEqual(t.combos.map((c) => c.legs), [['Al Start', 'Bo Doubt DOUBT'], ['Al Start', 'Bo Doubt DOUBT', 'Ed Next'], ['Al Start', 'Ca Fit']], 'the doubles and trebles');
   assert.deepEqual(t.combos.map((c) => c.prob), [0.4 * 0.38, 0.4 * 0.38 * 0.3, 0.4 * 0.2].map((x) => `${(x * 100).toFixed(1)}%`), 'a double or treble is not priced on the players it names');
   // The cards have nowhere to draw a mark, so it goes with the name.
-  assert.deepEqual(named(t.picks), ['Bo Out (OUT)', 'Di Bench (SUB)', 'Al Start'], 'the strongest games card');
+  assert.deepEqual(named(t.picks), ['Di Bench (SUB)', 'Al Start', 'Bo Doubt (DOUBT)'], 'the strongest games card names a player who is out, or does not move the next one up');
   const panels = t.specs.sheet.home.panels.map((p) => named(p.rows));
   assert.deepEqual(panels[0], ['Di Bench (SUB)', 'Al Start', 'Bosun Lawal (DOUBT)', 'Ed Next'], 'the stat sheet');
   assert.deepEqual(named(t.specs.sheet.away.panels[0].rows), ['Bo Out (OUT)', 'Bo Doubt (DOUBT)', 'Bo Fit', 'Bo Four'], 'the stat sheet, no team sheet');

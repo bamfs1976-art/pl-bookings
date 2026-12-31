@@ -202,8 +202,18 @@ function FROZEN_START() { return '/'; }
       ok(title && title.t.startsWith('Wolverhampton Wanderers v ') && title.r <= 940, `index.html: a long card title runs to ${title && Math.round(title.r)}, into the mark at 955`);
     }
     wide = 0.56;
-    const notes = [...html.matchAll(/shareFooter\(x,W,P,H,body,disp,"([^"]+)"\)/g)].map((m) => m[1]);
+    const notes = [...html.matchAll(/shareFooter\(x,W,P,H,body,disp,"([^"]+)"(?:,cardMeta\(\))?\)/g)].map((m) => m[1]);
     ok(notes.length === 4, `index.html: expected four cards with the shared footer, found ${notes.length}`);
+    /* The three beside the other leagues' cards on /cards take the shared foot. */
+    ok((html.match(/,cardMeta\(\)\);/g) || []).length === 3, 'index.html: the booking heat, booking board and refs cards have not all got the shared foot');
+    { const given = []; c.PLDShare = { cardFoot: (...a) => given.push(a) }; c.window = c; drawn.length = 0;
+      vm.runInContext('shareFooter(x,1080,64,1350,"b","d","n",{resultsTo:"2026-12-29"})', c);
+      ok(given.length === 1 && given[0][1] === 'PL' && given[0][2].resultsTo === '2026-12-29' && given[0][3] === 'n' && !drawn.length, 'index.html: the shared foot is not drawn, or both are');
+      delete c.PLDShare; }
+    for (const n of ['exportGameweekPNG', 'exportBookingBoardPNG', 'exportRefsToWatchPNG']) {
+      const body = (html.match(new RegExp('\\nasync function ' + n + '\\([\\s\\S]*?\\n}\\n')) || [''])[0].replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').replace(/toast\([^\n]*/g, '');
+      ok(body && !/[\u2013\u2014]|hottest/i.test(body), `index.html: ${n} has a dash or "hottest" in its words`);
+    }
     for (const n of notes) {
       drawn.length = 0; c.note = n; vm.runInContext('shareFooter(x,1080,64,1350,"b","d",note)', c);
       const mark = drawn.find((d) => d.t === 'PL BOOKINGS'), foot = drawn.find((d) => /^18\+/.test(d.t));

@@ -91,7 +91,11 @@
 
 # Every share card in one place. The same file, because the cards are drawn from
 # the same rows by the same code.
+# /cards.html is what people type when a site has page names on it, and without
+# its own line it fell through to the Premier League page. Netlify itself treats
+# /cards/ as /cards, and the page then drops the slash.
 /cards        /today.html   200
+/cards.html   /today.html   200
 
 # The Premier League desk, moved off `/`. Its own internal routing is entirely
 # hash-based (#panel-...), so nothing inside it cares which path it is served

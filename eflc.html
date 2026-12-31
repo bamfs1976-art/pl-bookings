@@ -1885,6 +1885,13 @@
       .map(priceFixture);
   }
 
+  /* What a card for one round needs, with the date and time its foot prints. */
+  function cardCtx(round) {
+    var stats = typeof EFLC_FXSTATS !== 'undefined' ? EFLC_FXSTATS : null;
+    return Object.assign({}, SHARE_CTX, { round: round,
+      meta: { resultsTo: C.resultsTo ? C.resultsTo(FIXTURES, stats) : null, madeAt: new Date().toISOString() } });
+  }
+
   /* Takes the round rather than reading #fxRound: This Matchday shares a
      round that is not the one selected on the Fixtures tab, and a function
      that read the dropdown would export the wrong matchday from there
@@ -1893,7 +1900,7 @@
     var list = playable(round);
     list.sort(function (a, b) { return b.m.expected - a.m.expected; });
     if (!list.length) return;
-    var ctx = Object.assign({}, SHARE_CTX, { round: round });
+    var ctx = cardCtx(round);
     var spec = S.deskRoundSpec(list, ctx);
     shareBusy(btn, true);
     S.roundCard(spec)
@@ -1909,7 +1916,7 @@
   function shareBoard(round, btn) {
     var list = playable(round);
     if (!list.length) return;
-    var ctx = Object.assign({}, SHARE_CTX, { round: round });
+    var ctx = cardCtx(round);
     var spec = S.deskBoardSpec(list, ctx);
     shareBusy(btn, true);
     S.bookingBoardCard(spec)
@@ -1921,7 +1928,7 @@
   function shareRefs(round, btn) {
     var list = playable(round);
     if (!list.length) return;
-    var ctx = Object.assign({}, SHARE_CTX, { round: round });
+    var ctx = cardCtx(round);
     var spec = S.deskRefsSpec(list, ctx);
     if (!spec.rows.length) {
       toastLite('Referee appointments for this round aren\u2019t published yet.');

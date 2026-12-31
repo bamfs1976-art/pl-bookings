@@ -249,7 +249,12 @@
   @media (min-width:1160px){ #frontRecWhy{min-height:1.45em} }
 
   /* ---- all share cards: /cards ------------------------------------------ */
-  .sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,244px),1fr));gap:22px 16px;align-items:start}
+  /* Two a row on a phone, and one when it is narrower than about 350. */
+  .sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:22px 16px;align-items:start}
+  @media (min-width:600px){ .sc-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,244px),1fr))} }
+  .sc-type:empty{display:none}
+  /* Until the cards come, so the foot of the page is not seen and then moved. */
+  #scNote[data-wait]{min-height:100vh}
   .sc{min-width:0;max-width:400px}
   .sc h3{margin:10px 0 0;font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
   .sc-what{margin:2px 0 10px;font-size:15px;line-height:1.45;color:var(--text-2)}
@@ -400,7 +405,7 @@
   <section class="front" data-for="cards">
     <h1>All share cards</h1>
     <p class="fr-intro">Pick a card, then share it or save it. Every card uses the latest numbers.</p>
-    <p class="fr-note" id="scNote" role="status">Working out the numbers.</p>
+    <p class="fr-note" id="scNote" role="status" data-wait>Working out the numbers.</p>
     <section id="scDay" aria-labelledby="scDayHead" hidden>
       <h2 id="scDayHead">The day</h2>
       <div class="sc-grid">
@@ -450,6 +455,7 @@
     <section id="scLeague" aria-labelledby="scLeagueHead" hidden>
       <h2 id="scLeagueHead">One league</h2>
       <label class="sc-pick">Type of card<select id="scTypePick"></select></label>
+      <p class="fr-note sc-type" id="scTypeSay" role="status"></p>
       <div class="sc-grid">
         <div class="sc" id="scPL" hidden>
           <div class="fc-pic"><img id="scPLImg" alt="" hidden></div>
@@ -1328,9 +1334,10 @@
   /* The same players as the match's row, for the cards. With `legs`, only those
      who can go into a double or treble. A man a team sheet leaves out is on
      neither. */
-  function candidates(p, legs) {
-    var named = function (s) { return !s.unnamed; };
-    var list = !legs ? rowList(p, named) : legList(p, 'home').concat(legList(p, 'away'))
+  /* `fit` leaves out anybody marked OUT, so the next player moves up. */
+  function candidates(p, legs, fit) {
+    var named = function (s) { return !s.unnamed && !(fit && s.mark && s.mark.text === 'OUT'); };
+    var list = !legs ? rowList(p, named, fit) : legList(p, 'home').concat(legList(p, 'away'))
       .sort(function (a, b) { return b.prob - a.prob; });
     return list.map(function (t) {
       return { name: cardName(p, t), club: t.p.c, prob: t.prob, sub: (t.p.p || '') + ' · ' + p.L.code };
@@ -1548,10 +1555,10 @@
      side, chosen as the match page chooses them. A side with no team sheet,
      which is nearly every side of the season, takes the ready-made list. Its
      players have no `mark`, and candHTML asks the injury feed for the few shown. */
-  function rowList(p, keep) {
+  function rowList(p, keep, fit) {
     var sheet = (XI_SHEETS && XI_SHEETS[String(p.fx.id)]) || {}, all = [];
     ['home', 'away'].forEach(function (k) {
-      all = all.concat(sheet[p.fx[k === 'home' ? 'h' : 'a']] ? riskList(p, k, 4, keep) : p[k].top || []);
+      all = all.concat(fit || sheet[p.fx[k === 'home' ? 'h' : 'a']] ? riskList(p, k, 4, keep) : p[k].top || []);
     });
     return all.sort(function (a, b) { return b.prob - a.prob; }).slice(0, 5);
   }
@@ -1774,7 +1781,7 @@
   }
   /* Past its kick-off time, when that time is known. */
   function kickedOff(L, fx) {
-    return !C.kickoffTbc(L.fixtures).has(String(fx.id)) && Date.parse(fx.d) <= Date.now();
+    return Date.parse(fx.d) <= Date.now() && !C.kickoffTbc(L.fixtures).has(String(fx.id));
   }
 
   /* The whole page for one address, before any match record has arrived. */
@@ -2117,12 +2124,13 @@
   /* The leagues, prepared and priced one at a time, so that a broken file costs
      this page its own league and nothing else. Each is priced once, however
      often the page is drawn, and the days are built again from nothing. */
+  function frontPrice(L) {
+    ALL = [];
+    try { prepare(L); indexLeague(L); FRONT.got[L.code] = ALL; } catch (e) { FRONT.got[L.code] = null; }
+  }
   function frontLoad() {
     LEAGUES = readFrames().filter(function (L) {
-      if (!(L.code in FRONT.got)) {
-        ALL = [];
-        try { prepare(L); indexLeague(L); FRONT.got[L.code] = ALL; } catch (e) { FRONT.got[L.code] = null; }
-      }
+      if (!(L.code in FRONT.got)) frontPrice(L);
       return !!FRONT.got[L.code];
     });
     ALL = []; DAYS = {};
@@ -2218,7 +2226,7 @@
     var made;
     Promise.resolve().then(function () {
       made = job.make();
-      return made.draw();
+      return inTime(made.draw());
     }).then(function (blob) {
       if (!blob) throw new Error('no picture');
       return pictureURL(blob).then(function (url) {
@@ -2235,8 +2243,6 @@
       $('#frontCards').hidden = FC.every(function (o) { return $('#' + o.id).hidden; });
     }).then(function () { setTimeout(function () { cardsNext(turn, jobs); }, 0); });
   }
-  /* A data address, because the page's security policy does not allow blob
-     ones. There is then nothing to release. */
   /* A card that cannot be worked out is left out, and says so in the console. */
   function attempt(make) {
     try { return make() || null; } catch (e) {
@@ -2244,6 +2250,24 @@
       return null;
     }
   }
+  /* ONE DRAWING AT A TIME, so one that never finishes would hold up every card
+     after it. It is given up on after fifteen seconds, counted one by one: a
+     phone that is put away stops the clock, and comes back to where it was. */
+  var DRAW_SECONDS = 15;
+  function inTime(drawing) {
+    return new Promise(function (ok, no) {
+      var left = DRAW_SECONDS, over = false;
+      var end = function (then) { return function (v) { over = true; then(v); }; };
+      (function tick() {
+        if (over) return;
+        if (!left--) { end(no)(new Error('the drawing took too long')); return; }
+        setTimeout(tick, 1000);
+      })();
+      Promise.resolve(drawing).then(end(ok), end(no));
+    });
+  }
+  /* A data address, because the page's security policy does not allow blob
+     ones. There is then nothing to release. */
   function pictureURL(blob) {
     return new Promise(function (ok, no) {
       var r = new FileReader();
@@ -2272,13 +2296,13 @@
     var rows = playable(DAYS[key] || []).slice().sort(function (a, b) { return Date.parse(a.fx.d) - Date.parse(b.fx.d); });
     var spec = S.dayRefsSpec(rows.map(function (p) {
       var d = dayRow(p);
-      return { ref: p.ref && p.ref.ref, league: p.L.code, home: d.home, away: d.away, time: d.time };
+      return { ref: p.ref && p.ref.ref, name: p.ref && p.ref.name, league: p.L.code, home: d.home, away: d.away, time: d.time };
     }), { key: key, resultsTo: resultsTo, madeAt: new Date().toISOString() }, C);
     return spec && { spec: spec, file: spec.filename, draw: function () { return S.dayRefsCard(spec); } };
   }
   function refsAlt(spec) {
     return 'Card for ' + spec.title + ', ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.groups.map(function (g) {
-      return g.title + ': ' + g.rows.map(function (r) { return r.name + ' ' + r.rate + ' a game (' + r.diff + ')'; }).join(', ') + '.';
+      return g.title + ': ' + g.rows.map(function (r) { return r.name + ' ' + r.rate + ' yellows a game (' + r.diff + ')'; }).join(', ') + '.';
     }).join(' ');
   }
   function dayAlt(spec) {
@@ -2372,11 +2396,13 @@
   function frontFresh() {
     if (document.visibilityState !== 'visible' || FRONT.leaving) return;
     if (FC.some(cardBusy)) { FRONT.missed = true; return; }
-    var now = Date.now(), old = now - FRONT.from > SHEETS_OLD;
-    if (sheetDay(now) === sheetDay(FRONT.from) && FRONT.open.every(toStart)
-        && !(old && FRONT.open.some(function (p) { return sheetsDue(p, now); }))) return;
+    if (!frontOld(Date.now())) return;
     FRONT.leaving = true;
     location.reload();
+  }
+  function frontOld(now) {
+    return sheetDay(now) !== sheetDay(FRONT.from) || !FRONT.open.every(toStart)
+      || (now - FRONT.from > SHEETS_OLD && FRONT.open.some(function (p) { return sheetsDue(p, now); }));
   }
   function sheetsDue(p, now) {
     return !unconfirmed(p.L, p.fx) && Date.parse(p.fx.d) - now <= SHEETS_DUE
@@ -4432,11 +4458,7 @@
     if (joint) {
       spec = S.matchdaySpec(rows.map(dayRow), {
         key: key, sort: dayOrder(all), total: rows.length,
-        /* The newest match in the corner rows, which run oldest first. */
-        resultsTo: rows.reduce(function (to, p) {
-          var played = (p.L.corners && p.L.corners.played) || [], last = played.length ? played[played.length - 1][0] : null;
-          return last && (!to || last > to) ? last : to;
-        }, null),
+        resultsTo: resultsTo(rows.map(function (p) { return p.L.code; })),
         madeAt: new Date().toISOString()
       });
     } else spec = oldDaySpec(key);
@@ -4452,7 +4474,7 @@
     return {
       league: 'ALL',
       title: fmtDay(key),
-      subtitle: leaguesOn(key).join(' · ') + ' · hottest fixtures first',
+      subtitle: leaguesOn(key).join(' · ') + ' · most cards expected first',
       fixtures: rows.map(function (p) {
         var top = candidates(p)[0];
         return {
@@ -4463,7 +4485,7 @@
       }),
       legs: legs,
       accaHeading: 'ACCA BUILDER · ACROSS LEAGUES',
-      note: 'One leg a match across different leagues — closer to independent '
+      note: 'One leg a match across different leagues, closer to independent '
           + 'than a same-match combo · research, not a guarantee'
     };
   }
@@ -4489,14 +4511,16 @@
         code: p.L.code, id: p.fx.id, kickoff: p.fx.d,
         finished: !(st === 'NS' || st === 'TBD'),
         home: p.fx.h, away: p.fx.a, homeName: club(p.fx.h), awayName: club(p.fx.a),
-        when: tbc[p.L.code] && tbc[p.L.code].has(String(p.fx.id))
-          ? cardDay(p.fx.d) + ' · time TBC'
-          : cardDay(p.fx.d) + ', ' + S.ukTime(new Date(p.fx.d)),
-        ref: p.ref && p.ref.ref ? p.ref.ref.n : (p.ref && p.ref.name) || null,
+        /* Like the picks, read only for the games chosen, not the whole season. */
+        get when() {
+          return tbc[p.L.code] && tbc[p.L.code].has(String(p.fx.id))
+            ? cardDay(p.fx.d) + ' · time TBC'
+            : cardDay(p.fx.d) + ', ' + S.ukTime(new Date(p.fx.d));
+        },
+        ref: (p.ref && (p.ref.name || (p.ref.ref && p.ref.ref.n))) || null,
         refFactor: p.factor,
         exp: p.m.expected, o35: p.m.over ? p.m.over[3.5] : null,
-        /* Read only for the games chosen, not for the whole season. */
-        get picks() { return candidates(p).slice(0, 3).map(function (t) { return { name: t.name, prob: t.prob }; }); }
+        get picks() { return candidates(p, false, true).slice(0, 3).map(function (t) { return { name: t.name, prob: t.prob }; }); }
       };
     });
   }
@@ -4998,7 +5022,7 @@
   /* made = { spec, file, draw, alt, what, name }, or null to leave it out. */
   function scPut(id, made) {
     var c = SC.by[id], img = $('#' + id + 'Img');
-    c.made = made; c.turn++; c.blob = null;
+    c.made = made; c.turn++; c.blob = null; c.tried = false;
     /* The old picture is let go of here, so changing cards does not pile up. */
     img.hidden = true; img.removeAttribute('src'); img.alt = '';
     cardSay(c, ''); cardReady(c);
@@ -5013,20 +5037,24 @@
      or another type to pick. */
   var SC_PICKS = { scOne: 'scMatchPick', scLeague: 'scTypePick' };
   function scParts() {
+    if (SC.building) return;
     Object.keys(SC_PARTS).forEach(function (part) {
       var pick = SC_PICKS[part];
       $('#' + part).hidden = !(pick && $('#' + pick).innerHTML) && SC_PARTS[part].every(function (id) { return !SC.by[id].made; });
     });
     var none = SC.all.every(function (c) { return !c.made; });
+    $('#scNote').removeAttribute('data-wait');
     $('#scNote').textContent = SC.note || (none ? 'There are no cards to share yet.' : '');
   }
   function scNext() {
-    if (SC.drawing) return;
-    var c = SC.all.filter(function (o) { return o.made && o.near && !o.blob; })[0];
+    if (SC.drawing || SC.building) return;
+    var c = SC.all.filter(function (o) { return o.made && o.near && !o.blob && !o.tried; })[0];
     if (!c) return;
+    /* Once each, so one that will not draw cannot go round for ever. */
+    c.tried = true;
     var made = c.made, turn = c.turn;
     SC.drawing = true;
-    Promise.resolve().then(function () { return made.draw(); }).then(function (blob) {
+    Promise.resolve().then(function () { return inTime(made.draw()); }).then(function (blob) {
       if (!blob) throw new Error('no picture');
       return pictureURL(blob).then(function (url) {
         /* Another match or another type was picked while this was drawn. */
@@ -5051,7 +5079,7 @@
   }
   function scRefs(key) {
     var made = refsCardFor(key);
-    return made && Object.assign(made, { alt: refsAlt, what: 'Referees on ' + scDayOf(key) + ', each against their league\u2019s average.' });
+    return made && Object.assign(made, { alt: refsAlt, what: 'Yellow cards a game for the referees on ' + scDayOf(key) + ', each against their league\u2019s average.' });
   }
   function scAll(key) {
     var made = S.matchdaySpec && S.matchdayCard ? dayCardFor(key) : null;
@@ -5095,7 +5123,7 @@
     var p = 1 / Number(row.fair_odds), chance = (p * 100).toFixed(2) + '%';
     return {
       spec: spec, file: spec.filename, draw: function () { return S.accaCard(spec); },
-      what: legs.length + ' players to be booked. Our numbers give it a ' + chance + ' chance'
+      what: legs.length + ' players to be booked. Our numbers make the chance ' + chance
         + (p < 0.5 ? ', so it is more likely to lose than win.' : '. It can still lose.'),
       alt: function () {
         return 'Card for an acca, ' + spec.title + ', ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.legs.map(function (l) {
@@ -5121,10 +5149,12 @@
   /* ONE LEAGUE, ONE ROUND. The specs are the league pages' own, from
      assets/share.js. The players are the ones this page lists, so nobody marked
      OUT leads a card here. */
+  /* By its code, not by the object: a league that comes in late has every league
+     read again, into new ones. */
   function scRound(L) {
     if (!SC.league[L.code]) {
       var round = C.currentRound(L.fixtures);
-      SC.league[L.code] = { round: round, list: ALL.filter(function (p) { return p.L === L && p.fx.r === round && !calledOff(p.fx); }) };
+      SC.league[L.code] = { round: round, list: ALL.filter(function (p) { return p.L.code === L.code && p.fx.r === round && !calledOff(p.fx); }) };
     }
     return SC.league[L.code];
   }
@@ -5135,31 +5165,41 @@
       .map(function (p) { return forCard(p, legList(p, 'home'), legList(p, 'away')); });
     var out = S[spec](list, {
       league: L.code, round: now.round, roundWord: meta.roundWord || 'Matchday', seasonLabel: meta.seasonLabel || L.name,
-      clubBy: L.clubBy, palette: paletteFor(L.code), formOf: function (p) { return L.bookings ? C.bookedForm(L.bookings, p.c, p.n) : null; }
+      clubBy: L.clubBy, palette: paletteFor(L.code), formOf: function (p) { return L.bookings ? C.bookedForm(L.bookings, p.c, p.n) : null; },
+      meta: { resultsTo: resultsTo([L.code]), madeAt: new Date().toISOString() }
     });
     return { spec: out, file: out.filename, round: (meta.roundWord || 'Matchday') + ' ' + now.round, draw: function () { return S[card](out); } };
   }
+  /* `has` is a quick look at whether a league can have the card, to fill the
+     list. `make` works the card out, and only for the type on show: all of them
+     for four leagues held a slow phone up for seconds. */
+  function scOpen(L) { return scRound(L).list.some(toStart); }
   var SC_TYPES = [
-    { key: 'heat', label: 'Booking heat', make: function (L) {
+    { key: 'heat', label: 'Booking heat', has: scOpen, make: function (L) {
       var made = scDesk(L, 'deskRoundSpec', 'roundCard'), f = made && made.spec.fixtures[0];
       return f ? Object.assign(made, { what: made.round + ', matches with the most cards expected first.', alt: function () {
         return 'Booking heat card, ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + f.home + ' v ' + f.away + ': ' + f.heat.toFixed(1) + ' cards expected.';
       } }) : null;
     } },
-    { key: 'board', label: 'Booking board', make: function (L) {
+    { key: 'board', label: 'Booking board', has: scOpen, make: function (L) {
       var made = scDesk(L, 'deskBoardSpec', 'bookingBoardCard'), r = made && made.spec.rows[0];
       return r ? Object.assign(made, { what: made.round + ', the players most likely to be booked.', alt: function () {
         return 'Booking board card, ' + SC_NAMES[L.code] + ', ' + made.round + '. Most likely to be booked: ' + r.name + ', ' + Math.round(r.prob * 100) + '%.';
       } }) : null;
     } },
-    { key: 'refs', label: 'Refs to watch', make: function (L) {
+    { key: 'refs', label: 'Refs to watch', has: function (L) {
+      return scOpen(L) && scRound(L).list.some(function (p) { return p.ref && p.ref.appointed && p.ref.ref && p.ref.ref.ypg != null; });
+    }, make: function (L) {
       var made = scDesk(L, 'deskRefsSpec', 'refsToWatchCard'), r = made && made.spec.rows[0];
-      return r ? Object.assign(made, { what: made.round + ', the referees named so far, by cards a game.', alt: function () {
-        return 'Refs to Watch card, ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + r.name + ': ' + Number(r.ypg).toFixed(2) + ' cards a game.';
+      return r ? Object.assign(made, { what: made.round + ', the referees named so far, by yellows a game.', alt: function () {
+        return 'Refs to Watch card, ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + r.name + ': ' + Number(r.ypg).toFixed(2) + ' yellows a game.';
       } }) : null;
     } },
-    { key: 'sheet', label: 'Cheat sheet', tall: true, make: function (L) {
-      if (!SHEET_LEAGUES[L.code] || !S.cheatSheetSpec || !S.cheatSheetCard || !CC || !CC.shareCard || !L.corners) return null;
+    { key: 'sheet', label: 'Cheat sheet', tall: true, has: function (L) {
+      return !!(SHEET_LEAGUES[L.code] && S.cheatSheetSpec && S.cheatSheetCard && CC && CC.shareCard && L.corners
+        && CC.nextRound(L.corners.ahead || L.corners.upcoming, new Date().toISOString()).length > 2);
+    }, make: function (L) {
+      if (!this.has(L)) return null;
       var spec = sheetSpec(L);
       if (typeof spec === 'string') return null;
       var f = spec.rows[0];
@@ -5169,13 +5209,18 @@
         } };
     } }
   ];
+  /* Whether any league has one. */
   function scType(key) {
-    var type = SC_TYPES.filter(function (t) { return t.key === key; })[0];
+    var type = SC_TYPES.filter(function (t) { return t.key === key; })[0], any = false;
     SC_PARTS.scLeague.forEach(function (id) {
       var L = LEAGUES.filter(function (l) { return 'sc' + l.code === id; })[0];
-      scPut(id, L && type ? attempt(function () { return type.make(L); }) : null);
+      var made = L && type ? attempt(function () { return type.make(L); }) : null;
+      any = any || !!made;
+      scPut(id, made);
       $('#' + id).className = 'sc' + (type && type.tall ? ' sc-tall' : '');
     });
+    $('#scTypeSay').textContent = type && !any ? 'There is no card of this type yet.' : '';
+    return any;
   }
 
   /* ---- the page ---- */
@@ -5197,8 +5242,34 @@
     $('#scMatchPick').value = value;
     return value;
   }
+  /* ONE STEP AT A TIME. Working out four leagues and ten cards in one go held a
+     slow phone still for seconds, so it gets its turn back between steps. The
+     page shows nothing new until the last one, so nothing moves under a thumb.
+     A league that comes in late starts again, and the old steps stop. */
+  function scSteps(steps) {
+    var turn = SC.building = {};
+    (function next() {
+      setTimeout(function () {
+        if (SC.building !== turn) return;
+        var step = steps.shift();
+        if (!step) { SC.building = null; return; }
+        try { step(); } catch (err) {
+          SC.building = null; bootFailed(err);
+          if (window.console && console.error) console.error('today boot failed', err);
+          return;
+        }
+        next();
+      }, 0);
+    })();
+  }
   function scDraw() {
+    scSteps(readFrames().filter(function (L) { return !(L.code in FRONT.got); }).map(function (L) {
+      return function () { frontPrice(L); };
+    }).concat(scCards));
+  }
+  function scCards() {
     frontLoad();
+    FRONT.open = ALL.filter(toStart);
     SC.league = {};
     var coming = FRONT.waiting.map(function (s) { return s.name; });
     var missing = SOURCES.filter(function (s) {
@@ -5209,35 +5280,45 @@
         coming.length ? 'Still loading: ' + names(coming) + '.' : ''].filter(Boolean).join(' ');
     if (!S || !S.download) {
       SC.note = 'The cards could not be loaded. Reload the page to try again.';
-      scParts();
+      SC.building = null; scParts();
       return;
     }
-    var key = frontDay(), put = function (id, make) { scPut(id, attempt(make)); };
+    var key = frontDay(), put = function (id, make) { return function () { scPut(id, attempt(make)); }; };
     $('#scDayHead').textContent = key ? 'The day: ' + scDayOf(key) : 'The day';
-    put('scRefs', function () { return key && scRefs(key); });
-    put('scAll', function () { return key && scAll(key); });
-    put('scStrong', scStrong);
-    put('scAcca', function () { return scAcca(SC.track); });
-    var match = scMatches(key);
-    put('scMatch', function () { return match && scMatch(match); });
-    /* Only the types that some league has a card for. */
-    var types = SC_TYPES.filter(function (t) { return LEAGUES.some(function (L) { return attempt(function () { return t.make(L); }); }); });
+    scSteps([
+      put('scRefs', function () { return key && scRefs(key); }),
+      put('scAll', function () { return key && scAll(key); }),
+      put('scStrong', scStrong),
+      put('scAcca', function () { return scAcca(SC.track); }),
+      function () { var match = scMatches(key); scPut('scMatch', attempt(function () { return match && scMatch(match); })); },
+      scTypes,
+      put('scCalendar', scCalendar),
+      scShow
+    ]);
+  }
+  /* Only the types that some league can have a card for. The page opens on the
+     first that really has one. */
+  function scTypes() {
+    var types = SC_TYPES.filter(function (t) { return LEAGUES.some(function (L) { return attempt(function () { return t.has(L); }); }); });
+    if (SC.type) scType(SC.type);
+    else while (types.length && !scType(types[0].key)) types.shift();
+    if (!types.length) scType('');
     $('#scTypePick').innerHTML = types.map(function (t) { return '<option value="' + t.key + '">' + t.label + '</option>'; }).join('');
-    var type = SC.type || (types.length ? types[0].key : '');
-    $('#scTypePick').value = type;
-    scType(type);
-    put('scCalendar', scCalendar);
+    $('#scTypePick').value = SC.type || (types.length ? types[0].key : '');
+  }
+  function scShow() {
+    SC.building = null;
+    scParts();
     afterPaint(scNext);
-    if (!SC.asked) {
-      SC.asked = true;
-      afterPaint(function () {
-        trackRows().then(function (track) {
-          SC.track = track;
-          scPut('scAcca', attempt(function () { return scAcca(track); }));
-          scNext();
-        }).catch(function () { /* No record, no acca card. */ });
-      });
-    }
+    if (SC.asked) return;
+    SC.asked = true;
+    afterPaint(function () {
+      trackRows().then(function (track) {
+        SC.track = track;
+        scPut('scAcca', attempt(function () { return scAcca(track); }));
+        scNext();
+      }).catch(function () { /* No record, no acca card. */ });
+    });
   }
   function scWait() {
     var waiting = SOURCES.filter(function (s) { return frameState(s) === 'loading'; });
@@ -5251,15 +5332,13 @@
     }
     if (waiting.length) setTimeout(scWait, late ? 1000 : 50);
   }
-  /* Seen again: a card must not offer a match that has started, or yesterday. */
+  /* Seen again: the homepage's own rule, over every match a card here can hold,
+     and never more than an hour old. */
   function scFresh() {
     if (document.visibilityState !== 'visible' || FRONT.leaving || FRONT.waiting === null) return;
     if (SC.all.some(cardBusy)) { FRONT.missed = true; return; }
-    var now = Date.now(), due = ALL.some(function (p) {
-      var t = Date.parse(p.fx.d);
-      return t > FRONT.from && t <= now && !calledOff(p.fx);
-    });
-    if (sheetDay(now) === sheetDay(FRONT.from) && !due && now - FRONT.from < 3600000) return;
+    var now = Date.now();
+    if (!frontOld(now) && now - FRONT.from < 3600000) return;
     FRONT.leaving = true;
     location.reload();
   }
@@ -5298,6 +5377,7 @@
      page that names the error can be read out over a phone. */
   function bootFailed(err) {
     if (ROUTE === 'cards') {
+      $('#scNote').removeAttribute('data-wait');
       $('#scNote').textContent = 'The cards could not be worked out. Reload the page to try again.';
       return;
     }

@@ -1556,7 +1556,7 @@ for (const page of ['eflc.html', 'laliga.html']) {
     $: (sel) => nodes[sel] || null,
     document: { documentElement: { classList: { add() {} } } },
     console: { error() {} },
-    S: shareStub,
+    S: shareStub, C: {},
     SHARE_CTX: { league: 'X' },
     FIXTURES: [{ id: 101, r: 7 }, { id: 102, r: 7 }, { id: 103, r: 8 }],
     priceFixture: (fx) => ({ fx, m: { expected: 4, xi: false } })
@@ -2137,7 +2137,7 @@ for (const [page, needle] of [
     glyph = () => 11;
     assert.deepEqual(sizes, [[1080, 1350]], 'the matchday card is not 1080 by 1350');
     for (const need of ['18+ · begambleaware.org', SITE, 'CARDS', 'CORNERS', 'Tuesday 29 December 2026',
-      'Results to 28 Dec 2026 · made 29 Dec 2026, 14:05 UK time', 'Research estimates, not a guarantee.', 'Expected totals · UK time']) {
+      `Results to ${Number(({ ...META, ...over }).resultsTo.slice(8))} Dec 2026 · made 29 Dec 2026, 14:05 UK time`, 'Research estimates, not a guarantee.', 'Expected totals · UK time']) {
       assert.ok(text.map((t) => t.replace(/^(\w+day),/, '$1')).includes(need), `the matchday card never drew ${JSON.stringify(need)} whole: ${text.join(' | ')}`);
     }
     for (const r of at) assert.ok(r.x0 >= 0 && r.x1 <= 1080, `"${r.t}" runs off the matchday card (${r.x0} to ${r.x1})`);
@@ -2270,11 +2270,11 @@ for (const [page, needle] of [
     for (const r of rows) r.L.fixtures.push(r.fx);
     const share = { ukTime: S.ukTime, slug: S.slug, download() {}, matchdaySpec: (...a) => (got.args = a, S.matchdaySpec(...a)), matchdayCard: async (x) => { got.spec = x; }, roundCard: async (x) => { got.old = x; } };
     for (const k of lose) delete share[k];
-    const box = { S: share, C: PC, PLDCore: PC, CC: cc ? Core : null, CV: Views, window: { CornersCore: Core }, DAYS: { [KEY]: rows, '2026-12-30': [] }, SORT: sort, console,
+    const box = { S: share, C: PC, PLDCore: PC, CC: cc ? Core : null, CV: Views, window: { CornersCore: Core }, DAYS: { [KEY]: rows, '2026-12-30': [] }, LEAGUES: Object.values(Ls), SORT: sort, console,
       $: (q) => assert.fail(`shareDay reads ${q}`), CORNER_CACHE: {}, building: (_b, p, f) => { got.file = f; got.p = p; },
       candidates: (p) => [{ name: `Man ${p.fx.id}`, prob: 0.4 }], cornersOf: (p) => (cc && p.c != null ? { exp: { total: p.c } } : null),
       Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } } };
-    vm.runInNewContext(`${['sortKey', 'rowsFor', 'calledOff', 'playable', 'leaguesOn', 'fmtDay', 'dayKey', 'clubName', 'kickedOff', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'dayCardFor', 'shareDay'].map(fn).join('\n')}
+    vm.runInNewContext(`${['sortKey', 'rowsFor', 'calledOff', 'playable', 'leaguesOn', 'fmtDay', 'dayKey', 'clubName', 'kickedOff', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'resultsTo', 'dayCardFor', 'shareDay'].map(fn).join('\n')}
       shareDay('${KEY}', {}); order = rowsFor('${KEY}').map(function (p) { return p; });`, box);
     await got.p;
     got.screen = box.order;
@@ -2286,7 +2286,7 @@ for (const [page, needle] of [
     const g = await press({ sort });
     assert.deepEqual(plain(g.args[0]), expects(g.screen), `sorted by ${sort}, the card is not the list on screen`);
     assert.equal(g.args[1].sort, sort); assert.equal(g.args[1].total, 12); assert.equal(g.args[1].key, KEY);
-    assert.equal(g.args[1].resultsTo, '2026-12-28', 'the data time is not the newest match'); assert.equal(Date.parse(g.args[1].madeAt), NOW);
+    assert.equal(g.args[1].resultsTo, '2026-12-26', 'the card says it has results that one of its leagues has not'); assert.equal(Date.parse(g.args[1].madeAt), NOW);
     assert.equal(g.file, `flag-and-card-${KEY}.png`);
     const drawnRows = seen(await draw(g.args[0], g.args[1]));
     assert.deepEqual(drawnRows, g.screen.slice(0, 10).map((p) => ({ teams: `${p.L.clubBy[p.fx.h]?.name || p.fx.h} v ${p.fx.a}`, cards: p.m.expected.toFixed(1), corners: p.c == null ? NONE : Views.one(p.c) })));
@@ -2351,7 +2351,7 @@ for (const [page, needle] of [
   for (const lose of [['matchdaySpec'], ['matchdayCard'], ['matchdaySpec', 'matchdayCard', 'ukTime']]) {
     const g = await press({ sort: 'corners', lose });
     assert.equal(g.args && g.spec, undefined);
-    assert.ok(g.old && /hottest fixtures first$/.test(g.old.subtitle) && g.old.legs.length === 12, `with an older share.js (no ${lose}) the button does not give the old card`);
+    assert.ok(g.old && /most cards expected first$/.test(g.old.subtitle) && g.old.legs.length === 12, `with an older share.js (no ${lose}) the button does not give the old card`);
     assert.deepEqual([...g.old.fixtures.map((f) => f.heat)], [...g.old.fixtures.map((f) => f.heat)].sort((a, b) => b - a), 'the old card is not in card order');
   }
 }

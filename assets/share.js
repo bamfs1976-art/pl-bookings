@@ -333,11 +333,26 @@
     return { c: c, x: x };
   }
 
+  /* THE SITE'S OWN FONTS. A browser fetches a font only when the page uses it,
+     and a canvas does not count: it draws in a fallback instead. So every weight
+     the cards use is asked for first, with letters from both halves of the
+     alphabet the font files are split into, because names need both. A font that
+     has not come in three seconds does not stop the card. */
+  var FONT_MS = 3000, FONTS = null;
   function ready() {
+    if (FONTS) return FONTS;
+    var asked;
     try {
-      if (document.fonts && document.fonts.ready) return document.fonts.ready;
+      var f = document.fonts;
+      asked = !f ? null : Promise.all((f.load ? ['700 24px ' + DISP, '800 24px ' + DISP, '600 24px ' + BODY, '700 24px ' + BODY] : [])
+        .map(function (font) { return f.load(font, 'a\u00e9\u010d\u0142'); })).then(function () { return f.ready; });
     } catch (e) { /* a browser without the font API just draws sooner */ }
-    return Promise.resolve();
+    FONTS = new Promise(function (ok) {
+      var limit = asked && document.fonts.load ? setTimeout(ok, FONT_MS) : 0;
+      var done = function () { if (limit) clearTimeout(limit); ok(); };
+      Promise.resolve(asked).then(done, done);
+    });
+    return FONTS;
   }
 
   function toBlob(c) {
@@ -658,7 +673,7 @@
     w = w || W; h = h || H;
     x.fillStyle = '#586275';
     [meta.warning, meta.note].filter(Boolean).forEach(function (n, i, all) {
-      x.fillText(fitFont(x, n, w - 2 * P, '600', [24, 22, 20], BODY), P, h - (i === all.length - 1 ? 102 : 130));
+      x.fillText(fitFont(x, n, w - 2 * P, '600', [24, 22, 20, 18], BODY), P, h - (i === all.length - 1 ? 102 : 130));
     });
     x.font = '600 24px ' + BODY;
     x.fillText(dataTime(meta), P, h - 70);
@@ -674,6 +689,9 @@
     if (meta) jointFooter(x, th, { resultsTo: meta.resultsTo, madeAt: meta.madeAt, note: note });
     else footer(x, th, note);
   }
+
+  /* The same foot for the cards the Premier League page draws itself. */
+  function cardFoot(x, league, meta, note) { eitherFooter(x, theme(league), meta, note); }
 
   /* One of the two equal panels: a total, each side's share of it, then either
      the chances or the reason there are none. */
@@ -1612,14 +1630,14 @@
     var row = function (r) {
       averages[r.league] = r.average;
       return {
-        name: refDisplay(r.ref.n, r.league), fixture: r.home + ' v ' + r.away,
+        name: refDisplay(r.name || r.ref.n, r.league), fixture: r.home + ' v ' + r.away,
         when: (!r.time || r.time === 'TBC' ? 'Time to be confirmed' : r.time) + ' \u00b7 ' + r.ref.matches + ' matches this season',
         rate: r.rate.toFixed(2), diff: (r.diff > 0 ? '+' : '\u2212') + Math.abs(r.diff).toFixed(2)
       };
     };
     var groups = [
-      { more: true, title: 'More cards than average', rows: got.more.map(row) },
-      { more: false, title: 'Fewer cards than average', rows: got.fewer.map(row) }
+      { more: true, title: 'More yellows than average', rows: got.more.map(row) },
+      { more: false, title: 'Fewer yellows than average', rows: got.fewer.map(row) }
     ].filter(function (g) { return g.rows.length; });
     var codes = Object.keys(averages).sort(function (a, b) { return (LEAGUE_NAME[a] || a) < (LEAGUE_NAME[b] || b) ? -1 : 1; });
     var day = new Date(meta.key + 'T12:00:00Z');
@@ -1630,10 +1648,11 @@
         + ' \u00b7 each against their league\u2019s average',
       groups: groups,
       notes: [
-        'League averages: ' + codes.map(function (c, i) {
-          return (LEAGUE_NAME[c] || c) + ' ' + averages[c].toFixed(2) + (i ? '' : ' cards a game');
-        }).join(', ') + '. Five matches or more only.',
-        'Past cards, not a forecast. Our test found a referee\u2019s record barely predicts bookings.'
+        /* Two sentences: on one line if they fit, or a line each. */
+        ['League averages: ' + codes.map(function (c, i) {
+          return (LEAGUE_NAME[c] || c) + ' ' + averages[c].toFixed(2) + (i ? '' : ' yellows a game');
+        }).join(', ') + '.', 'Five matches or more only.'],
+        'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.'
       ],
       meta: { resultsTo: typeof meta.resultsTo === 'function' ? meta.resultsTo(codes) : meta.resultsTo, madeAt: meta.madeAt },
       filename: 'flag-and-card-refs-' + slug(meta.key) + '.png'
@@ -1648,7 +1667,10 @@
       var n = groups.reduce(function (t, g) { return t + g.rows.length; }, 0);
       x.font = '600 22px ' + BODY;
       /* Wrapped, never cut: four leagues' averages do not fit on one line. */
-      var notes = spec.notes.reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
+      var fits = function (t) { return x.measureText(t).width <= W - 2 * P; };
+      var notes = spec.notes.reduce(function (all, t) {
+        return all.concat(Array.isArray(t) && fits(t.join(' ')) ? t.join(' ') : t);
+      }, []).reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
       var top = 236, foot = 1186 - notes.length * 30, head = 62, gap = 22;
       var rh = Math.min(230, (foot - top - groups.length * head - (groups.length - 1) * gap) / Math.max(1, n));
       var c1 = W - P - 190, c2 = W - P, y = top;
@@ -1657,7 +1679,7 @@
         x.fillStyle = ink; roundRect(x, P, y, W - 2 * P, 50, 14); x.fill();
         x.fillStyle = '#ffffff'; x.font = '800 24px ' + DISP; x.fillText(g.title, P + 20, y + 33);
         x.font = '700 19px ' + BODY; x.textAlign = 'right';
-        x.fillText('CARDS A GAME', c1, y + 32); x.fillText('V AVERAGE', c2 - 20, y + 32); x.textAlign = 'left';
+        x.fillText('YELLOWS A GAME', c1, y + 32); x.fillText('V AVERAGE', c2 - 20, y + 32); x.textAlign = 'left';
         y += head;
         g.rows.forEach(function (r, i) {
           var mid = y + rh / 2;
@@ -1846,7 +1868,7 @@
         x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
         x.fillText('No fixtures to show.', P, top + 40);
       }
-      var rh = Math.min(92, (1000 - top) / Math.max(1, rows.length));
+      var rh = Math.min(92, (968 - top) / Math.max(1, rows.length));
       rows.forEach(function (f, i) {
         var y = top + i * rh, mid = y + rh / 2;
         if (i % 2 === 0) {
@@ -1872,7 +1894,7 @@
           topRisk(x, f.top, P + 430, mid - 2, mid + 22, 250, [22, 20, 18, 16], 17);
         } else {
           x.fillStyle = '#8b94a5'; x.font = '600 18px ' + BODY;
-          x.fillText('—', P + 430, mid + 6);
+          x.fillText('No player to list', P + 430, mid + 6);
         }
         x.fillStyle = heatHex(f.heat, spec.heatMid, spec.heatHot);
         x.font = '800 36px ' + DISP; x.textAlign = 'right';
@@ -1881,9 +1903,9 @@
         x.textAlign = 'left';
       });
 
-      accaStrip(x, th, (spec.legs || []), 1034,
+      accaStrip(x, th, (spec.legs || []), 1002,
                 spec.accaHeading || 'ACCA BUILDER · CROSS-MATCH', 'ALL BOOKED');
-      footer(x, th, spec.note ||
+      eitherFooter(x, th, spec.meta, spec.note ||
         'Cross-match combos assume independent bookings · research, not a guarantee');
       return toBlob(k.c);
     });
@@ -2049,6 +2071,12 @@
     oscar: 'Óscar', nicolas: 'Nicolás', tomas: 'Tomás', hector: 'Héctor',
     ramon: 'Ramón', julian: 'Julián', fermin: 'Fermín', agustin: 'Agustín'
   };
+  /* An appointed referee is named as the match names him, "Elliot Bell", not as
+     his card record does, "E Bell". One the reader picked has only the record. */
+  function refName(p) {
+    var r = p.ref || {}, published = r.appointed && (r.name || (p.fx && p.fx.ref));
+    return published || (r.ref && r.ref.n) || r.name || null;
+  }
   function refDisplay(name, league) {
     if (league !== 'LL' || !name) return name;
     return String(name).replace(/[A-Za-z]+/g, function (w) {
@@ -2060,7 +2088,7 @@
   function refLineOf(priced, n2, league) {
     var r = priced.ref || {};
     if (r.ref) {
-      return 'Referee: ' + refDisplay(r.ref.n, league)
+      return 'Referee: ' + refDisplay(refName(priced), league)
         + (r.ref.ypg != null ? ' · ' + n2(r.ref.ypg) + ' y/g (×' + n2(priced.factor) + ')' : '')
         + (r.appointed ? ' · appointed' : '');
     }
@@ -2357,7 +2385,7 @@
       home: side(f.h, ch, 'home'), away: side(f.a, ca, 'away'),
       ref: {
         seasons: refSeasons(r),
-        line: refDisplay(r ? r.n : (priced.ref && priced.ref.name), ctx.league) || 'Not yet appointed',
+        line: refDisplay(refName(priced), ctx.league) || 'Not yet appointed',
         /* CARDS PER FOUL, not penalties per game. Penalties are not in the
            match records the referee table is built from, so that field is null
            for every official in all three divisions — and how readily a
@@ -2413,9 +2441,9 @@
     return {
       league: ctx.league,
       title: ((ctx.roundWord || 'Matchday') + ' ' + ctx.round) + ' · Booking Heat',
-      subtitle: [ctx.seasonLabel, 'Hottest fixtures first'].filter(Boolean).join(' · '),
+      subtitle: [ctx.seasonLabel, 'Most cards expected first'].filter(Boolean).join(' · '),
       fixtures: fixtures, legs: legs, palette: ctx.palette,
-      heatMid: ctx.heatMid, heatHot: ctx.heatHot,
+      heatMid: ctx.heatMid, heatHot: ctx.heatHot, meta: ctx.meta,
       filename: theme(ctx.league).slug + '-'
         + slug((ctx.roundWord || 'matchday') + '-' + ctx.round) + '.png'
     };
@@ -2451,7 +2479,7 @@
       title: ((ctx.roundWord || 'Matchday') + ' ' + ctx.round) + ' · Booking Board',
       subtitle: [ctx.seasonLabel, 'Most likely booked'].filter(Boolean).join(' · '),
       rows: rows, palette: ctx.palette,
-      note: 'Player booking model — not yet backtested · lineups may change',
+      note: 'Player booking model, not yet backtested · lineups may change', meta: ctx.meta,
       filename: theme(ctx.league).slug + '-'
         + slug((ctx.roundWord || 'matchday') + '-' + ctx.round + '-board') + '.png'
     };
@@ -2498,8 +2526,8 @@
         x.textAlign = 'left';
       });
 
-      footer(x, th, spec.note ||
-        'Player booking model — not yet backtested · lineups may change');
+      eitherFooter(x, th, spec.meta, spec.note ||
+        'Player booking model, not yet backtested · lineups may change');
       return toBlob(k.c);
     });
   }
@@ -2526,7 +2554,7 @@
       if (seen[name]) return;
       seen[name] = 1;
       rows.push({
-        name: refDisplay(name, ctx.league),
+        name: refDisplay(refName(p), ctx.league),
         fixture: p.fx.h + ' v ' + p.fx.a,
         ypg: r.ref.ypg, matches: r.ref.matches || 0, factor: p.factor
       });
@@ -2538,7 +2566,7 @@
       title: ((ctx.roundWord || 'Matchday') + ' ' + ctx.round) + ' · Refs to Watch',
       subtitle: [ctx.seasonLabel, 'Appointed referees by card record'].filter(Boolean).join(' · '),
       rows: rows, palette: ctx.palette,
-      note: 'Season card record · a second yellow to one player counts once · appointments as published',
+      note: 'Season card record · a second yellow to one player counts once · appointments as published', meta: ctx.meta,
       filename: theme(ctx.league).slug + '-'
         + slug((ctx.roundWord || 'matchday') + '-' + ctx.round + '-refs') + '.png'
     };
@@ -2554,7 +2582,7 @@
       x.fillText('REFEREE', P + 54, top - 16);
       x.textAlign = 'right';
       x.fillText('×FACTOR', W - P, top - 16);
-      x.fillText('CARDS/GAME', W - P - 150, top - 16);
+      x.fillText('YELLOWS A GAME', W - P - 150, top - 16);
       x.textAlign = 'left';
 
       if (!rows.length) {
@@ -2583,7 +2611,7 @@
         x.textAlign = 'left';
       });
 
-      footer(x, th, spec.note || 'Season card record · appointments as published');
+      eitherFooter(x, th, spec.meta, spec.note || 'Season card record · appointments as published');
       return toBlob(k.c);
     });
   }
@@ -3217,7 +3245,7 @@
     deskMatchSpec: deskMatchSpec, uclMatchSpec: uclMatchSpec,
     deskRoundSpec: deskRoundSpec,
     bookingBoardCard: bookingBoardCard, deskBoardSpec: deskBoardSpec,
-    refsToWatchCard: refsToWatchCard, deskRefsSpec: deskRefsSpec,
+    refsToWatchCard: refsToWatchCard, deskRefsSpec: deskRefsSpec, cardFoot: cardFoot,
     statPackCard: statPackCard, statPackSpecs: statPackSpecs,
     deskStatSheetSpec: deskStatSheetSpec,
     refDisplay: refDisplay,

@@ -2879,7 +2879,14 @@ function shareBrandBand(x,W,P,body,disp,title,subtitle){
   x.fillText(t,P,126);
   x.fillStyle="#586275"; x.font=`600 22px ${body}`; x.fillText(subtitle,P,210);
 }
-function shareFooter(x,W,P,H,body,disp,note){
+/* The date and time in the foot of the three cards /cards has for the other
+   leagues too. The date is the last match with corner counts, as it is there. */
+function cardMeta(){
+  return { resultsTo:PLDCore.resultsTo?PLDCore.resultsTo(typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:null,typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:null):null,
+    madeAt:new Date().toISOString() };
+}
+function shareFooter(x,W,P,H,body,disp,note,meta){
+  if(meta&&window.PLDShare&&PLDShare.cardFoot){ PLDShare.cardFoot(x,"PL",meta,note); return; }
   // The 18+ line shrinks to stop short of the wordmark; it used to run under it.
   x.font=`800 20px ${disp}`; const room=W-2*P-x.measureText("PL BOOKINGS").width-20;
   const line="18+ · "+note+" · begambleaware.org"; let fs=18;
@@ -2976,12 +2983,12 @@ async function exportGameweekPNG(gw){
   const x=c.getContext("2d");
   const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
   x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
-  shareBrandBand(x,W,P,body,disp,`${ev.name||("GW"+gw)} · Booking Heat`,`Hottest fixtures first${ev.deadline_time?" · deadline "+fmtKO(ev.deadline_time):""}`);
+  shareBrandBand(x,W,P,body,disp,`${ev.name||("GW"+gw)} · Booking Heat`,`Most cards expected first${ev.deadline_time?" · deadline "+fmtKO(ev.deadline_time):""}`);
   const top=272;
   x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`;
   x.fillText("FIXTURE",P+92,top-16); x.fillText("TOP RISK",P+430,top-16);
   x.textAlign="right"; x.fillText("HEAT",W-P,top-16); x.textAlign="left";
-  const rows=fx.slice(0,8), rh=Math.min(92,(1000-top)/Math.max(1,rows.length));
+  const rows=fx.slice(0,8), rh=Math.min(92,(968-top)/Math.max(1,rows.length));
   const badge=(x,cx,mid,short)=>{ const col=clubColour(short); x.fillStyle=col; roundRect(x,cx,mid-16,46,32,7); x.fill(); x.fillStyle=textOn(col); x.font=`800 14px ${body}`; x.textAlign="center"; x.fillText(short,cx+23,mid+5); x.textAlign="left"; };
   rows.forEach((f,i)=>{
     const M=fixtureMeta(f); if(!M) return;
@@ -2993,7 +3000,7 @@ async function exportGameweekPNG(gw){
     const t1=gwCandidates(h,a,ref,derby)[0];
     if(t1){ x.fillStyle="#0c1322"; x.font=`700 22px ${disp}`; let nm=t1.p.n; while(x.measureText(nm).width>250&&nm.length>3) nm=nm.slice(0,-1); x.fillText(nm+(nm!==t1.p.n?"…":""),P+430,mid-2);
       x.fillStyle=probHex(t1.prob); x.font=`700 17px ${body}`; x.fillText((t1.prob*100).toFixed(0)+"% card",P+430,mid+22);
-    }else{ x.fillStyle="#8b94a5"; x.font=`600 18px ${body}`; x.fillText("—",P+430,mid+6); }
+    }else{ x.fillStyle="#8b94a5"; x.font=`600 18px ${body}`; x.fillText("No player to list",P+430,mid+6); }
     const hc=heatHex(heat);
     x.fillStyle=hc; x.font=`800 36px ${disp}`; x.textAlign="right"; x.fillText(heat.toFixed(1),W-P,mid-2);
     x.font=`700 15px ${body}`; x.fillText(lbl,W-P,mid+22); x.textAlign="left";
@@ -3002,13 +3009,13 @@ async function exportGameweekPNG(gw){
   // Each leg is a different match's most likely booking, so the legs are
   // uncorrelated; combined chance = product, fair odds = 1 / combined chance.
   const legPool=fx.map(f=>{ const M=fixtureMeta(f); if(!M) return null; const t=gwCandidates(M.h,M.a,M.ref,M.derby)[0]; return (t&&t.prob>0)?{p:t.p,prob:t.prob}:null; }).filter(Boolean).sort((p,q)=>q.prob-p.prob);
-  const ay=1034;
+  const ay=1002;
   x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`;
   x.fillText("ACCA BUILDER · CROSS-MATCH",P,ay-18);
   x.textAlign="right"; x.fillText("ALL BOOKED",W-P,ay-18); x.textAlign="left";
   const accaRows=PLDAccas.comboRows(legPool);
   if(!accaRows.length){ x.fillStyle="#586275"; x.font=`600 22px ${body}`; x.fillText("Not enough rated players for a combo.",P,ay+34); }
-  const arh=118;
+  const arh=110;
   accaRows.forEach((row,i)=>{
     const y=ay+i*arh, mid=y+arh/2;
     x.fillStyle="#faf5ff"; roundRect(x,P-16,y+4,W-2*(P-16),arh-12,14); x.fill();
@@ -3024,7 +3031,7 @@ async function exportGameweekPNG(gw){
     x.fillStyle=probHex(cp); x.font=`800 38px ${disp}`; x.textAlign="right"; x.fillText((cp*100).toFixed(0)+"%",W-P,mid-4);
     x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("~"+(1/cp).toFixed(1)+" fair odds",W-P,mid+24); x.textAlign="left";
   });
-  shareFooter(x,W,P,H,body,disp,"Cross-match combos assume independent bookings · research, not a guarantee");
+  shareFooter(x,W,P,H,body,disp,"Cross-match combos assume independent bookings · research, not a guarantee",cardMeta());
   c.toBlob(blob=>dlBlob(blob,`flag-and-card-pl-gw${gw}.png`),"image/png");
 }
 // Booking Board: the round's most likely bookings across every fixture, ranked,
@@ -3066,7 +3073,7 @@ async function exportBookingBoardPNG(){
     x.fillStyle=pc; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText((prob*100).toFixed(0)+"%",W-P,mid-4);
     x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("~"+(1/prob).toFixed(1)+" fair",W-P,mid+24); x.textAlign="left";
   });
-  shareFooter(x,W,P,H,body,disp,"Model estimates — player model not yet backtested · lineups not yet confirmed");
+  shareFooter(x,W,P,H,body,disp,"Model estimates, player model not yet backtested · lineups not yet confirmed",cardMeta());
   c.toBlob(blob=>dlBlob(blob,`flag-and-card-pl-booking-board-gw${gw}.png`),"image/png");
 }
 // Refs to Watch: the round's referees ranked by card record. Gated — only
@@ -3077,7 +3084,7 @@ async function exportRefsToWatchPNG(){
   LIVE.fixtures.filter(f=>f.event===gw).forEach(f=>{
     const M=fixtureMeta(f); if(!M||!M.ref||!M.ref.n||M.ref.ypg==null) return;
     if(seen[M.ref.n]) return; seen[M.ref.n]=1;
-    refs.push({n:M.ref.n,ypg:M.ref.ypg,rf:M.rf,fx:M.h+" v "+M.a});
+    refs.push({n:refNameFor(f.id,M.ref),ypg:M.ref.ypg,rf:M.rf,fx:M.h+" v "+M.a});
   });
   if(!refs.length){ toast("Referee appointments for this round aren't published yet"); return; }
   refs.sort((p,q)=>q.ypg-p.ypg);
@@ -3105,7 +3112,7 @@ async function exportRefsToWatchPNG(){
     x.fillStyle=col; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText(r.ypg.toFixed(2),W-P,mid-4);
     x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("×"+(r.rf||1).toFixed(2),W-P,mid+24); x.textAlign="left";
   });
-  shareFooter(x,W,P,H,body,disp,"Season card record · a second yellow counts once · appointments as published");
+  shareFooter(x,W,P,H,body,disp,"Season card record · a second yellow counts once · appointments as published",cardMeta());
   c.toBlob(blob=>dlBlob(blob,`flag-and-card-pl-refs-to-watch-gw${gw}.png`),"image/png");
 }
 
@@ -4414,6 +4421,8 @@ function refFor(fid){
 function refIsAppointed(fid){
   return !refAssign[SEASON+"|"+fid] && !!appointedRefName(fid);
 }
+/* An appointed referee is named on a card as the match names him. */
+function refNameFor(fid,ref){ return refIsAppointed(fid)?appointedRefName(fid):ref.n; }
 // Heat multiplier: the official's yellows/game against the league average, clamped.
 /* Referee card multiplier: yellows-per-game blended with cards-per-foul,
    which divides out how foul-heavy his fixtures happened to be. Pure maths in

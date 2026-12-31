@@ -21,11 +21,14 @@ const C = createRequire(import.meta.url)(join(root, 'assets', 'core.js'));
 
 /* ---- a canvas that writes down what it is told ----------------------------- */
 /* A letter is as wide as its font makes it, so shrinking to fit really happens. */
-const drawn = [];
+const drawn = [], boxes = [];
 const letter = (font) => Number(/(\d+)px/.exec(font || '')?.[1] || 20) * 0.56;
 function pen() {
   const own = {
-    font: '', textAlign: 'left',
+    font: '', textAlign: 'left', at: [],
+    /* A box is known by its corners, and by whether it is filled. */
+    beginPath() { this.at = []; }, moveTo(x, y) { this.at.push([x, y]); }, arcTo(a, b, x, y) { this.at.push([a, b], [x, y]); },
+    fill() { if (this.at.length) boxes.push({ left: Math.min(...this.at.map((p) => p[0])), right: Math.max(...this.at.map((p) => p[0])), bottom: Math.max(...this.at.map((p) => p[1])) }); },
     measureText(t) { return { width: String(t).length * letter(this.font) }; },
     createLinearGradient: () => ({ addColorStop() {} }),
     fillText(t, x, y) {
@@ -46,7 +49,7 @@ for (const f of ['assets/accas.js', 'assets/share.js']) vm.runInContext(read(f),
 const S = ctx.PLDShare;
 const plain = (x) => JSON.parse(JSON.stringify(x));
 async function draw(card, spec) {
-  drawn.length = 0;
+  drawn.length = 0; boxes.length = 0;
   await S[card](spec);
   return drawn.slice();
 }
@@ -72,13 +75,13 @@ const names = (s) => s.groups.map((g) => [g.more, ...g.rows.map((r) => r.name)])
   const rows = [ref('Ann Low', 'EFLC', 2.8), ref('Bea High', 'EFLC', 4.78), ref('Cal High', 'PL', 4.9), ref('Dee Low', 'PL', 3.5)];
   const s = card(rows);
   assert.deepEqual(names(s), [[true, 'Bea High', 'Cal High'], [false, 'Ann Low', 'Dee Low']]);
-  assert.deepEqual(s.groups.map((g) => g.title), ['More cards than average', 'Fewer cards than average']);
+  assert.deepEqual(s.groups.map((g) => g.title), ['More yellows than average', 'Fewer yellows than average']);
   assert.deepEqual(s.groups.flatMap((g) => g.rows.map((r) => [r.rate, r.diff])),
     [['4.78', '+0.95'], ['4.90', '+0.81'], ['2.80', '\u22121.03'], ['3.50', '\u22120.59']]);
   assert.deepEqual([s.title, s.subtitle], ['Refs to Watch', 'Friday 1 January 2027 \u00b7 each against their league\u2019s average']);
   assert.deepEqual([s.groups[0].rows[0].fixture, s.groups[0].rows[0].when], ['Home 2 v Away 2', '15:00 \u00b7 9 matches this season']);
-  assert.deepEqual(s.notes, ['League averages: Championship 3.83 cards a game, Premier League 4.09. Five matches or more only.',
-    'Past cards, not a forecast. Our test found a referee\u2019s record barely predicts bookings.']);
+  assert.deepEqual(s.notes, [['League averages: Championship 3.83 yellows a game, Premier League 4.09.', 'Five matches or more only.'],
+    'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.']);
   assert.equal(s.meta.resultsTo, '2026-12-29');
   /* What is printed adds up, for every referee a reader can check. */
   for (let y = 2; y < 7; y += 0.017) {
@@ -91,9 +94,9 @@ const names = (s) => s.groups.map((g) => [g.more, ...g.rows.map((r) => r.name)])
   const more = [4.2, 4.6, 4.4, 4.8, 5].map((y, i) => ref(`Mo Re${'abcde'[i]}`, 'EFLC', y));
   const s = card(more.concat([ref('Few Er', 'SA', 2), ref('Too New', 'LL', 7, 4)]));
   assert.deepEqual(names(s), [[true, 'Mo Ree', 'Mo Red', 'Mo Reb'], [false, 'Few Er']], 'not the three furthest from the average, furthest first');
-  assert.equal(s.notes[0], 'League averages: Championship 3.83 cards a game, Serie A 3.28. Five matches or more only.');
+  assert.equal(s.notes[0][0], 'League averages: Championship 3.83 yellows a game, Serie A 3.28.');
   /* A league whose only referee did not make the three has no average here. */
-  assert.ok(!card(more.concat([ref('Pip Less', 'PL', 4.1), ref('Few Er', 'SA', 2)])).notes[0].includes('Premier League'), 'an average for a league with nobody on the card');
+  assert.ok(!card(more.concat([ref('Pip Less', 'PL', 4.1), ref('Few Er', 'SA', 2)])).notes[0][0].includes('Premier League'), 'an average for a league with nobody on the card');
 }
 { /* Five matches, a borrowed record, no record, the average itself, no referee. */
   const base = [ref('Ann High', 'EFLC', 5), ref('Bea High', 'EFLC', 4.5), ref('Cal Low', 'EFLC', 3)];
@@ -123,6 +126,10 @@ const names = (s) => s.groups.map((g) => [g.more, ...g.rows.map((r) => r.name)])
   assert.deepEqual(names(card(base.concat([ref('A High', 'PL', 5, 6)]))), [[true, 'Ann High', 'Bea High'], [false, 'Cal Low']], 'the same referee is listed under two spellings');
   assert.equal(card([twice, twice, twice, ref('Bea High', 'EFLC', 4.5)]), null, 'one referee counts three times towards the three');
 }
+{ /* Named as the match names him, not as his record does. */
+  const row = { ...ref('E Bell', 'EFLC', 5), name: 'Elliot Bell' };
+  assert.deepEqual(names(card([row, ref('Bea High', 'EFLC', 4.5), ref('Cal Low', 'EFLC', 3)])), [[true, 'Elliot Bell', 'Bea High'], [false, 'Cal Low']]);
+}
 { /* A time nobody has set, and an older core.js. */
   const rows = [ref('Ann High', 'EFLC', 5), ref('Bea High', 'EFLC', 4.5), ref('Cal Low', 'LL', 3)];
   rows[0].time = 'TBC';
@@ -143,9 +150,15 @@ const names = (s) => s.groups.map((g) => [g.more, ...g.rows.map((r) => r.name)])
       assert.ok(all.includes(r.name.slice(0, 20)), `${why}: ${r.name} is not named`);
     }
     /* A note is wrapped, never cut. */
-    assert.ok(marks.map((m) => m.t).join(' ').includes(s.notes[0]), `${why}: the averages are cut short`);
+    assert.ok(marks.map((m) => m.t).join(' ').includes(s.notes[0].join(' ')), `${why}: the averages are cut short`);
     assert.ok(marks.map((m) => m.t).join(' ').includes(s.notes[1]), `${why}: the caveat is cut short`);
-    for (const g of ['More cards than average', 'Fewer cards than average']) assert.equal(all.includes(g), s.groups.some((x) => x.title === g), `${why}: ${g}`);
+    for (const g of ['More yellows than average', 'Fewer yellows than average']) assert.equal(all.includes(g), s.groups.some((x) => x.title === g), `${why}: ${g}`);
+    /* The figures are yellow cards, and the card says which. */
+    assert.ok(marks.some((m) => m.t === 'YELLOWS A GAME') && !/cards a game/i.test(all), `${why}: yellow cards are called cards`);
+    /* The rule is one line of its own, or the end of the line before it. */
+    assert.ok(marks.some((m) => m.t.endsWith('Five matches or more only.')) && !marks.some((m) => /^(or )?more only|^matches or/.test(m.t)), `${why}: the five match rule is split over two lines`);
+    if (why === 'six long names') assert.ok(marks.some((m) => m.t === 'Five matches or more only.'), 'four leagues and the rule share a line they do not fit');
+    if (why === 'one group') assert.ok(marks.some((m) => m.t === 'Five matches or more only.') || marks.some((m) => m.t === s.notes[0].join(' ')));
     for (const must of ['Results to 29 Dec 2026', '18+ \u00b7 begambleaware.org', 'flagandcard.netlify.app']) assert.ok(all.includes(must), `${why}: the footer has lost "${must}"`);
     assert.ok(!/undefined|NaN|null/.test(all), all);
   }
@@ -195,6 +208,67 @@ const footed = (all, why) => {
   const all = marks.map((m) => m.t).join(' | ');
   inside(marks, 'calendar'); footed(all, 'the calendar card');
   for (const must of ['8 of 672 matches across 67 dates', 'max 3 a league', 'Legs on different days', 'Sun 4 Apr', '5.6', 'ALL BOOKED']) assert.ok(all.includes(must), `the calendar card lost ${must}`);
+}
+/* The three league cards, for all four leagues and for a league page that is
+   newer than share.js or older than it. */
+{
+  const man = (n, c, prob) => ({ p: { n, c, p: 'MID' }, prob });
+  const match = (i, ref, name) => ({ fx: { h: 'ABC', a: 'DEF', r: 18, d: '2027-01-02T15:00:00+00:00', ref: name }, factor: 1.05, m: { expected: 5 - i / 10 },
+    ref: { ref, appointed: !!ref }, home: { top: [man(`Bartholomew Longsurname${'abcdefghij'[i]} (DOUBT)`, 'ABC', 0.4)] }, away: { top: [man(`Wolfgang Other${'abcdefghij'[i]}`, 'DEF', 0.3)] } });
+  const round = Array.from({ length: 10 }, (_, i) => match(i, { n: `E Bell${'abcdefghij'[i]}`, ypg: 4.86, matches: 9 }, `Elliot Bell${'abcdefghij'[i]}`));
+  for (const league of ['PL', 'EFLC', 'LL', 'SA']) for (const [spec, draw_, must] of [
+    ['deskRoundSpec', 'roundCard', ['Most cards expected first', 'Cross-match combos assume independent bookings \u00b7 research, not a guarantee', 'ALL BOOKED', '5.0', '16%']],
+    ['deskBoardSpec', 'bookingBoardCard', ['not yet backtested', 'lineups may change', '40%', '~2.5 fair']],
+    ['deskRefsSpec', 'refsToWatchCard', ['YELLOWS A GAME', 'Season card record \u00b7 a second yellow to one player counts once \u00b7 appointments as published', 'Elliot Bella', '4.86', '\u00d71.05']]]) {
+    const ctx_ = { league, round: 18, seasonLabel: 'Season 2026-27', clubBy: {}, meta: FOOT }, why = `${league} ${draw_}`;
+    const s = S[spec](round, ctx_), marks = await draw(draw_, s), all = marks.map((m) => m.t).join(' | ');
+    inside(marks, why); footed(all, why);
+    /* The boxes stop above the foot. Letters rise about three quarters of their size. */
+    const note = marks.find((m) => m.t === s.note || m.t.startsWith('Cross-match')), low = Math.max(...boxes.filter((b) => b.right - b.left > 600).map((b) => b.bottom));
+    assert.ok(note && low > 900 && low < note.y - note.size * 0.75, `${why}: a box runs into the note under it (${low}, ${note && note.y})`);
+    for (const m of must) assert.ok(all.includes(m), `${why} lost "${m}": ${all}`);
+    assert.ok(!/BOOKINGS|cards\/game|cards a game/.test(all), `${why} keeps the old foot, or calls yellow cards cards`);
+    assert.ok(!/[\u2013\u2014]/.test(all), `${why} has a dash in its words`);
+    /* Nothing at all to draw, and no numbers for one match. */
+    const none = await draw(draw_, S[spec]([], ctx_)); inside(none, `${why}, empty`); footed(none.map((m) => m.t).join(' | '), `${why}, empty`);
+    const bare = S[spec]([{ ...match(0, null, null), home: { top: [] }, away: { top: [] } }], ctx_);
+    assert.ok(!/[\u2013\u2014]/.test((await draw(draw_, bare)).map((m) => m.t).join(' | ')), `${why}: a dash stands for a missing player`);
+  }
+  /* The Premier League page draws these three itself, with the same foot. */
+  drawn.length = 0; S.cardFoot(pen(), 'PL', FOOT, 'A note'); footed(drawn.map((m) => m.t).join(' | '), 'the foot for a page that draws its own');
+  assert.ok(drawn.some((m) => m.t === 'A note'));
+}
+/* The date is the last match with corner counts, as the corners pages have it. */
+{
+  const K = createRequire(import.meta.url)(join(root, 'assets', 'corners.js'));
+  const fixtures = [{ id: 1, h: 'A', a: 'B', st: 'FT', d: '2026-12-26T15:00:00+00:00' }, { id: 3, h: 'C', a: 'D', st: 'FT', d: '2026-12-29T15:00:00+00:00' }, { id: 2, h: 'A', a: 'C', st: 'AET', d: '2026-12-28T15:00:00+00:00' }, { id: 4, h: 'B', a: 'D', st: 'NS', d: '2027-01-02T15:00:00+00:00' }];
+  const n = (h, a) => ({ [h]: { corners: 5 }, [a]: { corners: 0 } });
+  const stats = { 1: n('A', 'B'), 2: n('A', 'C'), 4: n('B', 'D') };
+  const rows = K.rowsFrom(fixtures, stats);
+  assert.equal(C.resultsTo(fixtures, stats), '2026-12-28', 'a finished match with no counts yet, or one not played, dates the card');
+  assert.equal(C.resultsTo(fixtures, stats), rows[rows.length - 1][0]);
+  for (const nothing of [[null, stats], [fixtures, null], [[], {}], [undefined, undefined]]) assert.equal(C.resultsTo(...nothing), null);
+}
+
+/* ---- 4. the site's own fonts ------------------------------------------------ */
+/* A canvas draws in a fallback font when the page has not used that weight yet,
+   so the faces are asked for before the first card is drawn. */
+{
+  const box = (fonts) => {
+    const c = vm.createContext({ console, setTimeout: (f, ms) => { c.waits.push([ms, f]); return c.waits.length; }, clearTimeout() {}, Promise, waits: [], document: { fonts, createElement: () => ({ getContext: pen, toBlob: (cb) => cb({ size: 1 }) }) } });
+    c.window = c; for (const f of ['assets/accas.js', 'assets/share.js']) vm.runInContext(read(f), c); return c;
+  };
+  const spec = card([ref('Ann High', 'EFLC', 5), ref('Bea High', 'EFLC', 4.5), ref('Cal Low', 'EFLC', 3)]);
+  const tick = () => new Promise((ok) => setImmediate(ok));
+  const asked = []; let came;
+  let c = box({ ready: Promise.resolve(), load: (f, t) => { asked.push([f, t]); return new Promise((ok) => { came = ok; }); } });
+  drawn.length = 0; let done = false; const p = c.PLDShare.dayRefsCard(spec).then(() => { done = true; }); await tick();
+  assert.equal(done || drawn.length > 0, false, 'the card is drawn before the fonts have come');
+  for (const [name, weights] of [['Bricolage Grotesque', [700, 800]], ['Hanken Grotesk', [600, 700]]]) for (const w of weights) assert.ok(asked.some(([f]) => f.startsWith(`${w} `) && f.includes(name)), `${name} ${w} is not asked for`);
+  assert.ok(asked.every(([, t]) => /\u010d/.test(t) && /a/.test(t)), 'the letters of names such as Kova\u010di\u0107 are not asked for');
+  /* A font that never comes does not stop the card. */
+  assert.ok(c.waits.length && c.waits.every(([ms]) => ms >= 1000 && ms <= 5000)); c.waits.forEach(([, f]) => f()); await tick(); await tick(); await p; assert.ok(done && came);
+  for (const load of [() => Promise.reject(new Error('blocked')), () => { throw new Error('old browser'); }, undefined]) { c = box({ ready: Promise.resolve(), load }); assert.ok(await c.PLDShare.dayRefsCard(spec)); }
 }
 
 console.log('check-share-cards OK: the day\u2019s referees are set against their own leagues');

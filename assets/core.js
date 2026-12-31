@@ -1096,6 +1096,16 @@
       }));
   }
 
+  /* The date of the last finished match with corner counts, as 'YYYY-MM-DD', or
+     null. What a card means by "Results to", the same as the corners pages. */
+  function resultsTo(fixtures, stats) {
+    return (fixtures || []).reduce((to, f) => {
+      const s = (stats || {})[f.id] || {}, has = (c) => s[c] && s[c].corners != null;
+      const day = String(f.d).slice(0, 10);
+      return isPlayed(f) && has(f.h) && has(f.a) && (!to || day > to) ? day : to;
+    }, null);
+  }
+
   /* ---- one day's referees, each against his own league ----
      Every league is on the card, and they do not card alike, so a plain rate
      would only rank the leagues. `sl` is the league average the referee rule
@@ -3499,7 +3509,7 @@
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
     minuteWeights, matchLambdas, lambdasFromWeights,
-    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, kickoffTbc,
+    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,
     HOME_FACTOR, AWAY_FACTOR,

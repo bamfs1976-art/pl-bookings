@@ -197,18 +197,21 @@ check('assets/accas.js', () => {
 const LABEL = { PST: 'Postponed', CANC: 'Cancelled', ABD: 'Abandoned', AWD: 'Awarded without play', WO: 'Walkover' };
 const BUTTONS = ['#fxShareBtn', '#fxBoardBtn', '#fxRefsBtn', '#fxPackBtn', '#mdShareBtn', '#mdPackBtn'];
 function deskPage(desk, rows, accas) {
-  const src = read(desk), got = {}, els = {};
+  const src = read(desk), got = {}, foot = {}, els = {};
   const $ = (sel) => (els[sel] = els[sel] || { value: '18', innerHTML: '', textContent: '', disabled: false, style: {}, dataset: {}, addEventListener() {} });
   const ctx = {
     ...(accas && { PLDAccas: accas }), $, $$: () => [], FIXTURES: rows.map((r) => r.fx), clubBy: {}, SHARE_CTX: { clubBy: {} },
     priceFixture: (fx) => rows.find((r) => r.fx.id === fx.id), PLDProfile: { crest: () => '' }, esc: String, n1: (x) => Number(x).toFixed(1),
-    S: { deskRoundSpec: S.deskRoundSpec, deskBoardSpec: S.deskBoardSpec, deskRefsSpec: (l) => { got.refs = l.map((p) => p.fx); return { rows: [] }; },
-      roundCard: (x) => { got.round = x; return Promise.resolve(); }, bookingBoardCard: (x) => { got.board = x; return Promise.resolve(); }, statPackCard() {}, download() {} },
+    S: { deskRoundSpec: S.deskRoundSpec, deskBoardSpec: S.deskBoardSpec, deskRefsSpec: (l, x) => { got.refs = l.map((p) => p.fx); foot.refs = x.meta; return { rows: [] }; },
+      roundCard: (x) => { got.round = x; foot.round = x.meta; return Promise.resolve(); }, bookingBoardCard: (x) => { got.board = x; foot.board = x.meta; return Promise.resolve(); }, statPackCard() {}, download() {} },
     PRICES: null, shareBusy() {}, toastLite() {}, console: { error() {} }, C: { ...C, statPack: (o) => o.rows.map((p) => p.fx) }
   };
   ctx.window = { PLDStatPack: { open: (o) => { got.pack = o.pack; } } };
+  /* One match already played, with its corners. It is not in the round. */
+  ctx.FIXTURES.push({ id: 900, h: 'AAA', a: 'BBB', r: 1, st: 'FT', d: '2026-12-19T15:00:00+00:00' });
+  for (const n of ['EFLC', 'LALIGA', 'SERIEA']) ctx[`${n}_FXSTATS`] = { 900: { AAA: { corners: 4 }, BBB: { corners: 5 } } };
   vm.createContext(ctx);
-  const names_ = ['calledOff', 'playable', 'offerCards', 'shareRound', 'shareBoard', 'shareRefs', 'openPack', 'nextRound', 'fixtureCard', 'renderMatchday', 'renderFixtures'];
+  const names_ = ['calledOff', 'playable', 'offerCards', 'shareRound', 'shareBoard', 'shareRefs', 'cardCtx', 'openPack', 'nextRound', 'fixtureCard', 'renderMatchday', 'renderFixtures'];
   const code = names_.filter((n) => src.includes(`function ${n}(`)).map((n) => fnSource(src, n, desk)).join('\n');
   const run = (x) => vm.runInContext(x, ctx);
   run(code);
@@ -221,12 +224,14 @@ function deskPage(desk, rows, accas) {
       ctx[miss[1]] = miss[1] === 'refOptions' ? () => [] : () => '';
     }
   }
-  return { run, got, els };
+  return { run, got, els, foot };
 }
 for (const desk of ['eflc.html', 'laliga.html', 'seriea.html']) {
   for (const st of OFF) for (const [have, accas] of Object.entries(SHARED)) check(`${desk}, ${st}, ${have}`, () => {
-    const { run, got, els } = deskPage(desk, rowsWith(st), accas);
+    const { run, got, els, foot } = deskPage(desk, rowsWith(st), accas);
     run('shareRound(18); shareBoard(18); shareRefs(18); openPack(18);');
+    /* The three league cards date themselves by the last match with corner counts. */
+    for (const k of ['round', 'board', 'refs']) { assert.equal(foot[k] && foot[k].resultsTo, '2026-12-19', `the ${k} card has no results date`); assert.ok(Date.now() - Date.parse(foot[k].madeAt) < 60000, `the ${k} card does not say when it was made`); }
     for (const [k, v] of Object.entries(got)) { clean(names(v), `the ${k} card`); assert.match(names(v), /AAA/); }
     assert.equal(Object.keys(got).length, 4);
     const stats = els['#mdStats'].innerHTML;
