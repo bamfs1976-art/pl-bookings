@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-/* Whose minutes are they? A Premier League squad row marked EFL carries LAST
- * season's Championship minutes, and his share of a match was read off them as
- * if they were this season's. So a man who has not played all season, or has
- * left, took a full share of his side's cards, and his chance was on the lists.
+/* Whose minutes are they? A player up from the division below (EFL in the Premier
+ * League's squads, L1, SEG and SB in the others) carries LAST season's minutes
+ * there, and his share of a match was read off them as if they were this
+ * season's. So a man who has not played all season, or has left, took a full
+ * share of his side's cards, and his chance was on the lists.
  *
  * Every squad, record and team sheet here is made up.
  *
@@ -50,15 +51,18 @@ const LEDGER = { season: '2030-31', rounds: 12, players: [], form: { 'AAA|A. Som
   { c: 'AAA', n: 'Abel Unknown', r: [2, 4], f: [0, 0], m: [null, null], id: 903 },
   /* The same man's games for another club are not a share of this one's. */
   { c: 'BBB', n: 'Aaron Some', r: [1], f: [0], m: [90], id: 902 }] };
+/* The league's list of matches: twelve rounds played, and the one priced here. */
+const PAST = Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, h: 'DDD', a: 'EEE', r: i + 1, d: new Date(Date.UTC(2030, 7, 10 + i * 7)).toISOString(), st: 'FT' }));
 const REF = { n: 'R. Whistle', ypg: 4.4, cpf: 0.19, matches: 9, red: 0.1 }, REFS = [REF, { n: 'S. Mild', ypg: 3.1, cpf: 0.14, matches: 9, red: 0.05 }];
 const FX = { id: 7, h: 'AAA', a: 'BBB', r: 13, d: '2031-02-01T15:00:00Z', st: 'NS', ref: REF.n };
+const LIST = [...PAST, FX];
 const MODEL = { shrink: { ycMean: {}, ycLeague: 0.18, foulMean: {}, foulLeague: 1.1, strengthMatches: 6 }, nbFouls: { dispersion: 4 } };
 const first = (c, from, to) => Array.from({ length: to - from }, (_, i) => called(c, from + i));
 const SHEET = { 7: { AAA: { start: [...first('AAA', 0, 10), 'A. None'], sub: first('AAA', 10, 13) }, BBB: { start: first('BBB', 0, 11), sub: first('BBB', 11, 14) } } };
 const names = (c) => PLAYERS.filter((p) => p.c === c).map((p) => p.n);
 const ROLES = { home: C.lineupRoles(SHEET[7].AAA, names('AAA')), away: C.lineupRoles(SHEET[7].BBB, names('BBB')) };
 assert.equal(ROLES.home['A. None'], 'start', 'the made-up sheet does not name him');
-const maker = (o = {}) => PLModel.create({ model: MODEL, sim: null, refs: REFS, players: PLAYERS, magnet: () => 1, ledger: LEDGER, ...o });
+const maker = (o = {}) => PLModel.create({ model: MODEL, sim: null, refs: REFS, players: PLAYERS, magnet: () => 1, ledger: LEDGER, fixtures: LIST, ...o });
 const boardOf = (M, roles) => M.board('AAA', 'BBB', REF, false, undefined, undefined, roles || null, 13);
 const who = (rows) => rows.map((r) => r.p.n);
 
@@ -89,6 +93,18 @@ const who = (rows) => rows.map((r) => r.p.n);
     const t = PLAYERS.map((p) => (p.b === 'PL' ? { ...p, min: Math.round(p.min / 1080 * most) } : p));
     assert.equal(of(t, { ...LEDGER, rounds })(NONE), 0, `round ${rounds}, busiest man ${most}: last season's minutes are still used`);
   }
+
+  /* LAST SEASON'S LEDGER, still there in August. It is 38 rounds long, so by itself
+     it would say that a full season's minutes are this season's. */
+  const next = (n) => [...Array.from({ length: n }, (_, i) => ({ id: i, h: 'AAA', a: 'BBB', r: i + 1, d: `2031-08-${10 + i * 7}T14:00:00Z`, st: 'FT' })), { id: 9, h: 'AAA', a: 'BBB', r: n + 1, d: '2031-09-20T14:00:00Z', st: 'NS' }];
+  const old = { ...LEDGER, rounds: 38 };
+  for (const n of [0, 2]) assert.deepEqual(early.map((p) => C.shareMinutes(early, old, next(n))(p)), early.map((p) => p.min), `${n} rounds in: last season's ledger is read as this one's`);
+  /* The builder writes the new season on the old rounds until it has caught up. */
+  assert.equal(C.shareMinutes(early, { ...old, season: '2031-32' }, next(2))(NONE), 2500, 'a new label on last season\'s 38 rounds is believed');
+  assert.equal(C.shareMinutes(PLAYERS, { ...LEDGER, season: '2029-30' }, LIST)(NONE), 2500, 'a ledger from another season is read');
+  assert.equal(C.shareMinutes(PLAYERS, LEDGER, LIST)(NONE), 0, 'this season\'s ledger is not read');
+  /* A caller without the list, or with one that has no dates, goes by the ledger. */
+  for (const none of [undefined, null, [], [{ r: 1 }]]) assert.equal(C.shareMinutes(PLAYERS, LEDGER, none)(NONE), 0, 'without the list of matches the rule stops');
 
   /* A SIDE IS NEVER EMPTIED. A promoted club with ten men on this season's
      minutes cannot be read off them, so all its men stay on one record. */
@@ -133,7 +149,7 @@ ok('no minutes, no share: he is on no list and in no total, unless the team shee
 function page(code, { sheets = null, bookings = LEDGER, models = PLModel } = {}) {
   const box = vm.createContext({ C, window: { PLModel: models }, SHRINK_MATCHES: 6, console });
   vm.runInContext(today('prepare', 'refFactor', 'rolesFor', 'sideProbs', 'inMatch', 'magnetFor', 'price', 'europeSide'), box);
-  box.L = { code, players: PLAYERS.map((p) => ({ ...p })), refs: REFS, fixtures: [FX], fxstats: null, clubs: [{ short: 'AAA' }, { short: 'BBB' }], CLUBS: [{ short: 'AAA' }, { short: 'BBB' }], model: MODEL, sim: null, bookings };
+  box.L = { code, players: PLAYERS.map((p) => ({ ...p })), refs: REFS, fixtures: LIST, fxstats: null, clubs: [{ short: 'AAA' }, { short: 'BBB' }], CLUBS: [{ short: 'AAA' }, { short: 'BBB' }], model: MODEL, sim: null, bookings };
   box.fx = FX; box.XI_SHEETS = sheets;
   const p = vm.runInContext('prepare(L); price(L, fx)', box);
   p.europe = vm.runInContext("europeSide(L, 'AAA', true, 1)", box);
@@ -152,19 +168,20 @@ const chances = (rows) => Object.fromEntries(Array.from(rows, (r) => [r.p.n, r.p
   assert.ok(e.all.length === 15 && !/None|Unknown/.test(Array.from(e.all, (r) => r.p.n).join()), '/europe lists a man with no minutes');
   const m = C.minuteWeights(without.filter((p) => p.c === 'AAA').map((p) => p.share || p.min), 11), at = without.filter((p) => p.c === 'AAA').findIndex((p) => p.n === 'A. Some');
   const some = Array.from(e.all).find((r) => r.p.n === 'A. Some'); near(some.prob, some.full * m[at], '/europe: his share');
-  /* The other three leagues, whatever their rows are marked. */
-  for (const code of ['EFLC', 'LL', 'SA']) assert.equal(JSON.stringify(page(code).home), JSON.stringify(page(code, { bookings: null }).home), `${code} has moved`);
+  /* It hands over the record and the list of matches: a record from another season
+     is not read, and only the two together say so. */
+  assert.ok(who(Array.from(page('PL', { bookings: { ...LEDGER, season: '2029-30' } }).home.all)).includes('A. None'), '/matches reads another season\'s record');
   /* Beside the last plmodel.js the names and the total are both the old ones. */
   const OLD = { create: (o) => { const N = PLModel.create({ ...o, ledger: null }); return { ...N, shareMin: undefined, board: (...a) => { const b = N.board(...a); delete b.home; delete b.away; return b; } }; } };
   const o = page('PL', { models: OLD }); near(Array.from(o.home.ps).reduce((x, y) => x + y, 0), o.m.expectedHome, 'beside the last plmodel.js the names do not add up', 0.0051);
 }
-ok('/cards, /matches and /europe follow it, and the other three leagues do not move');
+ok('/cards, /matches and /europe follow it');
 
 /* ---- 4. the Premier League page -------------------------------------------- */
 {
   /* The live feed has minutes for every one of them. They must not be added. */
   const live = PLAYERS.map((p) => ({ ...p, live: { st: 'a', min: 1000, yc: 2 }, sm: 1000, sc: 2 }));
-  const box = vm.createContext({ PLDCore: C, C, PL_PLAYERS: live, PL_LEDGER: LEDGER, MODEL, MODEL_OK: true, SIM: null, SIM_MODEL: null, CARD_MODEL: MODEL, REFS, XI_SHEETS: null, window: { PLModel, CARD_MODEL: MODEL, SIM_MODEL: null }, PLModel, PL_FIXTURES: [FX], PL_CARD_MODEL: null, PL_SHARE: null,
+  const box = vm.createContext({ PLDCore: C, C, PL_PLAYERS: live, PL_LEDGER: LEDGER, MODEL, MODEL_OK: true, SIM: null, SIM_MODEL: null, CARD_MODEL: MODEL, REFS, XI_SHEETS: null, window: { PLModel, CARD_MODEL: MODEL, SIM_MODEL: null }, PLModel, PL_FIXTURES: LIST, PL_CARD_MODEL: null, PL_SHARE: null,
     simFor: () => null, rEff: (p) => p.r, pImp: () => 0.2, fEff: (p) => p.f, fixtureProb: (p) => (p.b === 'EFL' ? 0.4 : 0.2), plMagnet: () => ({ value: 1 }), refNameFor: () => REF.n, refIsAppointed: () => true });
   vm.runInContext(pl('plShareMin', 'plPlays', 'gwCandidates', 'rolesFor', 'plBoardSides', 'teamFoulBoard', 'plCardModel', 'plPricedRow'), box);
   const run = (s) => vm.runInContext(s, box), list = () => Array.from(run("gwCandidates('AAA','BBB',null,false)"), (c) => c.p.n);
@@ -184,6 +201,8 @@ ok('/cards, /matches and /europe follow it, and the other three leagues do not m
   assert.ok(list().includes('A. None'), '/pl: he starts, and he is not on the match list');
   box.XI_SHEETS = { 7: { AAA: SHEET[7].AAA } }; assert.ok(!list().includes('A. None'), '/pl: one sheet of two is used');
   box.XI_SHEETS = null;
+  box.PL_LEDGER = { ...LEDGER, season: '2029-30' }; box.PL_SHARE = null; assert.ok(list().includes('A. None'), '/pl reads another season\'s record');
+  box.PL_LEDGER = LEDGER;
   /* A core.js from before the last release: the page prices as it did. */
   box.PLDCore = { ...C, shareMinutes: undefined }; box.PL_SHARE = null; assert.ok(list().includes('A. None'), '/pl stops beside the last core.js');
 }
@@ -195,8 +214,148 @@ ok('/pl follows it in its lists, its totals, its fouls and its cards, and does n
   const M = maker(), g = { pl: M, plDraw: C.drawTable([], {}), players: PLAYERS, sheets: {}, refs: REFS, fixtures: [FX], injuries: [], L: { code: 'PL' } };
   assert.deepEqual(chances(D._price(g, FX, 'AAA').rows), chances(boardOf(M).home.all), 'the connector has other names');
   const src = read('netlify/lib/desk.mjs');
-  assert.match(src, /'data\/pl_bookings\.js', \['PL_BOOKINGS'\]/, 'the connector does not read who has played'); assert.match(src, /PLModel\.create\(\{[\s\S]{0,400}\bledger\b/, 'the connector does not tell the model');
-  assert.match(src, /minutes_counted: g\.pl\.shareMin\(p\)/, 'the connector does not say which minutes his share is from');
+  assert.match(src, /refs, players, ledger, fixtures, magnet:/, 'the connector does not tell the model');
+  assert.match(src, /minutes: from\.mins, yellows: from\.yc/, 'the connector does not give the record the price is from');
+  assert.match(src, /minutes_counted: g\.shareMin\(p\)/, 'the connector does not say which minutes his share is from');
+  /* It reads the real files, so all four ledgers must be where it looks. */
+  for (const f of ['pl', 'eflc', 'laliga', 'seriea']) assert.match(read(`data/${f}_bookings.js`), new RegExp(`const ${f.toUpperCase()}_BOOKINGS = `), `${f}: the connector would not find who has played`);
 }
 ok('the connector follows it');
+
+/* ---- 6. the other three leagues --------------------------------------------- */
+/* Their squad files say who has played: `sm` is his minutes at this club this
+   season, whether he has a rate or not. Every man gets that share and no more.
+   AAA and BBB have played each other twelve times. AAA's file has all of its
+   minutes; BBB's is short, as when a man has been sold. CCC came up together, so
+   nobody there is on a row of this division. */
+const DESKS = [['EFLC', 'L1', 'eflc.html'], ['LL', 'SEG', 'laliga.html'], ['SA', 'SB', 'seriea.html']];
+const PLAYED = [...PAST.map((f) => ({ ...f, h: 'AAA', a: 'BBB' })), FX], K = C.SHRINK_MATCHES;
+const sumOf = (xs) => Array.from(xs).reduce((a, b) => a + b, 0);
+for (const [own, down, file] of DESKS) {
+  const home = (c, n = 14) => eleven(c, n).map((p) => ({ ...p, b: own, sm: p.min, sc: p.yc }));
+  const upTo = (c, w, id, sm, more) => ({ ...up(c, w, id), b: down, sm, sc: 1, ...more });
+  const none = upTo('AAA', 'None', 901, 0), unknown = upTo('AAA', 'Unknown', 903, null), some = upTo('AAA', 'Some', 902, 400);
+  const most = upTo('AAA', 'Riser', 904, 1000, { min: 200 });
+  /* He changed clubs inside the division: 90 minutes and two cards for the old one,
+     900 minutes and two here. */
+  const mover = { ...man('AAA', 13), n: 'A. Mover', b: own, min: 90, yc: 2, sm: 900, sc: 2 };
+  /* One bought in January, whose games were all for the club he left. */
+  const bought = { ...man('AAA', 13), n: 'A. Bought', b: own, min: 700, sm: null };
+  /* No record to rate him on. He plays, with six cards here already. */
+  const fresh = { ...upTo('AAA', 'Fresh', 905, 800), b: 'NEW', min: 0, yc: null, y: null, sc: 6 }, idle = { ...fresh, n: 'A. Idle', sm: 0, sc: 0 };
+  const together = Array.from({ length: 13 }, (_, i) => upTo('CCC', `Up${WORDS[i]}`, 950 + i, i < 12 ? 1000 - i * 50 : 0));
+  const P = [...home('AAA', 13), none, unknown, some, most, mover, bought, fresh, idle, ...home('BBB', 13), ...together];
+  const LG = { ...LEDGER, apps: [{ c: 'AAA', n: 'None', r: [1], f: [0], m: [90], id: 901 }] };
+  const by = (list, l = LG, f = PLAYED) => C.shareMinutes(list, l, f), each = (list, l, f) => { const g = by(list, l, f); return list.map((p) => g(p)); };
+  const now = by(P);
+  assert.deepEqual([none, unknown, some, most, mover, bought, fresh, idle].map((p) => now(p)), [0, 0, 400, 1000, 900, 0, 800, 0], `${own}: the minutes his share is from`);
+  for (const p of home('AAA', 13)) assert.equal(now(p), p.min);
+  assert.equal(now(together[0]), 1000, `${own}: a club that came up together stays on last season's minutes`);
+  /* These files say it themselves. No ledger is needed, but one from another
+     season means the file cannot be trusted yet. */
+  assert.equal(by(P, null, null)(none), 0); assert.equal(by(P, { ...LG, season: '2029-30' })(none), 2500, `${own}: another season's record is read`);
+  /* The start of the season: every `min` is last season's. */
+  for (const played of [0, 90, 450]) {
+    const e = P.map((p) => ({ ...p, min: p.b === own ? 1080 * 3 : p.min, sm: Math.min(p.sm || 0, played) || (played ? 0 : null) }));
+    assert.deepEqual(each(e), e.map((p) => p.min), `${own}, ${played} minutes in: this season's games are set against last season's`);
+    { const side = C.sideCards({ players: e.map((p) => ({ ...p, _y90: 0.2 })), share: by(e), club: 'AAA', factor: 1 }); assert.ok(side.all.every((r) => r.y90 === 0.2), `${own}, ${played} minutes in: a rate is taken from this season's first games`); }
+    assert.ok(!by(e).full || by(e).full('AAA') == null, `${own}, ${played} minutes in: a share is taken of this season's games`);
+  }
+  /* Eleven men on this season's minutes, or the club stays as it was. */
+  const ten = P.map((p) => (p.c === 'CCC' && together.indexOf(p) >= 10 ? { ...p, sm: 0 } : p)), CC = ten.filter((p) => p.c === 'CCC');
+  assert.deepEqual(CC.map((p) => by(ten)(p)), CC.map((p) => p.min), `${own}: a side is emptied`);
+  assert.equal(by(ten).full('CCC'), null, `${own}: ten men's shares are taken of this season's games`);
+
+  /* WHAT EACH MAN SHOULD GET, worked out here by itself. */
+  const mean = {}; for (const q of ['GK', 'DF', 'MF', 'FW']) { const g = P.filter((p) => p.p === q && p.min > 0 && p.y != null); mean[q] = sumOf(g.map((p) => p.y * p.min)) / sumOf(g.map((p) => p.min)); }
+  const rate = (p) => (p.min > 0 && p.yc != null ? C.shrinkRate(p.yc, p.min, mean[p.p], K) : null);
+  const hope = (y, w) => C.pCardFromLambda(C.cardLambda(y, w * 90, { ref: 1, opponent: 1 }));
+  const ALL = { AAA: 12460, BBB: 11880 };       // AAA's own minutes; twelve matches of eleven men
+  assert.equal(sumOf(P.filter((p) => p.c === 'AAA').map((p) => now(p))), ALL.AAA); assert.deepEqual([now.full('AAA'), now.full('BBB')], [ALL.AAA, ALL.BBB], `${own}: the minutes a club has had`);
+  const want = (c) => {
+    const men = P.filter((p) => p.c === c && now(p) > 0), out = { all: {}, extra: 0 };
+    for (const p of men) { const v = hope(p === mover ? C.shrinkRate(2, 900, mean[p.p], K) : p === fresh ? mean.MF : rate(p), now(p) * 11 / ALL[c]); if (p === fresh) out.extra += v; else out.all[p.n] = v; }
+    return out;
+  };
+  const same = (got, exp, why) => { assert.deepEqual(Object.keys(got).sort(), Object.keys(exp).sort(), `${why}: who is on the list`); for (const n of Object.keys(exp)) near(got[n], exp[n], `${why}: ${n}`); };
+
+  /* THE PAGES. The league's own, /cards and /matches, /europe, and the connector. */
+  const src = read(file), at = src.indexOf('  var shareMin = '); assert.ok(at > 0, `${file} does not say whose minutes they are`);
+  const rule = src.slice(at, src.indexOf('\n\n', at));
+  const deskBox = (sheets, core = C, ledger = LG) => {
+    const box = vm.createContext({ C: core, PLAYERS: P.map((p) => ({ ...p, _y90: rate(p) })), LEDGER: ledger, FIXTURES: PLAYED, XI_SHEETS: sheets });
+    vm.runInContext([lift(file, 'rolesFor', '  '), lift(file, 'sideProbs', '  '), rule].join('\n'), box);
+    return (c) => vm.runInContext(`sideProbs('${c}', 1, XI_SHEETS && rolesFor({ id: 7 }, '${c}'), 1)`, box);
+  };
+  const todayBox = (sheets, core = C, ledger = LG) => {
+    const box = vm.createContext({ C: core, window: {}, SHRINK_MATCHES: K, console, L: { code: own, players: P.map((p) => ({ ...p })), refs: REFS, fixtures: PLAYED, fxstats: null, clubs: [], CLUBS: [], bookings: ledger } });
+    vm.runInContext(today('prepare', 'refFactor', 'rolesFor', 'sideProbs', 'magnetFor', 'price', 'europeSide') + ';prepare(L)', box); box.XI_SHEETS = sheets;
+    return (c, eu) => vm.runInContext(eu ? `europeSide(L, '${c}', true, 1)` : `sideProbs(L, '${c}', 1, XI_SHEETS && rolesFor(L, { id: 7 }, '${c}'), 1)`, box);
+  };
+  const D = await import('../netlify/lib/desk.mjs');
+  const desk = (sheets) => ({ pl: null, players: P.map((p) => ({ ...p, _y90: rate(p) })), sheets: sheets || {}, refs: [], avgs: null, derbies: new Set(), boost: 1, fixtures: PLAYED, injuries: [], L: { code: own }, shareMin: now });
+  const every = (sheets, c) => [[file, deskBox(sheets)(c)], ['/cards', todayBox(sheets)(c)]];
+
+  for (const c of ['AAA', 'BBB']) for (const [page_, s] of every(null, c)) {
+    const w = want(c), why = `${own}, ${page_}, ${c}`;
+    same(chances(s.all), w.all, why);
+    const listed = sumOf(Object.values(w.all)) + w.extra;
+    /* BBB: 9,360 of its 11,880 minutes are in the file. Whoever played the rest
+       counts at the side's own average, and nobody listed is given them. */
+    const gap = 11 - 9360 * 11 / 11880, L = -sumOf(Object.values(w.all).map((v) => Math.log(1 - v))) / (11 - gap);
+    const rest = c === 'AAA' ? 0 : [1, 1, gap - 2].map((x) => hope(0, 0) + 1 - Math.exp(-L * x)).reduce((a, b) => a + b, 0);
+    assert.ok(gap > 2 && gap < 3); near(sumOf(s.ps), listed + rest, `${why}: the total`, 1e-9);
+    assert.ok(Array.from(s.all).every((r) => r.weight <= now(r.p) * 11 / ALL[c] + 1e-12), `${why}: a man is given more of the match than he has played`);
+    assert.ok(!Array.from(s.top).some((r) => /Fresh|Idle|not in our list/.test(r.p.n)));
+  }
+  /* The man with one early card is not first on two cards in ninety minutes. */
+  assert.ok(chances(deskBox(null)('AAA').all)['A. Mover'] < hope(rate(mover), 900 * 11 / ALL.AAA), `${own}: his rate is his old club's ninety minutes`);
+
+  /* TEAM SHEETS. A starter with no rate plays his ninety minutes at the average. */
+  const NEWMAN = { 7: { ...SHEET[7], AAA: { start: [...first('AAA', 0, 9), 'A. None', 'A. Fresh'], sub: first('AAA', 9, 12) } } };
+  for (const [why, sheets] of [['team sheets', SHEET], ['a new man starts', NEWMAN]]) for (const [page_, s] of every(sheets, 'AAA')) {
+    const roles = C.lineupRoles(sheets[7].AAA, P.filter((p) => p.c === 'AAA').map((p) => p.n)), got = chances(s.all), newMan = sheets === NEWMAN;
+    assert.ok('A. None' in got && !('A. Fresh' in got) && !('A. Unknown' in got) && !('A. Idle' in got), `${own}, ${page_}, ${why}: who is on the list`);
+    const m = Object.values(roles), W = C.xiWeights(m, 0), w = Object.fromEntries(Object.keys(roles).map((n, i) => [n, W[i]])); near(sumOf(W), 11, 'the sheet');
+    for (const r of s.all) near(r.prob, hope(r.p.n === 'A. Mover' ? C.shrinkRate(2, 900, mean[r.p.p], K) : rate(r.p), w[r.p.n] || 0), `${own}, ${page_}, ${why}: ${r.p.n}`);
+    near(sumOf(s.ps), sumOf(Object.values(got)) + (newMan ? hope(mean.MF, w['A. Fresh']) : 0), `${own}, ${page_}, ${why}: the total`, 1e-9);
+  }
+  /* One answer everywhere. Only the Championship has no opponent term to set. */
+  for (const sheets of [null, SHEET, NEWMAN]) {
+    const a = deskBox(sheets)('AAA'), b = todayBox(sheets)('AAA');
+    assert.deepEqual(chances(a.all), chances(b.all), `${own}: its own page and /cards differ`); assert.deepEqual(Array.from(a.ps), Array.from(b.ps));
+    if (own === 'EFLC') { const x = D._price(desk(sheets), { ...FX, ref: null }, 'AAA'); assert.deepEqual(chances(x.rows), chances(a.all), `${own}: the connector differs`); assert.deepEqual(Array.from(D._sideChances(x)), Array.from(a.ps), `${own}: the connector's total`); }
+  }
+  assert.deepEqual(chances(todayBox(null)('AAA', true).all), chances(deskBox(null)('AAA').all), `${own}: /europe differs`);
+  /* Each page hands over the record and the list of matches. With a record from
+     another season nothing may be counted, and only the two together say so. */
+  for (const [page_, b] of [[file, deskBox], ['/cards', todayBox]]) assert.ok('A. None' in chances(b(null, C, { ...LG, season: '2029-30' })('AAA').all), `${own}, ${page_}: another season's record is read`);
+
+  /* THE LIVE VIEW adds up to the same total. A man with no rate is named once he
+     is booked, and not before. */
+  {
+    const s = deskBox(null)('AAA'), rows = (st) => C.inPlayRest('AAA', s.rest, st);
+    near(sumOf(s.all.map((r) => r.prob)) + sumOf(rows({}).map((r) => r.pre)), sumOf(s.ps), `${own}: the live view's total`, 1e-9);
+    assert.ok(!rows({}).some((r) => r.name === 'A. Fresh') && rows({ 'AAA|A. Fresh': { yc: 1 } }).some((r) => r.name === 'A. Fresh'), `${own}: the live view's names`);
+    assert.match(lift(file, 'inPlayState', '  '), /x\.home\.rest \? C\.inPlayRest\(f\.h, x\.home\.rest, states\)\.concat\(C\.inPlayRest\(f\.a, x\.away\.rest, states\)\)/, `${file}: the live view leaves out men who are in the total`);
+  }
+  assert.match(src, /whyRate\(row\.p, row\)/, `${file}: the breakdown is not from the record the price is from`);
+
+  /* Beside the core.js from before, a page prices as it did. */
+  const OLD = { ...C, shareMinutes: undefined, sideCards: undefined };
+  for (const b of [deskBox(null, OLD), todayBox(null, OLD)]) assert.ok(Array.from(b('AAA').all, (r) => r.p.n).includes('A. None'), `${own}: a page stops beside the last core.js`);
+
+  /* THE CONNECTOR ON THE REAL FILES. The test above hands it the minutes, so this
+     one sees that it works them out itself. */
+  const A = await import('./accas.mjs'), L = A.LEAGUES.find((x) => x.code === own), real = A.loadConsts(L.data, [L.players])[L.players], fx = A.loadConsts(L.fixtures, [L.fx])[L.fx];
+  const pr = A.priors(real); for (const p of real) p._y90 = A.shrunk(p, pr);
+  const led = L.players.replace('_PLAYERS', '_BOOKINGS'), share = C.shareMinutes(real, A.loadConsts(L.data.replace('_data.js', '_bookings.js'), [led])[led], fx);
+  const next = fx.filter((f) => !C.isPlayed(f)).slice(-12); assert.ok(next.length || fx.every((f) => C.isPlayed(f)));
+  for (const f of next) for (const c of [f.h, f.a]) {
+    const w = Object.fromEntries(C.sideCards({ players: real, share, club: c, factor: 1 }).all.map((r) => [r.p.n, r.weight]));
+    for (const r of D._sidePrice(own, f.id, c, false).rows) near(r.weight, w[r.p.n], `${own}: the connector's share for ${r.p.n}`);
+  }
+}
+assert.match(read('netlify/lib/desk.mjs'), /shareMin: pl \? pl\.shareMin : C\.shareMinutes\(players, ledger, fixtures\),/, 'the connector does not hand over the record and the list of matches');
+ok('the Championship, La Liga and Serie A: each man\'s own share, rated or not, on every page and the connector');
 console.log('check-moved-minutes: a player\'s share of a match comes from this season\'s minutes');

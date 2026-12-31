@@ -370,9 +370,12 @@
         <li><span class="pill seg">SEG</span> Players rated on a 2025-26 Segunda División record, mostly at
         the clubs promoted this summer. Flagged because a foul rate earned in the second tier is not the
         same evidence as one earned in the first — and on this league's numbers it will understate
-        them, because La Liga's referees card more readily than Segunda's.</li>
+        them, because La Liga's referees card more readily than Segunda's. His minutes there are not counted
+        here once this season is under way. If he has not played for his club since, he is not on a match's
+        list, unless both team sheets are out and his has him.</li>
         <li><span class="pill new">NEW</span> No usable record: minutes too few, or no fouls data. Rates
-        are blank rather than zero, because “unknown” and “never fouls” are different claims.</li>
+        are blank rather than zero, because “unknown” and “never fouls” are different claims.
+        If he plays, he counts in a match's total at the average for his position, and is not on its list.</li>
       </ul>
 
       <h3>Known limits — read these before betting anything</h3>
@@ -1202,7 +1205,7 @@
   /* Squad probabilities for one club, weighted by the chance of playing.
      A fringe player is not a starter, and counting his full-match card
      chance would inflate every total. minuteWeights spreads an XI across
-     the squad by last season's minutes; the weight becomes expected minutes,
+     the squad by the minutes they have played; the weight becomes expected minutes,
      which is what the hazard model takes. */
   /* The confirmed team sheets, when a harvest has landed one. Absent is the
      ordinary state — sheets publish about an hour before kick-off — and an
@@ -1222,29 +1225,31 @@
     return C.lineupRoles(sheet[short], squad);
   }
 
+  /* The minutes a player's share of a match comes from: this season's, whichever
+     division his record is from (PLDCore.shareMinutes). */
+  var shareMin = typeof C.shareMinutes === 'function'
+    ? C.shareMinutes(PLAYERS, LEDGER, FIXTURES) : function (p) { return p.min; };
+
+  /* PLDCore.sideCards has the sums, which every page uses. `rest` is men in the
+     total and on no list: no record yet, or not in our list. */
   function sideProbs(short, factor, roles, opponent) {
+    if (typeof C.sideCards === 'function') {
+      return C.sideCards({ players: PLAYERS, share: shareMin, club: short, factor: factor, opponent: opponent, roles: roles })
+        || { ps: [], top: [] };
+    }
+    /* Beside a core.js from before the last release: as the page did then. */
     var squad = PLAYERS.filter(function (p) { return p.c === short && p._y90 != null; });
     if (!squad.length) return { ps: [], top: [] };
-    /* THE ONLY BRANCH. With no roles this is the weighting that has always
-       run, reached by the same call with the same arguments — a fixture with
-       no team sheet must price to the digit it printed yesterday. */
     var named = squad.map(function (p) { return (roles && roles[p.n]) || null; });
-    var w = roles
-      ? C.xiWeights(named, C.unknownStarters(roles))
+    var w = roles ? C.xiWeights(named, C.unknownStarters(roles))
       : C.minuteWeights(squad.map(function (p) { return p.min; }), 11);
     var rows = squad.map(function (p, i) {
       var expMin = Math.max(0, w[i]) * 90;
-      var lam = C.cardLambda(p._y90, expMin, { ref: factor, opponent: opponent });
-      return { p: p, prob: C.pCardFromLambda(lam) || 0, expMin: expMin };
+      return { p: p, prob: C.pCardFromLambda(C.cardLambda(p._y90, expMin, { ref: factor, opponent: opponent })) || 0, expMin: expMin };
     });
-    return {
-      /* One longer than the squad when a starter is not in our list. */
-      ps: roles ? C.fillUnknownStarter(rows.map(function (r) { return r.prob; }), named, roles, C.unlistedScale(roles, short, PLAYERS))
-        : rows.map(function (r) { return r.prob; }),
-      top: rows.slice().sort(function (a, b) { return b.prob - a.prob; }).slice(0, 4),
-      /* Every priced player, in the order of ps: the live view lists them all. */
-      all: rows
-    };
+    var ps = rows.map(function (r) { return r.prob; });
+    return { ps: roles ? C.fillUnknownStarter(ps, named, roles, C.unlistedScale(roles, short, PLAYERS)) : ps, all: rows,
+      top: rows.slice().sort(function (a, b) { return b.prob - a.prob; }).slice(0, 4) };
   }
 
   /* DERBY_BOOST is 1.08 per player, the same figure the Premier League desk
@@ -1427,7 +1432,8 @@
       home: f.h, away: f.a, homeName: name(f.h), awayName: name(f.a),
       players: x.home.all.concat(x.away.all).map(function (r) {
         return { name: r.p.n, club: r.p.c, pre: r.prob }; })
-        .concat(x.m.xiUnknown ? C.unlistedStarter(f.h, x.home.ps, x.home.all.length)
+        .concat(x.home.rest ? C.inPlayRest(f.h, x.home.rest, states).concat(C.inPlayRest(f.a, x.away.rest, states))
+          : x.m.xiUnknown ? C.unlistedStarter(f.h, x.home.ps, x.home.all.length)
           .concat(C.unlistedStarter(f.a, x.away.ps, x.away.all.length)) : []),
       minute: t.minute, finished: t.finished, scope: t.scope,
       cards: { home: t.home, away: t.away },
@@ -1446,8 +1452,8 @@
     return c === 'G' ? 'goalkeeper' : c === 'D' ? 'defender' : c === 'M' ? 'midfielder'
       : (c === 'F' || c === 'A') ? 'forward' : 'league';
   }
-  function whyRate(p) {
-    return { yc: p.yc, minutes: p.min, prior: priorFor(p.p).y,
+  function whyRate(p, row) {
+    return { yc: row && row.mins ? row.yc : p.yc, minutes: (row && row.mins) || p.min, prior: priorFor(p.p).y,
              priorLabel: (p.p && PRIOR[p.p] && PRIOR[p.p].y != null) ? posWord(p.p) : 'league', strength: SHRINK_MATCHES };
   }
   function whyOpponent(f, opp, mg) {
@@ -1467,7 +1473,7 @@
       return {
         player: row.p.n + ' (' + row.p.c + ')',
         context: f.h + ' v ' + f.a + (f.d ? ' \u00b7 ' + whenText(f.d) : '') + ' \u00b7 price for this match',
-        spec: { engine: 'lambda', rate: whyRate(row.p), expMin: row.expMin,
+        spec: { engine: 'lambda', rate: whyRate(row.p, row), expMin: row.expMin,
                 minutesSource: x.m.xi ? 'sheet' : 'share',
                 factors: [{ key: 'referee', value: x.factor, name: refName },
                           { key: 'derby', value: x.derby ? DERBY_BOOST : 1 },
@@ -2188,7 +2194,7 @@
   /* Fewer than twelve rated players between two squads is not a confident
      price and must not look like one. */
   function thinTag(x) {
-    var rated = ((x.home && x.home.ps) || []).length + ((x.away && x.away.ps) || []).length;
+    var rated = ((x.home && x.home.all) || []).length + ((x.away && x.away.all) || []).length;
     return rated < 12
       ? ' <span class="pill" title="Fewer than 12 rated players between the two squads">thin sample</span>' : '';
   }

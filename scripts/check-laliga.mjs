@@ -306,16 +306,13 @@ if (existsSync(fxPath)) {
     if (f.d) assert.ok(!isNaN(new Date(f.d)), `fixture ${f.id}: unparseable date ${f.d}`);
   }
 
-  const byClub = {};
-  for (const p of LALIGA_PLAYERS) (byClub[p.c] ||= []).push(p);
-  const sideExpected = (short) => {
-    const squad = (byClub[short] || []).filter((p) => (Number(p.min) || 0) > 0 && p.yc != null);
-    if (!squad.length) return null;
-    const w = C.minuteWeights(squad.map((p) => p.min), 11);
-    return squad.reduce((sum, p, i) => {
-      const y = C.shrinkRate(p.yc, p.min, prior(p.p), SHRINK_MATCHES);
-      return sum + (C.pCardFromLambda(C.cardLambda(y, Math.max(0, w[i]) * 90, {})) || 0);
-    }, 0);
+  /* The page's own sums (PLDCore.sideCards), so this is what the page adds up. */
+  const priced = LALIGA_PLAYERS.map((p) => ({ ...p, _y90: (Number(p.min) || 0) > 0 && p.yc != null
+    ? C.shrinkRate(p.yc, p.min, prior(p.p), SHRINK_MATCHES) : null }));
+  const share = C.shareMinutes(priced, null, FX);
+  const sideExpected = (club) => {
+    const side = C.sideCards({ players: priced, share, club, factor: 1 });
+    return side && side.ps.reduce((sum, v) => sum + v, 0);
   };
   const cache = {};
   const exp = FX.map((f) => (cache[f.h] ??= sideExpected(f.h)) + (cache[f.a] ??= sideExpected(f.a)))
