@@ -251,7 +251,7 @@ function FROZEN_START() { return '/'; }
 
 /* ---- 6. FROZEN: what must not be renamed -------------------------------- */
 const KEYS = {
-  'index.html': ['pl_desk_v1', 'pl_desk_theme', 'pld_odds_v1', 'plb_fpl_v1', 'pl_desk_apview', 'pl_desk_acc_v1', 'pl_desk_refs_v1',
+  'index.html': ['plb_signup_asked', 'pl_desk_v1', 'pl_desk_theme', 'pld_odds_v1', 'plb_fpl_v1', 'pl_desk_apview', 'pl_desk_acc_v1', 'pl_desk_refs_v1',
     'pl_desk_folded', 'pl_desk_wl_shut', 'pl_desk_gw_view', 'pl_desk_v1_backup', 'pl_desk_density', 'pl_desk_tour_seen_v2',
     'pl_desk_hint_seen_v1', 'pl_desk_ref_mode', 'pl_desk_legend_open'],
   'today.html': ['md-sort', 'today_desk_theme'],
