@@ -6547,7 +6547,7 @@ function uid(){ return SESSION&&SESSION.user?SESSION.user.id:null; }
    takes the link first and openLink() below hands it over. */
 let AUTH_READY=false;
 function initAuth(){
-  AUTH_READY=true;
+  AUTH_READY=true; askedFor("");                  // forget a sign-up note that is out of date
   const link=PLDAuthLink.first; PLDAuthLink.first=null;
   if(window.supabase&&window.supabase.createClient){
     try{ sb=window.supabase.createClient(SUPA.url,SUPA.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}); }catch(e){ sb=null; }
@@ -6561,7 +6561,9 @@ function onAuthChange(session){
   /* Somebody signed out, here or in another tab: do not leave a hidden,
      unfinished reset behind the account button for the next person. */
   if(SESSION&&!session&&RESET&&!RESET.busy&&!$("acctModal").classList.contains("show")) dropReset();
-  SESSION=session||null; updateAcctUI();
+  /* The sign-up note is an address: do not leave it for whoever is next. */
+  if(!SESSION!==!session) forgetAsked();
+  SESSION=session||null; updateAcctUI(); peopleChanged(SESSION);
   if(uid()&&uid()!==SYNCED_UID) syncOnLogin();
   if(!uid()) SYNCED_UID=null;
 }
@@ -6698,14 +6700,15 @@ function closeAccount(){ $("acctModal").classList.remove("show"); if(RESET&&!RES
    one gets a copy. It lasts an hour, in either.
 
    ANYBODY CAN WRITE A LINK, with the sign-in of an account THEY own. Following
-   one must not sign a visitor in to it and send their picks there, so a
-   sign-up link asks first unless this browser asked for that same account
-   (SIGNUP_KEY), and a reset names the account and says what Save does. */
+   one must not sign a visitor in to it and send their picks there. adopt() is
+   the only way in, and it needs a yes: see there. What was agreed to is what
+   the words on screen said, so they are redrawn when who is signed in changes. */
 const RESET_KEY="plb_reset", RESET_LINK="plb_reset_link", RESET_AT="plb_reset_at", RESET_MS=3600e3;
 const SIGNUP_KEY="plb_signup_asked", SIGNUP_MS=24*3600e3;
 let RESET=null;
 function resetTooOld(r){ return !!(r&&r.at&&!r.busy&&Date.now()-r.at>RESET_MS); }
 function signupAsked(email){ try{ localStorage.setItem(SIGNUP_KEY,JSON.stringify({email:email.toLowerCase(),at:Date.now()})); }catch(e){} }
+function forgetAsked(){ try{ localStorage.removeItem(SIGNUP_KEY); }catch(e){} }
 /* True once, for the address this browser signed up with in the last day. */
 function askedFor(email){
   try{
@@ -6713,8 +6716,21 @@ function askedFor(email){
     const age=Date.now()-a.at, live=age>=0&&age<SIGNUP_MS, same=!!email&&a.email===email.toLowerCase();
     if(!live||same) localStorage.removeItem(SIGNUP_KEY);
     return live&&same;
-  }catch(e){ return false; }
+  }catch(e){ forgetAsked(); return false; }
 }
+/* The hour also ends in a tab nobody touches: on a timer, and on coming back to
+   the tab because a sleeping one runs its timers late. */
+let RESET_TIMER=0;
+function sweepReset(){
+  askedFor("");
+  let at=RESET&&RESET.at||0; if(!at) try{ at=Number(sessionStorage.getItem(RESET_AT))||0; }catch(e){}
+  if(!at) return;
+  if(!(RESET&&RESET.busy)&&Date.now()-at>RESET_MS){
+    const seen=RESET&&$("acctModal").classList.contains("show");
+    dropReset(); if(seen) showReset({kind:"dead",expired:true});
+  }else armReset(at);
+}
+function armReset(at){ clearTimeout(RESET_TIMER); RESET_TIMER=setTimeout(sweepReset,Math.max(1e3,at+RESET_MS-Date.now()+1e3)); }
 function linkClient(keep){
   let store=null;
   if(keep) try{ sessionStorage.setItem(RESET_AT,sessionStorage.getItem(RESET_AT)||String(Date.now())); store=sessionStorage; }catch(e){ store=null; }
@@ -6751,7 +6767,8 @@ async function openLink(link){
      a link that works once. A sign-up link is never kept. */
   link.at=link.at||Date.now();
   if(link.type==="recovery") try{ sessionStorage.setItem(RESET_AT,String(link.at)); sessionStorage.setItem(RESET_LINK,JSON.stringify(link)); }catch(e){}
-  const mine={kind:"checking"}; showReset(mine,true);
+  if(link.type==="recovery") armReset(link.at);
+  const mine={kind:"checking",at:link.type==="recovery"?link.at:0}; showReset(mine,true);
   let rc=null, session=null, error=null;
   try{
     rc=linkClient(link.type==="recovery");
@@ -6769,31 +6786,70 @@ async function openLink(link){
     try{ sessionStorage.removeItem(RESET_LINK); }catch(e){}
     const f=await resetForm(rc,session,link.at); if(RESET===mine) showReset(f); return;
   }
-  const email=session.user.email||"", now=await currentSession();
-  if(RESET!==mine) return;
-  if(!now.s&&!now.error&&!askedFor(email)){ showReset({kind:"ask",rc:rc,session:session,email:email}); return; }
   await finishSignup(mine,session);
 }
-async function finishSignup(r,session){
-  const a=await adopt(session), who=esc(session.user.email||"");
+/* `yes` is the person's click on "Sign in", if there was one. */
+async function finishSignup(r,session,yes){
+  const a=await adopt(session,yes), email=session.user.email||"", who=esc(email);
   if(RESET!==r) return;
+  if(a.ask){
+    showReset({kind:"ask",rc:r.rc,session:session,email:email,saved:r.saved});
+    if(yes) acctErr("We could not check who is signed in here. Try again in a few minutes.");
+    return;
+  }
   dropReset();
-  showReset({kind:"done",title:a.ok&&r.kind==="ask"?"You are signed in":"Your email is confirmed",text:
+  showReset({kind:"done",title:r.saved?"Your new password is saved":a.ok&&r.kind==="ask"?"You are signed in":"Your email is confirmed",text:
     a.other?"The account for "+who+" is ready. You are still signed in here as "+esc(a.other)+". Sign out first to use the new one."
     :a.ok?"You are signed in as "+who+". Your picks now follow you to every device you sign in on."
     :"The account for "+who+" is ready. Sign in with your email and password."});
 }
-async function currentSession(){ try{ const {data,error}=await sb.auth.getSession(); return {s:data&&data.session,error}; }catch(e){ return {s:null,error:e}; } }
-async function resetForm(rc,session,at){
-  const now=(await currentSession()).s;
-  return {kind:"form",rc:rc,at:at,joins:!now,email:session.user.email||"",other:now&&now.user.id!==session.user.id?(now.user.email||"another account"):""};
+/* Who this browser is signed in as: an id, "" for nobody, null for not known.
+   A refused old sign-in is an error the first time and nobody the next, so a
+   refusal is read twice. A failure to ask is never taken for nobody. */
+async function whoIsHere(){
+  let u=null, error=null;
+  for(let i=0;i<2;i++){
+    try{ const res=await sb.auth.getSession(); u=res.data&&res.data.session&&res.data.session.user; error=res.error; }catch(e){ u=null; error=e; }
+    if(!error||error.name==="AuthRetryableFetchError") break;
+  }
+  return u?{id:u.id,email:u.email||"another account"}:{id:error?null:"",email:""};
 }
-/* Sign this browser in, unless it is already signed in as somebody else:
+async function resetForm(rc,session,at){
+  const r={kind:"form",rc:rc,at:at,id:session.user.id,email:session.user.email||""}, now=await whoIsHere();
+  setHere(r,now.id,now.email); return r;
+}
+function setHere(r,id,email){ r.here=id; r.other=id&&id!==r.id?(email||"another account"):""; }
+/* Draw the form again with true words, keeping what was typed. */
+function redrawForm(){
+  const typed=$("acctNew")?$("acctNew").value:"", plain=!!($("acctShow")&&$("acctShow").checked);
+  openAccount();
+  if($("acctNew")){ $("acctNew").value=typed; $("acctShow").checked=plain; $("acctNew").type=plain?"text":"password"; }
+}
+/* Somebody signed in or out, here or in another tab. */
+function peopleChanged(session){
+  const r=RESET, u=session&&session.user; if(!r||r.busy) return;
+  if(r.kind==="ask"&&u) finishSignup(r,r.session);
+  if(r.kind!=="form"||r.here===(u?u.id:"")) return;
+  setHere(r,u?u.id:"",u&&u.email);
+  if($("acctModal").classList.contains("show")) redrawForm();
+}
+/* THE ONLY WAY A LINK SIGNS THIS BROWSER IN. It needs one of three:
+     - a click on "Sign in" under this account's name            {why:"yes"}
+     - Save on a form that named it and said Save signs you in   {why:"save"}
+     - this browser's own sign-up note, in date, for this address.
+   A click counts only for the account named and the person signed in (`here`)
+   when it was drawn. Anything else, an error or an unknown included, gets
+   {ask:true} and nothing is stored. Somebody else who is signed in stays:
    swapping them would merge one person's picks into the other's account. */
-async function adopt(session){
-  const now=await currentSession();
-  if(now.error) return {ok:false};
-  if(now.s&&now.s.user.id!==session.user.id) return {ok:false,other:now.s.user.email||"another account"};
+async function adopt(session,yes){
+  const id=session.user.id, now=await whoIsHere();
+  if(now.id===null) return {ask:true,unknown:true};
+  if(now.id&&now.id!==id) return {other:now.email};
+  const said=!!yes&&(yes.why==="yes"||yes.why==="save")&&yes.id===id&&(yes.here===now.id||now.id===id);
+  if(!said){
+    if(now.id===id) return {ok:true};                // already theirs, nothing to do
+    if(!askedFor(session.user.email||"")) return {ask:true};
+  }
   try{ const {error}=await sb.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token}); return {ok:!error}; }
   catch(e){ return {ok:false}; }
 }
@@ -6802,6 +6858,7 @@ async function resumeReset(){
   let at=0; try{ at=Number(sessionStorage.getItem(RESET_AT))||0; }catch(e){}
   if(!at) return;
   if(Date.now()-at>RESET_MS){ dropReset(); return; }
+  armReset(at);
   let link=null; try{ link=JSON.parse(sessionStorage.getItem(RESET_LINK)||"null"); }catch(e){}
   if(link){ openLink(link); return; }               // reloaded before the check finished
   let rc=null, s=null, error=null;
@@ -6826,17 +6883,19 @@ function renderReset(body){
   if(r.kind==="retry"){
     body.innerHTML=h("We could not check your link")+p((r.offline?"Check your connection and try again.":"The sign-in service had a problem. Wait a minute and try again.")+" Keep this page open, because the link only works once.")+row+shut+
       '<button type="button" class="btn btn-primary" id="acctRetry">Try again</button></div>';
-    $("acctRetry").addEventListener("click",()=>r.again()); return;
+    $("acctRetry").addEventListener("click",()=>resetTooOld(r)?openAccount():r.again()); return;
   }
   if(r.kind==="ask"){
     /* Two buttons of one kind, and the focus lands on No. */
     body.innerHTML=h("Sign in as "+esc(r.email)+"?")+
+      (r.saved?p("Your new password is saved."):"")+
       p("The link you opened is for this account. If you sign in, any picks saved in this browser will be added to it.")+
-      p("If this is not your account, choose No. Nothing is added unless you choose Sign in.")+row+
+      p("If this is not your account, choose No. Nothing is added unless you choose Sign in.")+
+      '<div class="modal-err" id="acctErr" role="alert"></div>'+row+
       '<button type="button" class="btn btn-ghost" id="acctNo">No</button>'+
       '<button type="button" class="btn btn-ghost" id="acctYes">Sign in</button></div>';
     $("acctNo").addEventListener("click",closeAccount);
-    $("acctYes").addEventListener("click",()=>{ if(r.busy) return; r.busy=true; $("acctNo").disabled=$("acctYes").disabled=true; return finishSignup(r,r.session); });
+    $("acctYes").addEventListener("click",()=>{ if(r.busy) return; r.busy=true; $("acctNo").disabled=$("acctYes").disabled=true; return finishSignup(r,r.session,{why:"yes",id:r.session.user.id,here:""}); });
     return;
   }
   if(r.kind==="dead"){
@@ -6858,7 +6917,8 @@ function renderReset(body){
   body.innerHTML=h("Set a new password")+
     p("For <b>"+esc(r.email)+"</b>. This account is shared with Gameweek Edge, so the new password works there too.")+
     (r.other?p("You are signed in here as <b>"+esc(r.other)+"</b>. That account will not change."):"")+
-    (r.joins?p("Saving signs you in, and any picks saved in this browser will be added to that account. Not yours? Choose Cancel."):"")+
+    (r.here===null?p("We could not check who is signed in here, so saving will not sign you in."):"")+
+    (r.here===""?p("Saving signs you in, and any picks saved in this browser will be added to that account. Not yours? Choose Cancel."):"")+
     '<form id="acctNewForm" method="post" novalidate>'+
     '<input type="email" autocomplete="username" readonly hidden id="acctNewFor">'+
     '<label for="acctNew" style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">New password (min 6 characters)</label>'+
@@ -6883,17 +6943,25 @@ async function saveNewPass(){
   const pass=$("acctNew").value||"", refused=m=>{ const f=$("acctNew"); acctErr(m); if(f){ f.setAttribute("aria-invalid","true"); f.focus(); } };
   if(pass.length<6){ refused("Password must be at least 6 characters."); return; }
   acctErr(""); $("acctNew").setAttribute("aria-invalid","false"); r.busy=true; resetBusy(r);
+  /* Save does what the words on screen say. If they are out of date, put them
+     right and let the person choose again. */
+  const now=await whoIsHere();
+  if(RESET!==r) return;
+  if(now.id!==r.here){
+    r.busy=false; setHere(r,now.id,now.email); redrawForm();
+    acctErr("Who is signed in here has changed. Read this again, then choose Save."); return;
+  }
   let error=null, session=null;
   try{
     error=(await r.rc.auth.updateUser({password:pass})).error;
     if(!error) session=(await r.rc.auth.getSession()).data.session;
   }catch(e){ error=e; }
-  r.busy=false;
   if(RESET!==r) return;
   /* The window opens again if it was closed meanwhile: a password that did or
      did not change is too important for a toast, which the phone's bottom bar
      half covers. */
   if(error){
+    r.busy=false; peopleChanged(SESSION);
     if(error.name==="AuthSessionMissingError"||error.status===401||error.status===403||/^(session_|refresh_token_|bad_jwt|user_not_found)/.test(error.code||"")){
       dropReset(); showReset({kind:"dead",expired:true},true);
     }else{ if(!$("acctModal").classList.contains("show")) openAccount(); resetBusy(r);
@@ -6901,9 +6969,10 @@ async function saveNewPass(){
       if(/^(same|weak)_password$/.test(error.code||"")) refused(m); else acctErr(m); }
     return;
   }
-  const a=session?await adopt(session):{ok:false};
+  const a=session?await adopt(session,{why:"save",id:r.id,here:r.here}):{ok:false};
   if(RESET!==r) return;
   dropReset();
+  if(a.ask&&!a.unknown){ showReset({kind:"ask",session:session,email:r.email,saved:true},true); return; }
   showReset({kind:"done",title:"Your new password is saved",text:
     (a.other?"It is for "+esc(r.email)+". You are still signed in here as "+esc(a.other)+"."
     :a.ok?"You are signed in as "+esc(r.email)+".":"Sign in with it to sync your picks.")+
@@ -6956,11 +7025,12 @@ async function doReset(){
 }
 async function doSignOut(){
   if(sb) try{ await sb.auth.signOut(); }catch(e){}
-  dropReset(); SESSION=null; SYNCED_UID=null; updateAcctUI(); closeAccount(); toast("Signed out");
+  dropReset(); forgetAsked(); SESSION=null; SYNCED_UID=null; updateAcctUI(); closeAccount(); toast("Signed out");
 }
 $("acctBtn").addEventListener("click",openAccount);
 $("acctModal").addEventListener("click",e=>{ if(e.target.id==="acctModal"||e.target.closest("[data-acct-close]")) closeAccount(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeAccount(); });
+document.addEventListener("visibilitychange",sweepReset);
 
 function toast(msg){
   let t=document.getElementById("plbToast");

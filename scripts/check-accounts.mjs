@@ -58,7 +58,7 @@ const signedIn = (who) => ({ 'sb-knodunjnsxelmpziupwk-auth-token': JSON.stringif
 /* One page load. `net` answers a request: (method, path, headers, body). */
 async function open(address, { local = store(), session = store(), net = {}, boot = true, lib = true } = {}) {
   const entries = [new URL(address, SITE).href];
-  const seen = [...entries], calls = [], logs = [], toasts = [], listeners = {};
+  const seen = [...entries], calls = [], logs = [], toasts = [], listeners = {}, onDoc = {}, late = [];
   const here = () => entries[entries.length - 1];
   const fire = (n) => (listeners[n] || []).forEach((f) => f({}));
   const location = {
@@ -98,7 +98,7 @@ async function open(address, { local = store(), session = store(), net = {}, boo
   for (const i of ['acctModal', 'acctBody', 'acctBtn', 'acctLabel', 'trackerSyncNote', 'clubFilter', 'posFilter', 'search', 'hideLow', 'watchOnly', 'gwSelect']) ids[i] = el(i);
   ids.clubFilter.value = ids.posFilter.value = 'all'; ids.hideLow.checked = true;
   const keyHandlers = [];
-  const document = { visibilityState: 'visible', getElementById: (i) => ids[i] || null, addEventListener: (n, f) => { if (n === 'keydown') keyHandlers.push(f); }, createElement: () => el('x') };
+  const document = { visibilityState: 'visible', getElementById: (i) => ids[i] || null, addEventListener: (n, f) => { if (n === 'keydown') keyHandlers.push(f); (onDoc[n] = onDoc[n] || []).push(f); }, createElement: () => el('x') };
   const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-supabase-api-version': '2024-01-01' } });
   const fetch = async (url, init = {}) => {
     const u = new URL(String(url)), headers = new Headers(init.headers);
@@ -118,7 +118,9 @@ async function open(address, { local = store(), session = store(), net = {}, boo
   const log = (...a) => logs.push(a.map((x) => (x && x.stack) || (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' '));
   const g = {
     location, history, document, localStorage: local, sessionStorage: session, fetch, Headers, Response, Request, URL, URLSearchParams, AbortController, TextEncoder, TextDecoder,
-    atob, btoa, crypto: globalThis.crypto, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, navigator: { userAgent: 'check' }, WebSocket: class {},
+    atob, btoa, crypto: globalThis.crypto,
+    /* A timer of over a minute is held for the check to run itself. */
+    setTimeout: (f, ms, ...a) => (ms > 6e4 ? late.push(f) : setTimeout(f, ms, ...a)), clearTimeout, setInterval: () => 0, clearInterval() {}, navigator: { userAgent: 'check' }, WebSocket: class {},
     console: { log, warn: log, error: log, info: log, debug: log, trace: log },
     addEventListener: (n, f) => { (listeners[n] = listeners[n] || []).push(f); }, removeEventListener() {},
     /* What the account section and the router borrow from the rest of the page. */
@@ -145,6 +147,7 @@ async function open(address, { local = store(), session = store(), net = {}, boo
     g, ids, calls, logs, toasts, entries, atRouter, local, session, run,
     body: () => ids.acctBody.innerHTML, shown: () => ids.acctModal.classList.contains('show'),
     err: () => (ids.acctErr ? ids.acctErr.textContent : ''),
+    timers: async () => { late.splice(0).forEach((f) => f()); await wait(5); }, visible: async () => { (onDoc.visibilitychange || []).forEach((f) => f({})); await wait(5); },
     key: (key) => keyHandlers.forEach((f) => f({ key })),
     follow: async (hash) => { location.hash = hash; await wait(25); },
     who: () => run('SESSION&&SESSION.user?SESSION.user.id:null'),
@@ -283,8 +286,80 @@ await test('signed in as somebody else', async (is) => {
   const shared = store(), q = await open('/pl' + linkFor('ann', 'recovery'), { local: shared });
   Object.entries(signedIn('bob')).forEach(([k, v]) => shared.setItem(k, v));
   await q.save('longer-one');
+  is(!q.calls.some((c) => c.method === 'PUT') && FORM.test(q.body()) && /signed in here as <b>bob/.test(q.body()) && q.err(), 'Save acts although the words on screen are out of date');
+  is(q.ids.acctNew.value === 'longer-one', 'the new words wipe the password that was typed');
+  await q.ids.acctNewForm.fire('submit'); await wait(25);
   is(q.calls.filter((c) => c.method === 'PUT').map((c) => c.who).join() === 'ann', "a sign-in in another tab changed whose password was set");
   is(/bob/.test(shared.dump()) && !/ann/.test(shared.dump()), "a sign-in in another tab was replaced");
+});
+
+/* The words on the screen are what the person agreed to. */
+await test('who is signed in changes while a window is open', async (is) => {
+  const KEY = 'sb-knodunjnsxelmpziupwk-auth-token', JOINS = /added to that account/;
+  const puts = (p) => p.calls.filter((c) => c.method === 'PUT').length;
+  const told = await open('/pl' + linkFor('ann', 'recovery'), { local: store(signedIn('bob')) });
+  told.local.removeItem(KEY); told.run('onAuthChange(null)');
+  is(FORM.test(told.body()) && JOINS.test(told.body()) && !/bob/.test(told.body()), 'a sign-out in another tab leaves the old words in the form');
+  const lapsed = await open('/pl', { local: store(signedIn('bob')), net: { 'POST /auth/v1/token': (c) => (c.body.refresh_token === 'refresh-bob' ? [400, { code: 'refresh_token_not_found', message: 'RAWTEXT' }] : null) } });
+  lapsed.g.$clock.skew = 7200e3; await lapsed.follow(linkFor('ann', 'recovery'));
+  is(FORM.test(lapsed.body()) && JOINS.test(lapsed.body()), 'after a refused old sign-in the form does not say that Save adds picks');
+  const quiet = await open('/pl' + linkFor('ann', 'recovery'), { local: store(signedIn('bob')) });
+  quiet.local.removeItem(KEY); await quiet.save('longer-one');
+  is(!puts(quiet) && quiet.who() !== 'id-ann' && !quiet.picks().some((c) => c.who === 'ann') && JOINS.test(quiet.body()), 'Save signs in and sends picks without having said so');
+  await quiet.ids.acctNewForm?.fire('submit'); await wait(25);
+  is(puts(quiet) === 1 && quiet.who() === 'id-ann', 'Save does not work once the words are right');
+  /* It changes after Save was pressed, while the password is on its way. */
+  const local = store(signedIn('bob'));
+  const mid = await open('/pl' + linkFor('ann', 'recovery'), { local, net: { 'PUT /auth/v1/user': () => { local.removeItem(KEY); } } });
+  await mid.save('longer-one');
+  is(puts(mid) === 1 && !mid.picks().some((c) => c.who === 'ann') && /Sign in as/.test(mid.body()) && /password is saved/.test(mid.body()), 'a sign-out during Save signs the visitor in without asking');
+  await mid.ids.acctYes?.fire('click'); await wait(25);
+  is(mid.who() === 'id-ann', 'the question after Save does not work');
+  /* The save fails, and somebody signed out meanwhile. */
+  let page = null;
+  page = await open('/pl' + linkFor('ann', 'recovery'), { local: store(signedIn('bob')), net: { 'PUT /auth/v1/user': () => { page.local.removeItem(KEY); page.run('onAuthChange(null)'); return [500, { code: 'x', message: 'RAWTEXT' }]; } } });
+  await page.save('longer-one');
+  is(JOINS.test(page.body()) && /could not save/.test(page.err()), 'after a failed save the old words are still there');
+  const ask = await open('/pl' + linkFor('mal', 'signup'));
+  const bob = signedIn('bob'); ask.local.setItem(KEY, bob[KEY]); ask.run(`onAuthChange(${bob[KEY]})`); await wait(25);
+  is(!ask.ids.acctYes && /still signed in here as bob/.test(ask.body()), 'the question stays although somebody else signed in');
+  const yes = await open('/pl' + linkFor('mal', 'signup'));
+  yes.local.setItem(KEY, bob[KEY]); await yes.ids.acctYes.fire('click'); await wait(25);
+  is(!/mal/.test(yes.local.dump()) && !yes.picks().some((c) => c.who === 'mal') && /still signed in here as bob/.test(yes.body()), 'Sign in swaps out somebody who signed in meanwhile');
+  /* Nobody can tell who is signed in: say so, and sign nobody in. */
+  const dark = await open('/pl' + linkFor('mal', 'signup'));
+  dark.run('sb.auth.getSession=async()=>({data:{session:null},error:{name:"AuthRetryableFetchError",status:503}})');
+  await dark.ids.acctYes.fire('click'); await wait(25);
+  is(!/refresh-/.test(dark.local.dump()) && dark.ids.acctYes && /could not check/.test(dark.err()), 'Sign in goes ahead without knowing who is signed in');
+});
+
+await test('what is kept, and for how long', async (is) => {
+  const down = { 'GET /auth/v1/user': () => [503, { code: 'x', message: 'RAWTEXT' }] };
+  for (const [name, wake] of [['a timer', 'timers'], ['coming back to the tab', 'visible']]) {
+    for (const [what, net] of [['link', down], ['form', {}]]) {
+      const p = await open('/pl' + linkFor('ann', 'recovery'), { net });
+      is(/refresh-/.test(p.session.dump()), `${name}: the ${what} is not kept at all`);
+      await p[wake]();
+      is(/refresh-/.test(p.session.dump()), `${name}: the ${what} is dropped before its hour`);
+      p.g.$clock.skew = 3602e3; await p[wake]();
+      is(!/refresh-|plb_reset/.test(p.session.dump()) && /expired/.test(p.body()), `${name}: the ${what} outlives its hour in storage`);
+    }
+    const shut = await open('/pl' + linkFor('ann', 'recovery'), { net: down });
+    shut.key('Escape'); shut.g.$clock.skew = 3602e3; await shut[wake]();
+    is(!/refresh-/.test(shut.session.dump()) && !shut.shown(), `${name}: a closed window keeps the link, or opens by itself`);
+  }
+  const note = (ago) => ({ plb_signup_asked: JSON.stringify({ email: 'cat@example.test', at: Date.now() - ago }) });
+  const has = (p) => /plb_signup_asked/.test(p.local.dump());
+  is(!has(await open('/pl', { local: store(note(25 * 3600e3)) })), 'the sign-up note outlives its day');
+  is(!has(await open('/pl', { local: store({ plb_signup_asked: '{' }) })), 'a broken sign-up note is kept');
+  const p = await open('/pl', { local: store(note(1e3)) });
+  is(has(p), 'a fresh sign-up note is lost on an ordinary visit');
+  is(p.run('[askedFor("cat@example.test"),askedFor("cat@example.test")].join()') === 'true,false', 'a sign-up note works more than once');
+  p.local.setItem('plb_signup_asked', note(1e3).plb_signup_asked);
+  p.run('openAccount()'); p.run(`onAuthChange(${Object.values(signedIn('bob'))[0]})`);
+  is(!has(p), 'the sign-up note stays after a sign-in');
+  p.local.setItem('plb_signup_asked', note(1e3).plb_signup_asked); p.run('onAuthChange(null)');
+  is(!has(p), 'the sign-up note stays after a sign-out');
 });
 
 await test('closing, reloading and a second tab', async (is) => {
@@ -353,6 +428,28 @@ await test('a sign-up link this browser did not ask for', async (is) => {
   for (const [name, local] of [['another address', asked('ann@example.test', 1e3)], ['over a day ago', asked('mal@example.test', 24 * 3600e3 + 1e3)], ['a broken note', store({ plb_signup_asked: '{' })]]) {
     const q = await open('/pl' + linkFor('mal', 'signup'), { local });
     is(asks(q) && q.who() === null, `${name}: it signs in without asking`);
+  }
+  /* The old sign-in in an open tab has lapsed, and Supabase refuses it just as
+     the link is followed. An error is not a yes. */
+  for (const status of [400, 403]) {
+    const t = await open('/pl', { local: store(signedIn('bob')), net: { 'POST /auth/v1/token': (c) => (c.body.refresh_token === 'refresh-bob' ? [status, { code: 'refresh_token_not_found', message: 'RAWTEXT' }] : null) } });
+    t.g.$clock.skew = 7200e3; await t.follow(linkFor('mal', 'signup'));
+    is(asks(t) && !/refresh-mal/.test(t.local.dump()) && !t.picks().some((c) => c.who === 'mal'), `${status}: a lapsed sign-in is taken for a yes`);
+    await t.ids.acctYes?.fire('click'); await wait(25);
+    is(t.who() === 'id-mal', `${status}: the question does not work after a lapsed sign-in`);
+  }
+  /* The one place that signs in from a link refuses anything but a yes. */
+  is((page.match(/\bsb\.auth\.setSession\(/g) || []).length === 1 && /async function adopt\([^]*?\bsb\.auth\.setSession\([^]*?\n\}/.test(page), 'a link can sign in somewhere other than adopt()');
+  const d = await open('/pl');
+  d.g.$mal = { access_token: token('mal'), refresh_token: refresh('mal'), user: { id: 'id-mal', email: mail('mal') } };
+  for (const c of ['undefined', '{}', 'true', '{why:"other",id:"id-mal",here:""}', '{why:"yes",id:"id-ann",here:""}', '{why:"yes",id:"id-mal",here:"id-bob"}', '{why:"save",id:"id-mal"}', '{why:"save",id:"id-mal",here:null}']) {
+    const r = await d.run(`adopt($mal,${c})`);
+    is(r.ask && !r.ok && !/refresh-/.test(d.local.dump()), `adopt() takes ${c} for a yes`);
+  }
+  for (const f of ['async()=>({data:{session:null},error:{name:"AuthRetryableFetchError",status:503}})', 'async()=>{throw new Error("x")}']) {
+    d.run(`sb.auth.getSession=${f}`);
+    const r = await d.run('adopt($mal,{why:"yes",id:"id-mal",here:""})');
+    is(r.ask && !/refresh-/.test(d.local.dump()), 'adopt() signs in without knowing who is signed in');
   }
 });
 
