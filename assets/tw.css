@@ -1412,6 +1412,7 @@ details.model-detail:not([open]) .fx-simrow{display:none}
    markers and padding from ul; this is the rule that makes the class real and
    keeps each row a full-width block whatever the grid around it does. */
 .cand-list{list-style:none;margin:0;padding:0;display:block}
+.cand-basis{margin:0;padding:.5rem .9rem;font-size:.78rem}
 .cand-list>li{display:block;margin:0}
 
 /* Newly revealed candidates slide in rather than appearing, so "show 35 more"

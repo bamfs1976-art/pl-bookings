@@ -341,6 +341,7 @@
     <p class="fr-intro" id="frontIntro" role="status">Working out the numbers.</p>
     <p class="fr-note" id="frontNote" hidden></p>
     <div class="fr-grid" id="frontPicks" data-wait></div>
+    <p class="fr-note" id="frontChance" hidden></p>
     <!-- Filled in after the picks are on the screen. cardsShow() draws the
          pictures the share buttons on /matches make for the same day and match. -->
     <section id="frontCards" aria-labelledby="fcHead" hidden>
@@ -644,7 +645,8 @@
     </div>
     <p class="faint" style="font-size:12.5px;margin:0">Every division together, counted over the
       games each player actually played. Dots run most recent first. P(card) is the desk&rsquo;s
-      price for his next match, with that match&rsquo;s referee.</p>
+      chance of a card for him in his next match, with that match&rsquo;s referee and his likely
+      minutes allowed for.</p>
     <div id="bookedStreaks"></div>
   </section>
 
@@ -911,8 +913,9 @@
   var CC = window.CornersCore, CV = window.CornersViews;
   /* FIVE MINUTES AFTER A RELEASE a browser can still hold the last core.js or
      share.js. The two are changed together, so with either one old this page
-     makes no cards, and shows everything else. */
-  var OLD_FILES = !!S && !(S.leagueCards && C && C.resultsTo && C.squadStatus);
+     makes no cards, and shows everything else. IN_MATCH: a share.js without it
+     would say that our Premier League chances are for a full match. */
+  var OLD_FILES = !!S && !(S.leagueCards && S.IN_MATCH && C && C.resultsTo && C.squadStatus);
   if (OLD_FILES) S = null;
 
   /* ---- the order of the matches ----------------------------------------
@@ -1203,6 +1206,35 @@
     return C.magnetFactor(t, opp).value;
   }
 
+  /* What a player's percentage is, said under every list that has one. */
+  function chanceNote() {
+    return ' A player\u2019s percentage is his chance of a card in this match, with his likely minutes '
+      + 'allowed for, in every league. The Premier League page shows his chance if he plays the '
+      + 'full match, so it is higher there.';
+  }
+
+  /* ONE PLAYER, ONE CHANCE. The Premier League's names, each with his chance in
+     this match, which is what its total is made of. candidates() has his chance
+     over a full match, which is for the Premier League page only: set beside this
+     page's totals, or beside the other leagues, it reads too high.
+     A plmodel.js from before the last release has a board with no names on it. Then
+     the same sum is done here with the same functions, so the two never mix. */
+  function inMatch(short, board, cands, roles, players) {
+    var ps, all;
+    if (board && board.all) { ps = board.ps; all = board.all; } else {
+      var mine = cands.filter(function (c) { return c.p.c === short; });
+      var full = mine.map(function (c) { return c.prob; });
+      var named = mine.map(function (c) { return (roles && roles[c.p.n]) || null; });
+      ps = roles
+        ? C.fillUnknownStarter(C.lambdasFromWeights(full, C.xiWeights(named, C.unknownStarters(roles))),
+            named, roles, C.unlistedScale(roles, short, players))
+        : C.matchLambdas(full, mine.map(function (c) { return c.p.min; }));
+      all = mine.map(function (c, i) { return { p: c.p, prob: ps[i], full: c.prob }; });
+    }
+    all = all.slice().sort(function (a, b) { return b.prob - a.prob; });
+    return { ps: ps, top: all.slice(0, 4), all: all };
+  }
+
   function price(L, fx) {
     /* BOTH SIDES OR NEITHER, on either path below: the match total is the sum
        of two halves, and pricing one off a real XI and the other off last
@@ -1215,15 +1247,13 @@
       var b = L.pl.board(fx.h, fx.a, pref, derby, undefined, undefined,
                          rh ? { home: rh, away: ra } : null, fx.r);
       if (!b) return null;
-      var cands = L.pl.candidates(fx.h, fx.a, pref, derby, undefined, fx.r);
+      var cands = b.home && b.away ? null : L.pl.candidates(fx.h, fx.a, pref, derby, undefined, fx.r);
       return {
         L: L, fx: fx, ref: { ref: pref, name: fx.ref || null, appointed: !!fx.ref },
-        factor: L.pl.refFactor(pref), derby: derby,
+        factor: L.pl.refFactor(pref), derby: derby, inMatch: true,
         roles: rh ? { home: rh, away: ra } : null,
-        home: { ps: [], top: cands.filter(function (c) { return c.p.c === fx.h; }).slice(0, 4),
-                all: cands.filter(function (c) { return c.p.c === fx.h; }) },
-        away: { ps: [], top: cands.filter(function (c) { return c.p.c === fx.a; }).slice(0, 4),
-                all: cands.filter(function (c) { return c.p.c === fx.a; }) },
+        home: inMatch(fx.h, b.home, cands, rh, L.players),
+        away: inMatch(fx.a, b.away, cands, ra, L.players),
         m: b
       };
     }
@@ -1243,7 +1273,7 @@
     m.xiUnknown = m.xi ? C.unknownStarters(rh) + C.unknownStarters(ra) : 0;
     return {
       L: L, fx: fx, ref: { ref: ref, name: fx.ref || null, appointed: !!fx.ref },
-      factor: factor, home: home, away: away, m: m
+      factor: factor, home: home, away: away, m: m, inMatch: true
     };
   }
 
@@ -1352,7 +1382,7 @@
         return { p: q, prob: t.prob };
       }) };
     };
-    return { L: p.L, fx: p.fx, ref: p.ref, factor: p.factor, m: p.m, home: side(home), away: side(away) };
+    return { L: p.L, fx: p.fx, ref: p.ref, factor: p.factor, m: p.m, inMatch: p.inMatch, home: side(home), away: side(away) };
   }
 
   /* ---- corners, for the line and the sort ------------------------------- */
@@ -1536,9 +1566,9 @@
     });
     return all.sort(function (a, b) { return b.prob - a.prob; }).slice(0, 5);
   }
-  /* One side's players who can go into a double or treble, up to four. The price
-     takes a player to be on the pitch for the match, so a player who cannot be
-     starting, or is marked OUT, is passed over. A DOUBT stays, with the mark. */
+  /* One side's players who can go into a double or treble, up to four. A player
+     who cannot be starting, or is marked OUT, is passed over. A DOUBT stays, with
+     the mark. */
   function legList(p, k) {
     return riskList(p, k, 4, function (s) {
       return s.canStart && !(s.mark && s.mark.text === 'OUT');
@@ -1830,7 +1860,8 @@
             return '<span class="mkt">Over ' + n + ' <b>' + pct(p.m.over[n]) + '</b></span>';
           }).join('')
         + '<span class="mkt">Both carded <b>' + pct(p.m.bothCarded) + '</b></span></div>'
-        + '<p class="note">Most likely to be booked</p>'
+        + '<p class="note">Most likely to be booked in this match, likely minutes allowed for.'
+        + (L.code === 'PL' ? ' The Premier League page shows the chance over a full match, which is higher.' : '') + '</p>'
         + '<div class="fx-sides">' + side(home, 'home') + side(away, 'away') + '</div></section>';
     }
 
@@ -1923,7 +1954,7 @@
        show. */
     note += ' Every desk prices a booking the same way, calibrated to the card '
       + 'rate its own division produced, so the percentages compare directly '
-      + 'across leagues.';
+      + 'across leagues.' + chanceNote();
     $('#cover').textContent = note;
   }
 
@@ -2400,6 +2431,7 @@
     /* As it is in the markup, because this may not be the first drawing. */
     $('#frontTitle').textContent = 'The day\u2019s standouts';
     $('#frontPicks').innerHTML = '';
+    $('#frontChance').hidden = true;
     all.setAttribute('href', '/matches'); all.textContent = 'All matches';
     var name = function (s) { return s.name; }, coming = FRONT.waiting.map(name);
     var missing = SOURCES.filter(function (s) {
@@ -2448,6 +2480,8 @@
       + some + (going ? 'still to start' : 'priced')
       + (got.firstKickoff ? ', ' + (got.priced === 1 ? '' : 'first ') + 'kick-off ' + fmtTime(got.firstKickoff) : '') + '.';
     $('#frontPicks').innerHTML = picksHTML(got, given);
+    $('#frontChance').textContent = chanceNote().trim();
+    $('#frontChance').hidden = !got.player;
     FRONT.cards = { key: key, match: got.cards };
   }
   /* Why the page is not about today. With a league missing it cannot speak for
@@ -2555,7 +2589,7 @@
       + 'number of cards in the match, both sides added together, with the referee '
       + 'applied where one has been appointed. Every desk prices a booking the same '
       + 'way, calibrated to the card rate its own division produced, so the '
-      + 'percentages compare directly across leagues.';
+      + 'percentages compare directly across leagues.' + chanceNote();
   }
 
   /* ---- the day's acca ---------------------------------------------------
@@ -2972,7 +3006,7 @@
     $('#comboNote').textContent = 'Fair odds are 1/p with no margin, which no bookmaker '
       + 'offers. Priced odds shade every leg by the card margin this desk models, and '
       + 'that drag compounds with each leg \u2014 which is the honest argument against '
-      + 'a third.';
+      + 'a third.' + chanceNote();
   }
 
   /* ---- every derby, all season, all three divisions --------------------- */
@@ -3194,17 +3228,8 @@
                                   f ? { factor: f } : null, false, null)
         .filter(function (c) { return c.p.c === short; });
       if (!cands.length) return null;
-      var ps = C.matchLambdas(cands.map(function (c) { return c.prob; }),
-                              cands.map(function (c) { return c.p.min; }));
-      /* ONE BASIS ACROSS THE TIE. candidates() prices each man as if he plays
-         the full match; the other desks' sideProbs() weight by his share of
-         the side's minutes. A European row sets a City player beside a
-         Barcelona one, so the City names are listed at the same minute-share
-         chance that already feeds the team total (ps), never at the full-90
-         figure the Premier League desk prints. */
-      var rows = cands.map(function (c, i) { return { p: c.p, prob: ps[i] }; })
-        .sort(function (a, b) { return b.prob - a.prob; });
-      return { ps: ps, top: rows.slice(0, 4) };
+      /* ONE BASIS ACROSS THE TIE, by the rule price() uses for a league match. */
+      return inMatch(short, null, cands, null, L.players);
     }
     return sideProbs(L, short, f, null);
   }
@@ -3475,10 +3500,10 @@
   }
   function priceOf(L, fx, c, n) {
     var pr = fx ? pricedByFx()[L.code + '|' + fx.id] : null;
-    if (!pr) return { pr: null, prob: null };
+    if (!pr) return { pr: null, prob: null, inMatch: true };
     var side = pr[fx.h === c ? 'home' : 'away'] || {};
     var hit = (side.all || []).filter(function (r) { return r.p && r.p.c === c && r.p.n === n; })[0];
-    return { pr: pr, prob: hit ? hit.prob : null };
+    return { pr: pr, prob: hit ? hit.prob : null, inMatch: pr.inMatch };
   }
   function streakRows() {
     var out = [];
@@ -3494,7 +3519,7 @@
         var fx = nextFixtureOf(L, c), pp = priceOf(L, fx, c, n);
         var refName = pp.pr && pp.pr.ref && pp.pr.ref.ref ? pp.pr.ref.ref.n : (fx && fx.ref) || null;
         out.push({ L: L, c: c, n: n, f: f, ph: pl.ph || null,
-                   yc: pl.yc, y: pl.y, fx: fx, prob: pp.prob, ref: refName });
+                   yc: pl.yc, y: pl.y, fx: fx, prob: pp.prob, inMatch: pp.inMatch, ref: refName });
       });
     });
     return out.sort(function (a, b) {
@@ -3718,7 +3743,7 @@
       rows = streakRows().slice(0, 10).map(function (r) {
         return { n: r.n, c: r.c, code: r.L.code, dots: r.f.dots, hit: r.f.x + '/' + r.f.n,
           season: r.y != null ? Number(r.y).toFixed(2) + ' yellows per 90' : '',
-          next: streakNext(r, true), prob: r.prob };
+          next: streakNext(r, true), prob: r.prob, inMatch: r.inMatch };
       });
       if (!rows.length) return null;
       var streaks = { title: 'Booking streaks', subtitle: 'Booked in 3 or more of the last 5 matches they played',
@@ -4328,7 +4353,7 @@
       var st = String(p.fx.st || 'NS').toUpperCase();
       var club = function (s) { return (p.L.clubBy[s] || {}).name || s; };
       return {
-        code: p.L.code, id: p.fx.id, kickoff: p.fx.d,
+        code: p.L.code, id: p.fx.id, kickoff: p.fx.d, inMatch: p.inMatch,
         finished: !(st === 'NS' || st === 'TBD'),
         home: p.fx.h, away: p.fx.a, homeName: club(p.fx.h), awayName: club(p.fx.a),
         /* Like the picks, read only for the games chosen, not the whole season. */
@@ -5069,6 +5094,7 @@
     }
     if (ROUTE === 'front') {
       $('#frontPicks').innerHTML = '';
+      $('#frontChance').hidden = true;
       $('#frontIntro').textContent = 'The standouts could not be worked out. Reload the page to try again, or use the links below.';
       return;
     }

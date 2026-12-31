@@ -23,7 +23,10 @@ model is not yet backtested, no bet before the lineup is confirmed.
 - No maths in the connector. `netlify/lib/desk.mjs` calls only what
   `scripts/accas.mjs`, `assets/core.js` and `assets/plmodel.js` export.
 - The Premier League is priced through `assets/plmodel.js`, the model the
-  Premier League page and `/today` use, so a PL number matches the page. The
+  Premier League page and `/today` use. `prob` is a player's chance in that match, his
+  likely minutes allowed for, in every league, and matches the shared pages. A Premier
+  League player also has `prob_full_match`, his chance if he plays the full match, which
+  matches the Premier League page. The
   other three divisions use the shrink-then-hazard path their desks use.
   (The acca logger prices the PL with the hazard path; that is the record's
   own documented model and is unchanged.)

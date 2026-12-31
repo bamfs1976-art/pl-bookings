@@ -264,11 +264,16 @@ const plRef = (name) => {
   const hit = globalThis.PLDCore.matchRefName(name, PLD.REFS.map((r) => r.n));
   return hit ? PLD.REFS.find((r) => r.n === hit) : null;
 };
-await t('pl: a player\'s price is the PL page\'s price (plmodel.candidates)', () => {
+/* A player's chance in this match is the one the board is made of. The number on
+   the Premier League page is his chance over a full match, under its own name. */
+const inMatch = (fx, name) => { const b = PLM.board(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, undefined, null, fx.r); return [...b.home.all, ...b.away.all].find((x) => x.p.n === name).prob; };
+await t('pl: a player\'s chance is the shared pages\', and his full-match one is the PL page\'s', () => {
   const r = everyoneFit('PL', () => D.playerCheck('Maguire', 'PL'));
   const fx = D._fixtures('PL').find((f) => f.id === r.fixture_id);
   const c = PLM.candidates(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, fx.r).find((x) => x.p.n === r.player);
-  assert.equal(r.prob, Math.round(c.prob * 1e4) / 1e4);
+  assert.equal(r.prob, Math.round(inMatch(fx, r.player) * 1e4) / 1e4);
+  assert.equal(r.prob_full_match, Math.round(c.prob * 1e4) / 1e4);
+  assert.ok(r.prob_full_match > r.prob, 'the two chances are the same number');
 });
 await t('pl: the fixture board is the PL page\'s board (plmodel.board)', () => {
   const r = D.fixtureBoard('MUN', 'PL');
@@ -282,7 +287,8 @@ await t('pl: round picks are plmodel prices', () => {
   const p = r.picks[0];
   const fx = D._fixtures('PL').find((f) => f.id === p.fixture_id);
   const c = PLM.candidates(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, fx.r).find((x) => x.p.n === p.player);
-  assert.equal(p.prob, Math.round(c.prob * 1e4) / 1e4);
+  assert.equal(p.prob, Math.round(inMatch(fx, p.player) * 1e4) / 1e4);
+  assert.equal(p.prob_full_match, Math.round(c.prob * 1e4) / 1e4);
 });
 
 /* ---- a confirmed team sheet reprices, as the pages do ---- */

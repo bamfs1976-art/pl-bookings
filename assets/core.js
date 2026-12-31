@@ -2934,6 +2934,8 @@
         };
       }),
       footer: PACK_FOOTER,
+      /* The players' chances allow for their likely minutes, and the page says so. */
+      ...(o.inMatch ? { inMatch: true } : {}),
     };
   }
 
@@ -2976,9 +2978,9 @@
     return `Model: ${packN1(m.expectedCards)} expected cards · over 3.5 cards ${packPct(m.over35)}`
       + ` · both teams carded ${packPct(m.bothCarded)}`;
   }
-  function packTopLine(f) {
+  function packTopLine(f, inMatch) {
     if (!f.top || !f.top.length) return 'Highest-priced players: —';
-    return 'Highest-priced players: ' + f.top.map((t) => `${t.name} (${t.club}) ${packPct(t.prob)}`).join(' · ');
+    return 'Highest-priced players' + (inMatch ? ', likely minutes allowed for' : '') + ': ' + f.top.map((t) => `${t.name} (${t.club}) ${packPct(t.prob)}`).join(' · ');
   }
   const packFA = (a, b) => `${packN1(a)} / ${packN1(b)}`;
 
@@ -2995,7 +2997,7 @@
         `| Yellows for / against | ${packFA(h.yellowsFor, h.yellowsAgainst)} | ${packFA(a.yellowsFor, a.yellowsAgainst)} |`,
         `| Fouls for / against | ${packFA(h.foulsFor, h.foulsAgainst)} | ${packFA(a.foulsFor, a.foulsAgainst)} |`,
         `| Corners for / against | ${packFA(h.cornersFor, h.cornersAgainst)} | ${packFA(a.cornersFor, a.cornersAgainst)} |`,
-        '', packModelLine(f), '', packTopLine(f), '');
+        '', packModelLine(f), '', packTopLine(f, pack.inMatch), '');
     }
     out.push('---', '', `*${pack.footer}*`);
     return out.join('\n');
@@ -3014,7 +3016,7 @@
         `Fouls for / against: ${f.home} ${packFA(h.foulsFor, h.foulsAgainst)} · ${f.away} ${packFA(a.foulsFor, a.foulsAgainst)}`,
         `Corners for / against: ${f.home} ${packFA(h.cornersFor, h.cornersAgainst)} · ${f.away} ${packFA(a.cornersFor, a.cornersAgainst)}`,
         packModelLine(f),
-        packTopLine(f),
+        packTopLine(f, pack.inMatch),
       ].join('\n');
     });
     const head = `**${packTitle(pack)}**\n${packAvgLine(pack)}`;

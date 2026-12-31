@@ -946,10 +946,12 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
   const src = readFileSync(join(root, 'index.html'), 'utf8'), lift_ = (n) => { const i = src.indexOf(`\nfunction ${n}(`); assert.ok(i > 0, `index.html has lost ${n}`); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
   const man = (n, c, st) => ({ n, c, live: { st } });
   const box = { CLUBMAP: {}, CLUB_COLOURS: {}, SEASON: '2026-27', HEAT_WARM: 3, HEAT_HOT: 4, XI_SHEETS: { 9: {} }, PLDCore: {}, PL_LEDGER: null, plForm: null, recentCards: null, h2hFor: null, REFS: [],
-    PL_PLAYERS: [man('Fit', 'AAA', 'a'), man('Hurt', 'AAA', 'i'), man('Banned', 'BBB', 's'), man('Gone', 'BBB', 'u')], rEff: () => 1, pImp: () => 0.5, fixtureProb: () => 0.3, simFor: () => null,
+    PL_PLAYERS: [man('Fit', 'AAA', 'a'), man('Hurt', 'AAA', 'i'), man('Banned', 'BBB', 's'), man('Gone', 'BBB', 'u')], rEff: () => 1, pImp: () => 0.5, fixtureProb: () => 0.3, simFor: () => null, PL_CARD_MODEL: null, MODEL: null, plMagnet: () => ({ value: 1 }),
     fixtureMeta: () => ({ h: 'AAA', a: 'BBB', ref: null, board: {} }), refNameFor: null, refIsAppointed: () => false };
+  /* The board both pages share, as far as this needs it: one chance for each man it is given. */
+  box.PLModel = { create: ({ players }) => ({ board: (h, a) => { const side = (c) => ({ all: players.filter((p) => p.c === c).map((p) => ({ p, prob: 0.3 })) }); return { home: side(h), away: side(a) }; } }) };
   box.window = { PLDShare: { leagueCards: (o) => o } }; vm.createContext(box);
-  vm.runInContext(['gwCandidates', 'plPricedRow', 'plCards'].map(lift_).join('\n'), box);
+  vm.runInContext(['rolesFor', 'plCardModel', 'plPricedRow', 'plCards'].map(lift_).join('\n'), box);
   const f = { live: { id: 1, event: 7 } }, row = vm.runInContext('plCards([])', box).price(f), names_ = (x) => [...x.home.top, ...x.away.top].map((t) => t.p.n);
   assert.deepEqual([...names_(row)], ['Fit', 'Hurt', 'Banned', 'Gone'], 'a card on /pl cannot mark the players who are out');
   box.f = f.live; assert.deepEqual([...names_(vm.runInContext('plPricedRow(f)', box))], ['Fit'], 'the text pack on /pl lists players who are out');
@@ -968,8 +970,8 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
   }
   /* Beside the last release's files /pl makes no card and says when to come back. */
   const gate = /\nconst SHEET_OK=[^\n]+/.exec(src)[0].replace('const SHEET_OK=', '');
-  const ok_ = (core, share) => vm.runInNewContext(gate, { window: { PLDShare: share, CornersCore: {} }, PLDCore: core });
-  assert.deepEqual([ok_({ resultsTo: 1, squadStatus: 1 }, { leagueCards: 1 }), ok_({ resultsTo: 1 }, { leagueCards: 1 }), ok_({ resultsTo: 1, squadStatus: 1 }, {})].map(Boolean), [true, false, false], '/pl offers cards its files cannot make');
+  const now_ = { leagueCards: 1, IN_MATCH: true }, ok_ = (core, share) => vm.runInNewContext(gate, { window: { PLDShare: share, CornersCore: {}, PLModel: { IN_MATCH: true } }, PLDCore: core });
+  assert.deepEqual([ok_({ resultsTo: 1, squadStatus: 1 }, now_), ok_({ resultsTo: 1 }, now_), ok_({ resultsTo: 1, squadStatus: 1 }, { IN_MATCH: true })].map(Boolean), [true, false, false], '/pl offers cards its files cannot make');
   const said = []; vm.runInNewContext(`${lift_('plShare')}\nplShare('round', 7)`, { SHEET_OK: false, plReady: () => false, toast: (t) => said.push(t) });
   assert.deepEqual(said, ['This page was updated a moment ago. Reload it in five minutes to get the card']);
   /* A yellow card rate says yellows. */

@@ -204,7 +204,14 @@
        has always returned; that is the ordinary state, since sheets publish
        about an hour before kick-off. BOTH SIDES OR NEITHER: the match total is
        the sum of two halves, and pricing one off a real XI and the other off
-       last season's minutes would make them answer different questions. */
+       last season's minutes would make them answer different questions.
+
+       ONE PLAYER, ONE CHANCE. `home` and `away` say what the totals are made
+       of: `ps` is every chance added up, and `all` gives each named player his
+       own one. `prob` is his chance in THIS match, his playing time allowed
+       for, and `full` is candidates()' figure for a full match. A starter who
+       is not in our list is in `ps` and has no name. Do not weigh `prob` by
+       his minutes again. */
     function board(h, a, ref, derby, sim, lines, roles, gw) {
       var cands = candidates(h, a, ref, derby, sim, gw);
       if (!cands.length) return null;
@@ -221,7 +228,14 @@
           : C.matchLambdas(s.map(function (x) { return x.prob; }),
                            s.map(function (x) { return x.p.min; }));
       };
-      var b = C.teamCardMarkets(side(h, rh), side(a, ra), lines || [3.5, 4.5, 5.5]);
+      var hp = side(h, rh), ap = side(a, ra);
+      var b = C.teamCardMarkets(hp, ap, lines || [3.5, 4.5, 5.5]);
+      var named = function (c, ps) {
+        return { ps: ps, all: cands.filter(function (x) { return x.p.c === c; })
+          .map(function (x, i) { return { p: x.p, prob: ps[i], full: x.prob }; }) };
+      };
+      b.home = named(h, hp);
+      b.away = named(a, ap);
       b.thin = cands.length < 12;
       b.xi = !!(rh && ra);
       b.xiUnknown = b.xi ? C.unknownStarters(rh) + C.unknownStarters(ra) : 0;
@@ -238,5 +252,6 @@
     };
   }
 
-  root.PLModel = { create: create, DERBIES: DERBIES, DERBY_BOOST: DERBY_BOOST };
+  /* IN_MATCH: this file's board names its players, for a page to ask. */
+  root.PLModel = { IN_MATCH: true, create: create, DERBIES: DERBIES, DERBY_BOOST: DERBY_BOOST };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
