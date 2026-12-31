@@ -13,8 +13,9 @@ the chance better if it allows for that?
 1. His chance of playing comes from his share of his club's minutes this season, and
    from an OUT or DOUBT mark on that match in the injury list.
 2. If he plays, his share of the match also comes from his share of the minutes.
-3. The minutes that absent players leave go to the rest of the side, so a side's
-   minutes add up to what they did before.
+3. The minutes that absent players leave go to the team-mates with no mark, so a side's
+   minutes add up to what they did before. Nobody is put above 97%. If that leaves
+   minutes over, they count in the side's total and are given to nobody by name.
 4. His chance of a card is his chance of playing, times his chance of a card in the
    minutes he would play.
 
@@ -43,3 +44,70 @@ If the code does not repeat the research result within noise, it is not publishe
 The injury list is built four times a day. The limit is chosen on October and November
 only: the marks from each match's evening before are swapped for the marks in older
 files, and the limit is where they stop helping.
+
+## What changed after the first run
+
+The first code gave the absent minutes to everybody, marked men included. In a squad
+with many out it pushed a man marked OUT back up to about 90%. Four ways of sharing were
+then compared on October and November, and the one in rule 3 did best: 8.8 in 10,000
+better than live, against 7.8 for the first code. December had already been run once
+with the first code by then, and a list of single players from it had been seen. All
+four score nearly the same in December (11.6 to 12.5 better), so the choice did not make
+the December result.
+
+## The result
+
+21,116 prices, the same ones on both sides. Lower is better. Figures are in 10,000ths of
+Brier score with the 95% range, drawn by match.
+
+| | Prices | Live | New | Change |
+|--|--|--|--|--|
+| **December, all** | 8,516 | 776.9 | 764.6 | **-12.3 (-15.5 to -9.4)** |
+| Premier League | 2,132 | 954.0 | 928.9 | -25.1 (-32.7 to -17.5) |
+| Championship | 3,582 | 679.7 | 675.6 | -4.0 (-7.7 to -0.2) |
+| La Liga | 1,450 | 827.8 | 812.8 | -15.0 (-21.1 to -7.7) |
+| Serie A | 1,352 | 700.9 | 689.5 | -11.4 (-17.1 to -5.9) |
+| October, all | 5,591 | 775.0 | 764.9 | -10.1 (-13.4 to -6.6) |
+| November, all | 7,009 | 779.9 | 772.1 | -7.8 (-10.7 to -4.7) |
+
+**Passed.** The research result for December was -12.1 (-15.1 to -9.2). The numbers in the
+model were fitted on October and November, so only December is a fair test.
+
+Totals in December: 787 cards expected by the live code, 785 by this one, 788 shown. The
+error of a side's total moved by +0.0017 (-0.011 to +0.014) and of a match's by -0.0079
+(-0.042 to +0.028), which is no change that can be told from chance.
+
+High chances: the 107 men live put at 25% or more in December were expected to get 29.0
+cards and got 18. This code gives the same men 23.3.
+
+## The age limit, as chosen
+
+October and November, prices against live, with older and older marks:
+
+| Marks used | Change | Men marked OUT | Of them, played |
+|--|--|--|--|
+| None | -1.8 | | |
+| The evening before | -8.4 | 1,099 | 5.3% |
+| One day older | -7.1 | 983 | 6.1% |
+| Two days older | -3.1 | 230 | 11.7% |
+| Three days or more | -2.0 | 28 | 28.6% |
+
+So a list is used for **48 hours**. These runs used the first code's sharing. A healthy
+list is under a day old: the longest gap between builds was 16.9 hours, and a data change
+goes live within six.
+
+A row that fits two men at one club ("M. Rodriguez") marks neither. That was 26 of 2,449.
+
+## Not proven
+
+- That chances of 25% and over are now right. Even with this change, the 107 men above
+  were expected to get 23.3 cards and got 18.
+- That every single month and league gets better. Serie A in October and La Liga in
+  November have ranges that include no change.
+- That men who gain minutes are right one by one. In October and November those who rose
+  by five points or more were booked a little less than the new price. In December it was
+  more.
+- August, September, and the weeks after the January window.
+- Prices once both team sheets are in. This change does not touch them.
+- European ties. There is no injury list for them here, so they allow for his share of the
+  minutes and for no marks.

@@ -203,7 +203,7 @@ for (const [page, key] of [['index.html', 'pl'], ['eflc.html', 'eflc'], ['laliga
   assert.equal((t.match(/C\.injuryList\(/g) || []).length, 1); assert.match(t, /C\.injuryNote\(names\)/);
   for (const k of ['pl', 'eflc', 'laliga', 'seriea']) assert.ok(sw.includes(`'/data/${k}_injuries.js'`), `sw.js does not keep the ${k} list, so the page offline has other numbers`);
   assert.match(read('data/harvest_extra.py'), /_INJURIES",\s*rows, [^\n]*\n\s*dated=True\)/, 'the harvest writes a list with no date');
-  assert.equal(C.injuryNote([]), ''); assert.match(C.injuryNote(['Premier League', 'La Liga']), /for the Premier League and La Liga\. The chances there do not allow/);
+  assert.equal(C.injuryNote([]), ''); assert.match(C.injuryNote(['EFL Championship']), /for the Championship\./); assert.match(C.injuryNote(['Premier League', 'La Liga']), /for the Premier League and La Liga\. The chances there do not allow/);
   assert.ok(existsSync(join(root, 'research/playing-chance/README.md')));
 }
 ok('each page has the list before it prices, reads it once, and says when it has none');

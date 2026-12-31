@@ -43,9 +43,10 @@ Before you add an eleventh, say which question it answers that these do not.
   sheets are in. Then the names, the total and the line-up words all come off the sheets,
   as on `/cards`.
 - Who is out, a doubt or on the bench comes from `PLDCore.squadStatus` on every card: the
-  team sheet first, then `data/<league>_injuries.js`. The league pages do not load that
-  file. `share.js` loads it when a card with players on it is made. If it will not load
-  there is no card, and the page says so.
+  team sheet first, then `data/<league>_injuries.js`. The prices use that list, so each
+  page loads it before it prices and reads it once. A card uses the same copy, so its
+  marks and its numbers agree. On a league page and `/pl`, if the file did not load there
+  is no card with players on it, and the page says so.
 - A browser keeps `core.js` and `share.js` for five minutes, so a new page can meet the
   last release's. Then no card is offered and `/cards` says to reload in five minutes. The
   rest of the page works. A new function that a page calls outside the cards needs its

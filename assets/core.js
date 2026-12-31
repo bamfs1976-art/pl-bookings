@@ -271,7 +271,7 @@
   }
   /* What the reader is told, once on a page. `names` is the leagues without a list. */
   function injuryNote(names) {
-    const n = (names || []).filter(Boolean).map((x) => (/^(Premier League|Championship)$/.test(x) ? 'the ' + x : x));
+    const n = (names || []).filter(Boolean).map((x) => String(x).replace(/^EFL /, '').replace(/^(?=Premier League$|Championship$)/, 'the '));
     if (!n.length) return '';
     const list = n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1];
     return 'We do not have an up-to-date list of who is out for ' + list
@@ -283,11 +283,20 @@
   function matchMarks(names, club, list, fxId, squad) {
     if (fxId == null || !Array.isArray(list)) return names.map(() => null);
     const mine = list.filter((r) => r && r.fx === fxId && r.c === club);
-    return names.map((n) => {
-      const lab = mine.length ? availabilityLabel(unavailable(n, club, mine, fxId, squad || names)) : null;
-      return lab && lab.text;
-    });
+    if (!mine.length) return names.map(() => null);
+    /* A page prices one match several times and matching names is slow on a phone, so
+       the answer is kept, under everything it was worked out from. */
+    const key = JSON.stringify([mine.map((r) => [r.n, r.type]), names, squad || 0]);
+    if (!MARKS_SEEN.has(key)) {
+      if (MARKS_SEEN.size > 400) MARKS_SEEN.clear();
+      MARKS_SEEN.set(key, names.map((n) => {
+        const lab = availabilityLabel(unavailable(n, club, mine, fxId, squad || names));
+        return lab && lab.text;
+      }));
+    }
+    return MARKS_SEEN.get(key).slice();
   }
+  const MARKS_SEEN = new Map();
 
   /* The words the feed uses, and what a reader should take from them. Kept as
      a lookup rather than a two-state flag because "out" and "a doubt" are

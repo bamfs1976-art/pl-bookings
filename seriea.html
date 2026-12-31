@@ -2341,7 +2341,7 @@
       code: 'SA', name: 'Serie A', accent: '#14532d', tag: 'Serie A Bookings',
       glossary: [
         ['Booking heat', 'The expected number of cards in a match, both sides added together, with the referee applied where one has been appointed.'],
-        ['P(card)', "A player's chance of being booked. In the players table and on his player card it is his chance if he plays the full match. In the match lists it allows for his likely minutes, so it is lower. High is 50%+, Watch is 30–50%."],
+        ['P(card)', "A player's chance of being booked. In the players table and on his player card it is his chance if he plays the full match. In the match lists it allows for his likely minutes and the chance that he does not play, so it is lower. High is 50%+, Watch is 30–50%."],
         ['Fair odds', 'The decimal price that P(card) implies with no margin. Beat it and there is an edge; that is an estimate, not a guarantee.'],
         ['Risk score', 'Yellows and fouls per 90 combined, shrunk toward the positional average so a small sample cannot top the table on one booking.'],
         ['Y/90 and Fouls/90', 'Per-90 rates rather than totals, so a substitute and an ever-present can be compared.'],
@@ -2354,7 +2354,7 @@
       ],
       tour: [
         { sel: '.leaguebar', title: 'Four leagues, one model',
-          body: 'This page is Serie A. The Premier League and two more leagues have one too, all from the same model. The match lists here allow for likely minutes, so their percentages compare directly with Today, which puts every league playing on one date in a single list. The players table here and the Premier League page show the chance if he plays the full match, so they are higher.' },
+          body: 'This page is Serie A. The Premier League and two more leagues have one too, all from the same model. The match lists here allow for likely minutes and the chance that a player does not play, so their percentages compare directly with Today, which puts every league playing on one date in a single list. The players table here and the Premier League page show the chance if he plays the full match, so they are higher.' },
         { sel: '#panel-matchday', title: 'This Matchday',
           body: 'Your landing view: the next round\u2019s fixtures ranked hottest to coolest by booking heat, with the referee folded in where one has been appointed.' },
         { sel: '.as-nav', title: 'Where everything lives',

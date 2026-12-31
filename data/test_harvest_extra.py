@@ -342,6 +342,26 @@ check("sidelined: the player's name is carried in, since the row has none",
       sl[0]["n"], "A Player")
 refuses("sidelined", lambda: X.parse_sidelined({"response": [{"x": 1}]}, "A"))
 
+# ── the injury list carries the time it was made ─────────────────────────
+# Prices use the list, and a page stops using it when it is more than two days old.
+# It can only know that from the file, so the time is written as a value.
+import datetime as _dt  # noqa: E402
+import re as _re  # noqa: E402
+import tempfile  # noqa: E402
+
+with tempfile.TemporaryDirectory() as _d:
+    _p = Path(_d) / "x.js"
+    X.write_js(_p, "PL_INJURIES", [{"n": "A Player"}], "Test.", dated=True)
+    _t = _p.read_text(encoding="utf-8")
+    _m = _re.search(r'^const PL_INJURIES_BUILT = "(\d{4}-\d\d-\d\dT\d\d:\d\dZ)";$', _t, _re.M)
+    ok(_m is not None, "the injury list does not say when it was made")
+    if _m:
+        _age = _dt.datetime.now(_dt.timezone.utc) - _dt.datetime.strptime(
+            _m.group(1), "%Y-%m-%dT%H:%MZ").replace(tzinfo=_dt.timezone.utc)
+        ok(0 <= _age.total_seconds() < 180, "the time on the injury list is not the time it was made")
+    X.write_js(_p, "PL_CARDEVENTS", {}, "Test.")
+    ok("_BUILT" not in _p.read_text(encoding="utf-8"), "a file nobody asked to date was dated")
+
 # ── the contract itself ──────────────────────────────────────────────────
 check("an empty response is a state, not a shape failure",
       X.expect([], ["anything"], "test"), [])
