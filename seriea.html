@@ -1214,7 +1214,7 @@
      answer to all three is the same: no file, no sheet for this fixture, or a
      sheet whose XI does not fully resolve against the squad. */
   function rolesFor(fx, short) {
-    if (!XI_SHEETS || !fx || fx.id == null) return null;
+    if (!XI_SHEETS || !fx || fx.id == null || typeof C.unknownStarters !== 'function') return null;
     var sheet = XI_SHEETS[String(fx.id)];
     if (!sheet || !sheet[short]) return null;
     var squad = PLAYERS.filter(function (p) { return p.c === short; })
@@ -1228,8 +1228,9 @@
     /* THE ONLY BRANCH. With no roles this is the weighting that has always
        run, reached by the same call with the same arguments — a fixture with
        no team sheet must price to the digit it printed yesterday. */
+    var named = squad.map(function (p) { return (roles && roles[p.n]) || null; });
     var w = roles
-      ? C.xiWeights(squad.map(function (p) { return roles[p.n] || null; }))
+      ? C.xiWeights(named, C.unknownStarters(roles))
       : C.minuteWeights(squad.map(function (p) { return p.min; }), 11);
     var rows = squad.map(function (p, i) {
       var expMin = Math.max(0, w[i]) * 90;
@@ -1237,7 +1238,9 @@
       return { p: p, prob: C.pCardFromLambda(lam) || 0, expMin: expMin };
     });
     return {
-      ps: rows.map(function (r) { return r.prob; }),
+      /* One longer than the squad when a starter is not in our list. */
+      ps: roles ? C.fillUnknownStarter(rows.map(function (r) { return r.prob; }), named, roles, C.unlistedScale(roles, short, PLAYERS))
+        : rows.map(function (r) { return r.prob; }),
       top: rows.slice().sort(function (a, b) { return b.prob - a.prob; }).slice(0, 4),
       /* Every priced player, in the order of ps: the live view lists them all. */
       all: rows
@@ -1292,6 +1295,7 @@
        minutes. Set here so the share card can say which — the fact the removed
        confirmed/unconfirmed button used to ask the reader for. */
     m.xi = !!(rh && ra);
+    m.xiUnknown = m.xi ? C.unknownStarters(rh) + C.unknownStarters(ra) : 0;
     return { fx: fx, ref: r, factor: factor, derby: derby, home: home, away: away,
              m: m, bp: bp, magnet: { home: mh, away: ma } };
   }
@@ -1422,7 +1426,9 @@
     return {
       home: f.h, away: f.a, homeName: name(f.h), awayName: name(f.a),
       players: x.home.all.concat(x.away.all).map(function (r) {
-        return { name: r.p.n, club: r.p.c, pre: r.prob }; }),
+        return { name: r.p.n, club: r.p.c, pre: r.prob }; })
+        .concat(x.m.xiUnknown ? C.unlistedStarter(f.h, x.home.ps, x.home.all.length)
+          .concat(C.unlistedStarter(f.a, x.away.ps, x.away.all.length)) : []),
       minute: t.minute, finished: t.finished, scope: t.scope,
       cards: { home: t.home, away: t.away },
       state: function (c, n) { return states[c + '|' + n] || null; },

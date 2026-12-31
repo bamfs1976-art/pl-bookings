@@ -718,7 +718,7 @@
       league: ctx.league, title: base.title, palette: ctx.palette, filename: base.filename,
       subtitle: [ctx.seasonLabel, f.r ? (ctx.roundWord || 'Matchday') + ' ' + f.r : null].filter(Boolean).join(' · '),
       when: (ctx.whenText && ctx.whenText(f.d)) || 'Time to be confirmed',
-      lineup: ctx.pricedOffXI ? { on: true, text: 'Line-ups confirmed' } : { on: false, text: 'Line-ups not confirmed' },
+      lineup: ctx.pricedOffXI ? { on: true, text: 'Line-ups confirmed' + notListed(p) } : { on: false, text: 'Line-ups not confirmed' },
       /* In parts, because they are not cut in the order they are read. */
       ref: !refName ? { name: 'Referee not named', rate: '', note: '' } : {
         name: 'Referee: ' + refDisplay(refName, ctx.league),
@@ -1999,6 +1999,12 @@
     return out.sort(function (a, b) { return b.prob - a.prob; });
   }
 
+  /* The line-up pill's ending when a starter is not in our list. */
+  function notListed(priced) {
+    var n = (priced.m && priced.m.xiUnknown) || 0;
+    return n ? ', ' + n + ' not listed' : '';
+  }
+
   function deskMatchSpec(priced, ctx) {
     var n1 = function (v) { return v == null ? '—' : Number(v).toFixed(1); };
     var n2 = function (v) { return v == null ? '—' : Number(v).toFixed(2); };
@@ -2030,7 +2036,7 @@
                 .filter(Boolean).join(' · '),
       /* The basis as a pill rather than a clause (see brandBand). Three
          states, because a desk that reports no basis gets no pill at all. */
-      lineup: ctx.pricedOffXI === true ? { on: true, text: 'CONFIRMED XI' }
+      lineup: ctx.pricedOffXI === true ? { on: true, text: 'CONFIRMED XI' + notListed(priced).toUpperCase() }
             : ctx.pricedOffXI === false ? { on: false, text: 'LINEUPS NOT OUT' }
             : null,
       refLine: refLineOf(priced, n2, ctx.league),

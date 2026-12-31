@@ -146,6 +146,10 @@ function fixtureRoles(g, fx) {
   return h && a ? { [fx.h]: h, [fx.a]: a } : null;
 }
 
+/* Each player's share of the match, off a team sheet. */
+const sheetWeights = (players, roles) =>
+  C.xiWeights(players.map((p) => roles[p.n] || null), C.unknownStarters(roles));
+
 function sidePrice(g, fx, club, useXi = true) {
   const ctx = context(g, fx);
   const opp = club === fx.h ? fx.a : fx.h;
@@ -164,13 +168,24 @@ function sidePrice(g, fx, club, useXi = true) {
   /* sideTop with the named XI's minutes in place of last season's: the one
      substitution the pages make when a sheet lands (today.html sideProbs). */
   const squad = g.players.filter((p) => p.c === club && p._y90 != null);
-  const w = C.xiWeights(squad.map((p) => r[p.n] || null));
+  const w = sheetWeights(squad, r);
   const rows = squad.map((p, i) => ({
     p, role: r[p.n] || null, weight: w[i],
     prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90,
       { ref: ctx.factor, opponent: magnet, ban: C.banRiskFactor(p.lyc, fx.r, g.L.code) })) || 0,
   })).sort((a, b) => b.prob - a.prob);
   return { ctx, magnet, rows, xi: true, roles };
+}
+/* The chances a side's totals are added up from. The Premier League page's
+   board (plmodel.board / index.html teamCardBoard) scales each full-match price
+   to the share of minutes he takes, or to the named XI when both sheets are in.
+   The other rows are at their minutes already. A starter who is not in our list
+   is added to either. */
+export function _sideChances(isPl, rows, roles, scale) {
+  const ps = rows.map((x) => x.prob);
+  if (!roles) return isPl ? C.matchLambdas(ps, rows.map((x) => x.p.min)) : ps;
+  return C.fillUnknownStarter(isPl ? C.lambdasFromWeights(ps, sheetWeights(rows.map((x) => x.p), roles)) : ps,
+    rows.map((x) => roles[x.p.n] || null), roles, scale);
 }
 export function _sidePrice(code, fixtureId, club, useXi = true) {
   const g = league(code);
@@ -186,7 +201,15 @@ function lineup(g, fx, club, name) {
       : { lineup_confirmed: false, starting: null };
   }
   const role = roles[club][name] || null;
-  return { lineup_confirmed: true, starting: role === 'start', on_bench: role === 'sub' };
+  const starting = _starting(roles[club], name);
+  return { lineup_confirmed: true, starting, on_bench: role === 'sub',
+    ...(starting === null ? { note_lineup: 'He is not named on the team sheet we have. One starter on it is not in our list.' } : {}) };
+}
+export const _lineup = lineup;
+/* Null when the sheet does not name him and one of its starters is not in our
+   list: no surname links the two, but that is not proof. */
+export function _starting(roles, name) {
+  return roles[name] ? roles[name] === 'start' : C.unknownStarters(roles) ? null : false;
 }
 
 /* ---- who is not playing ----
@@ -212,13 +235,16 @@ function availability(g, fx, p) {
   if (roles && roles[p.c] && roles[p.c][p.n]) return null;
   return _availability(g.players, g.injuries, fx.id, p);
 }
-/* One side's rows split into those who can play and those who are out. */
-function splitOut(g, fx, rows) {
-  const playing = [], out = [];
+/* One side's rows split into those who can play and those who are out. When a
+   starter is not in our list, a man the sheet does not name is neither: he is
+   not offered as a pick. */
+export function _splitOut(g, fx, rows) {
+  const playing = [], out = [], roles = fixtureRoles(g, fx);
   for (const c of rows) {
     const a = availability(g, fx, c.p);
+    const r = roles && roles[c.p.c];
     if (a && a.status === 'OUT') out.push({ player: c.p.n, club: c.p.c, reason: a.reason });
-    else playing.push({ ...c, availability: a });
+    else if (!(C.unknownStarters(r) && !r[c.p.n])) playing.push({ ...c, availability: a });
   }
   return { playing, out };
 }
@@ -258,7 +284,7 @@ export function roundPicks(code, { matchday, limit = 10 } = {}) {
   for (const fx of fxs) {
     for (const club of [fx.h, fx.a]) {
       const { ctx, rows } = sidePrice(g, fx, club);
-      const { playing, out } = splitOut(g, fx, rows);
+      const { playing, out } = _splitOut(g, fx, rows);
       outBy.get(fx.id).push(...out);
       for (const c of playing.slice(0, 8)) {
         if (!(c.prob > 0)) continue;
@@ -401,22 +427,14 @@ export function fixtureBoard(query, code) {
     const ctx = context(g, fx);
     const hs = sidePrice(g, fx, fx.h), as = sidePrice(g, fx, fx.a);
     const home = hs.rows, away = as.rows;
-    let hv, av;
-    if (g.pl) {
-      /* The PL page's board (plmodel.board / index.html teamCardBoard): each
-         full-match price scaled to the share of minutes he takes, or to the
-         named XI when both sheets are in. */
-      const side = (rows, roles) => (roles
-        ? C.lambdasFromWeights(rows.map((x) => x.prob), C.xiWeights(rows.map((x) => roles[x.p.n] || null)))
-        : C.matchLambdas(rows.map((x) => x.prob), rows.map((x) => x.p.min)));
-      hv = side(home, hs.roles && hs.roles[fx.h]); av = side(away, as.roles && as.roles[fx.a]);
-    } else {
-      hv = home.map((c) => c.prob); av = away.map((c) => c.prob);
-    }
+    const hr = hs.roles && hs.roles[fx.h], ar = as.roles && as.roles[fx.a];
+    const hv = _sideChances(!!g.pl, home, hr, C.unlistedScale(hr, fx.h, g.players));
+    const av = _sideChances(!!g.pl, away, ar, C.unlistedScale(ar, fx.a, g.players));
+    const unlisted = C.unknownStarters(hr) + C.unknownStarters(ar);
     const m = C.teamCardMarkets(hv, av, [3.5, 4.5, 5.5]);
     const lamRed = (ctx.ref && ctx.ref.red != null) ? Number(ctx.ref.red) : g.leagueRed;
     const bp = C.bookingPointsMarkets(hv, av, lamRed, [35.5, 45.5, 55.5]);
-    const hp = splitOut(g, fx, home), ap = splitOut(g, fx, away);
+    const hp = _splitOut(g, fx, home), ap = _splitOut(g, fx, away);
     const out = [...hp.out, ...ap.out];
     const top = (rows, club) => rows.slice(0, 3).map((c) => ({ player: c.p.n, prob: r4(c.prob), fair_odds: fair(c.prob), ...lineup(g, fx, club, c.p.n), availability: c.availability }));
     return {
@@ -430,6 +448,7 @@ export function fixtureBoard(query, code) {
       top_home: top(hp.playing, fx.h), top_away: top(ap.playing, fx.a),
       out, availability_listed: availabilityListed(g, fx),
       ...(out.length ? { note_out: 'Players listed in out are left off the top risks. The match totals still include them at their season minutes until the team sheets are confirmed.' } : {}),
+      ...(unlisted ? { starters_not_listed: unlisted, note_lineup: 'A starter who is not in our list counts in the match totals at an average chance, or a goalkeeper\'s if he is the goalkeeper. Players that team sheet does not name are left off the top risks.' } : {}),
       priced_off: hs.xi ? 'confirmed team sheets' : 'season minutes (no confirmed team sheets yet)',
     };
   }

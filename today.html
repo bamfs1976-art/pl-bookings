@@ -1021,7 +1021,7 @@
      never joined against another division's players. */
   function rolesFor(L, fx, short) {
     if (!XI_SHEETS || !fx || fx.id == null) return null;
-    if (typeof C.lineupRoles !== 'function') return null;
+    if (typeof C.unknownStarters !== 'function') return null;
     var sheet = XI_SHEETS[String(fx.id)];
     if (!sheet || !sheet[short]) return null;
     return C.lineupRoles(sheet[short], L.players
@@ -1039,15 +1039,18 @@
        last season's minutes. Both totals conserve eleven players' worth of
        football, so a fixture with a sheet does not run hot against one
        without. */
+    var named = squad.map(function (p) { return (roles && roles[p.n]) || null; });
     var w = roles
-      ? C.xiWeights(squad.map(function (p) { return roles[p.n] || null; }))
+      ? C.xiWeights(named, C.unknownStarters(roles))
       : C.minuteWeights(squad.map(function (p) { return p.min; }), 11);
     var rows = squad.map(function (p, i) {
       var lam = C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: factor, opponent: opponent });
       return { p: p, prob: C.pCardFromLambda(lam) || 0 };
     });
     return {
-      ps: rows.map(function (r) { return r.prob; }),
+      /* One longer than the squad when a starter is not in our list. */
+      ps: roles ? C.fillUnknownStarter(rows.map(function (r) { return r.prob; }), named, roles, C.unlistedScale(roles, short, L.players))
+        : rows.map(function (r) { return r.prob; }),
       top: rows.slice().sort(function (a, b) { return b.prob - a.prob; }).slice(0, 4),
       /* Every priced player, for the streaks table, which asks for one named
          man's price rather than a side's top four. */
@@ -1102,6 +1105,7 @@
        say which basis it was priced on. The Premier League path gets this from
        plmodel.board; this is the sibling half of the same fact. */
     m.xi = !!(rh && ra);
+    m.xiUnknown = m.xi ? C.unknownStarters(rh) + C.unknownStarters(ra) : 0;
     return {
       L: L, fx: fx, ref: { ref: ref, name: fx.ref || null, appointed: !!fx.ref },
       factor: factor, home: home, away: away, m: m
@@ -1192,9 +1196,11 @@
     return t.p.n + (mark ? ' (' + mark.text + ')' : '');
   }
   /* The same players as the match's row, for the cards. With `legs`, only those
-     who can go into a double or treble. */
+     who can go into a double or treble. A man a team sheet leaves out is on
+     neither. */
   function candidates(p, legs) {
-    var list = !legs ? rowList(p) : legList(p, 'home').concat(legList(p, 'away'))
+    var named = function (s) { return !s.unnamed; };
+    var list = !legs ? rowList(p, named) : legList(p, 'home').concat(legList(p, 'away'))
       .sort(function (a, b) { return b.prob - a.prob; });
     return list.map(function (t) {
       return { name: cardName(p, t), club: t.p.c, prob: t.prob, sub: (t.p.p || '') + ' · ' + p.L.code };
@@ -1343,12 +1349,16 @@
      this player. So he stays, marked by the feed, when
        the sheet has no bench;
        a name on the sheet would match him by the usual rule; or
-       a name nobody was matched to shares a part with his, or starts its first
+       a bench name nobody was matched to shares a part with his, or starts its first
        two parts with the same letters (Yarmoliuk is Yarmolyuk on some sheets),
        or either of the two is a single word, which could be anybody's
        nickname.
      He can only be on the bench, though: the eleven starters are all known to be
-     other players. */
+     other players.
+     ONE STARTER NOT IN OUR LIST. lineupRoles has ruled out every squad player
+     he might be, so a man the sheet does not name is not him, and cannot start.
+     He is still listed, because that sheet was not read in full, and marked
+     NOT IN unless a bench name we could not place may be his. */
   function playerStatus(L, fx, short) {
     var roles = rolesFor(L, fx, short);
     var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id), canStart: !roles }; };
@@ -1359,10 +1369,10 @@
     var taken = {}, unplaced = null;
     var maybeHim = function (pl) {
       var his = parts(pl.n);
-      unplaced = unplaced || on.filter(function (n) {
+      unplaced = unplaced || on.filter(function (n, i) {
         var hit = C.matchSquadName(n, squad), fresh = hit && !taken[hit];
         if (hit) taken[hit] = true;
-        return !fresh;
+        return !fresh && i >= sheet.start.length;
       }).map(parts);
       return !bench.length
         || on.some(function (n) { return C.matchSquadName(n, [pl.n]); })
@@ -1374,9 +1384,17 @@
     };
     return function (pl) {
       var role = roles[pl.n];
-      if (role === 'start') return { listed: true, mark: null, canStart: true };
+      if (role === 'start') {
+        var said = C.unknownStarters(roles) ? feed(pl).mark : null;
+        return { listed: true, mark: null, canStart: !(said && said.text === 'OUT') };
+      }
       if (role === 'sub') {
         return { listed: true, mark: { text: 'SUB', cls: 'avail-sub', title: 'Named as a substitute. This does not change the card price.' } };
+      }
+      if (C.unknownStarters(roles)) {
+        var hurt = injuryMark(L, pl, fx.id);
+        return { listed: true, unnamed: true, canStart: false, mark: maybeHim(pl) || (hurt && hurt.text === 'OUT') ? hurt
+          : { text: 'NOT IN', cls: 'avail-sub', title: 'Not on the team sheet we have.' } };
       }
       return maybeHim(pl) ? feed(pl) : { listed: false, mark: null };
     };
@@ -1400,10 +1418,10 @@
      side, chosen as the match page chooses them. A side with no team sheet,
      which is nearly every side of the season, takes the ready-made list. Its
      players have no `mark`, and candHTML asks the injury feed for the few shown. */
-  function rowList(p) {
+  function rowList(p, keep) {
     var sheet = (XI_SHEETS && XI_SHEETS[String(p.fx.id)]) || {}, all = [];
     ['home', 'away'].forEach(function (k) {
-      all = all.concat(sheet[p.fx[k === 'home' ? 'h' : 'a']] ? riskList(p, k, 4) : p[k].top || []);
+      all = all.concat(sheet[p.fx[k === 'home' ? 'h' : 'a']] ? riskList(p, k, 4, keep) : p[k].top || []);
     });
     return all.sort(function (a, b) { return b.prob - a.prob; }).slice(0, 5);
   }
@@ -1659,7 +1677,7 @@
       + '<div class="fx-when"><span class="lg ' + esc(L.code) + '">' + esc(L.code) + '</span> ' + esc(when) + '</div>'
       + '<div class="fx-when">' + esc(ref) + '</div>'
       + (off || done ? '<div class="fx-when"><b>' + esc(off || 'Finished') + '</b></div>'
-         : '<div class="fx-when">' + (p && p.m.xi ? 'Line-ups confirmed' : 'Line-ups not confirmed') + '</div>'
+         : '<div class="fx-when">' + (p && p.m.xi ? esc(C.lineupStatus(p.m)) : 'Line-ups not confirmed') + '</div>'
            + (started ? '<div class="fx-when"><b>Kicked off.</b> These numbers do not use the live match.</div>' : ''))
       + '</div></div><h2 class="mt-sr">Cards and corners</h2>';
 
@@ -4039,7 +4057,8 @@
     var meta = SHARE_META[code] || {};
     var status = {};
     [p.fx.h, p.fx.a].forEach(function (c) { status[c] = playerStatus(p.L, p.fx, c); });
-    var spec = S.deskStatSheetSpec(forCard(p, riskList(p, 'home', 4), riskList(p, 'away', 4)), {
+    var named = function (s) { return !s.unnamed; };
+    var spec = S.deskStatSheetSpec(forCard(p, riskList(p, 'home', 4, named), riskList(p, 'away', 4, named)), {
       league: code,
       seasonLabel: meta.seasonLabel || p.L.name,
       roundWord: meta.roundWord || 'Matchday',
@@ -4048,7 +4067,11 @@
       /* This page holds three datasets at once, so the squad lookup is the
          one belonging to the fixture's OWN division — not a global. */
       squadOf: function (short) {
-        return (p.L.players || []).filter(function (q) { return q.c === short && status[short](q).listed; });
+        return (p.L.players || []).filter(function (q) {
+          if (q.c !== short) return false;
+          var s = status[short](q);
+          return s.listed && named(s);
+        });
       },
       /* Same portrait and same badge the row on this page draws — see the note
          on SHARE_CTX in the single-division decks. */
