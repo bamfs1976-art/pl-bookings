@@ -2,59 +2,59 @@
   "page-full90/k20/hist25": {
     "no team sheets": {
       "PL": [
-        "LIV 1.99 EVE 2.24 o3.5 0.6391 pts 49.8 D. Dogwoodliv 0.2903",
-        "QAA 2.08 QBB 2.21 o3.5 0.6505 pts 44.2 D. Dogwoodqaa 0.2759",
-        "QCC 2.03 QDD 2.16 o3.5 0.6297 pts 49.4 D. Dogwoodqcc 0.2771",
-        "QEE 1.99 QFF 2.1 o3.5 0.6088 pts 42.1 D. Dogwoodqee 0.2783"
+        "LIV 1.83 EVE 2.4 o3.5 0.6411 pts 49.9 D. Dogwoodliv 0.2691",
+        "QAA 1.96 QBB 2.09 o3.5 0.5991 pts 41.7 D. Dogwoodqaa 0.2608",
+        "QCC 2.19 QDD 2.03 o3.5 0.6365 pts 49.7 D. Dogwoodqcc 0.2966",
+        "QEE 2.14 QFF 1.98 o3.5 0.6159 pts 42.5 D. Dogwoodqee 0.2978"
       ],
       "EFLC": [
-        "BLB 2.75 BUR 2.79 o3.5 0.8398 pts 62.9 D. Dogwoodblb 0.3035",
-        "QAA 2.74 QBB 2.66 o3.5 0.8223 pts 55.3 D. Dogwoodqaa 0.2815",
-        "QCC 2.7 QDD 2.62 o3.5 0.8114 pts 60.6 D. Dogwoodqcc 0.2828",
-        "QEE 2.66 QFF 2.57 o3.5 0.8009 pts 53.5 D. Dogwoodqee 0.2842"
+        "BLB 3.1 BUR 3.09 o3.5 0.903 pts 69.5 D. Dogwoodblb 0.3271",
+        "QAA 2.98 QBB 2.98 o3.5 0.8826 pts 60.9 D. Dogwoodqaa 0.3012",
+        "QCC 2.96 QDD 2.95 o3.5 0.8773 pts 66.6 D. Dogwoodqcc 0.3",
+        "QEE 2.94 QFF 2.93 o3.5 0.8726 pts 59.9 D. Dogwoodqee 0.2988"
       ],
       "LL": [
-        "RMA 2.75 BAR 2.79 o3.5 0.8398 pts 62.9 D. Dogwoodrma 0.3035",
-        "QAA 2.74 QBB 2.66 o3.5 0.8223 pts 55.3 D. Dogwoodqaa 0.2815",
-        "QCC 2.7 QDD 2.62 o3.5 0.8114 pts 60.6 D. Dogwoodqcc 0.2828",
-        "QEE 2.66 QFF 2.57 o3.5 0.8009 pts 53.5 D. Dogwoodqee 0.2842"
+        "RMA 2.78 BAR 3.42 o3.5 0.9035 pts 69.5 D. Dogwoodrma 0.2938",
+        "QAA 2.76 QBB 2.75 o3.5 0.8355 pts 56.3 D. Dogwoodqaa 0.2785",
+        "QCC 3.27 QDD 2.73 o3.5 0.885 pts 67.5 D. Dogwoodqcc 0.3308",
+        "QEE 3.25 QFF 2.7 o3.5 0.8805 pts 60.7 D. Dogwoodqee 0.3295"
       ],
       "SA": [
-        "INT 2.75 ACM 2.79 o3.5 0.8398 pts 62.9 D. Dogwoodint 0.3035",
-        "QAA 2.74 QBB 2.66 o3.5 0.8223 pts 55.3 D. Dogwoodqaa 0.2815",
-        "QCC 2.7 QDD 2.62 o3.5 0.8114 pts 60.6 D. Dogwoodqcc 0.2828",
-        "QEE 2.66 QFF 2.57 o3.5 0.8009 pts 53.5 D. Dogwoodqee 0.2842"
+        "INT 2.78 ACM 3.42 o3.5 0.9035 pts 69.5 D. Dogwoodint 0.2938",
+        "QAA 2.76 QBB 2.75 o3.5 0.8355 pts 56.3 D. Dogwoodqaa 0.2785",
+        "QCC 3.27 QDD 2.73 o3.5 0.885 pts 67.5 D. Dogwoodqcc 0.3308",
+        "QEE 3.25 QFF 2.7 o3.5 0.8805 pts 60.7 D. Dogwoodqee 0.3295"
       ]
     },
     "team sheets for the first match": {
       "PL": [
-        "LIV 1.69 EVE 1.86 o3.5 0.4857 pts 43 N. Oakliv 0.2555",
-        "QAA 2.08 QBB 2.21 o3.5 0.6505 pts 44.2 D. Dogwoodqaa 0.2759",
-        "QCC 2.03 QDD 2.16 o3.5 0.6297 pts 49.4 D. Dogwoodqcc 0.2771",
-        "QEE 1.99 QFF 2.1 o3.5 0.6088 pts 42.1 D. Dogwoodqee 0.2783"
+        "LIV 1.55 EVE 2.01 o3.5 0.4875 pts 43.1 N. Oakliv 0.2362",
+        "QAA 1.96 QBB 2.09 o3.5 0.5991 pts 41.7 D. Dogwoodqaa 0.2608",
+        "QCC 2.19 QDD 2.03 o3.5 0.6365 pts 49.7 D. Dogwoodqcc 0.2966",
+        "QEE 2.14 QFF 1.98 o3.5 0.6159 pts 42.5 D. Dogwoodqee 0.2978"
       ],
       "EFLC": [
-        "BLB 2.45 BUR 2.45 o3.5 0.7576 pts 56.5 N. Oakblb 0.3579",
-        "QAA 2.74 QBB 2.66 o3.5 0.8223 pts 55.3 D. Dogwoodqaa 0.2815",
-        "QCC 2.7 QDD 2.62 o3.5 0.8114 pts 60.6 D. Dogwoodqcc 0.2828",
-        "QEE 2.66 QFF 2.57 o3.5 0.8009 pts 53.5 D. Dogwoodqee 0.2842"
+        "BLB 2.69 BUR 2.61 o3.5 0.8157 pts 60.5 N. Oakblb 0.377",
+        "QAA 2.98 QBB 2.98 o3.5 0.8826 pts 60.9 D. Dogwoodqaa 0.3012",
+        "QCC 2.96 QDD 2.95 o3.5 0.8773 pts 66.6 D. Dogwoodqcc 0.3",
+        "QEE 2.94 QFF 2.93 o3.5 0.8726 pts 59.9 D. Dogwoodqee 0.2988"
       ],
       "LL": [
-        "RMA 2.45 BAR 2.45 o3.5 0.7576 pts 56.5 N. Oakrma 0.3579",
-        "QAA 2.74 QBB 2.66 o3.5 0.8223 pts 55.3 D. Dogwoodqaa 0.2815",
-        "QCC 2.7 QDD 2.62 o3.5 0.8114 pts 60.6 D. Dogwoodqcc 0.2828",
-        "QEE 2.66 QFF 2.57 o3.5 0.8009 pts 53.5 D. Dogwoodqee 0.2842"
+        "RMA 2.42 BAR 2.88 o3.5 0.815 pts 60.5 N. Oakrma 0.339",
+        "QAA 2.76 QBB 2.75 o3.5 0.8355 pts 56.3 D. Dogwoodqaa 0.2785",
+        "QCC 3.27 QDD 2.73 o3.5 0.885 pts 67.5 D. Dogwoodqcc 0.3308",
+        "QEE 3.25 QFF 2.7 o3.5 0.8805 pts 60.7 D. Dogwoodqee 0.3295"
       ],
       "SA": [
-        "INT 2.45 ACM 2.45 o3.5 0.7576 pts 56.5 N. Oakint 0.3579",
-        "QAA 2.74 QBB 2.66 o3.5 0.8223 pts 55.3 D. Dogwoodqaa 0.2815",
-        "QCC 2.7 QDD 2.62 o3.5 0.8114 pts 60.6 D. Dogwoodqcc 0.2828",
-        "QEE 2.66 QFF 2.57 o3.5 0.8009 pts 53.5 D. Dogwoodqee 0.2842"
+        "INT 2.42 ACM 2.88 o3.5 0.815 pts 60.5 N. Oakint 0.339",
+        "QAA 2.76 QBB 2.75 o3.5 0.8355 pts 56.3 D. Dogwoodqaa 0.2785",
+        "QCC 3.27 QDD 2.73 o3.5 0.885 pts 67.5 D. Dogwoodqcc 0.3308",
+        "QEE 3.25 QFF 2.7 o3.5 0.8805 pts 60.7 D. Dogwoodqee 0.3295"
       ]
     },
     "every row": [
-      "3cf96be6",
-      "dd435d39"
+      "7e4da6e7",
+      "9dba9300"
     ]
   }
 }

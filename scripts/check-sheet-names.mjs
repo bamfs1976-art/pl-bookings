@@ -188,7 +188,7 @@ const same = (got, want, who) => {
 };
 
 for (const [page, L] of [['eflc.html', 0], ['laliga.html', 0], ['seriea.html', 0], ['today.html', 1]]) {
-  const box = { C, PLAYERS: LEAGUE, XI_SHEETS: SHEET, L: { players: LEAGUE } };
+  const box = { C, PLAYERS: LEAGUE, shareMin: (p) => p.min, XI_SHEETS: SHEET, L: { players: LEAGUE } };
   vm.createContext(box);
   vm.runInContext(lift(page, 'rolesFor') + ';' + lift(page, 'sideProbs'), box);
   const side = vm.runInContext(L ? "sideProbs(L, 'AAA', 1, rolesFor(L, { id: 7 }, 'AAA'), 1)"
@@ -215,7 +215,7 @@ ok('all five pages price the side the same way');
   const OLD = { ...C };
   for (const f of ['unknownStarters', 'fillUnknownStarter', 'unlistedStarter', 'lineupStatus']) delete OLD[f];
   for (const page of ['eflc.html', 'laliga.html', 'seriea.html', 'today.html', 'index.html']) {
-    const box = { C: OLD, PLDCore: OLD, PLAYERS: SQUAD, PL_PLAYERS: SQUAD, XI_SHEETS: SHEET, L: { players: SQUAD } };
+    const box = { C: OLD, PLDCore: OLD, PLAYERS: SQUAD, PL_PLAYERS: SQUAD, shareMin: (p) => p.min, XI_SHEETS: SHEET, L: { players: SQUAD } };
     vm.createContext(box);
     vm.runInContext(lift(page, 'rolesFor'), box);
     const call = { 'today.html': "rolesFor(L, { id: 7 }, 'AAA')", 'index.html': "rolesFor(7, 'AAA')" }[page] || "rolesFor({ id: 7 }, 'AAA')";

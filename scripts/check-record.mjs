@@ -201,7 +201,7 @@ assert.ok(d.overall.se != null && d.overall.sd != null,
    league in scripts/check-record-basis.mjs and tests/test-rearranged-round.mjs. */
 {
   const accas = read('scripts/accas.mjs'), A = await import(join(root, 'scripts', 'accas.mjs'));
-  assert.equal(A.WAIT_H, 12, 'the wait for a referee has moved. Replay the season before changing it: a longer gap between runs than this misses matches');
+  assert.equal(A.WAIT_H, 18, 'the wait for a referee has moved. Replay the season before changing it: a longer gap between runs than this misses matches');
   for (const cmd of ['cmdPredict', 'cmdMatchPredict']) {
     const from = accas.indexOf(`async function ${cmd}(`), body = accas.slice(from, accas.indexOf('\n}\n', from));
     assert.ok(/\bisDue\(r\.kickoff, /.test(body), `${cmd} saves a forecast without waiting for the referee, and the row is never revised`);

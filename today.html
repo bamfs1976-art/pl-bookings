@@ -1113,6 +1113,10 @@
     legList = PRICING.legList;
 
   /* What a player's percentage is, said under every list that has one. */
+  /* Some men in a total are on no list. Said once, where the likeliest are listed. */
+  function unlistedNote(rows) {
+    return typeof C.unlistedNote !== 'function' ? '' : C.unlistedNote(rows.reduce(function (a, p) { return a.concat(p.home, p.away); }, []));
+  }
   function chanceNote() {
     return ' A player\u2019s percentage is his chance of a card in this match, with his likely minutes '
       + 'allowed for, in every league. The Premier League page shows his chance if he plays the '
@@ -1637,7 +1641,7 @@
           }).join('')
         + '<span class="mkt">Both carded <b>' + pct(p.m.bothCarded) + '</b></span></div>'
         + '<p class="note">Most likely to be booked in this match, likely minutes allowed for.'
-        + (L.code === 'PL' ? ' The Premier League page shows the chance over a full match, which is higher.' : '') + '</p>'
+        + (L.code === 'PL' ? ' The Premier League page shows the chance over a full match, which is higher.' : '') + unlistedNote([p]) + '</p>'
         + '<div class="fx-sides">' + side(home, 'home') + side(away, 'away') + '</div></section>';
     }
 
@@ -1730,7 +1734,7 @@
        show. */
     note += ' Every desk prices a booking the same way, calibrated to the card '
       + 'rate its own division produced, so the percentages compare directly '
-      + 'across leagues.' + chanceNote();
+      + 'across leagues.' + chanceNote() + unlistedNote(rows);
     $('#cover').textContent = note;
   }
 
@@ -2381,7 +2385,8 @@
       + 'number of cards in the match, both sides added together, with the referee '
       + 'applied where one has been appointed. Every desk prices a booking the same '
       + 'way, calibrated to the card rate its own division produced, so the '
-      + 'percentages compare directly across leagues.' + chanceNote();
+      + 'percentages compare directly across leagues.' + chanceNote()
+      + unlistedNote(keys.reduce(function (a, k) { return a.concat(DAYS[k]); }, []));
   }
 
   /* ---- the day's acca ---------------------------------------------------
@@ -3198,7 +3203,7 @@
       + (dated < TIES.length
           ? (TIES.length - dated) + ' tie' + (TIES.length - dated === 1 ? '' : 's')
             + ' show no kick-off because the feed has published the draw and not the calendar.'
-          : '');
+          : '') + unlistedNote(TIES);
   }
 
   /* ═══════════════════════════════════════════════════════════

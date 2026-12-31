@@ -7,7 +7,7 @@
  * the repository, on made-up leagues with a made-up clock and a record in memory:
  *
  *   1. every number saved is the one today.html has, with and without team sheets
- *   2. a match waits for its referee, up to twelve hours before kick-off
+ *   2. a match waits for its referee, up to eighteen hours before kick-off
  *   3. nobody who is out is saved, and nobody without minutes is on a slip
  *   4. a league starts on the new method at a round with nothing saved, whole
  *   5. nothing saved is rewritten, and old rows are still graded
@@ -30,7 +30,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { differences, pagePrices } from './page-prices.mjs';
-import { plan, say } from './release-check.mjs';
+import { ahead, plan, say } from './release-check.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), need = createRequire(import.meta.url);
 const C = need('../assets/core.js'), V = need('../netlify/lib/versions.js');
@@ -52,7 +52,7 @@ const OUT = 1, IDLE = 2, DOUBT = 3;
 const squad = (code) => clubsOf(code).flatMap((c, i) => Array.from({ length: 15 }, (_, k) => {
   const hot = k === OUT ? 14 : k === IDLE ? 13 : k === DOUBT ? 9 : (i * 3 + k) % 7, min = 1500 - 40 * k - 7 * i;
   return { n: name(c, k), c, p: k ? ['DF', 'MF', 'FW'][k % 3] : 'GK', min: k === IDLE ? 0 : min, yc: hot, y: Math.round(hot / min * 9000) / 100,
-    f: 1 + k / 10, fw: 1, r: 1 + k / 10, b: code, lyc: k % 5, ls: false };
+    sm: k === IDLE ? 0 : min, sc: hot, f: 1 + k / 10, fw: 1, r: 1 + k / 10, b: code, lyc: k % 5, ls: false };
 }));
 const REFS = [{ n: 'Strict Official', matches: 20, ypg: 5.4, sy: 108, sl: 80, cpf: 0.24, red: 0.3 }, { n: 'Mild Official', matches: 20, ypg: 3, sy: 60, sl: 80, cpf: 0.14, red: 0.05 }];
 /* Rounds of four, a week apart. The first match of each is the derby. */
@@ -61,14 +61,16 @@ const fixtures = (code, { refs = ['Strict Official', 'Mild Official', 'Strict Of
   return rounds.flatMap((r) => [0, 1, 2, 3].map((i) => ({ id: base + r * 10 + i, d: new Date(T0 + (r - 30) * 7 * 24 * H).toISOString().replace('.000Z', '+00:00'),
     r, h: cl[i * 2], a: cl[i * 2 + 1], ref: refs[i], st: 'NS', ...over[r * 10 + i] })));
 };
-const stats = (code) => Object.fromEntries(fixtures(code, { rounds: [27, 28, 29] }).map((f, i) => [f.id, { h: [10, 1 + (i % 4), 0], a: [12, i % 3, 0] }]));
+/* The rounds before, all played: they say how much football each side has had. */
+const past = (code) => fixtures(code, { rounds: Array.from({ length: 17 }, (_, i) => 13 + i) }).map((f) => ({ ...f, st: 'FT' }));
+const stats = (code) => Object.fromEntries(past(code).map((f, i) => [f.id, { [f.h]: { yc: 1 + (i % 4) }, [f.a]: { yc: 3 - (i % 4 ? 1 : 0) } }]));
 const put = (f, s) => writeFileSync(join(box, 'data', f), s);
 const MODEL = { shrink: { ycMean: { DF: 0.2, MF: 0.22, FW: 0.12, GK: 0.05 }, ycLeague: 0.18, foulMean: {}, foulLeague: 1.1, strengthMatches: 6 }, nbFouls: { dispersion: 4 } };
 put('model.js', `const CARD_MODEL = ${JSON.stringify(MODEL)};\nif (typeof window !== "undefined") window.CARD_MODEL = CARD_MODEL;\n`);
 function lay({ sheets = null, list = {}, out = true, players = {} } = {}) {
   for (const [code, [file, k]] of Object.entries(CODES)) {
     const men = players[code] || squad(code), fx = list[code] || fixtures(code), clubs = clubsOf(code);
-    const old = fixtures(code, { rounds: [27, 28, 29] }).map((f) => ({ ...f, st: 'FT' }));
+    const old = past(code);
     put(`${file}_data.js`, `const CLUBS = ${JSON.stringify(clubs.map((c) => ({ short: c, name: c })))};\nconst REFS = ${JSON.stringify(REFS)};\nconst ${k}_PLAYERS = ${JSON.stringify(men)};\n`);
     put(`${file}_fixtures.js`, `const ${k}_FIXTURES = ${JSON.stringify([...old, ...fx])};\n`);
     put(`${file}_fxstats.js`, `const ${k}_FXSTATS = ${JSON.stringify(stats(code))};\n`);
@@ -196,20 +198,20 @@ ok('a change to the shared price of a side reaches every number saved');
   const none = { refs: [null, 'Nobody Knows', 'Strict Official', null] };
   lay({ list: Object.fromEntries(Object.keys(CODES).map((c) => [c, fixtures(c, none)])) });
   const has = (d, t) => [...new Set(mine(d[t], 'SA').map((r) => r.fixture_id % 10))].sort();
-  set(); run(JOB, T0 - 13 * H); let d = db();
-  for (const t of ['plb_card_predictions', 'plb_match_predictions']) assert.deepEqual(has(d, t), [2], `${t}: thirteen hours out, only the match with a rated referee is saved`);
-  run(JOB, T0 - 12 * H); const late = db();
+  set(); run(JOB, T0 - 19 * H); let d = db();
+  for (const t of ['plb_card_predictions', 'plb_match_predictions']) assert.deepEqual(has(d, t), [2], `${t}: nineteen hours out, only the match with a rated referee is saved`);
+  run(JOB, T0 - 18 * H); const late = db();
   for (const t of ['plb_card_predictions', 'plb_match_predictions']) {
-    assert.deepEqual(has(late, t), [0, 1, 2, 3], `${t}: twelve hours out, the rest are saved without one`);
+    assert.deepEqual(has(late, t), [0, 1, 2, 3], `${t}: eighteen hours out, the rest are saved without one`);
     assert.deepEqual(late[t].slice(0, d[t].length), d[t], `${t}: what was saved first has moved`);
   }
   assert.deepEqual(differences(pagePrices(box), saved(late)), []);
   /* Named an hour later, and a player falls out: the match was saved, and stays. */
-  lay(); run(JOB, T0 - 11 * H); assert.deepEqual(db(), late, 'a match already saved was added to');
+  lay(); run(JOB, T0 - 17 * H); assert.deepEqual(db(), late, 'a match already saved was added to');
   set(); run(JOB, T0 + H); d = db();
   assert.equal(TABLES.reduce((n, t) => n + d[t].length, 0), 0, 'something was saved after kick-off');
 }
-ok('a match waits for its referee, and is saved without one from twelve hours before');
+ok('a match waits for its referee, and is saved without one from eighteen hours before');
 
 /* ---- 3. who is never saved ------------------------------------------------------ */
 {
@@ -378,16 +380,19 @@ ok('the version stamp moves with the numbers behind it');
 {
   /* A league of its own for this. The sixth man of each side came up from the division
      below: his minutes are last season's, and he has played three games here. The
-     seventh came up and has not played. Every fixture has two halves that differ. */
+     seventh came up and has not played. Outside the Premier League the eighth plays and
+     has no record to rate him on. Every fixture has two halves that differ. */
   const up = (code) => squad(code).map((p) => {
     const k = 'ABCDEFGHIJKLMNO'.indexOf(p.n[0]), i = clubsOf(code).indexOf(p.c), now = { ...p, sm: p.min };
-    return k === 5 || k === 6 ? { ...now, b: CODES[code][2], min: 2900, yc: 12 - k, sm: k === 5 ? 270 : null, ph: `https://x.test/players/${i * 100 + k}.png` } : now;
+    return k === 5 || k === 6 ? { ...now, b: CODES[code][2], min: 2900, yc: 12 - k, sm: k === 5 ? 270 : null, ph: `https://x.test/players/${i * 100 + k}.png` }
+      : k === 7 && code !== 'PL' ? { ...now, b: 'NEW', min: 0, yc: null, y: null, sm: 600, sc: 2 } : now;
   });
   const apps = (code) => clubsOf(code).map((c, i) => ({ c, id: String(i * 100 + 5), n: name(c, 5), m: [90, 90, 90] }));
   const books = () => { for (const [code, [file, k]] of Object.entries(CODES)) put(`${file}_bookings.js`, `const ${k}_BOOKINGS = ${JSON.stringify({ season: SEASON, rounds: 29, players: [], form: {}, apps: apps(code) })};\n`); };
   const men = Object.fromEntries(Object.keys(CODES).map((c) => [c, up(c)]));
   const at = (sheets, players = men) => { lay({ sheets, players }); books(); set(); run(JOB, T0 - 2 * H); return db(); };
   const plain = at(null), named = at(someSheets);
+  for (const code of ['PL', 'LL', 'SA']) { const f = fixtures(code)[0], m = C.magnetFactor(C.drawTable([...past(code), ...fixtures(code)], stats(code), { before: f.d }), f.h).value; assert.ok(Math.abs(m - 1) > 0.01, `${code}: no opponent factor in the made-up league`); }
   const byMatch = (d, id) => d.plb_match_predictions.find((r) => r.fixture_id === id);
   const sum = (d) => { let h = 0; const s = JSON.stringify(TABLES.map((t) => d[t].map((r) => { const { logged_at, created_at, model_version, ...x } = r; return x; }))); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16); };
   const read = (d) => Object.fromEntries(Object.keys(CODES).map((code) => [code, fixtures(code).filter((f) => f.r === 30).map((f) => {
@@ -415,9 +420,13 @@ ok('the version stamp moves with the numbers behind it');
 
   /* A MAN WITH NO MINUTES IS IN NO LIST AND NO TOTAL: without him in the squad at all
      every number is the same. */
-  const gone = at(null, Object.fromEntries(Object.entries(men).map(([c, l]) => [c, l.filter((p) => p.min > 0)])));
+  const gone = at(null, Object.fromEntries(Object.entries(men).map(([c, l]) => [c, l.filter((p) => p.n !== name(p.c, IDLE))])));
   assert.deepEqual(gone.plb_match_predictions, plain.plb_match_predictions, 'a man with no minutes is in a total');
   assert.ok(![...plain.plb_card_predictions, ...plain.plb_acca_legs].some((r) => r.player === name(r.club, IDLE)), 'a man with no minutes is on a list');
+  /* One who plays and has no rate is in the total, at his position's average, and on no list. */
+  const fewer = at(null, Object.fromEntries(Object.entries(men).map(([c, l]) => [c, l.map((p) => (p.b === 'NEW' ? { ...p, sm: 0 } : p))])));
+  for (const code of ['EFLC', 'LL', 'SA']) assert.notDeepEqual(mine(fewer.plb_match_predictions, code), mine(plain.plb_match_predictions, code), `${code}: a man with no rate is left out of the total`);
+  assert.ok(![...plain.plb_card_predictions, ...plain.plb_acca_legs].some((r) => r.league !== 'PL' && r.player === name(r.club, 7)), 'a man with no rate is on a list');
   /* In the Premier League one up from below who has not played is no different. */
   const shy = at(null, { ...men, PL: men.PL.filter((p) => p.n !== name(p.c, 6)) });
   assert.deepEqual(mine(shy.plb_match_predictions, 'PL').map((r) => r.p_over_3_5), mine(plain.plb_match_predictions, 'PL').map((r) => r.p_over_3_5), 'one who has not played this season is in a total');
@@ -429,11 +438,11 @@ ok('the version stamp moves with the numbers behind it');
   for (const f of ['plmodel', 'pricing']) vm.runInContext(readFileSync(join(root, 'assets', `${f}.js`), 'utf8'), scope);
   const PM = scope.PLModel, P = scope.PLDPricing.make(spy, { ...PM, create: (o) => { given.push(o); return PM.create(o); } }, null);
   for (const code of Object.keys(CODES)) {
-    const L = { code, clubs: clubsOf(code).map((c) => ({ short: c })), refs: REFS, players: up(code), fixtures: fixtures(code), fxstats: stats(code), bookings: { rounds: 29, apps: apps(code) }, injuries: null, model: MODEL, sim: null };
+    const L = { code, clubs: clubsOf(code).map((c) => ({ short: c })), refs: REFS, players: up(code), fixtures: [...past(code), ...fixtures(code)], fxstats: stats(code), bookings: { rounds: 29, apps: apps(code) }, injuries: null, model: MODEL, sim: null };
     asked.length = 0; P.prepare(L);
     assert.ok(asked.length > 0 && asked.every((a) => a[0] === L.players && a[1] === L.bookings && a[2] === L.fixtures), `${code}: whose minutes count is asked without the league's ledger or its fixtures`);
   }
-  assert.ok(given.length === 1 && given[0].fixtures && given[0].fixtures[0].id === fixtures('PL')[0].id && given[0].ledger, 'the Premier League model is not given its fixtures');
+  assert.ok(given.length === 1 && given[0].fixtures && given[0].fixtures[0].id === past('PL')[0].id && given[0].ledger, 'the Premier League model is not given its fixtures');
 }
 ok('the prices are the fixed answers for this version of the record');
 
@@ -452,6 +461,12 @@ ok('the prices are the fixed answers for this version of the record');
   assert.ok(soon(60000) === 2 && soon(0) < 2, 'the old job waits until twelve hours before, no more and no less');
   assert.deepEqual(id(go({ ...begun.acca, now: T0 - 12 * H }).rounds[0].lost), [], 'twelve hours before, the old job saves them all');
   assert.equal(go({ accas: [{ league: 'PL', matchday: 30, legs: [{}] }] }).rounds[0].begun, false, "another league's acca begins this one's round");
+  /* The days ahead: nothing before a round opens, then each nameless match until twelve
+     hours before it, and nothing after that. */
+  const day = Date.parse('2031-01-10T00:00:00Z'), one = (h, more) => ({ league: 'LL', kickoff: new Date(day + h * H).toISOString(), ref_carded: false, ...more });
+  const later = ahead((t) => (t < day + 5 * H ? [] : [one(30), one(40), one(41, { ref_carded: true })]), day, 60);
+  assert.deepEqual(later.map((s) => [(s.from - day) / H, (s.to - day) / H, s.n]), [[0, 5, 0], [5, 18, 2], [18, 28, 1], [28, 61, 0]], 'the days ahead are worked out wrongly');
+  assert.deepEqual(later[1].by, { LL: 2 });
   const tool = readFileSync(join(root, 'scripts', 'release-check.mjs'), 'utf8');
   assert.ok(!/supabase|SERVICE_ROLE|rest\/v1/i.test(tool.slice(tool.indexOf('import '))), 'release-check reads the database');
   const job = readFileSync(join(root, '.github', 'workflows', 'accas.yml'), 'utf8').replace(/^\s*#.*$/gm, '');

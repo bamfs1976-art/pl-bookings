@@ -554,6 +554,19 @@
     return ps.slice(listed).map((p) => ({ name: 'Starter not in our list', club, pre: p, match: p }));
   }
 
+  /* The live view's rows for sideCards' `rest`. A man with no record is named once
+     he is booked, so that his card is taken off what is still to come. */
+  function inPlayRest(club, rest, states) {
+    return (rest || []).map((r) => ({ name: r.p && states && states[club + '|' + r.p.n] ? r.p.n : r.n, club, pre: r.prob, match: r.prob }));
+  }
+
+  /* Said once under a list of a side's likeliest players, when it is true of a side
+     there: sideCards' `rest` has a man of ours who is in the total and not listed. */
+  function unlistedNote(sides) {
+    return (sides || []).some((s) => s && (s.rest || []).some((r) => r.p))
+      ? ' Some players count in the match total but are not listed, because we have no booking record for them.' : '';
+  }
+
   /* What a page says about the team sheets behind a match's numbers. */
   function lineupStatus(m) {
     if (!m || !m.xi) return 'Line-ups not confirmed';
@@ -2017,50 +2030,162 @@
     return w;
   }
 
-  /* WHOSE MINUTES ARE THEY. A Premier League squad row marked EFL is a man who
-     came up from the division below, and its `min` is LAST season's there. Set
-     beside team-mates on this season's minutes, one who has not played since
-     August took a regular's share of his side's cards. So this gives the minutes
-     a player's share is worked out from:
+  /* WHOSE MINUTES ARE THEY. A player who came up from the division below (EFL on
+     the Premier League's rows, L1, SEG and SB on the others) has LAST season's
+     minutes there in `min`. Set beside team-mates on this season's, one who has
+     not played since August took a regular's share of his side's cards. So this
+     gives the minutes a player's share is worked out from. His rate still comes
+     from `min`.
 
-     - Any other row: his `min`, as before.
-     - An EFL row, once the squads are on this season: the minutes the bookings
-       ledger has for him at this club, found by his feed number. It keeps his last
-       five games, and not every game's minutes. What it does not have counts as
-       none, so a man who has not played has no share at all.
+     - Premier League, an EFL row: the minutes the bookings ledger has for him at
+       this club, found by his feed number. It keeps his last five games, and not
+       every game's minutes. What it does not have counts as none.
+     - The other three: `sm`, his minutes at this club this season, whatever his row
+       is marked. None written down counts as none, so a man who has not played
+       has no share at all. A man with no rate (NEW) has his minutes too: he plays
+       them, so his team-mates do not. sideCards says what he counts for.
+     - Any other Premier League row: his `min`, as before.
 
      WHEN. The squads turn over to this season at about six rounds
      (scripts/form-season.mjs). Until then every row is last season's, and one man
      on two games beside ten on thirty-eight would have no share, so all of them
      stay on last season. The rows say which season they are: the busiest man of a
      season being played cannot have more minutes than there have been, give or
-     take SHARE_SPARE rounds for a ledger a few days behind. With no ledger
-     nothing is known, and nothing changes.
+     take SHARE_SPARE rounds. How many there have been is the ledger's rounds for
+     the Premier League and the most anyone has in `sm` for the others. With
+     neither, nothing is known, and nothing changes.
+
+     IN AUGUST the ledger can still be last season's, 38 rounds long. `fixtures`,
+     the league's list, says which season it is: a ledger from another one is not
+     read, and a ledger cannot have more rounds than the list has had. A caller
+     without the list goes by the ledger alone.
 
      NEVER AN EMPTY SIDE. A club must have eleven men on this season's minutes, or
-     its EFL rows stay as they were.
+     its rows stay as they were.
+
+     `full(club)` on the answer is the player-minutes a club has had this season,
+     eleven a game, for a club of the other three that is on them. It is null for
+     every other club, and those go by minuteWeights as before.
 
      The live feed's minutes are not used: only one page has them, and the same
      match would then read differently on the others. */
-  const SHARE_SPARE = 3;
-  function shareMinutes(players, ledger) {
-    const list = Array.isArray(players) ? players : [], rounds = Number(ledger && ledger.rounds) || 0;
-    const mins = (p) => Number(p && p.min) || 0, on = {}, played = {};
+  const SHARE_SPARE = 3, SHARE_OWN = ['EFLC', 'LL', 'SA'];
+  /* The year a list of matches starts in: '2026-27' is 2026. */
+  function seasonStart(fixtures) {
+    const first = (Array.isArray(fixtures) ? fixtures : []).map((f) => Date.parse(f && f.d)).filter(isFinite)
+      .reduce((a, b) => Math.min(a, b), Infinity);
+    if (!isFinite(first)) return null;
+    const d = new Date(first);
+    return d.getUTCFullYear() - (d.getUTCMonth() < 5 ? 1 : 0);
+  }
+  function shareMinutes(players, ledger, fixtures) {
+    const list = Array.isArray(players) ? players : [];
+    const num = (v) => Number(v) || 0, on = {}, played = {}, asBefore = (p) => (p ? p.min : 0);
+    const own = list.reduce((b, p) => b || (p && SHARE_OWN.indexOf(p.b) >= 0 ? p.b : null), null);
+    const starts = seasonStart(fixtures), says = parseInt(ledger && ledger.season, 10);
+    if (starts != null && isFinite(says) && says !== starts) return asBefore;
+
+    let now, rounds;
+    if (own) {
+      now = (p) => num(p.sm);
+      rounds = list.reduce((m, p) => Math.max(m, num(p && p.sm)), 0) / MATCH_MINUTES;
+    } else {
+      ((ledger && ledger.apps) || []).forEach((a) => {
+        if (a.id != null) played[a.c + '|' + a.id] = (a.m || []).reduce((t, m) => t + num(m), 0);
+      });
+      now = (p) => {
+        if (p.b !== 'EFL') return p.min;
+        const id = /\/players\/(\d+)\./.exec(p.ph || '');
+        return (id && played[p.c + '|' + id[1]]) || 0;
+      };
+      rounds = num(ledger && ledger.rounds);
+      if (starts != null) rounds = Math.min(rounds, roundsPlayed(fixtures).length);
+    }
     let most = 0;
     list.forEach((p) => {
-      if (p.b !== 'PL' || !(mins(p) > 0)) return;
-      most = Math.max(most, mins(p));
-      on[p.c] = (on[p.c] || 0) + 1;
+      if (!p) return;
+      if (p.b === (own || 'PL')) most = Math.max(most, num(p.min));
+      if (own ? now(p) > 0 : p.b === 'PL' && num(p.min) > 0) on[p.c] = (on[p.c] || 0) + 1;
     });
-    const turned = rounds > 0 && most > 0 && most <= (rounds + SHARE_SPARE) * MATCH_MINUTES;
-    ((ledger && ledger.apps) || []).forEach((a) => {
-      if (a.id != null) played[a.c + '|' + a.id] = (a.m || []).reduce((t, m) => t + (Number(m) || 0), 0);
-    });
-    return (p) => {
-      if (!turned || !p || p.b !== 'EFL' || !(on[p.c] >= XI_SIZE)) return p ? p.min : 0;
-      const id = /\/players\/(\d+)\./.exec(p.ph || '');
-      return (id && played[p.c + '|' + id[1]]) || 0;
+    if (!(rounds > 0 && most > 0 && most <= (rounds + SHARE_SPARE) * MATCH_MINUTES)) return asBefore;
+    const share = (p) => (p && on[p.c] >= XI_SIZE ? now(p) : asBefore(p));
+    if (own) {
+      const games = {}, sum = {};
+      (fixtures || []).forEach((f) => { if (isPlayed(f)) [f.h, f.a].forEach((c) => { games[c] = (games[c] || 0) + 1; }); });
+      list.forEach((p) => { if (p) sum[p.c] = (sum[p.c] || 0) + now(p); });
+      share.full = (c) => (on[c] >= XI_SIZE ? Math.max(sum[c], (games[c] || 0) * XI_SIZE * MATCH_MINUTES) : null);
+    }
+    return share;
+  }
+
+  /* ONE SIDE OF ONE MATCH in the Championship, La Liga and Serie A: each man's
+     chance of a card, and the chances the total is added up from. Every page and
+     the connector call this, so a match has one answer.
+
+     HIS SHARE is his minutes this season over the minutes his club has had, or his
+     part of the eleven on the team sheet. It is never more than he has played: the
+     eleven used to be spread over the men with a rate, so at a promoted club, where
+     men with none play up to half the minutes, the rest were given their games. A
+     man who played half of them was priced as if he played them all.
+
+     NO RATE (NEW). His own few games this season were tried as one and did no better
+     on past rounds than the average for his position, so the average is what he
+     counts for. He is in the total and on no list: a chance that is only his position's
+     says nothing about him.
+
+     NOT IN THE FILE. Minutes the squad file cannot account for (a man since sold)
+     are played by somebody. They count at the average of the men who are listed.
+
+     A MAN WHO MOVED inside the division has his old club's games in `min` and `yc`,
+     and sometimes a few of this club's: data/topup_cards.py adds a booking the season
+     figures lack, with that game's minutes, or ninety if none are written down. When
+     he has played more for this one, `sc` and `sm` are the longer record and his rate
+     comes from them, or a card in one early game would put him first.
+
+     o: { players, share (from shareMinutes), club, factor, opponent, roles }. `rest`
+     is the men in the total and on no list. docs/model.md has the test. */
+  function sideCards(o) {
+    const share = o.share || ((p) => p.min), roles = o.roles || null, num = (v) => Number(v) || 0;
+    const mine = o.players.filter((p) => p.c === o.club);
+    const season = share.full ? share.full(o.club) : null, full = roles ? null : season;
+    const plays = (p) => (roles ? !!roles[p.n] : num(share(p)) > 0);
+    /* A listed man the sheet leaves out stays on the list with no share. */
+    const rated = mine.filter((p) => p._y90 != null && (plays(p) || num(share(p)) > 0));
+    const others = mine.filter((p) => p._y90 == null && plays(p) && (roles || full));
+    if (!rated.length && !others.length) return null;
+    const men = rated.concat(others), named = men.map((p) => (roles && roles[p.n]) || null);
+    const w = roles ? xiWeights(named, unknownStarters(roles))
+      : full ? men.map((p) => Math.min(1, share(p) * XI_SIZE / full))
+        : minuteWeights(men.map(share), XI_SIZE);
+
+    const sums = {};
+    const usual = (pos) => {
+      if (!sums.all) {
+        sums.all = [0, 0];
+        o.players.forEach((p) => {
+          if (!(num(p.min) > 0) || p.y == null) return;
+          [sums.all, p.p ? (sums['p' + p.p] = sums['p' + p.p] || [0, 0]) : null].forEach((s) => { if (s) { s[0] += p.y * p.min; s[1] += num(p.min); } });
+        });
+      }
+      const s = (pos && sums['p' + pos]) || sums.all;
+      return s[1] ? s[0] / s[1] : 0.15;
     };
+    const chance = (y, x) => pCardFromLambda(cardLambda(y, Math.max(0, x) * MATCH_MINUTES, { ref: o.factor, opponent: o.opponent })) || 0;
+    const all = rated.map((p, i) => {
+      const moved = season && SHARE_OWN.indexOf(p.b) >= 0 && p.sc != null && num(p.sm) > num(p.min);
+      const yc = moved ? p.sc : p.yc, mins = moved ? p.sm : p.min;
+      const y90 = moved ? shrinkRate(yc, mins, usual(p.p), SHRINK_MATCHES) : p._y90;
+      return { p, prob: chance(y90, w[i]), weight: w[i], expMin: Math.max(0, w[i]) * MATCH_MINUTES, y90, yc, mins };
+    });
+    const rest = others.map((p, i) => ({ p, n: 'A player with no record yet', prob: chance(usual(p.p), w[rated.length + i]) }));
+    if (full) {
+      let gap = XI_SIZE - w.reduce((a, b) => a + b, 0);
+      const seen = all.concat(rest), lam = seen.reduce((t, r) => t - Math.log(1 - r.prob), 0) / (XI_SIZE - gap);
+      for (; gap > 1e-9; gap -= 1) rest.push({ n: 'A player not in our list', prob: pCardFromLambda(lam * Math.min(1, gap)) });
+    }
+    const ps = fillUnknownStarter(all.concat(rest).map((r) => r.prob), named, roles, unlistedScale(roles, o.club, o.players));
+    ps.slice(all.length + rest.length).forEach((prob) => rest.push({ n: 'Starter not in our list', prob }));
+    return { ps, all, rest, top: all.slice().sort((a, b) => b.prob - a.prob).slice(0, 4) };
   }
 
   /* Per-player card chances for a side, scaled to expected minutes. */
@@ -3630,12 +3755,12 @@
     per90, liveRate, joinLooksRight, foldLetters, MIN_LIVE_MINUTES,
     lineupMinutes, xiWeights, SUBS_USED, SUB_MINUTES,
     playerKeys, matchSquadName, lineupRoles, unknownStarters, fillUnknownStarter, unlistedScale,
-    unlistedStarter, lineupStatus, currentRound, isPlayed, PLAYED_STATUS,
+    unlistedStarter, inPlayRest, unlistedNote, lineupStatus, currentRound, isPlayed, PLAYED_STATUS,
     marketProb, marketProbDeVig, valuePoint, TYPICAL_CARD_MARGIN, TYPICAL_GOAL_MARGIN,
     cardCountDist, probOverCards, expectedCards, probBothCarded, probBothAtLeast, teamCardMarkets,
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
-    minuteWeights, shareMinutes, matchLambdas, lambdasFromWeights,
+    minuteWeights, shareMinutes, sideCards, matchLambdas, lambdasFromWeights,
     venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, roundsPlayed, roundsText, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES, recordVersion, olderRecordVersion, onPageBasis,

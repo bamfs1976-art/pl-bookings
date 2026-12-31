@@ -728,7 +728,7 @@ function cmdSql() {
    number the page had stopped showing by kick-off. A match is saved when its
    referee is known and has a card record, or WAIT_H hours before kick-off without
    one, whichever comes first. Players and match alike. */
-const WAIT_H = 12;
+const WAIT_H = 18;
 const isDue = (kickoff, rated, now) => !kickoff || rated || Date.parse(kickoff) - now <= WAIT_H * 3600000;
 
 async function cmdPredict() {

@@ -253,16 +253,39 @@ ok('the connector gives the page\'s chance, and the full-match one under its own
   assert.match(lift('index.html', 'fixtureCardHtml', ''), /class="cand-basis faint">Chance of a card if he plays the full match\./, 'a match on /pl does not say its chances are for a full match');
   for (const [what, re] of [['the players table', /title="[^"]*if he plays the full match[^"]*"><button data-sort="ip"/], ['the key', /50%\+ chance of a card if he plays the full match/], ['the guide', /playing time/]]) assert.match(p, re, `/pl: ${what} does not say which chance it is`);
 }
+/* SOME MEN ARE IN THE TOTAL AND ON NO LIST. Said once under the likeliest players, on
+   Today, /matches, /match, /europe and the three league pages, and only when it is true. */
+{
+  const man = (n, y) => ({ c: 'AAA', n, p: 'MF', min: y == null ? 0 : 900, yc: y, y: y && y / 10, _y90: y == null ? null : 0.2 });
+  const share = (p) => p.m ?? 900; share.full = () => 9900;
+  const side = (men) => C.sideCards({ players: men, share, club: 'AAA', factor: 1, opponent: 1 });
+  const ours = Array.from({ length: 11 }, (_, i) => man(`P${i}`, 2)), said = C.unlistedNote([side(ours), side([...ours.slice(1), man('New', null)])]);
+  assert.equal(said, ' Some players count in the match total but are not listed, because we have no booking record for them.');
+  assert.equal(C.unlistedNote([side(ours), side(ours)]), '', 'it is said when everyone is listed');
+  assert.equal(C.unlistedNote([side(ours.slice(1)), null]), '', 'a gap in our list is not a man with no record');
+  const page = read('today.html'), body = (n) => lift('today.html', n, '  ');
+  const own = vm.runInContext(`(${body('unlistedNote').trim()})`, vm.createContext({ C }));
+  assert.equal(own([{ home: side(ours), away: side([...ours.slice(1), man('New', null)]) }]), said);
+  assert.equal(vm.runInContext(`(${body('unlistedNote').trim()})`, vm.createContext({ C: {} }))([]), '', 'an older core.js stops the page');
+  for (const [fn, re] of [['matchHTML', /unlistedNote\(\[p\]\)/], ['renderEurope', /unlistedNote\(TIES\)/]]) assert.match(body(fn), re, `${fn} does not say that some players are not listed`);
+  assert.equal((page.match(/chanceNote\(\)\s*\+ unlistedNote\((rows|keys\.reduce)/g) || []).length, 2, 'Today or the match list does not say that some players are not listed');
+  for (const f of ['eflc.html', 'laliga.html', 'seriea.html']) assert.match(read(f), /\$\('#mdNote'\)\.textContent = 'Ranked[^;]*C\.unlistedNote\(list\.reduce/, `${f}: does not say that some players are not listed`);
+}
+ok('a page says when some players are in the total and on no list');
+
 /* /pl's own percentages assume a full match, so no page may say that they compare
    directly with another league's. */
 {
   const files = readdirSync(root).filter((f) => f.endsWith('.html'));
   for (const f of files) {
     const text = read(f).replace(/\s+/g, ' ');
-    for (const m of text.matchAll(/percentages[^.]{0,60}compare directly/g)) {
-      const near_ = text.slice(Math.max(0, m.index - 260), m.index + 420);
+    /* In any words: "compare directly", "directly comparable", "compared directly".
+       Two lines
+       are about other things: rates from one division, and yellows in two places. */
+    for (const m of text.replace(/Same division, directly comparable\.|so the two numbers are directly comparable\./g, (x) => ' '.repeat(x.length)).matchAll(/compar\w*\s+(?:\w+\s+){0,2}directly|directly\s+(?:\w+\s+)?compar|like[- ]for[- ]like|\b(?:same|equal|common) (?:basis|footing|yardstick)\b|\bon a par\b|compar\w*\s+(?:\w+\s+){0,4}(?:the|all|our) four (?:leagues|divisions)|(?:the|all|our) four (?:leagues|divisions)(?:\s+\w+){0,3}\s+compar/gi)) {
+      const near_ = text.slice(m.index, m.index + 330);
       assert.ok(f !== 'index.html', '/pl says its percentages compare directly with another league');
-      assert.ok(/chanceNote\(\)/.test(near_) || /the Premier League page[^.]*full match/i.test(near_), `${f}: says the percentages compare directly, and not that the Premier League page's do not`);
+      assert.ok(/^[^;]{0,60}chanceNote\(\)/.test(near_) || /the Premier League page[^.]*full match/i.test(near_), `${f}: says the percentages compare directly, and not that the Premier League page's do not`);
     }
   }
   const tour = /sel:"\.leaguebar"[^\n]*/.exec(read('index.html'))[0];

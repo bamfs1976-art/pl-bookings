@@ -113,10 +113,10 @@ const WEEKS = ['2027-01-01T09:25', '2027-01-02T12:25', '2027-01-04T18:25', '2027
   '2027-01-11T19:25', '2027-01-11T20:25', '2027-01-16T10:25', '2027-01-16T16:25', '2027-01-18T19:25'];
 
 t('an ordinary week: a round opens when the one before has kicked off, not sooner', () => {
-  /* With a referee named and with none: nameless, each match waits for its own last twelve hours. */
+  /* With a referee named and with none: nameless, each match waits for its own last eighteen hours. */
   const none = season(0, null);
   let d = walk(['2027-01-04T20:25'], none);
-  assert.ok(!logged(d, 190) && !players(d, 190).length, 'a match with no referee is logged more than twelve hours ahead');
+  assert.ok(!logged(d, 190) && !players(d, 190).length, 'a match with no referee is logged more than eighteen hours ahead');
   d = walk(WEEKS.slice(4), none);
   none.filter((f) => f.r === 19 || f.r === 20).forEach((f) => properly(d, f));
   writeFileSync(DB, EMPTY);
@@ -178,7 +178,7 @@ t('a match moved in among the following round does not log that round early', ()
 });
 
 /* GitHub starts the hourly job late: 24.8 hours apart at the worst measured. The
-   referee is named here. A match with none waits for the last twelve hours, which
+   referee is named here. A match with none waits for the last eighteen hours, which
    a gap like this can still jump clean over. */
 const RARE = (from, to, gap) => { const a = []; for (let x = T(from); x < T(to); x += gap * 36e5) a.push(new Date(x).toISOString().slice(0, 16)); return a; };
 const caught = (d, f) => {
@@ -223,16 +223,16 @@ t('a lone match is not logged two days early, before the team news', () => {
   assert.ok(players(d, MOVED).length, 'not logged 35 hours ahead');
 });
 
-t('a match with no referee waits until twelve hours before kick-off, players and all', () => {
+t('a match with no referee waits until eighteen hours before kick-off, players and all', () => {
   const L = move(S, MOVED, { d: iso('2027-01-28T19:45'), ref: null });
-  let d = walk(['2027-01-28T06:45'], L);
-  assert.ok(!players(d, MOVED).length && !logged(d, MOVED), 'logged 13 hours ahead with no referee');
+  let d = walk(['2027-01-28T00:45'], L);
+  assert.ok(!players(d, MOVED).length && !logged(d, MOVED), 'logged 19 hours ahead with no referee');
   /* One who is named but has no card record is no more use to a price than none. */
-  d = walk(['2027-01-28T06:45'], move(L, MOVED, { ref: 'Nobody Knows' }));
-  assert.ok(!players(d, MOVED).length && !logged(d, MOVED), 'logged 13 hours ahead with a referee we have no record of');
-  d = walk(['2027-01-28T08:45'], L);
+  d = walk(['2027-01-28T00:45'], move(L, MOVED, { ref: 'Nobody Knows' }));
+  assert.ok(!players(d, MOVED).length && !logged(d, MOVED), 'logged 19 hours ahead with a referee we have no record of');
+  d = walk(['2027-01-28T02:45'], L);
   const row = logged(d, MOVED);
-  assert.ok(row, 'not logged 11 hours ahead, and the next run can be too late');
+  assert.ok(row, 'not logged 17 hours ahead, and the next run can be too late');
   assert.equal(row.ref_carded, false);
   properly(d, L.find((f) => f.id === MOVED));
   /* And named, it does not wait. What was saved is what is graded: a name that comes later changes nothing. */
@@ -240,7 +240,7 @@ t('a match with no referee waits until twelve hours before kick-off, players and
   d = walk(['2027-01-28T10:45'], move(L, MOVED, { ref: 'Rated Official' }));
   assert.equal(JSON.stringify([d.plb_card_predictions, d.plb_match_predictions]), was, 'saved again once the referee was named');
   writeFileSync(DB, EMPTY);
-  d = walk(['2027-01-28T06:45'], move(L, MOVED, { ref: 'Rated Official' }));
+  d = walk(['2027-01-28T00:45'], move(L, MOVED, { ref: 'Rated Official' }));
   assert.ok(logged(d, MOVED).ref_carded && players(d, MOVED).every((r) => r.referee === 'Rated Official'), 'the referee is named, and it still waits');
 });
 

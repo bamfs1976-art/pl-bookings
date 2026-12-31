@@ -13,8 +13,12 @@
  * WHAT IT CANNOT SEE. The site does not show a forecast until its match is graded.
  * So "saved" here is only what was seen. The rest is worked out from the old job's
  * own rule: it saves a round's players when it logs the acca, and a match forecast
- * once the referee has a card record, or twelve hours before kick-off. "Should be
+ * once the referee has a card record, or twelve hours before kick-off (the new one: eighteen). "Should be
  * saved" means a run after that moment has it. Look at the last run to be sure.
+ *
+ * THE DAYS AHEAD. It then says what a release at each later hour would lose. That
+ * takes every round open by then as begun, and no more referees as named, so it is
+ * the most that could be lost. A referee named in time only makes it less.
  *
  * Exits 1 when something would be lost, 2 when the site could not be read.
  */
@@ -63,6 +67,19 @@ export function say(p, now) {
   return lines.join('\n');
 }
 
+/* What a release at each hour would lose, at worst, as stretches with one answer.
+   `openAt(t)` is every league's open matches at that hour. */
+export function ahead(openAt, now, hours = 168) {
+  const out = [];
+  for (let h = 0; h <= hours; h++) {
+    const t = now + h * 3600000, lost = openAt(t).filter((r) => r.kickoff && Date.parse(r.kickoff) > t && !r.ref_carded && Date.parse(r.kickoff) - t > OLD_WAIT_H * 3600000);
+    const by = {}; for (const r of lost) by[r.league] = (by[r.league] || 0) + 1;
+    const key = JSON.stringify(by), last = out[out.length - 1];
+    if (last && last.key === key) last.to = t + 3600000; else out.push({ from: t, to: t + 3600000, n: lost.length, by, key });
+  }
+  return out.map(({ key, ...o }) => o);
+}
+
 async function main() {
   const A = await import('./accas.mjs'), site = `https://${C.SITE}`, now = Date.now();
   const ask = async (league) => {
@@ -92,6 +109,11 @@ async function main() {
   }
   console.log(lost ? `${lost} match forecast${lost === 1 ? '' : 's'} would be lost. Better to wait until their referees are named or it is under ${OLD_WAIT_H} hours to kick-off, and the job has run.`
     : 'Nothing is known to be lost. Check that the job has run since the last referee was named.');
+  const list = Object.fromEntries(A.LEAGUES.map((L) => [L.code, L])), at = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+  const spans = ahead((t) => Object.entries(list).flatMap(([league, L]) => A.matchesFor(L, t).rows.map((r) => ({ ...r, league }))), now);
+  const least = Math.min(...spans.map((s) => s.n));
+  console.log('\nThe next seven days, at worst (UTC, if no more referees are named):');
+  for (const s of spans) console.log(`  ${at(s.from)} to ${at(s.to)}  ${s.n}${s.n ? ` (${Object.entries(s.by).map(([c, n]) => `${NAMES[c]} ${n}`).join(', ')})` : ''}${s.n === least ? '  smallest' : ''}`);
   process.exitCode = lost ? 1 : 0;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();

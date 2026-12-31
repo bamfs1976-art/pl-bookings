@@ -89,7 +89,7 @@ function makeLeague(code, over) {
    Error for a request that fails. The match record must change three elements
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
-const PAGE = ['calledOff', 'unconfirmed', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
+const PAGE = ['unlistedNote', 'calledOff', 'unconfirmed', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
   'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'matchCardFor', 'sendCard', 'shareFixture',
   'matchFromQuery', 'loggedRow', 'resultCells', 'matchHTML', 'renderMatch'];
 const HELPERS = PAGE.map(fnSource).join('\n');

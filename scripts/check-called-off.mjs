@@ -50,7 +50,7 @@ function fnSource(src, name, page) {
 /* ---- 1. today.html ------------------------------------------------------- */
 const today = read('today.html') + read('assets/pricing.js');
 const DAY = '2026-12-30';
-const NAMES = ['chanceNote', 'calledOff', 'playable', 'rowsFor', 'dayLegs', 'weekPool', 'mix', 'windowCounts', 'renderCombos',
+const NAMES = ['chanceNote', 'unlistedNote', 'calledOff', 'playable', 'rowsFor', 'dayLegs', 'weekPool', 'mix', 'windowCounts', 'renderCombos',
   'dayGroupHTML', 'dayCardFor', 'shareDay', 'dayOrder', 'dayRow', 'dayShares', 'clubName', 'kickedOff', 'cardDay', 'resultsTo', 'candidates', 'cardName', 'rowList', 'legList', 'riskList', 'playerStatus', 'rolesFor', 'injuryMark', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
   'selected', 'leaguesOn', 'dayKey', 'n1', 'esc', 'pct'];
 

@@ -286,15 +286,17 @@ export function playerCheck(name, code) {
   const isOut = !!avail && avail.status === 'OUT';
   const rated = !isOut && !!row && (g.pl ? prob != null : p._y90 != null);
   const isHome = fx.h === p.c;
+  /* `minutes` is what his rate comes from. For a man up from the division below
+     that is last season, and his share of a match is not. */
+  const from = !g.pl && row ? row : { yc: p.yc, mins: p.min, y90: p._y90 };
+  const counted = g.L.shareMin(p) === from.mins ? {} : { minutes_counted: g.L.shareMin(p) };
   let inputs;
   if (g.pl) {
     const sim = g.pl.simFor(fx.h, fx.a);
     inputs = {
       engine: 'Premier League page model (assets/plmodel.js): season base price, then referee, derby, venue, game state, opponent and ban terms on the odds scale, then his share of the match',
       minutes: p.min, yellows: p.yc,
-      /* `minutes` is what his rate comes from. For a man up from the Championship
-         that is last season, and his share of a match is not. */
-      ...(g.pl.shareMin(p) === p.min ? {} : { minutes_counted: g.pl.shareMin(p) }),
+      ...counted,
       minutes_weight: row && row.full > 0 ? r4(row.prob / row.full) : null,
       base_prob: row ? r4(g.pl.pModelBase(p)) : null,
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,
@@ -306,8 +308,7 @@ export function playerCheck(name, code) {
   } else {
     inputs = {
       engine: sp.xi ? 'season rate shrunk to his position, over the confirmed XI\'s minutes' : 'season rate shrunk to his position, over his expected minutes',
-      minutes: p.min, yellows: p.yc,
-      ...(g.L.shareMin(p) === p.min ? {} : { minutes_counted: g.L.shareMin(p) }), y90_shrunk: p._y90 == null ? null : r4(p._y90),
+      minutes: from.mins, yellows: from.yc, ...counted, y90_shrunk: from.y90 == null ? null : r4(from.y90),
       minutes_weight: row ? r4(row.weight) : null,
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,
       derby: ctx.derby, derby_boost: ctx.derby ? 1.08 : 1,
@@ -319,7 +320,9 @@ export function playerCheck(name, code) {
       ? `Out of this match${avail.reason ? ` (${avail.reason})` : ''}, so the desk gives him no price.`
       : g.pl
       ? 'Not rated: no usable record this season, or flagged unavailable, so the desk gives him no price. That is not a 0% chance.'
-      : 'Not rated: no league minutes this season, so the desk gives him no booking chance. That is a gap in the data, not a 0% chance.' }),
+      : p._y90 == null && Number(g.L.shareMin(p)) > 0
+      ? 'Not rated: he has played this season but has no usable record, so he counts in the match total at the average for his position and has no chance of his own.'
+      : 'Not rated: we have no minutes on file for him, so the desk gives him no booking chance. That is a gap in our data. He may have played, and it is not a 0% chance.' }),
     player: p.n, club: p.c, league: pick.lc, position: p.p || null,
     fixture: fixtureLabel(fx), fixture_id: fx.id, kickoff: fx.d, matchday: fx.r,
     prob: rated ? r4(prob) : null, ...(rated ? fullMatch(row) : {}), fair_odds: rated && prob > 0 ? fair(prob) : null, priced_odds: rated && prob > 0 ? priced(prob) : null,

@@ -779,7 +779,7 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
     const players = [dh, da, 'ZZZ'].flatMap((c) => Array.from({ length: 14 }, (_, i) =>
       ({ n: `${c} ${i}`, c, p: 'MF', min: 900 - 40 * i, _y90: 0.1 + 0.02 * i })));
     const desk = readFileSync(join(root, file), 'utf8');
-    const dc = { C, PLAYERS: players, FIXTURES: [], REFLIST: refs, XI_SHEETS: null, DRAW_CACHE: {},
+    const dc = { C, PLAYERS: players, shareMin: (p) => p.min, FIXTURES: [], REFLIST: refs, XI_SHEETS: null, DRAW_CACHE: {},
       refFor: (fx) => ({ ref: refs.find((r) => r.n === fx.ref) || null, appointed: !!fx.ref }) };
     vm.createContext(dc);
     vm.runInContext([line(desk, 'var LEAGUE = C.leagueRates(', file), line(desk, 'var DERBY_BOOST =', file),
