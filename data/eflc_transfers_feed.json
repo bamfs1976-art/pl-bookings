@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-09-01",
+  "since": "2026-09-02",
   "moves": [
     {
       "n": "C. Allen",
@@ -516,15 +516,6 @@
       "type": "Return from loan"
     },
     {
-      "n": "I. Jones",
-      "from": "Swansea",
-      "to": "Briton Ferry",
-      "fromCode": "SWA",
-      "toCode": null,
-      "date": "2026-09-29",
-      "type": "Free agent"
-    },
-    {
       "n": "H. Rylah",
       "from": "Solihull Moors",
       "to": "Charlton",
@@ -840,15 +831,6 @@
       "type": "Loan"
     },
     {
-      "n": "Oliver Smith",
-      "from": "Bolton",
-      "to": "Accrington ST",
-      "fromCode": "BOL",
-      "toCode": null,
-      "date": "2026-09-08",
-      "type": "Free agent"
-    },
-    {
       "n": "Olutayo Singerr",
       "from": "Portsmouth",
       "to": "AFC Totton",
@@ -1002,15 +984,6 @@
       "type": "Loan"
     },
     {
-      "n": "O. Thomas",
-      "from": "Bristol City",
-      "to": "Dunfermline",
-      "fromCode": "BRC",
-      "toCode": null,
-      "date": "2026-09-02",
-      "type": "Transfer"
-    },
-    {
       "n": "M. Clarke",
       "from": "Watford",
       "to": "Fulham U21",
@@ -1099,105 +1072,6 @@
       "toCode": null,
       "date": "2026-09-02",
       "type": "Free agent"
-    },
-    {
-      "n": "Ty Kimoni Barnett",
-      "from": "Wolves",
-      "to": "Crown Legacy",
-      "fromCode": "WOL",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "S. Johnstone",
-      "from": "Wolves",
-      "to": "Celtic",
-      "fromCode": "WOL",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Loan"
-    },
-    {
-      "n": "S. Eyob-Abraha",
-      "from": "Sheffield Utd",
-      "to": "Cracovia Krakow",
-      "fromCode": "SHU",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Whittaker",
-      "from": "Middlesbrough",
-      "to": "Colorado Rapids",
-      "fromCode": "MID",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "M. Adu-Poku",
-      "from": "Watford",
-      "to": "Newport County",
-      "fromCode": "WAT",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Loan"
-    },
-    {
-      "n": "L. Giles",
-      "from": "Cardiff",
-      "to": "Kidderminster Harriers",
-      "fromCode": "CAR",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Loan"
-    },
-    {
-      "n": "L. Foster",
-      "from": "Burnley",
-      "to": "Houston Dynamo",
-      "fromCode": "BUR",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Loan"
-    },
-    {
-      "n": "Juan Larios",
-      "from": "Southampton",
-      "to": "Eldense",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "J. Cotterill",
-      "from": "Swansea",
-      "to": "ST Johnstone",
-      "fromCode": "SWA",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "D. Downs",
-      "from": "Southampton",
-      "to": "St. Louis City",
-      "fromCode": "SOU",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Loan"
-    },
-    {
-      "n": "A. Forson",
-      "from": "Norwich",
-      "to": "Hapoel Beer Sheva",
-      "fromCode": "NOR",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Loan"
     }
   ]
 }

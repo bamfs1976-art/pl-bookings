@@ -445,25 +445,25 @@ const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
     assert.equal(top(p), 'Z. Hothead', 'a confirmed starter cannot lead');
     assert.match(text(picks(p).player), /Booked 3 times in 200 minutes this season\. Named in the starting team\.$/);
   }
-  /* A SHEET THAT IS OUT AND CANNOT BE READ. On 30 December Sunderland's named
-     "Timur Tuterov", who is "Tymur Tutierov" in the squad, so the whole side
-     went unread and a man absent from it could still lead the page. */
-  {
+  /* A SHEET THAT IS OUT AND CANNOT BE READ IN FULL: one starter who is not in
+     our list, then two, which is too many to price from. Either way a man
+     absent from it must not lead the page. */
+  for (const lost of [1, 2]) {
     const real_ = (lead, more = {}) => {
       const d = three(); star(d, 'laliga', 'AAA', { ...hot, ...more });
-      d.laliga.players.filter((p) => p.c === 'AAA')[5].n = 'Tymur Tutierov';
-      const n = squad(d, 'AAA').map((x) => (x === 'Tymur Tutierov' ? 'Timur Tuterov' : x));
+      const gone = squad(d, 'AAA').slice(5, 5 + lost);
+      const n = squad(d, 'AAA').map((x) => (gone.includes(x) ? ['Nobody Known', 'Someone Else'][gone.indexOf(x)] : x));
       let given;
       const p = open({ data: d, sheets: sheetFor(d, lead ? { start: n.slice(0, 11), sub: n.slice(11) } : { start: n.slice(1, 12), sub: n.slice(12) }),
         core: (c) => { const was = c.standouts; c.standouts = (rows) => was(given = rows);
-          assert.equal(c.lineupRoles({ start: n.slice(0, 11), sub: [] }, squad(d, 'AAA')), null, 'the case no longer has a sheet that cannot be read'); } });
+          const r = c.lineupRoles({ start: n.slice(0, 11), sub: [] }, squad(d, 'AAA')); assert.equal(r && c.unknownStarters(r), lost === 1 ? 1 : null, 'the case no longer has a sheet that cannot be read'); } });
       clean(p, 'a sheet that cannot be read');
       return { p, side: given.find((r) => r.league === 'LL' && r.id === 1).players.filter((x) => x.club === 'AAA') };
     };
     let { p, side } = real_(false);
     assert.notEqual(top(p), 'Z. Hothead', 'a man who is not on a sheet that cannot be read leads the page');
     assert.ok(!text(picks(p).double).includes('Hothead'));
-    assert.equal(side.length, 10, 'the ten starters who can be placed, and nobody else');
+    assert.equal(side.length, 11 - lost, 'the starters who can be placed, and nobody else');
     assert.ok(side.every((x) => x.confirmed && !x.mark));
     ({ p, side } = real_(true, { sm: 200, sc: 3 }));
     assert.equal(top(p), 'Z. Hothead', 'a starter named on a sheet that cannot be read is not confirmed');
@@ -707,12 +707,12 @@ for (const event of ['visibilitychange', 'pageshow']) {
   const page = (now = '2026-12-30T10:00:00Z', more = {}) => open({ data: small(), now, ...more });
   const count = (p) => { let n = 0, v = p.el('frontPicks').innerHTML; Object.defineProperty(p.el('frontPicks'), 'innerHTML', { get: () => v, set(x) { n++; v = x; } }); return () => n; };
   /* Whole sheets for both sides of a match, or for the home side alone, or
-     with one name on the away side that the squad does not have. */
+     with two names on the away side that the squad does not have. */
   const sheet = (id, key, h, a, how) => {
     const squad = small()[key].players, side = (c) => { const n = squad.filter((x) => x.c === c).map((x) => x.n); return { start: n.slice(0, 11), sub: n.slice(11) }; };
     const out = { [h]: side(h) };
     if (how !== 'one side') out[a] = side(a);
-    if (how === 'unread') out[a].start[4] = 'Nobody Known';
+    if (how === 'unread') out[a].start.splice(4, 2, 'Nobody Known', 'Someone Else');
     return { [id]: out };
   };
   const first = (how) => sheet(1, 'laliga', 'AAA', 'BBB', how);

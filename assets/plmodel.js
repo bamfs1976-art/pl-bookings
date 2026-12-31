@@ -214,15 +214,17 @@
         var s = cands.filter(function (x) { return x.p.c === c; });
         /* THE ONLY BRANCH, and both arms end in the same clamp — without roles
            this is the identical call it always was. */
+        var named = s.map(function (x) { return (r && r[x.p.n]) || null; });
         return r
-          ? C.lambdasFromWeights(s.map(function (x) { return x.prob; }),
-              C.xiWeights(s.map(function (x) { return r[x.p.n] || null; })))
+          ? C.fillUnknownStarter(C.lambdasFromWeights(s.map(function (x) { return x.prob; }),
+              C.xiWeights(named, C.unknownStarters(r))), named, r, C.unlistedScale(r, c, PLAYERS))
           : C.matchLambdas(s.map(function (x) { return x.prob; }),
                            s.map(function (x) { return x.p.min; }));
       };
       var b = C.teamCardMarkets(side(h, rh), side(a, ra), lines || [3.5, 4.5, 5.5]);
       b.thin = cands.length < 12;
       b.xi = !!(rh && ra);
+      b.xiUnknown = b.xi ? C.unknownStarters(rh) + C.unknownStarters(ra) : 0;
       return b;
     }
 
