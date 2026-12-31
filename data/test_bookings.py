@@ -219,6 +219,26 @@ check("while its card stays at one",
 long = B.merge(EMPTY, [app(i, i, "SEV", "A One") for i in range(1, 9)], "2026-27")
 check("only the last five appearances are kept", long["apps"][0]["r"], [4, 5, 6, 7, 8])
 
+# ---- A ROUND OUT OF ITS ORDER ---------------------------------------------
+# Round 9 brought forward to September, round 2 moved back to November. The
+# last five are the last five he PLAYED, so the early one ages out like any
+# other match and the late one counts as the latest.
+WHEN = {("SEV", r): "2026-%02d-%02d" % (m, d) for r, m, d in [
+    (1, 8, 15), (9, 9, 2), (3, 9, 5), (4, 9, 12), (5, 9, 19), (6, 9, 26), (7, 10, 3), (2, 11, 4)]}
+odd = [app(r, r, "SEV", "A One", yc=1 if r in (9, 2) else 0) for r in (1, 9, 3, 4, 5, 6, 7, 2)]
+moved = B.merge(EMPTY, odd, "2026-27", WHEN)
+check("the last five by date, not by round number", moved["apps"][0]["r"], [2, 4, 5, 6, 7])
+check("and the date the kept ones start from", moved["apps"][0].get("from"), "2026-09-12")
+check("a round at a time gives the same as all at once",
+      B.merge(B.merge(EMPTY, odd[:5], "2026-27", WHEN), odd[5:], "2026-27", WHEN)["apps"], moved["apps"])
+check("a run that drops nothing keeps the date it had",
+      B.merge(moved, [], "2026-27", WHEN)["apps"][0].get("from"), "2026-09-12")
+check("nothing dropped says no start date",
+      B.merge(EMPTY, odd[:4], "2026-27", WHEN)["apps"][0].get("from"), None)
+check("a round with no date falls back to the round numbers for him",
+      B.merge(EMPTY, odd, "2026-27", {k: v for k, v in WHEN.items() if k[1] != 9})["apps"][0]["r"],
+      [4, 5, 6, 7, 9])
+
 check("form reads most recent first",
       B.form_string([1, 2, 3, 5, 6], {"6": 1, "2": 1}), "10010")
 check("a second yellow is one booked match, not two",
@@ -226,7 +246,7 @@ check("a second yellow is one booked match, not two",
 check("fewer than five is fewer than five", B.form_string([2, 3], {}), "00")
 
 
-def form_with_squad(players, led):
+def form_with_squad(players, led, when=None):
     """Run attach_form against a written-out squad file for one league."""
     rows = ",\n".join('  {c:"%s",n:"%s"}' % (c, n) for c, n in players)
     name, konst = B.DATA_FOR["LL"]
@@ -234,7 +254,7 @@ def form_with_squad(players, led):
     keep = real.read_text(encoding="utf-8") if real.exists() else None
     try:
         real.write_text(f"const {konst} = [\n{rows},\n];\n", encoding="utf-8")
-        B.attach_form(led, "LL")
+        B.attach_form(led, "LL", when)
     finally:
         if keep is None:
             real.unlink()
@@ -282,6 +302,16 @@ check("one feed player claimed by two squad names gets no badge",
 check("the same club, or no badge",
       form_with_squad([("ATH", "Gorka Guruzeta")], led_of([("SEV", "Gorka Guruzeta", [1])])),
       {})
+order = led_of([("SEV", "Isaac Romero", [2, 5, 6, 7, 9])],
+               [{"n": "Isaac Romero", "c": "SEV", "rds": {"5": 1, "2": 1}}])
+order["apps"][0]["f"] = [4, 1, 2, 3, 5]
+check("form reads in the order the matches were played",
+      form_with_squad([("SEV", "Isaac Romero")], order, WHEN), {"SEV|Isaac Romero": "10010"})
+check("and so do the fouls", order["fouls"], {"SEV|Isaac Romero": "43215"})
+two = led_of([("SEV", "I. Romero", [9, 3, 4]), ("SEV", "Isaac Romero", [5, 6, 7])],
+             [{"n": "I. Romero", "c": "SEV", "rds": {"9": 1}}])
+check("one man under two spellings keeps his last five by date",
+      form_with_squad([("SEV", "Isaac Romero")], two, WHEN), {"SEV|Isaac Romero": "00000"})
 stale_form = led_of([("SEV", "Isaac Romero", [1])])
 stale_form["form"] = {"VAL|Gone": "11111"}
 check("form is rebuilt, never inherited",
@@ -432,9 +462,9 @@ if FAIL:
     for f in FAIL:
         print("  -", f)
     sys.exit(1)
-print(f"bookings ledger OK: {5 + 21 + 33 + 14 + 4 + 4 + 4} checks — second yellows counted once, the "
+print(f"bookings ledger OK: {5 + 21 + 33 + 14 + 4 + 4 + 4 + 9} checks — second yellows counted once, the "
       "merge keeps earlier rounds and never doubles a fixture, unbooked players "
-      "stay out, the last-five window slices on rounds, a face is attached "
+      "stay out, the last five are the last five played, a face is attached "
       "only to the man it belongs to, appearances survive a re-walk, the "
       "last-5 badge joins one man or none, one player is one row however the feed "
       "spells him (and an ambiguous name joins nobody), and the harvest can read the ledger")

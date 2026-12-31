@@ -629,8 +629,6 @@
   <section class="card" id="bookedRecentCard" data-for="booked" style="margin-top:14px" hidden>
     <div class="controls" style="margin-bottom:4px">
       <h2 style="font-size:16px">Top 10 in the last five rounds</h2>
-      <span class="spacer"></span>
-      <button class="mkt" type="button" data-book-share="recent">&#11015; Share</button>
     </div>
     <p class="faint" id="bookedRecentSub" style="font-size:12.5px;margin:0"></p>
     <div id="bookedRecent"></div>
@@ -656,7 +654,6 @@
         League
         <select id="bookedClubLeague"></select>
       </label>
-      <button class="mkt" type="button" data-book-share="clubs">&#11015; Share</button>
     </div>
     <div id="bookedClubs"></div>
   </section>
@@ -3439,32 +3436,40 @@
    * question about a league, and a league plays a round at a time. Slicing on
    * dates would put a Friday fixture and the following Monday's in different
    * windows depending on when the page was opened, and the leaderboard would
-   * change under a reader who had not moved.
+   * change under a reader who had not moved. Which rounds have been played is
+   * C.roundsPlayed: never the highest number, because a match can be brought
+   * forward from a round months away.
    */
   var RECENT_ROUNDS = 5;
 
-  function bookedRows(L, fromRound) {
+  function roundsPlayed(L) {
+    var played = C.roundsPlayed(L.fixtures);
+    /* No fixture list to read: the ledger's own count is all there is. */
+    if (!played.length) for (var r = 1; r <= (Number((L.bookings || {}).rounds) || 0); r++) played.push(r);
+    return played;
+  }
+  function recentRounds(L) {
+    return roundsPlayed(L).slice(-RECENT_ROUNDS).sort(function (a, b) { return a - b; });
+  }
+  /* The season total holds every card shown, so a match played ahead of its
+     round is counted, and the label says so. */
+  function throughText(L) {
+    var last = Math.max.apply(null, [0].concat(roundsPlayed(L)));
+    var early = (L.fixtures || []).filter(function (f) { return f.r > last && C.isPlayed(f); }).length;
+    return 'through round ' + last + (early ? ', and ' + early + (early === 1 ? ' match from a later round' : ' matches from later rounds') : '');
+  }
+
+  /* `rounds` counts those rounds only. Without it, the season. */
+  function bookedRows(L, rounds) {
     var led = L.bookings;
     if (!led || !led.players || !led.players.length) return [];
     var out = [];
     led.players.forEach(function (p) {
-      var n = 0;
-      for (var k in p.rds) {
-        if (!Object.prototype.hasOwnProperty.call(p.rds, k)) continue;
-        if (fromRound != null && Number(k) < fromRound) continue;
-        n += Number(p.rds[k]) || 0;
-      }
+      /* THE ROUNDS THEMSELVES, not only the total, so the total and the cells
+         beside it are the same sum. */
+      var cells = (rounds || Object.keys(p.rds)).map(function (rd) { return Number(p.rds[String(rd)]) || 0; });
+      var n = cells.reduce(function (a, x) { return a + x; }, 0);
       if (n > 0) {
-        /* THE ROUNDS THEMSELVES, not only the total. Carried on every row so
-           the recent table and its share card read the same cells rather than
-           each deriving them — the totals and the cells are the same sum. */
-        var cells = null;
-        if (fromRound != null) {
-          cells = [];
-          for (var rd = fromRound; rd <= (led.rounds || 0); rd++) {
-            cells.push(Number(p.rds[String(rd)]) || 0);
-          }
-        }
         /* THE FACE COMES OFF THE ROW, joined at build time by
            data/build_bookings.py against this division's own squads. The page
            does no name matching: the ledger writes a player the player-match
@@ -3473,7 +3478,7 @@
            one in the pipeline. `ph` is absent for a man the join refused —
            which it does whenever two players at the club match — and a
            monogram is the honest answer there. */
-        out.push({ L: L, n: p.n, c: p.c, cards: n, cells: cells, ph: p.ph || null });
+        out.push({ L: L, n: p.n, c: p.c, cards: n, cells: rounds ? cells : null, ph: p.ph || null });
       }
     });
     /* Most cards first; ties by club then name, so the order is stable
@@ -3482,12 +3487,6 @@
       return b.cards - a.cards || (a.c < b.c ? -1 : a.c > b.c ? 1 : 0)
         || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0);
     });
-  }
-
-  function recentFrom(L) {
-    var led = L.bookings;
-    if (!led) return null;
-    return Math.max(1, (Number(led.rounds) || 0) - RECENT_ROUNDS + 1);
   }
 
   function leaguesWithLedger() {
@@ -3659,32 +3658,29 @@
 
     /* ---- top 10 in each division ---- */
     host.innerHTML = withLedger.map(function (L) {
-      var rows = bookedRows(L, null);
+      var rows = bookedRows(L);
       return '<div class="bk-block"><h3 class="bk-h">'
         + '<a class="lg ' + esc(L.code) + '" href="' + esc(L.href) + '">'
         + esc(L.code) + '</a> ' + esc(L.name)
-        + ' <span class="faint">' + rows.length + ' booked · through round '
-        + (L.bookings.rounds || 0) + '</span></h3>'
+        + ' <span class="faint">' + rows.length + ' booked · ' + throughText(L) + '</span></h3>'
         + bookedTable(rows, 10, {}) + '</div>';
     }).join('');
     $('#bookedCard').hidden = false;
 
     /* ---- top 10 in the last five rounds ---- */
     $('#bookedRecent').innerHTML = withLedger.map(function (L) {
-      var from = recentFrom(L);
-      var rows = bookedRows(L, from);
-      var heads = [];
-      for (var rd = from; rd <= (L.bookings.rounds || 0); rd++) heads.push(rd);
+      var heads = recentRounds(L);
+      var rows = bookedRows(L, heads);
       return '<div class="bk-block"><h3 class="bk-h">'
         + '<a class="lg ' + esc(L.code) + '" href="' + esc(L.href) + '">'
         + esc(L.code) + '</a> ' + esc(L.name)
-        + ' <span class="faint">rounds ' + from + '\u2013' + (L.bookings.rounds || 0)
-        + '</span></h3>'
+        + ' <span class="faint">' + C.roundsText(heads) + '</span></h3>'
         + bookedTable(rows, 10, { rounds: heads }) + '</div>';
     }).join('');
-    $('#bookedRecentSub').textContent = 'The five most recent rounds each division has '
-      + 'played. Early in a season that is every round it has played, so this table and '
-      + 'the one above say the same thing until round six.';
+    $('#bookedRecentSub').textContent = 'The last five rounds each division has '
+      + 'played. Early in a season that is every round, so this table and the one above '
+      + 'say the same thing until round six. A match brought forward from a later round '
+      + 'is not counted here.';
     $('#bookedRecentCard').hidden = false;
 
     /* ---- booking streaks, every division together ---- */
@@ -3703,7 +3699,7 @@
       return !sel || !sel.value || L.code === sel.value;
     })[0] || withLedger[0];
     var byClub = {};
-    bookedRows(pick, null).forEach(function (r) {
+    bookedRows(pick).forEach(function (r) {
       (byClub[r.c] = byClub[r.c] || []).push(r);
     });
     /* EVERY club in the division, not only the ones with a booking. A club
@@ -3727,13 +3723,13 @@
     $('#bookedClubCard').hidden = false;
 
     var totals = withLedger.reduce(function (a, L) {
-      var rows = bookedRows(L, null);
+      var rows = bookedRows(L);
       a.players += rows.length;
       a.cards += rows.reduce(function (x, r) { return x + r.cards; }, 0);
       return a;
     }, { players: 0, cards: 0 });
     var top = withLedger.reduce(function (m, L) {
-      var r = bookedRows(L, null)[0];
+      var r = bookedRows(L)[0];
       return r && (!m || r.cards > m.cards) ? r : m;
     }, null);
     $('#statsBooked').innerHTML = ''
@@ -3744,11 +3740,7 @@
           + '</b><span>most booked</span></div>' : '');
   }
 
-  /* ---- the three share cards ---- */
-  /* All three go through S.rankCard, which chooses portrait or a landscape
-     grid from the number of panels. The page does not pick a shape; three
-     divisions and twenty-four clubs are different pictures and the data says
-     which. */
+  /* ---- the two share cards: most booked this season, and streaks ---- */
   function bookedShare(kind, btn) {
     if (!S || !S.rankCard) return;
     var withLedger = leaguesWithLedger();
@@ -3761,7 +3753,7 @@
         subtitle: 'Booked in 3+ of their last 5 · '
           + withLedger.map(function (L) { return L.code; }).join(' · ') + ' · 2026-27',
         rows: streakRows().slice(0, 10).map(function (r) {
-          return { n: r.n, c: r.c, code: r.L.code, ph: r.ph, dots: r.f.dots,
+          return { n: r.n, c: r.c, code: r.L.code, dots: r.f.dots,
                    hit: r.f.x + '/' + r.f.n,
                    season: r.y != null ? Number(r.y).toFixed(2) + ' yellows per 90' : '',
                    next: streakNext(r), prob: r.prob };
@@ -3778,59 +3770,17 @@
       });
       return;
     }
-    var spec, sel = $('#bookedClubLeague');
-    if (kind === 'clubs') {
-      var pick = withLedger.filter(function (L) {
-        return !sel || !sel.value || L.code === sel.value;
-      })[0] || withLedger[0];
-      var byClub = {};
-      bookedRows(pick, null).forEach(function (r) {
-        (byClub[r.c] = byClub[r.c] || []).push(r);
-      });
-      var clubs = (pick.clubs || []).map(function (c) { return c.short; })
-        .filter(Boolean).sort();
-      if (!clubs.length) clubs = Object.keys(byClub).sort();
-      spec = {
-        league: pick.code, limit: 5,
-        title: 'Most booked at every club',
-        subtitle: pick.name + ' \u00b7 2026-27 \u00b7 through round ' + (pick.bookings.rounds || 0),
-        panels: clubs.map(function (short) {
-          var cb = pick.clubBy[short] || { short: short };
-          return { title: clubName(pick, short), short: short, img: cb.img || null,
-                   rows: (byClub[short] || []).slice(0, 5).map(function (r) {
-                     return { n: r.n, v: r.cards, ph: r.ph };
-                   }) };
-        })
-      };
-    } else {
-      var recent = kind === 'recent';
-      spec = {
-        league: 'ALL', limit: 10,
-        /* ONE COLUMN when the rows carry cells. Five round markers plus a name
-           does not fit a third of a portrait card at any font worth reading. */
-        cols: recent ? 1 : null,
-        title: recent ? 'Most booked, last five rounds' : 'Most booked this season',
-        subtitle: withLedger.map(function (L) { return L.code; }).join(' \u00b7 ')
-          + ' \u00b7 2026-27',
-        panels: withLedger.map(function (L) {
-          var from = recent ? recentFrom(L) : null;
-          var heads = null;
-          if (recent) {
-            heads = [];
-            for (var rd = from; rd <= (L.bookings.rounds || 0); rd++) heads.push('R' + rd);
-          }
-          return {
-            code: L.code, title: L.name,
-            sub: recent ? 'rounds ' + from + '\u2013' + (L.bookings.rounds || 0)
-                        : 'through round ' + (L.bookings.rounds || 0),
-            cells: heads,
-            rows: bookedRows(L, from).slice(0, 10).map(function (r) {
-              return { n: r.n, c: r.c, v: r.cards, cells: r.cells, ph: r.ph };
-            })
-          };
-        })
-      };
-    }
+    var spec = {
+      league: 'ALL', limit: 10,
+      title: 'Most booked this season',
+      subtitle: withLedger.map(function (L) { return L.code; }).join(' \u00b7 ') + ' \u00b7 2026-27',
+      panels: withLedger.map(function (L) {
+        return {
+          code: L.code, title: L.name, sub: throughText(L),
+          rows: bookedRows(L).slice(0, 10).map(function (r) { return { n: r.n, c: r.c, v: r.cards }; })
+        };
+      })
+    };
     if (btn) { btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent;
                btn.textContent = 'Building\u2026'; }
     S.rankCard(spec).then(function (b) {

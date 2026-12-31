@@ -1096,6 +1096,32 @@
       }));
   }
 
+  /* The rounds a league has really played, in the order it played them. A round
+     counts once half its matches have finished, and takes its place from the
+     day of its middle one. So two matches of round 23 brought forward to
+     December do not make round 23 the latest, and one match moved to the spring
+     does not move its round. */
+  function roundsPlayed(fixtures) {
+    const by = {};
+    (fixtures || []).forEach((f) => {
+      if (f && f.r != null && f.d) (by[f.r] = by[f.r] || []).push(f);
+    });
+    return Object.keys(by).map((r) => {
+      const done = by[r].filter(isPlayed).map((f) => Date.parse(f.d)).sort((a, b) => a - b);
+      return done.length && done.length * 2 >= by[r].length ? { r: Number(r), at: done[(done.length - 1) >> 1] } : null;
+    }).filter(Boolean).sort((a, b) => a.at - b.at || a.r - b.r).map((x) => x.r);
+  }
+  /* "rounds 13–17", or "rounds 3, 5–8" when they are not next to each other. */
+  function roundsText(rounds) {
+    const list = (rounds || []).slice().sort((a, b) => a - b), runs = [];
+    list.forEach((r) => {
+      const last = runs[runs.length - 1];
+      if (last && r === last[1] + 1) last[1] = r; else runs.push([r, r]);
+    });
+    return !list.length ? '' : (list.length > 1 ? 'rounds ' : 'round ')
+      + runs.map(([a, b]) => (a === b ? a : a + '\u2013' + b)).join(', ');
+  }
+
   /* The date of the last finished match with corner counts, as 'YYYY-MM-DD', or
      null. What a card means by "Results to", the same as the corners pages. */
   function resultsTo(fixtures, stats) {
@@ -3036,8 +3062,14 @@
     const pls = (ledger.players || []).filter(same);
     if (pls.some((pl) => pl.rds && Number(pl.rds[String(entry.round)]) > 0)) return done('booked');
     const rounds = [];
+    /* `from` is the date of the oldest appearance the ledger still holds. It
+       decides when it is there, because a match brought forward keeps its high
+       round number and one moved back its low one. */
+    const froms = (ledger.apps || []).filter(same).map((a) => Date.parse(a.from)).filter(isFinite);
     (ledger.apps || []).filter(same).forEach((a) => (Array.isArray(a.r) ? a.r : []).forEach((x) => rounds.push(Number(x))));
     if (rounds.indexOf(Number(entry.round)) >= 0) return done('not booked');
+    const at = Date.parse(entry.kickoff);
+    if (froms.length && isFinite(at)) return done(at < Math.max.apply(null, froms) ? 'unknown' : 'void');
     if (rounds.length >= 5 && Math.min.apply(null, rounds) > Number(entry.round)) return done('unknown');
     return done('void');
   }
@@ -3509,7 +3541,7 @@
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
     minuteWeights, matchLambdas, lambdasFromWeights,
-    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, kickoffTbc,
+    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, roundsPlayed, roundsText, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,
     HOME_FACTOR, AWAY_FACTOR,

@@ -17,8 +17,10 @@
 //   2. THE THREE TABLES DISAGREE. Season, last five rounds and per club are
 //      one ledger sliced three ways. A player's total in the club table has
 //      to be his total in the league table.
-//   3. THE RECENT WINDOW SLIDES ON DATES. "The last five games" is a question
-//      about a league, and a league plays a round at a time.
+//   3. THE RECENT WINDOW IS THE WRONG FIVE ROUNDS. "The last five" is a
+//      question about a league, and a league plays a round at a time. But the
+//      highest round number is not the latest round: La Liga played two matches
+//      of round 23 when it had finished 14, and the table showed rounds 19 to 23.
 //   4. THE LEDGER IS ABSENT AND THE PAGE LOOKS BROKEN. Before the first
 //      harvest there is no file, and "no bookings recorded yet" is a state,
 //      not a fault.
@@ -45,19 +47,57 @@ assert.ok(/p\.rds/.test(today),
   'today.html no longer reads the ledger\'s per-round map, so whatever it is ' +
   'counting is not what the ledger recorded');
 
-/* ---- 2. the window is rounds, not dates -------------------------------- */
-const recent = /function recentFrom\(L\)[\s\S]*?\n  \}/.exec(today);
-assert.ok(recent, 'today.html no longer computes the recent window');
-assert.ok(/led\.rounds/.test(recent[0]),
-  'the last-five window is no longer computed from the ledger\'s round count');
-assert.ok(!/Date|kickoff|getTime/.test(recent[0]),
-  'the last-five window slides on DATES — a league plays a round at a time, ' +
-  'and a date window puts a Friday fixture and the following Monday\'s in ' +
-  'different weeks depending on when the page happened to be opened');
+/* ---- 2. the last five rounds the league has really played ----------------- */
+/* The page's own functions, on a made-up league of six matches a round that has
+   played eight rounds. Two matches of round 12 came forward to the fourth
+   week, and one of round 3 went back to the last. */
 const span = /var RECENT_ROUNDS = (\d+);/.exec(today);
 assert.ok(span && Number(span[1]) === 5,
   `the page's recent window is ${span ? span[1] : 'missing'} rounds, and the ` +
   'section is headed "the last five"');
+{
+  const fn = (name) => {
+    const m = new RegExp(`\\n  function ${name}\\([\\s\\S]*?\\n  \\}`).exec(today);
+    assert.ok(m, `today.html has no ${name}`);
+    return m[0];
+  };
+  const box = { console };
+  vm.createContext(box);
+  vm.runInContext(read('assets/core.js'), box);
+  vm.runInContext(`var C = globalThis.PLDCore || PLDCore; ${span[0]}\n${['roundsPlayed', 'recentRounds', 'throughText', 'bookedRows'].map(fn).join('\n')}`, box);
+  const day = (n) => new Date(Date.UTC(2026, 7, 1 + n, 15)).toISOString();
+  const make = (change) => {
+    const out = [];
+    for (let r = 1; r <= 12; r++) for (let i = 0; i < 6; i++) {
+      out.push(Object.assign({ id: r * 100 + i, r, d: day((r - 1) * 7), h: 'H' + i, a: 'A' + i, st: r <= 8 ? 'FT' : 'NS' }, change && change(r, i)));
+    }
+    return out;
+  };
+  const players = [
+    { n: 'Steady', c: 'H0', rds: { 1: 1, 4: 1, 8: 1 } },
+    { n: 'Early', c: 'H1', rds: { 12: 2, 7: 1 } },
+    { n: 'Late', c: 'H2', rds: { 3: 1, 2: 1 } },
+  ];
+  const L = (fixtures, rounds) => ({ fixtures, bookings: { rounds, players } });
+  const list = (x) => JSON.parse(JSON.stringify(x));
+  const odd = L(make((r, i) => (r === 12 && i < 2 ? { d: day(23), st: 'FT' } : r === 3 && i === 2 ? { d: day(50) } : null)), 12);
+  assert.deepEqual(list(box.recentRounds(odd)), [4, 5, 6, 7, 8],
+    'a match brought forward, or one moved back, changes which rounds are the last five');
+  assert.deepEqual(list(box.bookedRows(odd, box.recentRounds(odd))).map((r) => [r.n, r.cards, r.cells]),
+    [['Steady', 2, [1, 0, 0, 0, 1]], ['Early', 1, [0, 0, 0, 1, 0]]],
+    'the last-five table counts a card from outside its rounds, or misses one inside them');
+  assert.deepEqual(list(box.bookedRows(odd)).map((r) => [r.n, r.cards, r.cells]),
+    [['Steady', 3, null], ['Early', 3, null], ['Late', 2, null]], 'the season table lost a card from a match played early');
+  assert.equal(box.throughText(odd), 'through round 8, and 2 matches from later rounds',
+    'the season label claims rounds the league has not played, or hides the ones it has');
+  assert.equal(box.throughText(L(make((r, i) => (r === 12 && i < 1 ? { d: day(23), st: 'FT' } : null)), 12)), 'through round 8, and 1 match from a later round');
+  assert.equal(box.throughText(L(make(), 8)), 'through round 8');
+  /* A whole round moved to the end IS one of the last five. */
+  assert.deepEqual(list(box.recentRounds(L(make((r) => (r === 3 ? { d: day(52) } : null)), 8))), [3, 5, 6, 7, 8]);
+  /* Early in the season, and with no fixture list to read. */
+  assert.deepEqual(list(box.recentRounds(L(make((r) => (r > 3 ? { st: 'NS' } : null)), 3))), [1, 2, 3]);
+  assert.deepEqual(list(box.recentRounds(L([], 7))), [3, 4, 5, 6, 7]);
+}
 
 /* ---- 3. the three tables slice ONE list -------------------------------- */
 /* bookedRows is the only thing that turns a ledger into rows; all three
@@ -154,24 +194,10 @@ for (const [file, konst, code] of LEDGERS) {
 
 /* ---- 4a. and WHICH round, not only how many ---------------------------- */
 /* The recent table's whole point is the shape of a run: two cards is a total,
-   "booked in the last round and the one before" is form. Both the table and
-   its share card have to carry the per-round cells, and they have to come
-   from the SAME row — deriving them twice is how the card would come to
-   disagree with the table it was exported from. */
-/* Two assertions, not one with an `||`. Written as an alternation it passed
-   with either half deleted, which is the one thing it was there to prevent:
-   the row builder and the card each need their own. */
-assert.ok(/cells: cells/.test(today),
-  'bookedRows no longer attaches the per-round cells to a row, so the ' +
-  'last-five table and its card can only show a total');
+   "booked in the last round and the one before" is form. The cells themselves
+   are checked in 2, on the page's own row builder. */
 assert.ok(/bookedTable\(rows, 10, \{ rounds: heads \}\)/.test(today),
   'the last-five table is drawn without its round columns');
-assert.ok(/cells: r\.cells/.test(today),
-  'the last-five share card is built without the per-round cells the table shows');
-assert.ok(/r\.cells\.forEach/.test(read('assets/share.js')),
-  'assets/share.js no longer draws the per-round cells, so the card and the ' +
-  'page show different things');
-
 /* ---- 4b. the faces, and the join that must not be done twice ------------ */
 /* A leaderboard of names is a list; a leaderboard of faces is the page. But a
    photograph is the most dangerous payload in this pipeline: everywhere else a
@@ -193,16 +219,12 @@ assert.ok(/ph: p\.ph \|\| null/.test(today),
 assert.ok(/PLDProfile\.face\(/.test(today),
   'today.html draws the booked tables without PLDProfile.face — a bare <img> ' +
   'here brings back the broken-image glyph the crest helper exists to prevent');
-/* TWO SITES, TWO ASSERTIONS. `ph: r.ph` appears in both the league/recent card
-   and the club card, so one regex over the file passed with either deleted —
-   the same shape of hole the cells assertion had, found the same way. */
-assert.ok(/cells: r\.cells, ph: r\.ph/.test(today),
-  'the league and last-five share cards are built without the photographs ' +
-  'their tables show');
-assert.ok(/n: r\.n, v: r\.cards, ph: r\.ph/.test(today),
-  'the per-club share card is built without the photographs its tables show');
-assert.ok(/img: cb\.img \|\| null/.test(today),
-  'the club share card is built without club crests');
+/* NO PLAYER PHOTOGRAPH AND NO CLUB BADGE ON A SHARED CARD: the right to publish
+   them is not confirmed. The tables on the page keep theirs. */
+{
+  const from = today.indexOf('function bookedShare('), body = today.slice(from, today.indexOf('\n  }\n', from));
+  assert.ok(from > 0 && !/\bph\b|\bimg\b|crest/.test(body), 'a booked share card is given a photograph or a badge');
+}
 /* AND THE LEDGERS ACTUALLY CARRY THEM. A build that silently stopped joining
    would leave the page correct and empty-faced, which looks like a design. */
 for (const [file, konst] of LEDGERS) {
@@ -242,18 +264,11 @@ assert.ok(/bookings: d\.bookings \|\| null/.test(read('today.html')),
 assert.ok(/bookings:/.test(read('data-frame.html')),
   'data-frame.html does not publish the ledger, so no league can have one');
 
-/* ---- 6. every section can be shared ------------------------------------ */
-for (const kind of ['league', 'recent', 'clubs']) {
-  assert.ok(today.includes(`data-book-share="${kind}"`),
-    `the ${kind} section has no share button`);
-}
-assert.ok(/S\.rankCard\(/.test(today), 'today.html never builds a rank card');
-const share = read('assets/share.js');
-assert.ok(/rankCard: rankCard/.test(share), 'assets/share.js does not export rankCard');
-/* One builder for all three cards, for the same reason the page has one row
-   builder: three card functions is three places for the count to differ. */
-assert.equal((share.match(/function rankCard\(/g) || []).length, 1,
-  'there is more than one rank-card builder');
+/* ---- 6. two of the four sections make a card ---------------------------- */
+/* One card per question: the last five rounds and the clubs stay as tables. */
+assert.deepEqual([...today.matchAll(/data-book-share="(\w+)"/g)].map((m) => m[1]), ['league', 'streaks'],
+  '/booked shares something other than the season table and the streaks');
+assert.ok(/S\.rankCard\(/.test(today) && /S\.streakCard\(/.test(today), 'today.html never builds one of its two cards');
 
 /* ---- 7. exactly ONE workflow builds the ledger, and it commits it ------- */
 /* It was in two: the daily refresh and the three-times-a-day fixture job. Two
@@ -289,7 +304,7 @@ assert.ok(crons.some((h) => h >= 21 || h <= 1),
 
 console.log(`check-booked OK: ${seen} ledger(s), ${players} booked player(s), ` +
   `${cards} card(s); no player recorded with more than two in a match, the ` +
-  'recent window slices on rounds, one row builder feeds all three tables, ' +
+  'recent window is the last five rounds really played, one row builder feeds all three tables, ' +
   'every face is joined once in Python and served from a host the CSP allows, ' +
-  `every section shares through one card, and ${ledgerJobs[0]} rebuilds it ` +
+  `the season table and the streaks make a card, and ${ledgerJobs[0]} rebuilds it ` +
   `${crons.length} times a day`);
