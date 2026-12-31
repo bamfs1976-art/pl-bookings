@@ -1098,7 +1098,10 @@
     var ref = L.refFor(fx.ref);
     var factor = refFactor(L, ref);
     var mh = magnetFor(L, fx, fx.a), ma = magnetFor(L, fx, fx.h);
-    var home = sideProbs(L, fx.h, factor, rh, mh), away = sideProbs(L, fx.a, factor, ra, ma);
+    /* The league pages' derby increase. Kept out of `factor`, which is shown
+       as the referee's own figure. */
+    var priced = factor * (C.isDerby(fx.h, fx.a, L.code) ? 1.08 : 1);
+    var home = sideProbs(L, fx.h, priced, rh, mh), away = sideProbs(L, fx.a, priced, ra, ma);
     if (!home || !away) return null;
     var m = C.teamCardMarkets(home.ps, away.ps, [3.5, 4.5, 5.5]);
     /* Whether a harvested team sheet was actually used, so a shared card can
@@ -2957,7 +2960,7 @@
       + (rows.length === 1 ? '' : 's') + ' &nbsp;' + chips;
     $('#derbyNote').textContent = 'A derby is carded more than the same two clubs '
       + 'otherwise would be, so the heat shown already carries each desk’s derby '
-      + 'boost — ×1.15 on the Premier League, ×1.08 on the other two. '
+      + 'boost — ×1.15 on the Premier League, ×1.08 on the other three. '
       + 'The pairs are editorial: no feed carries which clubs are rivals, so they are '
       + 'written down, and a pair only counts while both clubs are in that division.';
   }

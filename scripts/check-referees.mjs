@@ -742,6 +742,55 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
   }
 }
 
+/* AND THE WHOLE PRICE, not only the rule. One made-up match, a derby and then
+   not a derby, goes through each page's own pricing. The front page left the
+   derby increase out for these three leagues, so Levante v Valencia was 4.6
+   cards there and 5.0 on the La Liga page, with every rule above agreeing. */
+{
+  const C = coreOf();
+  const take = (src, name, file) => {
+    const at = src.indexOf(`\n  function ${name}(`);
+    assert.ok(at > 0, `${file} no longer has ${name}, so this check cannot price a match on it`);
+    const eol = src.indexOf('\n', at + 1), one = src.slice(at, eol);
+    return /\}\s*$/.test(one) ? one : src.slice(at, src.indexOf('\n  }\n', at) + 5);
+  };
+  const line = (src, start, file) => {
+    const at = src.indexOf(start);
+    assert.ok(at > 0, `${file} no longer has "${start}"`);
+    return src.slice(at, src.indexOf(';', at) + 1);
+  };
+  const today = readFileSync(join(root, 'today.html'), 'utf8');
+  for (const [code, file] of [['EFLC', 'eflc.html'], ['LL', 'laliga.html'], ['SA', 'seriea.html']]) {
+    const [dh, da] = C.DERBIES_BY_LEAGUE[code][0];
+    const refs = [{ n: 'Strict', matches: 9, ypg: 5, sy: 45, sl: 4, cpf: 0.3 }, { n: 'Lenient', matches: 12, ypg: 3, sy: 36, sl: 4, cpf: 0.1 }];
+    const players = [dh, da, 'ZZZ'].flatMap((c) => Array.from({ length: 14 }, (_, i) =>
+      ({ n: `${c} ${i}`, c, p: 'MF', min: 900 - 40 * i, _y90: 0.1 + 0.02 * i })));
+    const desk = readFileSync(join(root, file), 'utf8');
+    const dc = { C, PLAYERS: players, FIXTURES: [], REFLIST: refs, XI_SHEETS: null, DRAW_CACHE: {},
+      refFor: (fx) => ({ ref: refs.find((r) => r.n === fx.ref) || null, appointed: !!fx.ref }) };
+    vm.createContext(dc);
+    vm.runInContext([line(desk, 'var LEAGUE = C.leagueRates(', file), line(desk, 'var DERBY_BOOST =', file),
+      line(desk, 'var DERBY_LEAGUE =', file), 'var LEAGUE_RED = 0.1, BP_LINES = [35.5];',
+      ...['refFactor', 'isDerby', 'rolesFor', 'sideProbs', 'priceFixture'].map((n) => take(desk, n, file)),
+      desk.includes('function magnetFor(') ? take(desk, 'magnetFor', file) : ''].join('\n'), dc);
+    const L = { code, players, fixtures: [], refs, refFor: (n) => refs.find((r) => r.n === n) || null };
+    const tc = { C, L, XI_SHEETS: null };
+    vm.createContext(tc);
+    vm.runInContext([line(today, 'L.leagueRates =', 'today.html'),
+      ...['refFactor', 'rolesFor', 'sideProbs', 'magnetFor', 'price'].map((n) => take(today, n, 'today.html'))].join('\n'), tc);
+    for (const [h, away] of [[dh, da], [dh, 'ZZZ']]) for (const ref of ['Strict', 'Lenient', null]) {
+      const fx = { id: 1, h, a: away, ref, d: '2030-01-05T15:00:00Z' };
+      dc.fx = fx; tc.fx = fx;
+      const d = vm.runInContext('priceFixture(fx)', dc), t = vm.runInContext('price(L, fx)', tc);
+      const what = `${code} ${h} v ${away}${away === da ? ' (derby)' : ''}, referee ${ref}`;
+      assert.ok(d.m.expected > 1, `${what}: the made-up match has no price, so this check proves nothing`);
+      assert.equal(t.m.expected, d.m.expected, `${what}: today.html expects ${t.m.expected} cards and ${file} ${d.m.expected}`);
+      assert.deepEqual([...t.home.ps, ...t.away.ps], [...d.home.ps, ...d.away.ps], `${what}: today.html and ${file} give a player different chances`);
+      assert.equal(t.factor, d.factor, `${what}: the referee's own figure differs. The derby increase must stay out of it`);
+    }
+  }
+}
+
 /* The same total has to read the same too. 3.65 was 3.7 on a league page and
    3.6 everywhere else, because the two rounded an exact half differently. */
 for (const file of ['today.html', 'eflc.html', 'laliga.html', 'seriea.html']) {

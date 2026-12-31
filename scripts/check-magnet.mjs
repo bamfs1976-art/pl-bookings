@@ -204,7 +204,7 @@ for (const [page, fx] of [['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SE
   const today = read('today.html');
   assert.ok(/function magnetFor\(L, fx, opp\)[\s\S]{0,400}C\.MAGNET_LEAGUES[\s\S]{0,400}before: fx\.d/.test(today),
     'the home page does not price the card-magnet factor the way the desks do');
-  assert.ok(/sideProbs\(L, fx\.h, factor, rh, mh\)/.test(today) && /opponent: opponent/.test(today),
+  assert.ok(/sideProbs\(L, fx\.h, priced, rh, mh\)/.test(today) && /opponent: opponent/.test(today),
     'the home page prices a side against the wrong opponent, or not at all');
   assert.ok(/magnet: function \(opp\)/.test(today), 'the home page builds the Premier League model without the magnet');
   const plm = read('assets/plmodel.js');

@@ -330,9 +330,9 @@
 
       <h3>The referee ×factor</h3>
       <p>Choosing an official on the Players tab rescales every probability by his card rate. The
-      factor blends two signals equally: yellows per game against the league average, and
-      <b>cards per foul</b> — which divides out how foul-heavy his fixtures happened to be and is the
-      purer measure of a strict whistle. It is applied on the odds scale and clamped to ×0.75–×1.30,
+      factor compares his yellows a game this season with the league average, pulled towards that average
+      as if he had also refereed 10 average games. An official with a handful of games barely moves a
+      number. It is clamped to ×0.75–×1.30,
       so a strict referee cannot push an already-likely booking to a silly number.</p>
 
       <h3>Fixtures, heat and the card markets</h3>
@@ -1095,9 +1095,8 @@
       var nLent = REFLIST.length - nOwn;
       $('#refFoot').innerHTML = 'League average across ' + nOwn + ' officials, weighted by matches: <b>'
       + n2(LEAGUE.avgYpg) + '</b> yellows a game and <b>' + (LEAGUE.avgCpf == null ? '—' : LEAGUE.avgCpf.toFixed(3))
-      + '</b> cards per foul. The ×factor blends the two equally and is clamped to ×0.75–×1.30. '
-      + 'Cards per foul is the purer strictness signal: it divides out how foul-heavy an official’s '
-      + 'fixtures happened to be.'
+      + '</b> cards per foul. The ×factor uses his yellows a game this season, pulled towards the average, and is clamped to ×0.75–×1.30. '
+      + 'Cards per foul is shown for interest and does not change a price.'
       + (nLent ? ' † marks ' + nLent + ' official' + (nLent === 1 ? '' : 's')
           + ' with no record in this division, priced off their record in another and '
           + 'excluded from the average above.' : '');
@@ -2308,7 +2307,7 @@
         ['Fair odds', 'The decimal price that P(card) implies with no margin. Beat it and there is an edge; that is an estimate, not a guarantee.'],
         ['Risk score', 'Yellows and fouls per 90 combined, shrunk toward the positional average so a small sample cannot top the table on one booking.'],
         ['Y/90 and Fouls/90', 'Per-90 rates rather than totals, so a substitute and an ever-present can be compared.'],
-        ['×factor', 'The multiplier every probability is scaled by when a referee is appointed. Blends his yellows per game and his cards per foul equally, clamped to ×0.75–×1.30.'],
+        ['×factor', 'The multiplier every probability is scaled by when a referee is appointed. Compares his yellows a game this season with the league average, pulled towards that average while he has few games, and clamped to ×0.75–×1.30.'],
         ['Cards/foul', 'How readily an official reaches for a card given the same provocation — the purer strictness signal, because it divides out how foul-heavy his fixtures happened to be.'],
         ['Form basis', "Which division's form a rate is measured on. A promoted club's 2.4 measured on last season's League One form is not the same claim as one measured on this division."],
         ['Sample confidence', 'The coloured dot beside minutes: green above 900, amber above 450, grey below. A 0.50 built on 90 minutes is not the 0.50 built on 2,000.'],
