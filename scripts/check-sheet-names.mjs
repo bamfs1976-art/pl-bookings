@@ -253,6 +253,14 @@ ok('a page beside an older core.js still prices');
     squad.filter((p) => p.c === 'AAA').map((p) => ({ p, prob: 0.2 }))).playing.map((x) => x.p.n);
   assert.deepEqual(offered({ 7: { AAA: side('C. Ezenwata'), BBB: side('C. Ezenwata') } }), [...TEN, 'Reece Hart']);
   assert.ok(offered({}).includes('Not Named'), 'no team sheet, and a player is left out');
+  /* Asked about one player, it says why it cannot tell. Nobody else gets the note. */
+  const { _lineup } = await import('../netlify/lib/desk.mjs');
+  const asked = (starter, name) => _lineup({ sheets: { 7: { AAA: side(starter), BBB: side(starter) } }, players: [...squad, { n: 'Sam Other', c: 'AAA' }, { n: 'Sam Other', c: 'BBB' }] }, { id: 7, h: 'AAA', a: 'BBB' }, 'AAA', name);
+  assert.deepEqual(asked('C. Ezenwata', 'Not Named'), { lineup_confirmed: true, starting: null, on_bench: false,
+    note_lineup: 'He is not named on the team sheet we have. One starter on it is not in our list.' });
+  for (const [starter, name, starting] of [['C. Ezenwata', TEN[0], true], ['C. Ezenwata', 'Reece Hart', false], ['Sam Other', 'Not Named', false]]) {
+    assert.deepEqual(asked(starter, name), { lineup_confirmed: true, starting, on_bench: name === 'Reece Hart' }, `${name}, with ${starter} starting`);
+  }
 }
 ok('the Premier League board and the connector agree');
 

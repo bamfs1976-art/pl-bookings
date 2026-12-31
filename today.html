@@ -1168,7 +1168,7 @@
      this player. So he stays, marked by the feed, when
        the sheet has no bench;
        a name on the sheet would match him by the usual rule; or
-       a name nobody was matched to shares a part with his, or starts its first
+       a bench name nobody was matched to shares a part with his, or starts its first
        two parts with the same letters (Yarmoliuk is Yarmolyuk on some sheets),
        or either of the two is a single word, which could be anybody's
        nickname.
@@ -1176,7 +1176,8 @@
      other players.
      ONE STARTER NOT IN OUR LIST. lineupRoles has ruled out every squad player
      he might be, so a man the sheet does not name is not him, and cannot start.
-     He is still listed, because that sheet was not read in full. */
+     He is still listed, because that sheet was not read in full, and marked
+     NOT IN unless a bench name we could not place may be his. */
   function playerStatus(L, fx, short) {
     var roles = rolesFor(L, fx, short);
     var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id), canStart: !roles }; };
@@ -1187,10 +1188,10 @@
     var taken = {}, unplaced = null;
     var maybeHim = function (pl) {
       var his = parts(pl.n);
-      unplaced = unplaced || on.filter(function (n) {
+      unplaced = unplaced || on.filter(function (n, i) {
         var hit = C.matchSquadName(n, squad), fresh = hit && !taken[hit];
         if (hit) taken[hit] = true;
-        return !fresh;
+        return !fresh && i >= sheet.start.length;
       }).map(parts);
       return !bench.length
         || on.some(function (n) { return C.matchSquadName(n, [pl.n]); })
@@ -1211,7 +1212,7 @@
       }
       if (C.unknownStarters(roles)) {
         var hurt = injuryMark(L, pl, fx.id);
-        return { listed: true, unnamed: true, canStart: false, mark: hurt && hurt.text === 'OUT' ? hurt
+        return { listed: true, unnamed: true, canStart: false, mark: maybeHim(pl) || (hurt && hurt.text === 'OUT') ? hurt
           : { text: 'NOT IN', cls: 'avail-sub', title: 'Not on the team sheet we have.' } };
       }
       return maybeHim(pl) ? feed(pl) : { listed: false, mark: null };

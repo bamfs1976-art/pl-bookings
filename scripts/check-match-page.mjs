@@ -244,10 +244,20 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
     assert.deepEqual(await kept(onSheet, squad), [onSheet], `${onSheet} was read as absent, but the bench has ${squad}`);
   }
   assert.deepEqual(await lists([['Yehor Yarmoliuk', 0.3]], { sheet: sheet([], [...bench, 'Tom Yates', 'Yan Tielemans']) }), [], 'one matching first letter is not enough');
+  // Two starters who are not in our list: the sheet cannot be used, and the feed decides.
+  assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet(['Who Isthis', 'Nor Himeither'], bench) }), ['Bosun Lawal DOUBT', 'Zed Unrelated'], 'a sheet that cannot be used says who is not on it');
   // One starter is not in our list, and the sheet names neither of these. They are listed, and say so.
   assert.deepEqual(await lists(lawal, { injuries: feed, sheet: sheet(['Who Isthis'], bench) }), ['Bosun Lawal NOT IN', 'Zed Unrelated NOT IN']);
   // With one starter we do not list, the men the sheet names are marked, and so are the rest.
   assert.deepEqual(await lists(spurs, { injuries: [['K. Danso', 'Missing Fixture']], sheet: sheet(['Who Isthis', 'K. Danso'], ['R. Bentancur']) }), ['K. Danso', 'R. Bentancur SUB', 'O. Boscagli NOT IN']);
+  // The feed's OUT says more than NOT IN does.
+  assert.deepEqual(await lists(spurs, { injuries: [['O. Boscagli', 'Missing Fixture'], ['J. Maddison', 'Questionable']], sheet: sheet(['Who Isthis', 'K. Danso'], bench) }), ['K. Danso', 'R. Bentancur NOT IN', 'O. Boscagli OUT'], 'NOT IN hides an OUT');
+  /* A bench name that may be his, on the same kind of sheet: we cannot say he is
+     not on it, so the feed speaks for him, or nobody does. */
+  assert.deepEqual(await lists(lawal, { sheet: sheet(['Pepinho'], bench) }), ['Bosun Lawal NOT IN', 'Zed Unrelated NOT IN'], 'a one-word starter we do not list is taken for everybody');
+  const maybeSheet = sheet(['Who Isthis'], [...bench, 'Mohammed Olabosun Lawal']);
+  assert.deepEqual(await lists(lawal, { injuries: feed, sheet: maybeSheet }), ['Bosun Lawal DOUBT', 'Zed Unrelated NOT IN'], 'a man who may be on the bench is marked NOT IN');
+  assert.deepEqual(await lists(lawal, { sheet: maybeSheet }), ['Bosun Lawal', 'Zed Unrelated NOT IN'], 'a man who may be on the bench is marked NOT IN');
   assert.deepEqual(await lists([['Bad <i>Man', 0.3]], { sheet: sheet([], ['Bad <i>Man']) }), ['Bad <i>Man SUB']);
 }
 
@@ -268,17 +278,18 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
     CCC: [['Ca Out', 0.6], ['Ca Fit', 0.2]], DDD: [['Da Fit', 0.15]]
   };
   const FEED = { 'Al Start': 'Missing Fixture', 'Bosun Lawal': 'Questionable', 'Bo Out': 'Missing Fixture', 'Bo Doubt': 'Questionable', 'Ca Out': 'Missing Fixture' };
-  function today({ feed = FEED, rated = RATED, sheet = { start: FULL, sub: ['Di Bench', 'Mohammed Olabosun Lawal'] } } = {}) {
+  function today({ feed = FEED, rated = RATED, sheet = { start: FULL, sub: ['Di Bench', 'Mohammed Olabosun Lawal'] }, awaySheet, squad = [] } = {}) {
     const L = makeLeague('PL'), els = {}, specs = {};
     L.players = [...Object.entries(rated).flatMap(([c, list]) => list.map(([n], i) => ({ c, n, p: 'MID', y: 0.9 - i / 10, f: 3 - i / 10, fw: 2 - i / 10 }))),
-      ...FULL.filter((n) => !rated.AAA.some(([m]) => m === n)).map((n) => ({ c: 'AAA', n, p: 'DEF', y: 0.1, f: 0.1, fw: 0.1 }))];
+      ...FULL.filter((n) => !rated.AAA.some(([m]) => m === n)).map((n) => ({ c: 'AAA', n, p: 'DEF', y: 0.1, f: 0.1, fw: 0.1 })),
+      ...squad.map((n) => ({ c: 'BBB', n, p: 'DEF', y: 0.1, f: 0.1, fw: 0.1 }))];
     L.injuries = Object.entries(feed).map(([n, type]) => { const q = L.players.find((x) => x.n === n); return { c: q.c, n, type, reason: 'Knock', fx: q.c < 'CCC' ? 1 : 2 }; });
     L.fixtures = [fixture(1), fixture(2, { h: 'CCC', a: 'DDD' })];
     const side = (c) => { const all = rated[c].map(([n, prob]) => ({ prob, p: L.players.find((q) => q.c === c && q.n === n) })); return { all, top: all.slice(0, 4) }; };
     const ALL = L.fixtures.map((fx, i) => ({ L, fx, ref: { ref: null, name: null }, factor: 1, home: side(fx.h), away: side(fx.a),
       m: { expected: 5 - i, expectedHome: 2, expectedAway: 2, over: { 3.5: 0.6, 4.5: 0.4, 5.5: 0.2 }, bothCarded: 0.7, bothTwo: 0.3, xi: false } }));
     const box = {
-      C, PLDCore: C, CC, CV, PLDAccas: A, LEAGUES: [L], ALL, XI_SHEETS: sheet && { 1: { AAA: sheet } }, SHARE_META: {}, console, window: {}, WEEK_DAYS: 7, showPast: false,
+      C, PLDCore: C, CC, CV, PLDAccas: A, LEAGUES: [L], ALL, XI_SHEETS: sheet && { 1: { AAA: sheet, ...(awaySheet && { BBB: awaySheet }) } }, SHARE_META: {}, console, window: {}, WEEK_DAYS: 7, showPast: false,
       PLDProfile: { crest: () => '' }, pipMeter: () => '', paletteFor: () => ({}), cornersOf: () => null, cornersLine: () => '', recentCards: () => null,
       refAbbr: String, fmtTime: () => '15:00', shortDay: String, onRoute: () => true, leaguesOn: () => ['PL'], calendarKeys: () => ['2026-12-30'],
       rowsFor: () => ALL, building() {}, pricedFor: (id) => ALL.find((p) => String(p.fx.id) === String(id)),
@@ -334,6 +345,9 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
     assert.ok(maybe.row.includes(`Bosun Lawal${mark}`), 'an uncertain player left the row');
     assert.ok(!/Lawal/.test(JSON.stringify([maybe.combos, maybe.specs.match.candidates, maybe.day.legs, maybe.specs.season.legs])), 'a player who cannot be starting is a leg');
   }
+  // Two starters we cannot place: either could be him, so the feed decides.
+  const unread = today({ sheet: { start: [...FULL.slice(0, 9), 'Who Isthis', 'Nor Himeither'], sub: ['Di Bench', 'Mohammed Olabosun Lawal'] }, feed: { 'Cy Gone': 'Missing Fixture', 'Di Bench': 'Missing Fixture', 'Al Start': 'Missing Fixture', 'Bosun Lawal': 'Questionable', 'Bo Out': 'Missing Fixture', 'Bo Doubt': 'Missing Fixture' } });
+  assert.deepEqual(unread.combos[0].legs, ['Bosun Lawal DOUBT', 'Ed Next'], 'a starter is unknown, and a player who could be him is no leg');
   /* One starter is not in our list. When this was written such a sheet could not
      be used, so the feed decided and a man it does not name could be a leg. The
      sheet is used now, and a man it does not name is never one. */
@@ -341,6 +355,13 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   assert.deepEqual(eleven.combos[0].legs, ['Ed Next', 'Bo Fit'], 'a player who is not on the team sheet is a leg');
   assert.ok(!/Lawal|Cy Gone/.test(JSON.stringify([eleven.combos, eleven.specs.match.candidates, eleven.day.legs, eleven.specs.season.legs])), 'a player who is not on the team sheet is a leg on a card');
   assert.ok(!/Lawal|Cy Gone/.test(JSON.stringify([eleven.picks, eleven.day.fixtures, eleven.specs.sheet.home.panels])), 'a player who is not on the team sheet is named on a card');
+  /* A man that sheet names as a starter, and the feed calls a doubt, is a leg. */
+  const starts = today({ sheet: { start: [...FULL.slice(0, 10), 'Who Isthis'], sub: ['Di Bench'] }, feed: { 'Al Start': 'Questionable' } });
+  assert.deepEqual(list(starts.combos[0].legs), ['Bo Out', 'Al Start'], 'a named starter the feed doubts is no leg');
+  /* The away side's sheet is read the same way: no name it leaves out is on the stat sheet. */
+  const awayXI = Array.from({ length: 9 }, (_, i) => `By ${'abcdefghi'[i]}son`);
+  const away = today({ squad: awayXI, awaySheet: { start: ['Bo Fit', ...awayXI, 'Who Isthis'], sub: ['Bo Four'] } });
+  assert.deepEqual(named(away.specs.sheet.away.panels[0].rows).filter((n) => /^Bo /.test(n)), ['Bo Fit', 'Bo Four (SUB)'], 'the stat sheet names an away player who is not on the team sheet');
   // Too few left: the section goes, as it does on a date with too few players.
   const few = { AAA: [['Di Bench', 0.4], ['Al Start', 0.3]], BBB: [['Bo Out', 0.4]], CCC: [['Ca Out', 0.4]], DDD: [] };
   assert.equal(today({ rated: few, feed: { 'Bo Out': 'Missing Fixture', 'Ca Out': 'Missing Fixture' } }).hidden, true, 'one leg left, and the section is still there');

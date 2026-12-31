@@ -36,7 +36,8 @@ model is not yet backtested, no bet before the lineup is confirmed.
   missing from our list. He counts in the match totals as an average starter,
   or as an average goalkeeper if the ten we list have none. Players that sheet
   does not name are left off round picks and top risks. The board
-  says so in `starters_not_listed` and `note_lineup`.
+  says so in `starters_not_listed` and `note_lineup`. Asked about one of those
+  players, it gives `starting: null` and says so in `note_lineup`.
 - A player the injury feed lists as out for that match (injured or banned) is
   left off round picks and top risks, and gets no price of his own. He is named
   under `out` with the reason. A doubt stays, flagged in `availability`. A

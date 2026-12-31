@@ -201,8 +201,11 @@ function lineup(g, fx, club, name) {
       : { lineup_confirmed: false, starting: null };
   }
   const role = roles[club][name] || null;
-  return { lineup_confirmed: true, starting: _starting(roles[club], name), on_bench: role === 'sub' };
+  const starting = _starting(roles[club], name);
+  return { lineup_confirmed: true, starting, on_bench: role === 'sub',
+    ...(starting === null ? { note_lineup: 'He is not named on the team sheet we have. One starter on it is not in our list.' } : {}) };
 }
+export const _lineup = lineup;
 /* Null when the sheet does not name him and one of its starters is not in our
    list: no surname links the two, but that is not proof. */
 export function _starting(roles, name) {

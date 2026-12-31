@@ -309,8 +309,13 @@ real man counts as not playing:
 - A surname spelled another way that no rule covers, such as Mudryk for Mudrik.
   None was found in the history.
 
-A man that side's sheet does not name is never put in a double or a treble, and
-is left off the connector's picks.
+One limit goes the other way: two real surnames that differ only by "ie" and "e"
+after the start, such as Gabriel and Gabrel or Oliviera and Olivera, are read as
+one. None was found in the history.
+
+A man that side's sheet does not name is marked NOT IN on the site, unless the
+feed has him OUT or a bench name we could not place may be his. He is never put
+in a double or a treble, and is left off the connector's picks.
 
 Sides used went from 669 to 728 of 804: 22 by a new match and 37 with an
 unlisted starter. No side that was already used changed. The logged record does
