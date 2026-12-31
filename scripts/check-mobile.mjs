@@ -236,6 +236,44 @@ assert.ok(/\.add\([^)]*\)\.catch/.test(sw),
   assert.match(css, /\.rec-scroll\{[^}]*min-width:0[^}]*overflow-x:auto/, 'assets/tw.css: .rec-scroll does not scroll, or cannot be narrower than its table');
 }
 
+/* THE NARROWEST SCREENS, 320 and 360. Capping a select's width only for touch
+   left a narrow window with a mouse as wide as the select's longest option:
+   Today's date picker reached 392px and a La Liga referee list 345px. And the
+   Premier League top bar let its two buttons wrap into a stack at 320, half
+   above the screen and half over the league switcher.
+   Read as rules, not measured: `within` is every declaration that applies to
+   exactly this selector at this width, whatever the pointer. */
+{
+  const within = (css, width, selector) => {
+    const out = [];
+    const re = /@media\s*\(\s*max-width:\s*(\d+)px\s*\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g;
+    for (const m of css.matchAll(re)) {
+      if (+m[1] < width) continue;
+      for (const r of m[2].matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (r[1].split(',').some((x) => x.trim() === selector)) out.push(r[2]);
+      }
+    }
+    return out.join(';');
+  };
+  const css = codeOnly(read('assets/tw.css'));
+  for (const w of [320, 360, 389]) {
+    assert.match(within(css, w, 'select'), /max-width:\s*100%/,
+      `assets/tw.css: nothing stops a select growing past a ${w}px screen without touch, so its longest option widens the page`);
+  }
+  for (const p of PAGES) {
+    assert.ok(/<link[^>]+href="\/?assets\/tw\.css/.test(read(p)), `${p} does not load assets/tw.css, so its selects are not capped`);
+  }
+  const pl = codeOnly(read('index.html'));
+  assert.match(within(pl, 320, '.tb-right'), /flex-wrap:\s*nowrap/,
+    'index.html: the top bar buttons can wrap at 320px, which stacks them off the top of the screen');
+  /* Not wrapping is only safe if they fit. In a 300px row the menu button (44),
+     the mark and its gap (33) and the two buttons (96) leave 127px for the
+     wordmark and the three gaps, which its full 121px does not. */
+  const word = /(?:^|;)\s*width:\s*(\d+)px/.exec(within(pl, 320, '.tb-logo .bd-word'));
+  assert.ok(word && +word[1] <= 105,
+    'index.html: the wordmark is not made smaller at 320px, so the top bar buttons are pushed off the screen');
+}
+
 console.log(
   `check-mobile OK: ${PAGES.length} pages installable and share-sheet capable, ` +
   `no bare download anchors, ${paths.length} shell entries all present`

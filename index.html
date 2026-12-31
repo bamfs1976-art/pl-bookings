@@ -601,6 +601,13 @@
     .tb-crumb,.tb-divider{display:none}
     .tb-tag{display:none}
   }
+  /* At 320px the two buttons had 93px between them and need 96, so they stacked,
+     half off the top. A smaller wordmark, as on the other pages, makes room. */
+  @media (max-width:359px){
+    .tb-left{gap:8px}
+    .tb-logo .bd-word{height:11px;width:102px}
+    .tb-right{flex-wrap:nowrap;flex-shrink:0;gap:6px}
+  }
 
   /* ═══ Tabulator, repainted in this desk's palette ═══════════════════════
      The vendored stylesheet above is Tabulator's default theme: mid-greys,
