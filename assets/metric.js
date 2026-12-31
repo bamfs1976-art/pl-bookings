@@ -30,7 +30,7 @@
   }
 
   var POP_ID = 'pld-metric-pop';
-  var GUIDE = '/#guide';
+  var GUIDE = '/pl#p=guide';
 
   /* A metric label. Rendered as a real <button>, because it does something
      when you press it — a <span title> is a promise the keyboard cannot keep.

@@ -29,8 +29,8 @@ const codeOnly = (src) => src
 /* file -> the public URL it is served at, and the label that must be current
    on it. The redirects are what make the pretty URLs work, so they are checked
    too: a bar full of links to /eflc is worth nothing if /eflc 404s. */
-/* TEN ENTRIES ACROSS SIX FILES. today.html serves five of them: `/` is
-   today's matches, /today is the season calendar, /record is the graded
+/* ELEVEN ENTRIES ACROSS SIX FILES. today.html serves six of them: `/` is the
+   day's standouts, /matches is today's matches, /today is the season calendar, /record is the graded
    record, /booked the cards actually shown and /europe the Champions League
    ties both desks hold (plus /accas and /derbies,
    which the bar reaches from the page). They are one file on
@@ -40,7 +40,8 @@ const codeOnly = (src) => src
    `runtime: true` marks those: their aria-current cannot be in the markup,
    because the markup is shared between both routes. */
 const LINKS = [
-  { file: 'today.html', url: '/', label: 'Today', runtime: true },
+  { file: 'today.html', url: '/', label: 'Home', runtime: true },
+  { file: 'today.html', url: '/matches', label: 'Today', runtime: true },
   { file: 'index.html', url: '/pl', label: 'Premier League' },
   { file: 'eflc.html', url: '/eflc', label: 'Championship' },
   { file: 'laliga.html', url: '/laliga', label: 'La Liga' },
@@ -92,6 +93,12 @@ for (const from of DESKS) {
   for (const to of LINKS) {
     assert.ok(new RegExp(`href="${to.url}"`).test(bar[0]),
       `${from.file} does not link to ${to.url} (${to.label})`);
+  }
+  /* The two items that swapped addresses. A bar that links both pages under the
+     wrong names passes the loop above. */
+  for (const [mark, url] of [['home', '/'], ['today', '/matches']]) {
+    assert.ok(bar[0].includes(`<a class="lb-item lb-${mark}" href="${url}"`),
+      `${from.file}'s ${mark} item does not open ${url}`);
   }
   const current = [...bar[0].matchAll(/aria-current="page"[\s\S]{0,220}?<\/a>/g)];
   if (from.runtime) {
@@ -157,7 +164,7 @@ const lines = rd.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWi
 const catchAll = lines.findIndex((l) => l.startsWith('/*'));
 assert.ok(catchAll > -1, '_redirects has no catch-all');
 /* `/` IS A RULE NOW, and is checked like the rest. It used to fall through to
-   the catch-all and serve the Premier League desk; it serves today's matches,
+   the catch-all and serve the Premier League desk; it serves the homepage,
    and if that rule ever goes missing the catch-all silently restores the old
    home page — the exact failure this block was written for, at the one URL
    that used to be exempt from it. */
@@ -433,8 +440,8 @@ for (const d of DESKS) {
      does it, which is what this used to pin. */
   const note = /<p class="(?:combined-note|gw-intro)"[^>]*>[\s\S]*?<\/p>/.exec(src);
   assert.ok(note, `${d.file} never points at the combined views`);
-  assert.ok(/href="\/"/.test(note[0]),
-    `${d.file}'s combined-view note does not link today's matches at /`);
+  assert.ok(/href="\/matches"/.test(note[0]),
+    `${d.file}'s combined-view note does not link today's matches at /matches`);
   assert.ok(/href="\/today"/.test(note[0]),
     `${d.file} does not link the whole-season calendar — it is a page of its own ` +
     'at /today and is otherwise advertised nowhere');
@@ -761,7 +768,7 @@ for (const d of CLUB_ROWS) {
 }
 
 /* ---- 6. today's matches must be clickable too ---------------------------- */
-/* `/` lists every match on the card with its likeliest bookings. Until this
+/* /matches lists every match on the card with its likeliest bookings. Until this
    was added it listed them and did NOTHING when tapped — the rows even carried
    a hover tint and a focus ring in tw.css, styled for an interaction that did
    not exist. It went unnoticed while the page was a level down; it is the home

@@ -8,7 +8,7 @@ const SITE = process.env.SITE || 'https://flagandcard.netlify.app';
 const b = await chromium.launch();
 let bad = 0;
 
-for (const [path, width] of [['/laliga', 1200], ['/laliga', 390], ['/eflc', 1200], ['/', 390]]) {
+for (const [path, width] of [['/laliga', 1200], ['/laliga', 390], ['/eflc', 1200], ['/', 390], ['/matches', 390]]) {
   const p = await b.newPage({ viewport: { width, height: 1200 } });
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e).split('\n')[0]));

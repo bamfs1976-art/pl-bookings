@@ -22,14 +22,16 @@
 # The Serie A desk. Same rule again.
 /seriea       /seriea.html  200
 /serie-a      /seriea.html  200
-# THE HOMEPAGE IS TODAY'S MATCHES. `/` used to be the Premier League desk;
-# it now serves the same-day card across every division, riskiest first. The
-# desk moved to /pl and keeps a spelled-out alias.
+# THE HOMEPAGE IS THE DAY'S STANDOUTS, and today's matches are at /matches.
+# `/` has been three things: the Premier League desk, now at /pl; then today's
+# matches across every division; and since 30 December 2026 the four standouts.
+# An old link to `/` keeps what it asked for after the #, which no rule here can
+# see, so today.html sends those on itself.
 #
-# Both of these serve today.html, and that is deliberate rather than lazy: the
-# two routes are two views of one dataset, and the pricing, the player-name
-# join and the card builders behind them must not exist twice. The page reads
-# its own path to decide which view it opened on. See the ROUTE comment there.
+# All of these serve today.html, and that is deliberate rather than lazy: they
+# are views of one dataset, and the pricing, the player-name join and the card
+# builders behind them must not exist twice. The page reads its own path to
+# decide which view it opened on. See the ROUTE comment there.
 #
 # `200!`, AND THE BANG IS WHAT MAKES IT WORK. Netlify serves a matching static
 # file BEFORE it consults redirects, and `index.html` exists at the publish
@@ -40,6 +42,7 @@
 # Invisible to any local server that applies these rules directly — the
 # precedence is Netlify's, not the file's.
 /             /today.html   200!
+/matches      /today.html   200
 # The whole season, every date, plus the week's nine-fold.
 /today        /today.html   200
 /season       /today.html   200

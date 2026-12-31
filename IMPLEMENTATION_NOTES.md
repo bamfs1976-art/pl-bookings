@@ -7,6 +7,39 @@ work, newest first: what changed, what was deferred and why. Everything before
 in [docs/decisions.md](docs/decisions.md); the audit itself is
 [docs/audit-2026-07.md](docs/audit-2026-07.md).
 
+## The site opens on the day's standouts (2026-12-30)
+
+`/` is four picks from the match list: the player most likely to be booked, the
+most cards, the most corners and a double. The list is unchanged and is now at
+`/matches`. Both are views of `today.html`, so nothing is priced twice.
+
+- **Who can lead.** Players with at least half their club's league minutes this
+  season, or named in a confirmed team. Never a DOUBT, OUT or SUB.
+- **Moved in mid-season.** The feed's minutes follow the player. If the bookings
+  ledger's appearances for his present club could not hold them, they are
+  treated as unknown. After five appearances there it cannot tell.
+- **Slow connections.** The page waits up to 20 seconds for every league, then
+  says what is still loading and corrects itself as each one arrives.
+- **Left open.** Seen again, the page loads again on a new UK day, once a match
+  it counted has started, or when it is over ten minutes old and a match within
+  ninety minutes of kick-off has no readable sheet for both sides.
+- **A team sheet that cannot be read** lets only its matched starters lead here.
+  The match list still treats that side as having no sheet.
+- **Cards to share.** The day's card and the most cards match's card, drawn
+  after the picks from the functions the share buttons on `/matches` call. A
+  late league draws them again; a picture from the old numbers is dropped.
+- **How we are doing** is `topHits` of `topTot` from `/api/model-calibration`:
+  up to 20 players for each round number. That reply holds one model stamp, and
+  the Premier League has had its own since 24 December, so the page names the
+  leagues it covers, from `byLeague`, when they add up to the total. Two leagues
+  on the same round number do not, and then it names none. Under 200 it says
+  they are too few to judge. A failed or unreadable reply hides the section.
+- **Fewer numbers than matches.** When some matches have no corners (or cards)
+  number the pick says how many do, and one alone is not called the most.
+- **Old links to `/`** go to the page that reads them. Referee alerts now open
+  `/pl` directly; they had been landing on the match list.
+- **Not changed:** any price, model, acca, record job or data file.
+
 ## Renamed Flag & Card (2026-12-30)
 
 Every place a reader sees the name, every card and the connector's title now say

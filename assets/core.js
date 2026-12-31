@@ -3248,6 +3248,90 @@
     };
   }
 
+  /* ---- the day's standouts, for the homepage ----
+     The page hands over rows it has already priced, shaped
+       { id, league, kickoff, started, off, home, away,
+         cards, over35, corners, over95,
+         players: [{ name, club, prob, mark, confirmed, min, clubMatches, yc }] }
+     with chances from 0 to 1 and a missing number as null. This only chooses:
+     nothing here prices, reads a clock or changes a row. */
+
+  /* A booking chance takes the player to be on the pitch all match, so a player
+     who rarely plays would top the page on a price he is unlikely to get the
+     chance to earn. Regular is at least half of his club's league minutes this
+     season, or a confirmed starter. Unknown minutes do not count. Before the
+     club has finished a match there is nothing to judge, so nobody is ruled
+     out. */
+  function isRegular(player) {
+    if (player.confirmed || !player.clubMatches) return true;
+    return isNumber(player.min) && player.min * 2 >= player.clubMatches * 90;
+  }
+
+  function isNumber(v) { return typeof v === 'number' && isFinite(v); }
+
+  /* An unknown kick-off sorts after every known one. */
+  function kickoffOrder(row) {
+    var d = asDate(row.kickoff);
+    return d ? d.getTime() : Number.MAX_VALUE;
+  }
+
+  /* Ties settle the same way whatever order the rows arrived in: earlier
+     kick-off, lower id, then name. Two leagues can share an id, so the league
+     comes last. */
+  function standoutOrder(a, b) {
+    return b.value - a.value
+      || kickoffOrder(a.row) - kickoffOrder(b.row)
+      || (Number(a.row.id) - Number(b.row.id) || 0)
+      || String(a.name).localeCompare(String(b.name))
+      || String(a.row.league).localeCompare(String(b.row.league));
+  }
+
+  /* The match with the most of `key`, or null when none has a number. */
+  function topMatch(rows, key) {
+    var best = rows.filter(function (r) { return isNumber(r[key]); })
+      .map(function (r) { return { row: r, value: r[key], name: r.home }; })
+      .sort(standoutOrder)[0];
+    return best ? best.row : null;
+  }
+
+  /* { player, cards, corners, double, priced, firstKickoff }. Any pick can be
+     null. A player with a mark (DOUBT, OUT, SUB or any other) neither leads nor
+     goes into the double, whose two players come from different matches. */
+  function standouts(rows) {
+    var open = (rows || []).filter(function (r) { return !r.started && !r.off; });
+
+    var priced = open.filter(function (r) {
+      return [r.cards, r.over35, r.corners, r.over95].some(isNumber)
+        || (r.players || []).some(function (p) { return isNumber(p.prob); });
+    });
+    var first = priced.slice().sort(function (a, b) { return kickoffOrder(a) - kickoffOrder(b); })[0];
+
+    var eligible = [];
+    open.forEach(function (r) {
+      (r.players || []).forEach(function (p) {
+        if (isNumber(p.prob) && !p.mark && isRegular(p)) {
+          eligible.push({ row: r, player: p, value: p.prob, name: p.name });
+        }
+      });
+    });
+    eligible.sort(standoutOrder);
+
+    var lead = eligible[0];
+    var second = eligible.filter(function (e) { return e.row !== lead.row; })[0];
+    var pick = function (e) { return { row: e.row, player: e.player }; };
+
+    return {
+      player: lead ? pick(lead) : null,
+      cards: topMatch(open, 'cards'),
+      corners: topMatch(open, 'corners'),
+      double: second
+        ? { legs: [pick(lead), pick(second)], prob: lead.value * second.value }
+        : null,
+      priced: priced.length,
+      firstKickoff: first && asDate(first.kickoff) ? first.kickoff : null,
+    };
+  }
+
   const PLDCore = {
     clock, dayClock, dateClock, CLOCK,
     rotationRisk, rotationBand,
@@ -3281,6 +3365,7 @@
     cardClock, clockShare, inPlayChance, inPlayStates, inPlayFixture, CLOCK_MIN_CARDS,
     priceSteps,
     WATCH_LEAGUES, watchLeague, watchKeyFor, mergeWatch, watchedFor, refRateFor, refAlertText,
+    isRegular, standouts,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = PLDCore;

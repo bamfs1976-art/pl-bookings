@@ -879,12 +879,13 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
      exists: the other two divisions were live but effectively unreachable. -->
 <nav class="leaguebar" aria-label="Leagues">
   <div class="leaguebar-in">
-    <a class="lb-item lb-today" href="/"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-home" href="/"><span class="lb-dot"></span><span class="lb-full">Home</span><span class="lb-abbr">Home</span></a>
+    <a class="lb-item lb-today" href="/matches"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-corners" href="/corners"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
     <a class="lb-item lb-accas" href="/accas"><span class="lb-dot"></span><span class="lb-full">Accas</span><span class="lb-abbr">Accas</span></a>
     <a class="lb-item lb-derbies" href="/derbies"><span class="lb-dot"></span><span class="lb-full">Derbies</span><span class="lb-abbr">Derbies</span></a>
     <a class="lb-item lb-record" href="/record"><span class="lb-dot"></span><span class="lb-full">Track record</span><span class="lb-abbr">Record</span></a>
     <a class="lb-item lb-booked" href="/booked"><span class="lb-dot"></span><span class="lb-full">Most booked</span><span class="lb-abbr">Booked</span></a>
-    <a class="lb-item lb-corners" href="/corners"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
     <a class="lb-item lb-pl" href="/pl" aria-current="page"><span class="lb-dot"></span><span class="lb-full">Premier League</span><span class="lb-abbr">PL</span></a>
     <a class="lb-item lb-eflc" href="/eflc"><span class="lb-dot"></span><span class="lb-full">Championship</span><span class="lb-abbr">Championship</span></a>
     <a class="lb-item lb-ll" href="/laliga"><span class="lb-dot"></span><span class="lb-full">La Liga</span><span class="lb-abbr">La Liga</span></a>
@@ -943,7 +944,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
            things nothing else offers. -->
       <span><button type="button" class="linkish" data-open-tour>How to read this page</button> &middot;
         <a href="#p=accas">Nine-fold</a> &middot;
-        <a href="/">Today&rsquo;s matches</a> &middot; <a href="/today">Season calendar</a> &middot;
+        <a href="/matches">Today&rsquo;s matches</a> &middot; <a href="/today">Season calendar</a> &middot;
         <a href="/derbies">Derbies</a></span>
       <button class="gw-intro-x" type="button" data-hint-dismiss aria-label="Dismiss this hint">&times;</button>
     </p>
@@ -1127,7 +1128,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
       <div class="acca-two" id="accaRoundBody"></div>
       <p class="note" id="accaRoundNote"></p>
       <p class="faint" style="font-size:.78rem;margin:.5rem 0 0">The card nine-fold is on
-        <a href="/">today&rsquo;s matches</a> — three to win, three both teams carded, three
+        <a href="/matches">today&rsquo;s matches</a> — three to win, three both teams carded, three
         over 2.5 cards, drawn from every Premier League, Championship and La Liga match in a
         seven-day window.</p>
     </section>
@@ -1400,7 +1401,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
       <button class="btn" id="fxPackBtn" style="padding:.4rem .8rem;font-size:.82rem" type="button" title="Stats pack for this gameweek: image cards plus text for Reddit and Discord">Stats pack</button>
     </div>
     <div id="fixtureList"></div>
-    <p class="faint" style="font-size:.78rem;margin-top:.6rem">Booking heat is the model's <strong>expected cards</strong> for the match — every rated available player's own chance of a booking, added up, with the referee's card rate and the derby boost already applied. It is the same number the card's Model detail panel shows, and the same one the combined <a href="/">Today's matches</a> view prices with. Hot is 4.0 plus, warm 3.5 plus. The heat tooltip also shows one combined cards-against figure for the two clubs, adjusted for the referee and any derby. It uses each side's home or away rate (split as in 2025-26), or the all-venue rate for a club without one, such as a promoted club. The flame marks a combustible side; recognised derbies get a ×1.15 heat boost and a derby chip. Each card also carries the match model's read: win probabilities, the fitted chance the game finishes within one goal (“tight”), and the game-state factor each side's players are scaled by. Top risks are each fixture's highest-risk available players. Referee appointments are not published in the FPL feed — once the PGMOL announcement is out, assign the official with each fixture's Ref control (saved in this browser) and the booking heat scales to his card rate, clamped. Schedule via the official FPL API.</p>
+    <p class="faint" style="font-size:.78rem;margin-top:.6rem">Booking heat is the model's <strong>expected cards</strong> for the match — every rated available player's own chance of a booking, added up, with the referee's card rate and the derby boost already applied. It is the same number the card's Model detail panel shows, and the same one the combined <a href="/matches">Today's matches</a> view prices with. Hot is 4.0 plus, warm 3.5 plus. The heat tooltip also shows one combined cards-against figure for the two clubs, adjusted for the referee and any derby. It uses each side's home or away rate (split as in 2025-26), or the all-venue rate for a club without one, such as a promoted club. The flame marks a combustible side; recognised derbies get a ×1.15 heat boost and a derby chip. Each card also carries the match model's read: win probabilities, the fitted chance the game finishes within one goal (“tight”), and the game-state factor each side's players are scaled by. Top risks are each fixture's highest-risk available players. Referee appointments are not published in the FPL feed — once the PGMOL announcement is out, assign the official with each fixture's Ref control (saved in this browser) and the booking heat scales to his card rate, clamped. Schedule via the official FPL API.</p>
   </section>
 
   <!-- TRACKER -->
@@ -1477,7 +1478,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
       <p>The desk pulls the official FPL feed through its own proxy: the 2026-27 schedule for the Fixtures tab, each player's live yellow and red card count, and availability flags (injured, suspended, doubtful). Once a player has 450 minutes of 2026-27 football, his yellow rate in the risk score switches from the stored rate to the live rate — rows carry a green dot when live rates are in use. If the feed is unreachable the desk falls back to the stored form and says so in the top bar. Player photos are the official cutouts from the same FPL feed; a player without one (pre-season, or unmatched) simply shows his club crest.</p>
       <h3>Team card markets — total cards and both teams carded</h3>
       <p>Each fixture card carries a market strip: <strong>EXP CARDS</strong> (the expected total in the match), <strong>O3.5</strong> and <strong>O4.5</strong> (the chance of 4+ and 5+ cards) and <strong>BTC</strong> (both teams carded — each side picks up at least one). These are the liquid card markets, and they fall out of the per-player numbers the desk already computes: every rated available player is one coin-flip with his own probability, so the match total follows a <em>Poisson-binomial</em> distribution, which has an exact answer — no simulation involved.</p>
-      <p>One correction matters. A player's percentage is his chance of a card <em>if he plays the full 90</em>, so simply adding up a 25-man squad would price a match with 50 players on the pitch — it returns about 9 expected cards instead of 4. Each player is therefore weighted by the share of his side's minutes he actually takes, scaled to an eleven. Across all 380 possible pairings in the shipped data the model averages <strong>3.5 cards a match</strong>, against the 3.76 the free match records show the division actually produced (3.64 yellows plus 0.12 reds) — so it runs about 8% conservative, the same direction and size as the Championship and La Liga desks, which is what makes the three comparable on <a href="/">today’s matches</a>. It prices away sides above home sides, which is the right direction.</p>
+      <p>One correction matters. A player's percentage is his chance of a card <em>if he plays the full 90</em>, so simply adding up a 25-man squad would price a match with 50 players on the pitch — it returns about 9 expected cards instead of 4. Each player is therefore weighted by the share of his side's minutes he actually takes, scaled to an eleven. Across all 380 possible pairings in the shipped data the model averages <strong>3.5 cards a match</strong>, against the 3.76 the free match records show the division actually produced (3.64 yellows plus 0.12 reds) — so it runs about 8% conservative, the same direction and size as the Championship and La Liga desks, which is what makes the three comparable on <a href="/matches">today’s matches</a>. It prices away sides above home sides, which is the right direction.</p>
       <p>The honest limit: the maths assumes players are booked independently, and they are not — a flashpoint books two at once, and a referee losing control books five. That makes the extreme tails slightly thin, so treat O5.5 and above as a floor rather than a price. Fixtures with fewer than twelve rated players are marked <em>thin sample</em>.</p>
       <h3>Home and away</h3>
       <p>Away sides collect more cards than home sides, in every season on record. Booking heat and the <em>per-player</em> number both reflect that: a player is priced at <span class="num">×0.95</span> at home and <span class="num">×1.08</span> away, the factors carried over from the forecast pipeline. Across the league that opens a gap of about 0.2 cards a match between the two sides, which is the size the match record shows.</p>
@@ -1695,7 +1696,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
           <p>A statistical filter for Premier League player-bookings markets. It ranks players by how often they are carded and give away fouls and rescales that for the appointed referee. It does not pick players or price markets.</p>
           <ul class="ft-list">
             <li><a href="#p=guide">How the model works</a></li>
-            <li><a href="/eflc">Championship desk</a> &middot; <a href="/laliga">La Liga desk</a> &middot; <a href="/">Today&rsquo;s matches</a> &middot; <a href="/today">Season calendar</a></li>
+            <li><a href="/eflc">Championship desk</a> &middot; <a href="/laliga">La Liga desk</a> &middot; <a href="/matches">Today&rsquo;s matches</a> &middot; <a href="/today">Season calendar</a></li>
           </ul>
         </section>
         <section class="ft-col" aria-labelledby="ftData">

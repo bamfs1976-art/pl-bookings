@@ -1,0 +1,1030 @@
+// Guard for the homepage, `/`, and for the match list it took the address from.
+//
+// `/` opens on the day's standouts: four picks taken from the rows the match
+// list prices. The list itself lives at /matches. Both are views of today.html.
+//
+// The ways this goes wrong quietly: the script not knowing the new route and
+// building the whole list underneath it; an old link with a date in it landing
+// on a page that ignores the date; a rarely used, doubtful or absent player
+// leading the page; last season's minutes printed as this season's; a title
+// that says today over another day's matches; and a league that failed to load
+// being passed over without a word. So the page's own scripts are run here, in
+// the order the page loads them, against a small stand-in for the document.
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+/* Kick-off times are printed in the reader's own time, as the list prints them. */
+process.env.TZ = 'Europe/London';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (f) => readFileSync(join(root, f), 'utf8');
+const src = read('today.html');
+const markup = src.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+const inline = [...src.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+const headScript = inline.find((s) => s.includes("setAttribute('data-route'"));
+const pageScript = inline.find((s) => s.includes('function readFrames('));
+assert.ok(headScript && pageScript, 'today.html has lost its head script or its page script');
+const files = [...src.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+const text = (html) => String(html).replace(/<[^>]+>/g, ' ').replace(/&#39;|&rsquo;|\u2019/g, "'").replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').replace(/ ([.,])/g, '$1').trim();
+
+/* ---- a league's data, as its frame publishes it -------------------------- */
+const LEAGUES = { pl: 'PL', eflc: 'EFLC', laliga: 'LALIGA', seriea: 'SERIEA' };
+function shipped(key) {
+  const ctx = vm.createContext({});
+  ctx.window = ctx;
+  const parts = key === 'pl' ? ['data/model.js', 'data/sim_model.js'] : [];
+  for (const f of parts.concat(['data', 'fixtures', 'bookings', 'fxstats', 'injuries'].map((n) => `data/${key}_${n}.js`))) {
+    if (existsSync(join(root, f))) vm.runInContext(read(f), ctx);
+  }
+  const get = (n) => vm.runInContext(`typeof ${n} === 'undefined' ? null : ${n}`, ctx);
+  const N = LEAGUES[key];
+  /* A plain copy, so a case can change it without touching the next one. */
+  return JSON.parse(JSON.stringify({
+    CLUBS: get('CLUBS'), REFS: get('REFS'), players: get(`${N}_PLAYERS`), fixtures: get(`${N}_FIXTURES`),
+    bookings: get(`${N}_BOOKINGS`), fxstats: get(`${N}_FXSTATS`), injuries: get(`${N}_INJURIES`),
+    model: get('CARD_MODEL'), sim: get('SIM_MODEL')
+  }));
+}
+const cache = {};
+/* What the site ships today. ONLY section 4 may use this: the data changes every
+   few hours, and a case that leans on it fails on a day when nothing is wrong. */
+const real = (key) => JSON.parse(cache[key] || (cache[key] = JSON.stringify(shipped(key))));
+
+/* A made-up league: two clubs a match, a finished round each week, and squads
+   with one clear likeliest player a side. */
+function league(tag, matches, over = {}) {
+  /* Three idle pairs, so the league has the history the corners model asks for. */
+  const shorts = [...new Set(matches.flatMap((m) => [m.h, m.a]).concat(['T', 'U', 'V', 'W', 'X', 'Y'].map((x) => x + x + x)))];
+  const players = shorts.flatMap((c) => Array.from({ length: 14 }, (_, i) => {
+    const min = 1200 - i * 20, yc = Math.max(0, 6 - i);
+    return { c, n: `${'ABCDEFGHIJKLMN'[i]}. ${c}${tag}${'abcdefghijklmn'[i]}`, p: 'MF', min, yc, sm: min, sc: yc, rc: 0,
+      y: yc / min * 90, f: 1, fw: 1, r: 1, ls: false, b: tag };
+  }));
+  const played = [];
+  for (let r = 0; r < 14; r++) {
+    for (let i = 0; i + 1 < shorts.length; i += 2) {
+      played.push({ id: 9000 + played.length, d: `2026-10-${String(r + 1).padStart(2, '0')}T15:00:00+00:00`, r: r + 1,
+        h: shorts[i], a: shorts[i + 1], ref: null, st: 'FT' });
+    }
+  }
+  const fxstats = Object.fromEntries(played.map((f) => [f.id, { [f.h]: { yc: 2, rc: 0, corners: 6 }, [f.a]: { yc: 2, rc: 0, corners: 4 } }]));
+  return { CLUBS: shorts.map((short) => ({ short, name: over.names?.[short] || `${short} Town` })), REFS: [], players,
+    fixtures: played.concat(matches.map((m) => ({ r: 18, ref: null, st: 'NS', ...m }))), bookings: null, fxstats, injuries: null };
+}
+
+/* The Premier League, made up too, in the shape its own files have: one pair of
+   figures with `b` to say whose they are, two seasons of history, a referee, and
+   the card and match models. The models are copies that never change. */
+const CARDS = { basis: 'match-fit', baseRate: 0.19,
+  shrink: { strengthMatches: 20, ycMean: { GK: 0.05, DF: 0.2, MF: 0.22, FW: 0.18 }, foulMean: { GK: 0.01, DF: 0.98, MF: 1.27, FW: 1.37 }, ycLeague: 0.19, foulLeague: 1.08 },
+  glm: { intercept: -3.85, weights: { yc90: 0.05, foul90: 0.79, DF: 1.19, MF: 0.94, FW: 0.48 } }, twoStage: { baseHazard: 0.2, refPivotYpg: 3.7 }, nbFouls: { dispersion: 6 } };
+function premier(matches = []) {
+  const d = league('PL', matches);
+  for (const p of d.players) { delete p.sm; delete p.sc; Object.assign(p, { lyc: p.yc, py: 4, pm: 2400, ph: null }); }
+  d.REFS = [['Ann Whistle', 4.4], ['Bo Whistle', 3.4]].map(([n, ypg]) => ({ n, region: '', matches: 20, ypg, red: 0.1, pen: 0.2, fpg: 21, cpf: ypg / 21, sy: 70, sl: ypg, lmatches: 8, lypg: ypg, lred: 0, lfpg: 21, lcpf: ypg / 21 }));
+  d.model = CARDS;
+  d.sim = { version: 'made up', constants: { BASE_H: 1.6, BASE_A: 1.3, DC_RHO: -0.1 }, meta: {},
+    teams: Object.fromEntries(d.CLUBS.map((c, i) => [c.short, { attack: 1 + i / 50, defence: 1 - i / 50, home: 1, elo: 1600 + i }])) };
+  return d;
+}
+
+/* ---- the page ------------------------------------------------------------ */
+function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, disk = false, core = null, late = [], share = null, reply = null, nav = {}, store = {} }) {
+  let at = Date.parse(now), queue = [];
+  const went = [], logged = [], els = {}, fetched = [], frames_ = [], drawn = [], saved = [], files_ = new Map();
+  class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } }
+  const make = (tag) => ({ tag, attrs: Object.fromEntries([...tag.matchAll(/ (data-[\w-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? ''])), style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    innerHTML: '', get textContent() { return text(this.innerHTML); },
+    set textContent(v) { this.innerHTML = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }, value: '', hidden: / hidden(?=[\s>=]|$)/.test(tag), disabled: false, listeners: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; }, removeAttribute(k) { delete this.attrs[k]; if (k === 'src') delete this.src; },
+    click() { if (this.download) saved.push({ blob: files_.get(this.href), name: this.download }); },
+    addEventListener(k, f) { this.listeners[k] = f; }, appendChild() {}, focus() {}, contains: () => false, querySelector: () => null,
+    querySelectorAll: () => [], getContext: () => null, closest: () => null, parentNode: { insertBefore() {}, removeChild() {} } });
+  const html = make('<html>');
+  html.dataset.theme = 'light';
+  /* Only what the markup really holds: a script reaching for an id that is not
+     there gets null here, as it does in a browser. */
+  const byId = (id) => {
+    if (els[id]) return els[id];
+    const tag = new RegExp(`<[a-z][^>]*\\sid="${id}"[^>]*>`).exec(markup);
+    return tag ? (els[id] = make(tag[0])) : null;
+  };
+  const frames = { 'f-pl': 'pl', 'f-eflc': 'eflc', 'f-laliga': 'laliga', 'f-seriea': 'seriea' };
+  for (const [id, key] of Object.entries(frames)) {
+    els[id] = make('<iframe>');
+    els[id].contentWindow = { __ready: true, __data: data[key] || {} };
+    /* Not there yet: a frame starts as a finished about:blank. */
+    if (late.includes(key)) els[id].contentWindow = { location: { href: 'about:blank' }, document: { readyState: 'complete' } };
+  }
+  const marks = {};
+  const find = (sel) => {
+    if (/^#[\w-]+$/.test(sel)) return byId(sel.slice(1));
+    if (/^\.lb-[a-z]+$/.test(sel)) {
+      return new RegExp(`class="lb-item ${sel.slice(1)}"`).test(markup) ? (marks[sel] = marks[sel] || make('<a>')) : null;
+    }
+    return /^\.hero/.test(sel) ? make('<h1>') : null;
+  };
+  let hashNow = hash;
+  const location = {
+    pathname: path, search, protocol: 'https:', hostname: 'flagandcard.netlify.app', origin: 'https://flagandcard.netlify.app',
+    get hash() { return hashNow; }, set hash(v) { hashNow = '#' + String(v).replace(/^#/, ''); went.push(['hash', hashNow]); },
+    replace(u) { went.push(['replace', u]); }, reload() { went.push(['reload']); }
+  };
+  const seen = {};
+  const document = { documentElement: html, head: make('<head>'), body: make('<body>'), readyState: 'complete', title: '',
+    visibilityState: 'visible', activeElement: null, querySelector: find, getElementById: byId, querySelectorAll: () => [],
+    createElement: (t) => make(`<${t}>`), addEventListener(k, f) { (seen[k] = seen[k] || []).push(f); }, removeEventListener() {} };
+  const ctx = vm.createContext({ document, location, Date: Clock, URLSearchParams, Promise,
+    URL: class extends URL { static createObjectURL(b) { const u = `blob:${files_.size}`; files_.set(u, b); return u; } static revokeObjectURL() {} },
+    File: class { constructor(parts, name, o) { Object.assign(this, { blob: parts[0], name, type: o.type }); } },
+    FileReader: class { readAsDataURL(b) { this.result = `data:image/png;base64,${b.id}`; this.onload(); } },
+    console: { log() {}, warn() {}, error: (...a) => logged.push(a.map((x) => (x && x.stack) || String(x)).join(' ')) },
+    navigator: { userAgent: '', maxTouchPoints: 0, ...nav }, history: { replaceState() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem() {} },
+    addEventListener(k, f) { (ctx.heard = ctx.heard || {})[k] = f; (seen[k] = seen[k] || []).push(f); }, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    setTimeout: (f, ms) => { if (late.length) queue.push([at + (ms || 0), f]); else f(); return 0; }, clearTimeout() {}, requestAnimationFrame(f) { frames_.push(f); },
+    fetch: (u) => { fetched.push(String(u)); return reply ? reply(u) : new Promise(() => {}); } });
+  ctx.window = ctx; ctx.self = ctx;
+  vm.runInContext(headScript, ctx);
+  const route = html.getAttribute('data-route');
+  const run = (ms) => {
+    const end = at + ms;
+    for (;;) {
+      queue.sort((a, b) => a[0] - b[0]);
+      if (!queue.length || queue[0][0] > end) break;
+      const [t, f] = queue.shift(); at = Math.max(at, t); f();   // overdue after a sleep: run now, not then
+    }
+    at = end;
+  };
+  const arrive = (key, d) => { els[`f-${key}`].contentWindow = { __ready: true, __data: d || {} }; };
+  /* Something that is not the frame: an error page in its place. */
+  const fail = (key) => { els[`f-${key}`].contentWindow = { location: { href: '/data-frame.html' }, document: { readyState: 'complete' } }; };
+  /* Seen again: away, the clock moved, and back. */
+  const resume = (when, event = 'visibilitychange') => {
+    at = Date.parse(when);
+    document.visibilityState = 'hidden'; (seen.visibilitychange || []).forEach((f) => f({}));
+    document.visibilityState = 'visible'; (seen[event] || []).forEach((f) => f({ persisted: true }));
+  };
+  /* The browser puts the page on the screen, and then runs what waited for it. */
+  const paint = async () => {
+    for (let i = 0; i < 6; i++) { frames_.splice(0).forEach((f) => f(at)); if (late.length) run(0); await new Promise((ok) => setImmediate(ok)); }
+  };
+  const out = { route, run, paint, drawn, saved, arrive, fail, resume, title: document.title, went, logged, fetched, marks, ctx,
+    el: (id) => { const e = byId(id); assert.ok(e, `today.html has no #${id}`); return e; } };
+  if (went.some((w) => w[0] === 'replace')) return out;
+  for (const f of files) {
+    if (f === 'data/lineups.js') { if (sheets) ctx.LINEUP_SHEETS = sheets; continue; }
+    /* The other data files are the site's own too: only section 4 reads them. */
+    if (f.startsWith('data/') && !disk) continue;
+    if (existsSync(join(root, f))) vm.runInContext(read(f), ctx, { filename: f });
+    if (f === 'assets/core.js' && stale) delete ctx.PLDCore.standouts;
+    if (f === 'assets/core.js' && core) core(ctx.PLDCore);
+    /* The specs are the real ones. Only the drawing, which needs a canvas, is
+       stood in for: each picture knows the spec it was made from. */
+    if (f === 'assets/share.js') {
+      for (const [name, kind] of [['matchdayCard', 'day'], ['jointMatchCard', 'match']]) {
+        ctx.PLDShare[name] = (spec) => { const blob = { id: drawn.length, kind, spec: JSON.parse(JSON.stringify(spec)) }; drawn.push(blob); return Promise.resolve(blob); };
+      }
+      if (share) share(ctx.PLDShare, drawn);
+    }
+  }
+  vm.runInContext(pageScript, ctx, { filename: 'today.html' });
+  return out;
+}
+
+/* ---- 1. which page each address opens ------------------------------------ */
+const stamped = (path) => open({ path, data: {} });
+for (const [path, want] of [['/', 'front'], ['/matches', 'home'], ['/matches/', 'home'], ['/today', 'season'], ['/season', 'season'],
+  ['/accas', 'accas'], ['/record', 'record'], ['/booked', 'booked'], ['/derbies', 'derbies'], ['/europe', 'europe'],
+  ['/match', 'match'], ['/anything-else', 'home']]) {
+  const p = stamped(path);
+  assert.equal(p.route, want, `${path} is stamped "${p.route}", not "${want}"`);
+}
+const titles = ['/', '/matches'].map((p) => stamped(p).title);
+assert.notEqual(titles[0], titles[1], 'the homepage and the match list share a tab title');
+assert.match(titles[1], /Today's matches$/, 'the match list lost its tab title');
+for (const [path, mark] of [['/', '.lb-home'], ['/matches', '.lb-today']]) {
+  const p = open({ path, data: { laliga: league('LL', [{ id: 1, h: 'AAA', a: 'BBB', d: '2026-12-30T20:00:00+00:00' }]) } });
+  assert.deepEqual(Object.keys(p.marks).filter((m) => p.marks[m].getAttribute('aria-current')), [mark], `${path} does not mark ${mark} as the page you are on`);
+}
+
+/* A slash on the end makes every relative file on the page the wrong address, so
+   the page moves to the address without it. `/` is not one of those. */
+for (const path of ['/matches', '/today', '/season', '/accas', '/derbies', '/record', '/booked', '/europe', '/match']) {
+  assert.deepEqual(open({ path: `${path}/`, search: '?a=1', hash: '#d=2026-12-31' }).went, [['replace', `${path}?a=1#d=2026-12-31`]], `${path}/ stays where none of its files load`);
+}
+assert.deepEqual([open({ path: '/' }).went, open({ path: '/matches//' }).went], [[], [['replace', '/matches']]]);
+assert.deepEqual(open({ path: '//elsewhere.example/' }).went, [['replace', '/elsewhere.example']], 'a doubled slash sends the reader to another site');
+
+/* ---- 2. old addresses land where they always did -------------------------- */
+for (const [hash, search, want] of [
+  ['#d=2026-12-31', '', '/matches#d=2026-12-31'],
+  ['#d=2026-12-31', '?utm_source=x', '/matches?utm_source=x#d=2026-12-31'],
+  ['#all', '', '/today'], ['#accas', '', '/accas'], ['#all', '?a=1', '/today?a=1'],
+  /* Alerts already on people's phones, and the older Premier League links. */
+  ['#p=gameweek', '', '/pl#p=gameweek'], ['#p=fixtures&gw=7', '', '/pl#p=fixtures&gw=7'], ['#guide', '', '/pl#p=guide']]) {
+  const p = open({ path: '/', hash, search });
+  assert.deepEqual(p.went, [['replace', want]], `/${search}${hash} should go to ${want}, and went ${JSON.stringify(p.went)}`);
+  /* Tapped while the homepage is already open, only the part after # changes. */
+  const q = open({ path: '/', search, data: {} });
+  q.went.length = 0;
+  q.ctx.location.hash = hash; q.went.length = 0;
+  assert.ok(q.ctx.heard && q.ctx.heard.hashchange, 'the homepage does not notice an old link opened over itself');
+  q.ctx.heard.hashchange();
+  assert.deepEqual(q.went, [['replace', want]], `${hash} opened over the homepage goes nowhere`);
+}
+for (const hash of ['', '#', '#main', '#nonsense', '#d=soon']) assert.deepEqual(open({ path: '/', hash }).went, [], `/${hash} left the homepage`);
+for (const [hash, want] of [['#all', '/today'], ['#accas', '/accas']]) {
+  const p = open({ path: '/matches', hash, data: { laliga: league('LL', [{ id: 1, h: 'AAA', a: 'BBB', d: '2026-12-30T20:00:00+00:00' }]) } });
+  assert.deepEqual(p.went[0], ['replace', want], `/matches${hash} no longer goes to ${want}`);
+}
+
+/* ---- 3. the made-up day --------------------------------------------------- */
+/* The Premier League is there, with its season so far and no match to come. */
+const three = () => ({
+  laliga: league('LL', [
+    { id: 1, h: 'AAA', a: 'BBB', d: '2026-12-30T17:00:00+00:00' }, { id: 2, h: 'CCC', a: 'DDD', d: '2026-12-30T20:00:00+00:00' },
+    { id: 3, h: 'AAA', a: 'CCC', d: '2027-01-02T15:00:00+00:00' }, { id: 4, h: 'BBB', a: 'DDD', d: '2027-01-02T17:30:00+00:00' }]),
+  seriea: league('SA', [{ id: 1, h: 'EEE', a: 'FFF', d: '2026-12-30T19:45:00+00:00' }]),
+  eflc: league('EFLC', [{ id: 7, h: 'GGG', a: 'HHH', d: '2026-12-30T19:45:00+00:00' }]), pl: premier() });
+const star = (d, key, club, over) => Object.assign(d[key].players.find((p) => p.c === club), over);
+const picks = (p) => Object.fromEntries(p.el('frontPicks').innerHTML.split(/(?=<(?:a|div) class="fr-card")/).filter(Boolean)
+  .map((card) => [/data-pick="(\w+)"/.exec(card)[1], card]));
+const clean = (p, why) => {
+  assert.deepEqual(p.logged, [], `${why}: the page reported ${p.logged[0]}`);
+  const all = ['frontTitle', 'frontIntro', 'frontPicks'].map((id) => p.el(id).innerHTML).join(' ');
+  assert.ok(!/undefined|NaN|null|Infinity|\[object/.test(all), `${why}: ${/.{0,60}(undefined|NaN|null|Infinity|\[object).{0,30}/.exec(all)}`);
+};
+{
+  const d = three(), p = open({ data: d }), got = picks(p);
+  clean(p, 'an ordinary day');
+  assert.deepEqual(Object.keys(got), ['player', 'cards', 'corners', 'double'], 'the four picks, in the order of the picture');
+  assert.equal(text(p.el('frontTitle').innerHTML), "Today's standouts");
+  assert.equal(text(p.el('frontIntro').innerHTML), 'Wednesday 30 December. 4 matches priced, first kick-off 17:00.');
+  assert.match(text(got.player), /Booked \d times in 1,\d{3} minutes this season\. Team sheets are not out yet\.$/);
+  assert.match(text(got.cards), /\d\d:\d\d\. An? \d+% chance of four cards or more\.$/);
+  assert.match(text(got.corners), /\d\d:\d\d\. An? \d+% chance of ten corners or more\. Only 3 of 4 matches have a corners number\.$/, 'the most corners of three matches passes for the most of four');
+  assert.match(text(got.corners), /^Most corners expected/); assert.match(text(got.cards), /^Most cards expected/);
+  assert.match(text(got.double), /%\s?About 1 in \d+\. More likely to lose than win\.$/);
+  for (const [k, n] of [['player', 1], ['cards', 1], ['corners', 1], ['double', 2]]) {
+    assert.equal((got[k].match(/href="\/match\?lg=[A-Z]+&amp;id=\d+"/g) || []).length, n, `the ${k} pick does not link to its match${n > 1 ? 'es' : ''}`);
+  }
+  assert.deepEqual(p.went, [], '/ wrote to its own address');
+  assert.equal(p.el('list').innerHTML, '', 'the match list was built underneath the homepage');
+  assert.equal(p.el('accaCard').hidden && p.el('trackCard').hidden && p.el('nineCard').hidden, true, "another view's card is showing on the homepage");
+  assert.deepEqual(p.fetched, [], 'the homepage makes a network request before the picks are on the screen');
+  assert.equal(p.el('frontAll').attrs.href || /id="frontAll"[^>]*href="([^"]+)"|href="([^"]+)"[^>]*id="frontAll"/.exec(markup).slice(1).find(Boolean), '/matches');
+  assert.match(text(p.el('frontAll').innerHTML), /^All of today's matches 4/);
+}
+
+/* ---- 4. the same numbers as the list ------------------------------------- */
+/* The list is the page people check the homepage against. */
+
+/* Each player in the double, by his chance on his own match's row of the list. */
+const legsOn = (double, rows) => [...double.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((m) => {
+  const row = rows.find((r) => r.includes(`${m[1]}"`));
+  assert.ok(row, `${m[2]} is in the double and his match is not on the list`);
+  const him = [...row.matchAll(/<span class="nm">([^<]+) <span[\s\S]*?<span class="pc band[^>]*>([^<]+)</g)].find((c) => c[1].trim() === m[2]);
+  return him ? parseFloat(him[2]) : null;
+});
+/* All three are rounded to a tenth. */
+const isProduct = (shown, legs) => Math.abs(parseFloat(shown) - legs[0] * legs[1] / 100) <= 0.11;
+
+/* Holds the four picks for `date` against the list. A pick the page leaves out
+   has to be one it could not have made, and is returned, with the reason. */
+function matchesList(data, date, now, disk) {
+  const missing = [], C = open({ path: '/match', data: {} }).ctx.PLDCore;
+  let given;
+  const front = open({ data: data(), now, disk, core: (c) => { const was = c.standouts; c.standouts = (r) => was(given = r); } });
+  const list = open({ path: '/matches', data: data(), now, disk });
+  clean(front, `the matches on ${date}`);
+  assert.deepEqual(list.logged, [], `the match list failed on ${date}`);
+  assert.equal(list.el('day').value, date);
+  const listed = list.el('list').innerHTML, got = picks(front);
+  const big = (html) => /class="fr-n(?: cn)?">([^<]+)</.exec(html)[1];
+  const all = listed.split('<div class="fx" ').slice(1);
+  /* The list keeps the day's finished and called-off matches. The picks are
+     chosen from the ones still to start, so only those are compared. */
+  const ids = new Set(Object.values(data()).flatMap((d) => d.fixtures || []).filter((f) => f.d && f.d.startsWith(date) && ['NS', 'TBD'].includes(f.st)).map((f) => String(f.id)));
+  const rows = all.filter((r) => ids.has(/\/match\?lg=[A-Z]+&amp;id=(\d+)"/.exec(r)[1]));
+  const rowOf = (html) => { const id = /\/match\?lg=[A-Z]+&amp;id=\d+/.exec(html)[0], row = rows.find((r) => r.includes(id + '"')); assert.ok(row, `${id} is a pick and is not a match still to start on the list`); return row; };
+  const heat = (r) => Number(/class="fx-heat[^>]*>([\d.]+)</.exec(r)?.[1]), heats = rows.map(heat);
+  assert.ok(heats.length && heats.every((n) => n > 0), 'this check can no longer read the expected cards off the list');
+  assert.equal(Number(big(got.cards)), Math.max(...heats), 'the most cards on the homepage is not the most cards on the list');
+  assert.equal(heat(rowOf(got.cards)), Number(big(got.cards)), 'the cards pick is not that match on the list');
+  const over = Number(/Over 3\.5 <b>([\d.]+)%/.exec(rowOf(got.cards))[1]);
+  assert.ok(Math.abs(over - Number(/(\d+)% chance/.exec(got.cards)[1])) <= 0.55, 'four cards or more is not the list\'s over 3.5');
+
+  const corners = rows.map((r) => Number(/Corners ([\d.]+) expected/.exec(text(/<div class="cn-line">[\s\S]*?<\/div>/.exec(r)?.[0] || ''))?.[1] || 0));
+  if (got.corners) {
+    const line = text(/<div class="cn-line">[\s\S]*?<\/div>/.exec(rowOf(got.corners))[0]);
+    assert.ok(line.includes(`Corners ${big(got.corners)} expected`), `the corners pick is ${big(got.corners)} and the list says "${line}"`);
+    assert.equal(Number(big(got.corners)), Math.max(...corners), 'the most corners on the homepage is not the most corners on the list');
+    assert.ok(Math.abs(Number(/Over 9\.5: ([\d.]+)%/.exec(line)[1]) - Number(/(\d+)% chance/.exec(got.corners)[1])) <= 0.55, 'ten corners or more is not the list\'s over 9.5');
+  } else {
+    assert.ok(corners.every((n) => !n), 'the list has a corners number and the homepage has no corners pick');
+    missing.push('corners, as no match has a number');
+  }
+
+  const may = given.filter((r) => !r.started && !r.off && r.players.some((x) => x.prob > 0 && !x.mark && C.isRegular(x))).length;
+  assert.deepEqual([!!got.player, !!got.double], [may > 0, may > 1], `${may} matches have a player who may lead, and the page shows ${Object.keys(got)}`);
+  if (got.player) {
+    /* A row names its five likeliest. A pick behind five who rarely play is
+       not there, and then cannot be above any of them. */
+    const name = /class="fr-name">([^<]+)</.exec(got.player)[1];
+    const named = [...rowOf(got.player).matchAll(/<span class="nm">([^<]+) <span[\s\S]*?<span class="pc band[^>]*>([^<]+)</g)].map((m) => [m[1].trim(), m[2]]);
+    assert.ok(named.length >= 2, 'this check can no longer read the players off the list');
+    const his = named.find((c) => c[0] === name);
+    if (his) assert.equal(his[1], big(got.player), `${name} has one number on the homepage and another on the list`);
+    else assert.ok(named.every((c) => parseFloat(c[1]) >= parseFloat(big(got.player))), `${name} should be on his row of the list and is not`);
+  } else missing.push('the player, as no regular player is priced');
+  /* The double: both players on their own rows, and the two chances multiplied,
+     not either one of them. A man behind five who rarely play is not on his row
+     to compare. */
+  if (got.double) {
+    const legs = legsOn(got.double, rows);
+    assert.equal(legs.length, 2);
+    if (legs.every((x) => x != null)) assert.ok(isProduct(big(got.double), legs), `the double says ${big(got.double)} for ${legs.join('% and ')}%`);
+    else missing.push('the sum in the double, as one player is not among the five on his row');
+  } else missing.push(`the double, as it needs players in two matches and there ${may === 1 ? 'is 1' : 'are none'}`);
+  const count = Number(/\d+/.exec(text(front.el('frontAll').innerHTML))[0]);
+  assert.equal(count, all.length, 'the link to the list counts a different number of matches from the list');
+  return missing;
+}
+
+/* The made-up day has all four to compare, whatever the season. Its matches are
+   alike, so here each is given its own numbers: the right match is then the only
+   one that passes. The first kick-off has the least of everything. */
+{
+  const uneven = () => {
+    const d = three();
+    [['laliga', 'CCC', 2, 3], ['seriea', 'EEE', 3, 1], ['eflc', 'GGG', 1, 2]].forEach(([key, club, yellows, corners]) => {
+      d[key].players.filter((p) => p.c === club).forEach((p) => { p.yc += yellows; p.sc = p.yc; p.y = p.yc / p.min * 90; });
+      Object.values(d[key].fxstats).forEach((x) => { if (x[club]) x[club].corners += corners; });
+    });
+    return d;
+  };
+  assert.deepEqual(matchesList(uneven, '2026-12-30', '2026-12-30T10:00:00Z'), [], 'the made-up day no longer has all four picks to compare');
+  const got = picks(open({ data: uneven() })), row = (k) => /\/match\?lg=([A-Z]+)&amp;id=(\d+)/.exec(got[k]).slice(1).join(' ');
+  assert.deepEqual(['player', 'cards', 'corners', 'double'].map(row), ['SA 1', 'SA 1', 'LL 2', 'SA 1'], 'the picks are not the matches with the most');
+}
+
+/* The shipped data, on the next day it has with matches still to play. What it
+   could not compare is said on the last line. */
+let compared;
+{
+  const data = () => Object.fromEntries(Object.keys(LEAGUES).map((k) => [k, real(k)]));
+  const dates = (st) => Object.values(data()).flatMap((d) => (d.fixtures || []).filter((f) => f.d && st.includes(f.st)).map((f) => f.d.slice(0, 10))).sort();
+  const none = Object.keys(LEAGUES).filter((k) => !(real(k).fixtures || []).length), last = dates(['FT']).pop() || '', date = dates(['NS', 'TBD']).find((d) => d >= last);
+  if (date) {
+    const missing = matchesList(data, date, `${date}T06:00:00Z`, true).concat(none.map((k) => `${k}, which has no fixture list`));
+    compared = `the shipped picks match the list on ${date}${missing.length ? ` (NOT COMPARED: ${missing.join('; ')})` : ''}`;
+  } else {
+    /* The season is over, or its next fixtures are not in yet. */
+    const p = open({ data: data(), now: `${last || '2026-12-30'}T23:00:00Z`, disk: true });
+    clean(p, 'the shipped data with no match to come');
+    assert.equal(text(p.el('frontIntro').innerHTML), none.length < 4 ? 'There are no more matches to show yet.' : 'The match data could not be loaded. Reload the page to try again.');
+    assert.equal(p.el('frontPicks').innerHTML, '');
+    compared = 'the picks match the list on the made-up day only (NOT COMPARED: the shipped data has no match to come)';
+  }
+}
+
+/* ---- 5. who may lead the page --------------------------------------------- */
+const top = (p) => /class="fr-name">([^<]+)</.exec(picks(p).player || '')?.[1];
+{
+  /* The likeliest man in the country by a distance. Each case below is a
+     reason he should not lead. */
+  const hot = { n: 'Z. Hothead', y: 2, yc: 25, sc: 25, min: 1100, sm: 1100 };
+  const case_ = (change, more) => { const d = three(); const pl = star(d, 'laliga', 'AAA', hot); if (change) change(pl, d); return open({ data: d, ...more }); };
+  assert.equal(top(case_()), 'Z. Hothead', 'the case itself: he leads when nothing is against him');
+  assert.notEqual(top(case_((pl) => { pl.sm = 300; })), 'Z. Hothead', 'a man with 300 minutes of 1,260 leads the page');
+  assert.notEqual(top(case_((pl) => { pl.sm = null; pl.sc = null; pl.b = 'SEG'; })), 'Z. Hothead', "last season's minutes made a man regular");
+  /* The feed's shape is core.js's business, so its answer is fixed here. */
+  for (const [type, label, out] of [['doubtful', 'DOUBT', false], ['out', 'OUT', true]]) {
+    const p = case_((pl, d) => { d.laliga.injuries = [{}]; }, { core: (c) => {
+      c.unavailable = (n) => (n === 'Z. Hothead' ? { type } : null);
+      c.availabilityLabel = (u) => u && { text: label, out, title: '' };
+    } });
+    clean(p, `a man who is ${type}`);
+    assert.notEqual(top(p), 'Z. Hothead', `a man who is ${type} leads the page`);
+    assert.ok(!text(picks(p).double).includes('Hothead'), `a man who is ${type} is in the double`);
+  }
+  /* A sheet: eleven starters and a bench. He is on the bench, then nowhere. */
+  const squad = (d, c) => d.laliga.players.filter((p) => p.c === c).map((p) => p.n);
+  const sheetFor = (d, side) => ({ 1: { AAA: side, BBB: { start: squad(d, 'BBB').slice(0, 11), sub: squad(d, 'BBB').slice(11) } } });
+  for (const [why, build] of [
+    ['on the bench', (n) => ({ start: n.slice(1, 12), sub: [n[0], ...n.slice(12)] })],
+    ['not in the squad', (n) => ({ start: n.slice(1, 12), sub: n.slice(12) })]]) {
+    const d = three(); star(d, 'laliga', 'AAA', hot);
+    const p = open({ data: d, sheets: sheetFor(d, build(squad(d, 'AAA'))) });
+    clean(p, `a man ${why}`);
+    assert.notEqual(top(p), 'Z. Hothead', `a man ${why} leads the page`);
+    assert.ok(!text(picks(p).double).includes('Hothead'), `a man ${why} is in the double`);
+  }
+  /* What the chooser is handed, because a man it is given without a mark is one
+     it may pick. A sheet with no bench leaves everyone else possibly on it: he
+     is still listed on the match list, has no mark, and cannot be starting. */
+  for (const [why, build] of [
+    ['off a sheet with no bench', (n) => ({ start: n.slice(1, 12), sub: [] })],
+    ['not in the squad', (n) => ({ start: n.slice(1, 12), sub: n.slice(12) })],
+    ['on the bench', (n) => ({ start: n.slice(1, 12), sub: [n[0], ...n.slice(12)] })]]) {
+    const d = three(); star(d, 'laliga', 'AAA', hot);
+    let given;
+    open({ data: d, sheets: sheetFor(d, build(squad(d, 'AAA'))), core: (c) => { const was = c.standouts; c.standouts = (rows) => was(given = rows); } });
+    const names = given.find((r) => r.league === 'LL' && r.id === 1).players.filter((x) => x.club === 'AAA');
+    assert.equal(names.length, 11, `a man ${why}: ${names.length} of his side can lead, not the eleven who start`);
+    assert.ok(names.every((x) => x.confirmed && x.name !== 'Z. Hothead'), `a man ${why} reaches the chooser`);
+  }
+  /* Named to start, a man who has hardly played may lead, and says why. His
+     match has its sheets, so the page must not say they are not out. */
+  {
+    const d = three(); star(d, 'laliga', 'AAA', { ...hot, sm: 200, sc: 3 });
+    const p = open({ data: d, sheets: sheetFor(d, { start: squad(d, 'AAA').slice(0, 11), sub: squad(d, 'AAA').slice(11) }) });
+    assert.equal(top(p), 'Z. Hothead', 'a confirmed starter cannot lead');
+    assert.match(text(picks(p).player), /Booked 3 times in 200 minutes this season\. Named in the starting team\.$/);
+  }
+  /* A SHEET THAT IS OUT AND CANNOT BE READ. On 30 December Sunderland's named
+     "Timur Tuterov", who is "Tymur Tutierov" in the squad, so the whole side
+     went unread and a man absent from it could still lead the page. */
+  {
+    const real_ = (lead, more = {}) => {
+      const d = three(); star(d, 'laliga', 'AAA', { ...hot, ...more });
+      d.laliga.players.filter((p) => p.c === 'AAA')[5].n = 'Tymur Tutierov';
+      const n = squad(d, 'AAA').map((x) => (x === 'Tymur Tutierov' ? 'Timur Tuterov' : x));
+      let given;
+      const p = open({ data: d, sheets: sheetFor(d, lead ? { start: n.slice(0, 11), sub: n.slice(11) } : { start: n.slice(1, 12), sub: n.slice(12) }),
+        core: (c) => { const was = c.standouts; c.standouts = (rows) => was(given = rows);
+          assert.equal(c.lineupRoles({ start: n.slice(0, 11), sub: [] }, squad(d, 'AAA')), null, 'the case no longer has a sheet that cannot be read'); } });
+      clean(p, 'a sheet that cannot be read');
+      return { p, side: given.find((r) => r.league === 'LL' && r.id === 1).players.filter((x) => x.club === 'AAA') };
+    };
+    let { p, side } = real_(false);
+    assert.notEqual(top(p), 'Z. Hothead', 'a man who is not on a sheet that cannot be read leads the page');
+    assert.ok(!text(picks(p).double).includes('Hothead'));
+    assert.equal(side.length, 10, 'the ten starters who can be placed, and nobody else');
+    assert.ok(side.every((x) => x.confirmed && !x.mark));
+    ({ p, side } = real_(true, { sm: 200, sc: 3 }));
+    assert.equal(top(p), 'Z. Hothead', 'a starter named on a sheet that cannot be read is not confirmed');
+    assert.match(text(picks(p).player), /this season\. Named in the starting team\.$/);
+  }
+  /* Rarely used men can fill a side's top four. The real pick is behind them. */
+  {
+    const d = three();
+    for (const c of ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG', 'HHH']) {
+      const key = c < 'EEE' ? 'laliga' : c < 'GGG' ? 'seriea' : 'eflc';
+      d[key].players.filter((p) => p.c === c).slice(0, 5).forEach((p, i) => Object.assign(p, { yc: 14 - i, y: 1, sm: 90 }));
+    }
+    assert.ok(top(open({ data: d })), 'five rarely used men a side hide every regular behind them');
+  }
+  /* A club changed in mid-season. The feed keeps one figure for the season and
+     moves it with the man, so his last appearances for THIS club have to be
+     able to hold the minutes. */
+  {
+    const ledger = (form) => (pl, d) => { d.laliga.bookings = { rounds: 17, players: [], form: Object.fromEntries(d.laliga.players.map((p) => [`${p.c}|${p.n}`, '00000'])) }; if (form == null) delete d.laliga.bookings.form['AAA|Z. Hothead']; else d.laliga.bookings.form['AAA|Z. Hothead'] = form; };
+    assert.equal(top(case_(ledger('10110'))), 'Z. Hothead', 'a man with five appearances for this club was turned away');
+    assert.notEqual(top(case_(ledger('10'))), 'Z. Hothead', '1,100 minutes in two appearances: they were played for another club');
+    assert.notEqual(top(case_(ledger(null))), 'Z. Hothead', 'a man who has not appeared for this club leads on minutes from his last one');
+  }
+}
+
+/* ---- 6. whose minutes the page prints ------------------------------------- */
+{
+  const said = (over) => {
+    const key = 'laliga', club = 'AAA', d = three(); star(d, key, club, { n: 'Z. Hothead', y: 2, yc: 25, sc: 25, min: 1100, sm: 1100, ...over });
+    /* Named to start, so he leads whatever is known of his season. */
+    const n = d[key].players.filter((p) => p.c === club).map((p) => p.n), m = d[key].fixtures.find((f) => f.st === 'NS' && f.h === club);
+    const o = d[key].players.filter((p) => p.c === m.a).map((p) => p.n);
+    const p = open({ data: d, sheets: { [m.id]: { [club]: { start: n.slice(0, 11), sub: n.slice(11) }, [m.a]: { start: o.slice(0, 11), sub: o.slice(11) } } } });
+    clean(p, JSON.stringify(over));
+    assert.equal(top(p), 'Z. Hothead');
+    return text(picks(p).player);
+  };
+  assert.match(said({ sc: 1, sm: 950 }), /Booked once in 950 minutes this season\./);
+  assert.match(said({ sc: 0, sm: 950 }), /Not booked in 950 minutes this season\./);
+  assert.match(said({ sc: 2, sm: 1, }), /Booked twice in 1 minute this season\./);
+  for (const over of [{ sc: null, sm: null, min: 3333 }, { sc: 0, sm: 0, min: 3333 }]) {
+    const t = said(over);
+    assert.ok(!/3,?333|minutes|season/.test(t), `with this season unknown the page says "${t}"`);
+  }
+  assert.match(said({ min: 3333, yc: 25, sm: 700, sc: 4 }), /Booked 4 times in 700 minutes this season\./, "a promoted player's figures are last season's");
+
+  /* The Premier League file has one pair of figures, and `b` says whose they are. */
+  const pl = (b) => {
+    const d = { pl: premier([{ id: 77, h: 'PPP', a: 'QQQ', d: '2026-12-30T20:00:00+00:00', ref: 'Ann Whistle' }]) };
+    const man = d.pl.players.find((x) => x.c === 'PPP');
+    Object.assign(man, { n: 'Z. Hothead', p: 'MF', yc: 14, y: 0.9, f: 5, r: 6.8, min: 1400, b });
+    d.pl.players.forEach((x) => { if (x !== man) Object.assign(x, { yc: 0, y: 0, f: 0.2, r: 0.2 }); });
+    const p = open({ data: d }); clean(p, `a Premier League man marked ${b}`);
+    return { name: top(p), said: text(picks(p).player || '') };
+  };
+  assert.equal(pl('PL').name, 'Z. Hothead');
+  assert.match(pl('PL').said, /Booked 14 times in 1,400 minutes this season/);
+  assert.notEqual(pl('EFL').name, 'Z. Hothead', "a Premier League man leads on last season's minutes in the division below");
+}
+
+/* ---- 7. which day --------------------------------------------------------- */
+{
+  const at = (now, change) => { const d = three(); if (change) change(d); const p = open({ data: d, now }); clean(p, now); return p; };
+  const say = (p) => [text(p.el('frontTitle').innerHTML), text(p.el('frontIntro').innerHTML)];
+  let p = at('2026-12-30T19:50:00Z');
+  assert.deepEqual(say(p), ["Today's standouts", 'Wednesday 30 December. 1 match still to start, kick-off 20:00.']);
+  assert.deepEqual(Object.keys(picks(p)), ['player', 'cards', 'corners'], 'one match cannot make a double');
+  assert.match(text(p.el('frontAll').innerHTML), /^All of today's matches 4/, 'the list still holds the matches that have started');
+
+  assert.match(text(picks(p).cards), /^Cards expected .*four cards or more\.$/, 'the only match there is has the most cards');
+  assert.match(text(picks(p).corners), /^Corners expected .*ten corners or more\.$/, 'the only match there is has the most corners');
+
+  p = at('2026-12-30T20:01:00Z');
+  assert.deepEqual(say(p), ["Saturday's standouts", "Today's matches have all started. These are for Saturday 2 January. 2 matches priced, first kick-off 15:00."]);
+  assert.equal(p.el('frontAll').attrs.href, '/matches#d=2027-01-02', 'the link does not open the day the page is showing');
+  assert.match(text(p.el('frontAll').innerHTML), /^All of Saturday's matches 2/);
+
+  const st = (s) => (d) => Object.values(d).forEach((l) => l.fixtures.forEach((f) => { if (f.d.startsWith('2026-12-30')) f.st = s; }));
+  assert.deepEqual(say(at('2026-12-30T10:00:00Z', st('PST'))), ["Saturday's standouts", "Today's matches have all been called off. These are for Saturday 2 January. 2 matches priced, first kick-off 15:00."]);
+  assert.match(say(at('2026-12-30T10:00:00Z', st('1H')))[1], /^Today's matches have all started\./, 'a match in play by its status counts as still to come');
+  assert.deepEqual(say(at('2026-12-30T18:00:00Z', (d) => { d.laliga.fixtures.forEach((f) => { if (f.id === 2) f.st = 'PST'; }); d.seriea.fixtures.pop(); d.eflc.fixtures.pop(); }))[1].split('. ')[0],
+    "Today's matches have all started or been called off");
+  assert.match(say(at('2026-12-31T10:00:00Z'))[1], /^No matches today\. These are for Saturday 2 January\./);
+  assert.equal(say(at('2026-12-20T10:00:00Z'))[0], 'Standouts for Wednesday 30 December', 'a weekday ten days off does not say which one');
+  /* UK time decides what today is, not the clock of the machine. */
+  assert.equal(say(at('2026-12-29T23:59:00Z'))[0], "Wednesday's standouts");
+
+  /* Summer: 23:30 UTC on Friday is half past midnight on Saturday here. */
+  const spring = () => { const d = three(); d.laliga.fixtures = d.laliga.fixtures.filter((f) => f.st === 'FT').concat(
+    [{ id: 80, r: 30, h: 'AAA', a: 'BBB', d: '2027-04-10T14:00:00+00:00', st: 'NS', ref: null }]); return d; };
+  p = open({ data: spring(), now: '2027-04-09T23:30:00Z' }); clean(p, 'summer time');
+  assert.deepEqual(say(p), ["Today's standouts", 'Saturday 10 April. 1 match priced, kick-off 15:00.'], 'today is not the UK day in summer time');
+  assert.equal(say(open({ data: spring(), now: '2027-04-09T22:30:00Z' }))[0], "Saturday's standouts");
+
+  p = at('2027-01-03T10:00:00Z');
+  assert.equal(say(p)[1], 'There are no more matches to show yet.');
+  assert.ok(!/today/i.test(say(p)[0]) && p.el('frontPicks').innerHTML === '', 'an empty page claims a day');
+  assert.equal(p.el('frontAll').attrs.href || '/matches', '/matches');
+
+  /* A kick-off time the league has not set is not printed as one. */
+  const tbc = three();
+  tbc.laliga.fixtures = tbc.laliga.fixtures.filter((f) => f.st === 'FT').concat(
+    [1, 2, 3, 4, 5].map((id) => ({ id, r: 2, h: 'AAA', a: 'BBB', d: '2026-12-30T16:00:00+00:00', st: 'NS', ref: null })).map((f) => ({ ...f, r: 20 })),
+    [{ id: 60, r: 38, h: 'CCC', a: 'DDD', d: '2027-05-20T16:00:00+00:00', st: 'NS', ref: null }]);
+  tbc.seriea.fixtures = tbc.seriea.fixtures.filter((f) => f.st === 'FT'); tbc.eflc.fixtures = tbc.eflc.fixtures.filter((f) => f.st === 'FT');
+  p = open({ data: tbc }); clean(p, 'no time set');
+  assert.ok(!text(p.el('frontIntro').innerHTML + p.el('frontPicks').innerHTML).includes('16:00'), 'a placeholder kick-off time is printed');
+  assert.match(text(picks(p).cards), /Kick-off time to be confirmed\./);
+}
+
+/* ---- 8. what is missing is said, and what is absent is left out ------------ */
+{
+  const d = three(); d.seriea = {};
+  let p = open({ data: d }); clean(p, 'no Serie A');
+  assert.equal(Object.keys(picks(p)).length, 4, 'one missing league took the page down');
+  assert.equal(p.el('frontNote').hidden, false);
+  assert.equal(text(p.el('frontNote').innerHTML), 'The Serie A data could not be loaded, so these standouts do not cover it.');
+  delete d.eflc;
+  assert.equal(text(open({ data: d }).el('frontNote').innerHTML), 'The EFL Championship and Serie A data could not be loaded, so these standouts do not cover them.');
+  assert.equal(open({ data: three() }).el('frontNote').hidden, true, 'a full page says a league is missing');
+  /* With a league missing, the page cannot say ALL of today's have started. */
+  const late = open({ data: d, now: '2026-12-30T21:00:00Z' });
+  assert.match(text(late.el('frontIntro').innerHTML), /^Every match we could load for today has started\./);
+  /* Present but broken, which throws rather than being absent. */
+  const bad = three(); bad.seriea.players = [null];
+  p = open({ data: bad });
+  assert.equal(Object.keys(picks(p)).length, 4, 'one broken league file blanked the page');
+  assert.match(text(p.el('frontNote').innerHTML), /Serie A data could not be loaded/);
+  /* Nothing at all. */
+  p = open({ data: {} }); clean(p, 'no data');
+  assert.equal(text(p.el('frontIntro').innerHTML), 'The match data could not be loaded. Reload the page to try again.');
+  assert.equal(p.el('frontPicks').innerHTML, '');
+
+  const none = three(); for (const k of ['laliga', 'seriea', 'eflc']) none[k].fxstats = null;
+  p = open({ data: none }); clean(p, 'no corners');
+  assert.deepEqual(Object.keys(picks(p)), ['player', 'cards', 'double'], 'a pick with no number is shown');
+
+  /* Fewer numbers than matches is said, for corners and for cards. */
+  none.seriea.fxstats = three().seriea.fxstats;
+  p = open({ data: none }); clean(p, 'one corners number');
+  assert.match(text(picks(p).corners), /^Corners expected .* Only 1 of 4 matches has a corners number\.$/, 'one match of four is called the most corners');
+  for (const [left, label, line] of [[3, 'Most cards expected', 'Only 3 of 4 matches have a cards number.'], [1, 'Cards expected', 'Only 1 of 4 matches has a cards number.']]) {
+    p = open({ data: three(), core: (c) => { const was = c.standouts; c.standouts = (rows) => { rows.slice(left).forEach((x) => { x.cards = null; }); return was(rows); }; } });
+    assert.ok(text(picks(p).cards).startsWith(label) && text(picks(p).cards).endsWith(line), text(picks(p).cards));
+  }
+
+  /* The picks' place is held until the page is first drawn, and never after. */
+  assert.match(src, /\.fr-grid\[data-wait\]:empty\{display:block;min-height:\d{3}px\}/, 'no place is held for the picks');
+  const waits = (q) => 'data-wait' in q.el('frontPicks').attrs;
+  assert.ok(waits(open({ late: ['pl'], data: { ...three(), pl: {} } })), 'nothing holds the place before the picks come');
+  for (const [why, more] of [['drawn', { data: three() }], ['no data', { data: {} }], ['no more matches', { data: three(), now: '2027-01-03T10:00:00Z' }], ['failed', { data: three(), core: (c) => { c.standouts = () => { throw new Error('planted'); }; } }]]) {
+    assert.ok(!waits(open(more)), `${why}: the place held for the picks stays as a gap`);
+  }
+
+  /* Five minutes of an older core.js. */
+  p = open({ data: three(), stale: true }); clean(p, 'an older core.js');
+  assert.equal(p.el('frontPicks').innerHTML, '');
+  assert.match(text(p.el('frontIntro').innerHTML), /^The standouts could not be worked out\. Reload the page in five minutes, or use the links below\.$/);
+
+  const evil = three(); evil.laliga.CLUBS.concat(evil.seriea.CLUBS, evil.eflc.CLUBS).forEach((c) => { c.name = '<b onx=1>&"'; });
+  Object.values(evil).slice(0, 3).forEach((l) => l.players.forEach((q) => { q.n = '<img src=x>' + q.n; }));
+  p = open({ data: evil });
+  assert.ok(!/<b onx|<img/.test(p.el('frontPicks').innerHTML), 'a name reaches the page as HTML');
+}
+
+/* ---- 8b. a slow league is not a missing one ------------------------------- */
+{
+  const keys = Object.keys(LEAGUES), say = (p) => ['frontTitle', 'frontIntro', 'frontNote'].map((id) => text(p.el(id).innerHTML));
+  const nothing = (p, why) => { assert.equal(p.el('frontPicks').innerHTML, '', why); assert.ok(!/could not|No matches|Today/.test(say(p).slice(1).join(' ')), `${why}: ${say(p)}`); };
+  const whole = open({ data: three() });
+
+  /* Everything arrives at 18.9 seconds, one by one. */
+  let d = three(), p = open({ late: keys, data: {} });
+  p.run(15000); nothing(p, 'drawn before any league was in');
+  p.arrive('laliga', d.laliga); p.arrive('eflc', d.eflc); p.arrive('seriea', d.seriea); p.run(3900);
+  nothing(p, 'drawn with the Premier League still to come');
+  p.arrive('pl', d.pl); p.run(100); clean(p, 'a slow load');
+  assert.deepEqual([say(p), p.el('frontPicks').innerHTML], [say(whole), whole.el('frontPicks').innerHTML], 'a slow load draws a different page');
+
+  /* The place held for the picks. Past the wait with nothing to show but words,
+     it stays, or the links below jump up and then down again. */
+  const held_ = (q) => 'data-wait' in q.el('frontPicks').attrs;
+  const four = () => open({ late: keys, data: {} });
+  p = four(); p.run(23000); nothing(p, 'past the wait'); assert.match(say(p)[1], /^This is taking longer/);
+  assert.ok(held_(p), 'the place held for the picks is let go with every league still to come');
+  keys.forEach((k) => p.arrive(k, three()[k])); p.run(1100); assert.deepEqual([held_(p), Object.keys(picks(p)).length], [false, 4], 'the picks came and the place stays');
+  p = four(); p.run(23000); keys.forEach((k) => p.fail(k)); p.run(1100); assert.match(say(p)[1], /could not be loaded/); assert.ok(!held_(p), 'every league failed and the gap stays');
+  p = four(); p.run(23000); keys.forEach((k) => p.arrive(k, k === 'pl' ? {} : { ...three()[k], fixtures: three()[k].fixtures.filter((f) => f.st === 'FT') })); p.run(1100);
+  assert.equal(say(p)[1], 'There are no more matches to show yet.'); assert.ok(!held_(p), 'no matches at all and the gap stays');
+  p = open({ late: ['pl'], data: { ...three(), pl: {} } }); p.run(23000); assert.deepEqual([held_(p), Object.keys(picks(p)).length], [false, 4]);
+  p = open({ late: ['pl'], data: { ...three(), pl: {} }, core: (c) => { c.standouts = () => { throw new Error('planted'); }; } }); p.run(23000); assert.ok(!held_(p), 'the picks could not be worked out and the gap stays');
+
+  /* The league with today's matches is the one that is late, past the wait. */
+  d = three(); d.eflc.fixtures = d.eflc.fixtures.filter((f) => f.st === 'FT'); d.seriea.fixtures = d.seriea.fixtures.filter((f) => f.st === 'FT');
+  d.eflc.fixtures.push({ id: 90, r: 20, h: 'GGG', a: 'HHH', d: '2027-01-01T15:00:00+00:00', st: 'NS', ref: null });
+  p = open({ late: ['laliga'], data: { ...d, laliga: {} } });
+  p.run(25000); nothing(p, "another day's matches were shown with a league still to come"); clean(p, 'past the wait');
+  assert.match(say(p)[1], /^This is taking longer than usual\./);
+  assert.equal(p.el('frontNote').hidden, false); assert.equal(say(p)[2], 'Still loading: La Liga.');
+  assert.ok(held_(p), 'the place is let go with only words in it');
+  p.arrive('laliga', d.laliga); p.run(1100); clean(p, 'after the wait');
+  assert.deepEqual(say(p), ["Today's standouts", 'Wednesday 30 December. 2 matches priced, first kick-off 17:00.', ''], 'a league arriving after the wait does not correct the page');
+  assert.equal(p.el('frontNote').hidden, true); assert.ok(!held_(p));
+  /* The same, and the late league fails; or never answers at all. */
+  p = open({ late: ['laliga'], data: { ...d, laliga: {} } }); p.run(23000); assert.ok(held_(p));
+  p.fail('laliga'); p.run(1100); assert.deepEqual([held_(p), say(p)[0]], [false, "Friday's standouts"], 'the late league failed and the gap stays');
+  p = open({ late: ['laliga'], data: { ...d, laliga: {} } }); p.run(59000); assert.ok(held_(p)); p.run(2100);
+  assert.ok(!held_(p), 'a league that never answers keeps an empty screen for good'); nothing(p, 'after a minute'); assert.match(say(p)[1], /^This is taking longer/);
+  p.arrive('laliga', d.laliga); p.run(1100); assert.equal(Object.keys(picks(p)).length, 4, 'a league in after a minute is ignored');
+
+  /* Late with matches today already to show: shown, and then shown again with
+     nothing counted twice. */
+  d = three(); p = open({ late: ['laliga', 'seriea'], data: { ...d, laliga: {}, seriea: {} } });
+  p.run(21000); clean(p, 'half the leagues');
+  assert.equal(say(p)[1], 'Wednesday 30 December. 1 match priced, kick-off 19:45.');
+  assert.equal(say(p)[2], 'Still loading: La Liga and Serie A.');
+  p.arrive('laliga', d.laliga); p.run(1100);
+  assert.match(say(p)[1], /3 matches priced/); assert.equal(say(p)[2], 'Still loading: Serie A.');
+  p.arrive('seriea', d.seriea); p.run(1100);
+  assert.deepEqual([say(p), p.el('frontPicks').innerHTML, p.el('frontAll').innerHTML],
+    [say(whole), whole.el('frontPicks').innerHTML, whole.el('frontAll').innerHTML], 'drawn again, the page is not the page drawn once');
+
+  /* Truly failed: an error page where the frame should be. No need to wait. */
+  d = three(); p = open({ late: ['seriea'], data: { ...d, seriea: {} } });
+  p.run(500); nothing(p, 'drawn before Serie A had failed'); p.fail('seriea'); p.run(100); clean(p, 'a failed frame');
+  assert.equal(say(p)[2], 'The Serie A data could not be loaded, so these standouts do not cover it.');
+  assert.equal(Object.keys(picks(p)).length, 4);
+  p = open({ late: keys, data: {} }); keys.forEach((k) => p.fail(k)); p.run(100);
+  assert.equal(say(p)[1], 'The match data could not be loaded. Reload the page to try again.');
+
+  /* The other pages keep the wait they had. */
+  p = open({ path: '/matches', late: ['pl'], data: { ...three(), pl: {} } }); p.run(3100);
+  assert.ok(p.el('list').innerHTML.includes('class="fx"'), '/matches waits longer than it did');
+}
+
+/* ---- 8c. a page left open -------------------------------------------------- */
+/* Without the Premier League file, which is the slow one to price: none of this
+   turns on it. */
+const small = () => ({ ...three(), pl: {} });
+for (const event of ['visibilitychange', 'pageshow']) {
+  const page = (now = '2026-12-30T10:00:00Z', more = {}) => open({ data: small(), now, ...more });
+  const count = (p) => { let n = 0, v = p.el('frontPicks').innerHTML; Object.defineProperty(p.el('frontPicks'), 'innerHTML', { get: () => v, set(x) { n++; v = x; } }); return () => n; };
+  /* Whole sheets for both sides of a match, or for the home side alone, or
+     with one name on the away side that the squad does not have. */
+  const sheet = (id, key, h, a, how) => {
+    const squad = small()[key].players, side = (c) => { const n = squad.filter((x) => x.c === c).map((x) => x.n); return { start: n.slice(0, 11), sub: n.slice(11) }; };
+    const out = { [h]: side(h) };
+    if (how !== 'one side') out[a] = side(a);
+    if (how === 'unread') out[a].start[4] = 'Nobody Known';
+    return { [id]: out };
+  };
+  const first = (how) => sheet(1, 'laliga', 'AAA', 'BBB', how);
+
+  /* Nothing has changed: hours from kick-off, nothing moves. */
+  let p = page(), n = count(p);
+  p.resume('2026-12-30T10:20:00Z', event); p.resume('2026-12-30T15:29:00Z', event);
+  assert.deepEqual([p.went, n()], [[], 0], `${event}: the page moved when nothing had changed`);
+
+  /* A new day, on an old page and on one fifteen minutes old. */
+  p.resume('2026-12-31T09:00:00Z', event);
+  assert.deepEqual(p.went, [['reload']], `${event}: still on yesterday's standouts the next morning`);
+  p = page('2026-12-30T23:50:00Z'); p.resume('2026-12-31T00:05:00Z', event);
+  assert.deepEqual(p.went, [['reload']], `${event}: a new day was drawn from the old day's data`);
+  p = page('2026-12-30T21:00:00Z'); p.resume('2026-12-31T08:00:00Z', event); assert.deepEqual(p.went, [['reload']]);
+
+  /* A counted match has started. The page's team sheets are as old as it is, so
+     it loads again however young it is, and never draws from what it holds. */
+  for (const from of ['2026-12-30T10:00:00Z', '2026-12-30T16:40:00Z', '2026-12-30T16:55:00Z']) {
+    p = page(from, { sheets: first() }); n = count(p); p.resume('2026-12-30T17:01:00Z', event);
+    assert.deepEqual([p.went, n()], [[['reload']], 0], `${event}: loaded ${from}, a match has started, and the page did not load again`);
+  }
+
+  /* Nothing has started, but a team sheet may be out that the page has not
+     seen: ninety minutes to kick-off, and ten since it was loaded. */
+  const due = (from, when, sheets) => { const q = page(from, { sheets }); q.resume(when, event); return q.went.length; };
+  assert.equal(due('2026-12-30T15:00:00Z', '2026-12-30T15:30:00Z'), 1, `${event}: ninety minutes from kick-off, the page keeps the sheets it was loaded with`);
+  assert.equal(due('2026-12-30T15:00:00Z', '2026-12-30T15:29:00Z'), 0, `${event}: loaded again before a sheet could be out`);
+  assert.equal(due('2026-12-30T16:00:00Z', '2026-12-30T16:10:00Z'), 0, `${event}: a page ten minutes old loaded again, which is how it would go round and round`);
+  assert.equal(due('2026-12-30T16:00:00Z', '2026-12-30T16:10:01Z'), 1);
+  assert.equal(due('2026-12-30T15:45:00Z', '2026-12-30T16:10:00Z', first()), 0, `${event}: both sheets are in and the page loaded again for them`);
+  assert.equal(due('2026-12-30T15:45:00Z', '2026-12-30T16:10:00Z', first('one side')), 1, `${event}: one side's sheet is still to come`);
+  assert.equal(due('2026-12-30T15:45:00Z', '2026-12-30T16:10:00Z', first('unread')), 1, `${event}: a sheet that cannot be read is counted as in`);
+
+  /* Asleep before anything was drawn, and woken the next day: the leagues come
+     in then, but the page and its sheets are from the day before. */
+  p = open({ data: {}, late: Object.keys(LEAGUES), now: '2026-12-30T23:00:00Z' }); p.run(1000);
+  p.resume('2026-12-30T23:05:00Z', event); assert.deepEqual(p.went, [], `${event}: a page still loading was loaded again`);
+  p = open({ data: {}, late: Object.keys(LEAGUES), now: '2026-12-30T23:00:00Z' }); p.run(1000);
+  p.resume('2026-12-31T08:00:00Z', 'nothing'); const d = small(); Object.keys(LEAGUES).forEach((k) => p.arrive(k, d[k])); p.run(1100);
+  assert.notEqual(p.el('frontPicks').innerHTML, '', 'the case no longer draws after waking');
+  assert.match(text(p.el('frontIntro').innerHTML), /^No matches today/, 'the case no longer draws on the day it woke');
+  p.resume('2026-12-31T08:00:05Z', event);
+  assert.deepEqual(p.went, [['reload']], `${event}: drawn today from yesterday's load, the page takes itself for today's`);
+}
+/* Both events come with one return, and the page loads once. */
+{
+  const p = open({ data: small() }); p.resume('2026-12-31T09:00:00Z'); p.resume('2026-12-31T09:00:00Z', 'pageshow');
+  assert.deepEqual(p.went, [['reload']], 'one return loads the page more than once');
+}
+assert.deepEqual((() => { const p = open({ path: '/matches', data: small() }); p.went.length = 0; p.resume('2026-12-31T09:00:00Z'); return p.went; })(), [], '/matches reloads itself');
+
+/* ---- 8d. the cards to share ------------------------------------------------ */
+const SLOTS = [['fcDay', 'day'], ['fcMatch', 'match']];
+const shownCards = (p) => (p.el('frontCards').hidden ? [] : SLOTS.filter(([id]) => !p.el(id).hidden && !p.el(`${id}Img`).hidden && p.el(`${id}Img`).src).map(([, k]) => k));
+const blobOn = (p, id) => p.drawn[Number(p.el(`${id}Img`).src.split(',')[1])];
+const canTap = (p, id) => ['Share', 'Save'].map((b) => p.el(id + b).attrs['aria-disabled'] !== 'true');
+const tap = async (p, id) => { p.el(id).listeners.click({}); await p.paint(); };
+const held = () => { const jobs = []; return { jobs, hook: (S) => { for (const n of ['matchdayCard', 'jointMatchCard']) { const was = S[n]; S[n] = (x) => { const b = was(x); return new Promise((ok) => jobs.push(() => b.then(ok))); }; } } }; };
+const light = () => ({ ...three(), pl: {} });
+{
+  assert.ok(/id="frontPicks"[\s\S]*id="frontCards"[\s\S]*id="frontRecord"[\s\S]*See more/.test(markup), 'no pictures: the homepage has no cards to share and no record between the picks and the links');
+  /* The picks first: the slots are there with them, empty and at their full
+     size, and nothing is drawn or fetched until the picks are on the screen. */
+  let p = open({ data: light() }); clean(p, 'cards to come');
+  assert.notEqual(p.el('frontPicks').innerHTML, '');
+  await new Promise((ok) => setImmediate(ok));
+  assert.deepEqual([p.drawn.length, p.fetched.length, p.el('frontCards').hidden, p.el('fcDay').hidden, p.el('fcMatch').hidden, shownCards(p).length], [0, 0, false, false, false, 0], 'a card is drawn before the picks are on the screen, or its place is not held');
+  assert.deepEqual(SLOTS.flatMap(([id]) => canTap(p, id)), [false, false, false, false], 'a card can be sent before there is one');
+  await p.paint(); clean(p, 'the cards');
+  assert.deepEqual(shownCards(p), ['day', 'match'], 'no pictures');
+  assert.deepEqual(SLOTS.flatMap(([id]) => canTap(p, id)), [true, true, true, true]);
+  assert.ok(/\.fc-pic\{[^}]*aspect-ratio:4\/5/.test(src), 'no fixed space is held for a picture');
+  for (const [rule] of src.matchAll(/\.fc[\w-]*[^{}]*\{[^}]*\}/g)) assert.ok(!/display:none|visibility:hidden/.test(rule), `the cards are hidden by ${rule}`);
+  assert.ok(/<div class="fc-strip"[^>]*role="region"[^>]*tabindex="0"|<div class="fc-strip"[^>]*tabindex="0"[^>]*role="region"/.test(markup) && /\.fc-strip\{[^}]*overflow-x:auto/.test(src), 'the strip of cards cannot be scrolled with the keyboard, or scrolls the page');
+  const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(src)[1];
+  assert.ok(!/blob:/.test(csp), 'the security policy was loosened for the pictures');
+  for (const [id] of SLOTS) assert.match(p.el(`${id}Img`).src, /^data:image\/png/, 'a picture the security policy does not allow');
+
+  /* One at a time. */
+  const h = held(); p = open({ data: light(), share: h.hook }); await p.paint();
+  assert.deepEqual(p.drawn.map((b) => b.kind), ['day'], 'both cards are drawn at once'); h.jobs.shift()(); await p.paint();
+  assert.deepEqual([p.drawn.map((b) => b.kind), shownCards(p)], [['day', 'match'], ['day']]); h.jobs.shift()(); await p.paint();
+  assert.deepEqual(shownCards(p), ['day', 'match']);
+}
+/* The same pictures as the share buttons on the list, in either order. */
+for (const sort of ['cards', 'corners']) {
+  const store = { 'md-sort': sort }, p = open({ data: light(), store }); await p.paint();
+  const list = open({ path: '/matches', data: light(), store });
+  list.el('shareBtn').listeners.click(); await list.paint();
+  const pick = /id=(\d+)"/.exec(picks(p).cards), lg = /lg=([A-Z]+)/.exec(picks(p).cards)[1];
+  const btn = { attrs: { 'data-share-fx': pick[1], 'data-lg': lg }, getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute() {} };
+  list.el('list').listeners.click({ target: { closest: (q) => (q === '[data-share-fx]' ? btn : null) } }); await list.paint();
+  assert.deepEqual(list.saved.map((s) => s.blob.kind), ['day', 'match'], 'the case no longer presses both buttons');
+  const mine = SLOTS.map(([id]) => blobOn(p, id));
+  assert.deepEqual(mine[0].spec, list.saved[0].blob.spec, `in ${sort} order, the day's card is not the one its share button makes`);
+  assert.deepEqual(mine[1].spec, list.saved[1].blob.spec, "the match's card is not the one its share button makes");
+  assert.equal(mine[1].spec.title, /class="fr-name">([^<]+)</.exec(picks(p).cards)[1], 'the match card is not for the match with the most cards expected');
+  for (const [i, id] of SLOTS.map((s) => s[0]).entries()) {
+    await tap(p, `${id}Save`);
+    assert.equal(p.saved[i].blob, mine[i], 'Save does not send the picture on the screen'); assert.equal(p.saved[i].name, list.saved[i].name, 'the file has another name');
+    assert.equal(p.el(`${id}Say`).textContent, '');
+  }
+  const alt = SLOTS.map(([id]) => p.el(`${id}Img`).alt), r = mine[0].spec.rows[0], m = mine[1].spec;
+  assert.ok(alt[0].includes('Wednesday, 30 December 2026') && alt[0].includes(r.teams) && alt[0].includes(sort === 'corners' ? r.corners : r.cards), `the day's picture is described as "${alt[0]}"`);
+  assert.ok(alt[1].includes(m.title) && alt[1].includes(`${m.cards.total} cards`) && alt[1].includes(m.sides[0].risks[0].name), `the match's picture is described as "${alt[1]}"`);
+  assert.ok(alt.every((a) => a.length < 260 && !/undefined|null|\u2013|\u2014/.test(a)), alt.join('\n'));
+}
+{ // The day the page shows, and nothing for a day it does not have.
+  let p = open({ data: light(), now: '2026-12-30T20:01:00Z' }); await p.paint();
+  assert.deepEqual([blobOn(p, 'fcDay').spec.title, blobOn(p, 'fcDay').spec.rows.length], ['Saturday, 2 January 2027', 2], "the day's card is for another day");
+  assert.match(blobOn(p, 'fcMatch').spec.when, /2 Jan/);
+  p = open({ data: light(), now: '2027-01-03T10:00:00Z' }); await p.paint(); clean(p, 'no day to draw');
+  assert.deepEqual([p.el('frontCards').hidden, p.drawn.length], [true, 0], 'cards for a day with no matches');
+  p = open({ data: light(), core: (c) => { const was = c.standouts; c.standouts = (rows) => ({ ...was(rows), cards: null }); } }); await p.paint(); clean(p, 'no cards pick');
+  assert.deepEqual([shownCards(p), p.el('fcMatch').hidden, p.drawn.length], [['day'], true, 1], 'a match card with no match picked');
+  p = open({ data: light(), share: (S) => { const was = S.jointMatchSpec; S.jointMatchSpec = (...a) => { const s = was(...a); s.sides.forEach((x) => { x.risks[0].mark = 'OUT'; x.risks[0].prob = 0.9; }); return s; }; } }); await p.paint();
+  { const s = blobOn(p, 'fcMatch').spec; assert.ok(s.sides.every((x) => !p.el('fcMatchImg').alt.includes(x.risks[0].name)), 'the description leads with a player who is out'); }
+  const evil = light(); evil.laliga.CLUBS.concat(evil.seriea.CLUBS, evil.eflc.CLUBS).forEach((c) => { c.name = `<b>&"${c.short}`; });
+  p = open({ data: evil }); await p.paint(); assert.ok(p.el('fcMatchImg').alt.includes('<b>&"'), 'the description is not plain text');
+}
+/* One card that will not draw. */
+for (const [bad, id, other, left] of [['matchday', 'fcDay', 'fcMatch', 'match'], ['jointMatch', 'fcMatch', 'fcDay', 'day']]) {
+  for (const [why, hook] of [['throws', (S) => { S[`${bad}Spec`] = () => { throw new Error('planted'); }; }], ['fails', (S) => { S[`${bad}Card`] = () => Promise.reject(new Error('planted')); }],
+    ['is empty', (S) => { S[`${bad}Card`] = () => Promise.resolve(null); }]]) {
+    const p = open({ data: light(), share: hook }); await p.paint();
+    assert.deepEqual([p.el('frontCards').hidden, p.el(id).hidden, shownCards(p)], [false, true, [left]], `the ${bad} card ${why} and the other goes with it, or its place stays`);
+    assert.equal(Object.keys(picks(p)).length, 4); await tap(p, `${other}Save`); assert.equal(p.saved.length, 1);
+  }
+}
+{
+  const p = open({ data: light(), share: (S) => { S.matchdayCard = S.jointMatchCard = () => Promise.reject(new Error('planted')); } }); await p.paint();
+  assert.equal(p.el('frontCards').hidden, true, 'a heading over no cards at all');
+}
+for (const lose of ['matchdaySpec', 'matchdayCard', 'jointMatchSpec', 'jointMatchCard']) {
+  const p = open({ data: light(), share: (S) => { delete S[lose]; } }); await p.paint(); clean(p, `an older share.js without ${lose}`);
+  assert.deepEqual([p.el('frontCards').hidden, p.drawn.length, Object.keys(picks(p)).length], [true, 0, 4], `with no ${lose} the section stays`);
+}
+/* A late league: drawn again from the new numbers, and a card from the old
+   ones that is still being drawn never lands. */
+for (const stage of ['the day is being drawn', 'the match is being drawn', 'both are on the screen']) {
+  const d = light(), h = held(), p = open({ late: ['laliga'], data: { ...d, laliga: {} }, share: h.hook });
+  p.run(21000); await p.paint(); assert.equal(p.drawn.length, 1);
+  if (stage !== 'the day is being drawn') { h.jobs.shift()(); await p.paint(); }
+  if (stage === 'both are on the screen') { h.jobs.shift()(); await p.paint(); assert.deepEqual(shownCards(p), ['day', 'match']); }
+  const before = p.drawn.length;
+  p.arrive('laliga', d.laliga); p.run(1100);
+  assert.deepEqual([shownCards(p), SLOTS.flatMap(([id]) => canTap(p, id))], [[], [false, false, false, false]], `${stage}: an old card can still be seen or sent`);
+  await p.paint();
+  /* The old one finishes last. */
+  while (h.jobs.length) { h.jobs.pop()(); await p.paint(); }
+  clean(p, stage);
+  assert.deepEqual(SLOTS.map(([id]) => Number(p.el(`${id}Img`).src.split(',')[1]) >= before), [true, true], `${stage}: an old card landed after a new one`);
+  assert.equal(blobOn(p, 'fcDay').spec.rows.length, 4);
+  for (const [i, [id]] of SLOTS.entries()) { await tap(p, `${id}Save`); assert.equal(p.saved[i].blob, blobOn(p, id), `${stage}: Save sends an old card`); }
+}
+/* Sending: each card by itself. */
+{
+  const asks = [], nav = { canShare: () => true, share: ({ files }) => new Promise((ok, no) => asks.push({ file: files[0], ok, no })) };
+  let p = open({ data: light(), nav, now: '2026-12-30T23:58:00Z' }); await p.paint();
+  p.el('fcDayShare').listeners.click({});
+  assert.equal(asks.length, 1, 'the picture is not shared inside the tap, so a phone refuses it');
+  await p.paint();
+  assert.equal(asks[0].file.blob, blobOn(p, 'fcDay')); assert.deepEqual([canTap(p, 'fcDay'), canTap(p, 'fcMatch')], [[false, false], [true, true]], 'one card being shared blocks the other');
+  await tap(p, 'fcDayShare'); await tap(p, 'fcDaySave'); assert.deepEqual([asks.length, p.saved.length], [1, 0], 'one card is sent twice at once');
+  await tap(p, 'fcMatchSave'); assert.deepEqual([p.saved.length, canTap(p, 'fcDay'), canTap(p, 'fcMatch')], [1, [false, false], [true, true]], "one card's Save lets the other be sent twice");
+  /* The share sheet hides the page and shows it again. */
+  p.resume('2026-12-31T00:00:30Z'); assert.deepEqual(p.went, [], 'the page loads again in the middle of a Share');
+  asks[0].ok(); await p.paint(); assert.deepEqual([p.went, p.el('fcDaySay').textContent], [[['reload']], ''], 'and never afterwards');
+  /* A share that never answers: some browsers lose it. After three minutes the
+     button works and the page may load again. The lost one answering late does
+     not undo a newer one. */
+  p = open({ data: light(), nav }); await p.paint(); asks.length = 0; await tap(p, 'fcDayShare'); const lost = asks.pop();
+  p.resume('2026-12-30T10:02:00Z'); await tap(p, 'fcDaySave'); assert.deepEqual([p.went, p.saved.length], [[], 0], 'a share two minutes old is given up on');
+  p.resume('2026-12-30T10:03:30Z'); await tap(p, 'fcDayShare'); assert.equal(asks.length, 1, 'a share that never answers blocks the card for good');
+  lost.no(new Error('late')); await p.paint(); assert.deepEqual([canTap(p, 'fcDay'), p.el('fcDaySay').textContent], [[false, false], ''], 'an old share ends a newer one');
+  asks.pop().ok(); await p.paint(); assert.deepEqual(canTap(p, 'fcDay'), [true, true]);
+  p = open({ data: light(), nav }); await p.paint(); await tap(p, 'fcDayShare'); asks.pop();
+  p.resume('2026-12-31T09:00:00Z'); assert.deepEqual(p.went, [['reload']], 'a share that never answers keeps the page on yesterday');
+  p = open({ data: light(), nav, late: ['nothing'] }); p.run(100); await p.paint(); await tap(p, 'fcDayShare'); asks.pop();
+  p.run(179000); assert.deepEqual(canTap(p, 'fcDay'), [false, false]); p.run(2000); assert.deepEqual(canTap(p, 'fcDay'), [true, true], 'the button never comes back');
+  /* Closing the share sheet is a choice. */
+  p = open({ data: light(), nav }); await p.paint(); await tap(p, 'fcMatchShare');
+  asks.pop().no(Object.assign(new Error('closed'), { name: 'AbortError' })); await p.paint(); clean(p, 'closed');
+  assert.deepEqual([p.saved.length, p.el('fcMatchSay').textContent, canTap(p, 'fcMatch')], [0, '', [true, true]], 'closing the share sheet is treated as a fault');
+  /* An iPhone saves from its share sheet. */
+  p = open({ data: light(), nav: { ...nav, userAgent: 'iPhone' } }); await p.paint(); const n = asks.length; await tap(p, 'fcDaySave'); assert.deepEqual([asks.length - n, p.saved.length], [1, 0]);
+  /* No file sharing here. */
+  p = open({ data: light() }); await p.paint(); await tap(p, 'fcDayShare');
+  assert.equal(p.saved[0]?.blob, blobOn(p, 'fcDay'), 'Share does nothing where files cannot be shared');
+  assert.match(p.el('fcDaySay').textContent, /so it was saved\.$/); assert.equal(p.el('fcMatchSay').textContent, '');
+  /* Nothing works. */
+  p = open({ data: light() }); await p.paint(); p.ctx.PLDSave.anchor = p.ctx.PLDSave.file = () => { throw new Error('planted'); };
+  await tap(p, 'fcMatchSave'); assert.match(p.el('fcMatchSay').textContent, /could not be saved\. Try again\.$/);
+  await tap(p, 'fcDayShare'); assert.match(p.el('fcDaySay').textContent, /could not be shared\. Try again\.$/); assert.deepEqual(canTap(p, 'fcMatch'), [true, true], 'a card that failed to send cannot be tried again');
+}
+
+/* ---- 8e. how we are doing --------------------------------------------------- */
+{
+  /* The live reply of 30 December 2026, less what the page does not read. */
+  const part = (topHits, topTot, mds) => ({ n: topTot * 9, mds, topHits, topTot, brier: 0.11, buckets: [] });
+  const real_ = { configured: true, season: '2026-27', league: null, n: 1893, ...part(15, 53, 3), gws: 3, byLeague: { PL: part(5, 20, 1), EFLC: part(10, 33, 2) } };
+  const says = async (over, reply) => {
+    const p = open({ data: light(), reply: reply || (() => Promise.resolve({ ok: true, json: () => Promise.resolve(over && !Array.isArray(over) && typeof over === 'object' ? { ...real_, ...over } : over) })) });
+    assert.equal(p.fetched.length, 0); await p.paint(); clean(p, JSON.stringify(over)); assert.deepEqual(p.fetched, ['/api/model-calibration'], 'the record is asked for more than once, or not at all');
+    return p.el('frontRecord').hidden ? null : [p.el('frontRecHead').textContent, p.el('frontRecWhy').textContent];
+  };
+  const of = (byLeague) => { const all = Object.values(byLeague), sum = (k) => all.reduce((n, x) => n + x[k], 0); return { ...part(sum('topHits'), sum('topTot'), sum('mds')), byLeague }; };
+  assert.deepEqual(await says({}), ['15 of 53 top-rated players booked', 'That is 28%, from the Premier League (1 round) and the Championship (2 rounds). Too few to judge yet.']);
+  for (const [byLeague, from] of [
+    [{ PL: part(5, 20, 1) }, 'That is 25%, from the Premier League (1 round).'],
+    [{ EFLC: part(10, 33, 2) }, 'That is 30%, from the Championship (2 rounds).'],
+    [{ EFLC: part(5, 20, 1), LL: part(4, 20, 1), SA: part(6, 40, 2) }, 'That is 19%, from the Championship (1 round), La Liga (1 round) and Serie A (2 rounds).'],
+    [{ SA: part(5, 20, 1), LL: part(5, 20, 1), EFLC: part(5, 20, 1), PL: part(5, 20, 1) }, 'That is 25%, from the Premier League (1 round), the Championship (1 round), La Liga (1 round) and Serie A (1 round).'],
+    [{ PL: part(5, 20, 1), LL: part(0, 0, 0) }, 'That is 25%, from the Premier League (1 round).']]) {
+    assert.equal((await says(of(byLeague)))[1], `${from} Too few to judge yet.`);
+  }
+  /* The total takes the top 20 of each round number over every league, so two
+     leagues on the same number do not add up to it. Then no league is named. */
+  for (const byLeague of [undefined, null, {}, [], 'x', { PL: null }, { PL: part(5, 20, 1) }, { PL: part(5, 20, 1), LL: part(8, 40, 2) }, { PL: part(5, 20, 1), EFLC: part(9, 33, 2) },
+    { PL: part(5, 20, 1), XX: part(10, 33, 2) }, { PL: part(5, 20, 0), EFLC: part(10, 33, 2) }, { PL: part('5', 20, 1), EFLC: part(10, 33, 2) }]) {
+    assert.deepEqual(await says({ byLeague }), ['15 of 53 top-rated players booked', 'That is 28%. Too few to judge yet.'], `leagues guessed from ${JSON.stringify(byLeague)}`);
+  }
+  assert.match((await says(of({ PL: part(50, 199, 10) })))[1], /Too few to judge yet\.$/, 'under 200 picks, the page does not say they are too few');
+  assert.deepEqual(await says(of({ PL: part(60, 200, 10) })), ['60 of 200 top-rated players booked', 'That is 30%, from the Premier League (10 rounds).']);
+  assert.deepEqual(await says(of({ SA: part(0, 20, 1) })), ['0 of 20 top-rated players booked', 'That is 0%, from Serie A (1 round). Too few to judge yet.']);
+  for (const over of [{ topTot: 0, topHits: 0 }, { topHits: 60 }, { topHits: -1 }, { topHits: null }, { topTot: '53' }, { topTot: NaN }, { topHits: 1.5 }, { configured: false }, null, 'x', []]) {
+    assert.equal(await says(over), null, `the record is shown for ${JSON.stringify(over)}`);
+  }
+  for (const reply of [() => Promise.reject(new Error('offline')), () => { throw new Error('refused'); }, () => Promise.resolve({ ok: false, json: () => Promise.resolve(real_) }), () => Promise.resolve({ ok: true, json: () => Promise.reject(new Error('html')) })]) {
+    assert.equal(await says({}, reply), null, 'a failed request leaves the section up');
+  }
+  /* What the figures are, held to the function that counts them. */
+  const fnSrc = read('netlify/functions/model-calibration.js');
+  assert.match(fnSrc, /byMd\[md\]\.sort\(\(a, b\) => b\.p - a\.p\)\.slice\(0, 20\)/, 'the page says up to 20 a round, and the record counts something else');
+  const section = /<section[^>]*id="frontRecord"[\s\S]*?<\/section>/.exec(markup)[0];
+  assert.match(fnSrc, /score\(inSeason\.filter\(\(r\) => r\.league === code\)\)/, 'byLeague is no longer counted the way the total is');
+  assert.match(read('scripts/accas.mjs'), /const fresh = pool\.filter\(\(r\) => !r\.kickoff \|\| new Date\(r\.kickoff\)\.getTime\(\) > now\)/, 'the page says logged before kick-off');
+  assert.match(text(section), /highest booking chances we logged before kick-off, up to 20 for each round number\. That list is not checked for injuries or regular starters, so it differs from the standouts above\./);
+  assert.ok(!/all leagues together|current method|top picks|first \w+ rounds?/i.test(text(section) + pageScript.slice(pageScript.indexOf('function recordWords('), pageScript.indexOf('function recordAsk('))), 'the record claims one method or one run of rounds for every league'); assert.match(section, /href="\/record"/);
+  /* Drawn again for a late league, it is not asked for again. */
+  const d = light(), p = open({ late: ['laliga'], data: { ...d, laliga: {} }, reply: () => Promise.resolve({ ok: true, json: () => Promise.resolve(real_) }) });
+  p.run(15000); await p.paint(); assert.deepEqual([p.fetched, p.el('frontRecord').hidden], [[], true], 'the record is asked for before the picks');
+  p.run(6000); await p.paint(); p.arrive('laliga', d.laliga); p.run(1100); await p.paint();
+  assert.deepEqual([p.fetched.length, p.el('frontRecHead').textContent, p.el('frontRecord').hidden], [1, '15 of 53 top-rated players booked', false]);
+}
+
+/* ---- 9. small sums and small words ---------------------------------------- */
+{
+  const d = three();
+  const run = (result) => { const p = open({ data: d, core: (c) => { const was = c.standouts; c.standouts = (rows) => result(was(rows)); } }); clean(p, 'words'); return picks(p); };
+  const dbl = (prob) => text(run((r) => { r.double.prob = prob; return r; }).double);
+  assert.match(dbl(0.141), /About 1 in 7\. More likely to lose than win\.$/);
+  assert.match(dbl(0.45), /About 1 in 2\. More likely to lose than win\.$/);
+  for (const prob of [0.5, 0.62, 0.8]) assert.ok(!/lose/.test(dbl(prob)), `a double at ${prob} is called more likely to lose`);
+  assert.ok(!/1 in 1\b/.test(dbl(0.8)));
+  const cards = (v) => text(run((r) => { r.cards.over35 = v; return r; }).cards);
+  assert.match(cards(0.7), /A 70% chance of four cards or more\.$/);
+  for (const v of [0.8, 0.88, 0.11, 0.18]) assert.match(cards(v), /An \d+% chance/, `${v} takes "an"`);
+  assert.ok(!/chance/.test(cards(null)), 'a missing chance is described');
+  assert.match(cards(0.999), /More than a 99% chance/);
+}
+
+/* ---- 10. /matches is the page `/` was ------------------------------------- */
+{
+  const p = open({ path: '/matches', data: three() });
+  assert.deepEqual(p.logged, []);
+  assert.equal((p.el('list').innerHTML.match(/<div class="fx" /g) || []).length, 4, 'the match list lost matches in the move');
+  assert.deepEqual(p.went, [['hash', '#d=2026-12-30']], '/matches no longer keeps its date in the address');
+  assert.equal(p.el('accaCard').hidden, false, "the day's acca did not move with the list");
+  assert.ok(p.el('stats').innerHTML.includes('desks priced'), "the list's own numbers did not move with it");
+  assert.equal(open({ path: '/matches', hash: '#d=2027-01-02', data: three() }).el('day').value, '2027-01-02', 'a date in a /matches link is ignored');
+  assert.ok(/<section class="hero" data-for="home">/.test(markup) && /id="listCard"[^>]*data-for="[^"]*\bhome\b/.test(markup));
+  /* Every card the script draws for the list names the list's route. */
+  for (const m of pageScript.matchAll(/onRoute\('([^']+)'\)/g)) {
+    assert.ok(!/\bfront\b/.test(m[1]) || !/\bhome\b/.test(m[1]), 'a list card is drawn on the homepage too');
+  }
+  const rd = read('_redirects').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split(/\s+/));
+  const rule = (from) => rd.findIndex((r) => r[0] === from);
+  assert.deepEqual(rd[rule('/matches')], ['/matches', '/today.html', '200']);
+  assert.ok(rule('/matches') < rule('/*'));
+  assert.deepEqual(rd[rule('/')], ['/', '/today.html', '200!']);
+  assert.ok(/^\s*'\/matches',/m.test(read('sw.js')), 'the installed app has no match list offline');
+}
+
+/* ---- 11. the words, and the 18+ line --------------------------------------- */
+const block = /<section[^>]*data-for="front"[\s\S]*?<!-- END OF THE HOMEPAGE -->/.exec(src);
+assert.ok(block, 'the homepage block is not in today.html');
+{
+  const shown = [text(block[0]), text(open({ data: three() }).el('frontPicks').innerHTML)].join(' ');
+  for (const w of [/\btips?\b/i, /best bets?/i, /\bbankers?\b/i, /\bbet365|paddy|sky ?bet|william hill|ladbrokes|coral|betfair|betway|unibet\b/i, /\bstakes?\b/i, /\bodds\b/i, /\u2014/]) {
+    assert.ok(!w.test(shown), `the homepage says ${w}`);
+  }
+  assert.match(text(block[0]), /18\+ only\. Research, not betting advice\. BeGambleAware\.org/, 'the homepage has lost its 18+ line');
+  assert.ok(/data-route="front"\] \[data-for\]:not\(\[data-for~="front"\]\)/.test(read('assets/tw.css')), 'nothing hides the other views on the homepage');
+  assert.equal((block[0].match(/<h1/g) || []).length, 1);
+}
+
+/* ---- 12. a link that means the list goes to the list ------------------------ */
+for (const f of ['today.html', 'index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'corners.html']) {
+  const page = read(f);
+  for (const m of page.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const words = text(m[2]);
+    if (/today's (matches|combined card)/i.test(words)) assert.equal(m[1], '/matches', `${f}: "${words}" goes to ${m[1]}`);
+    if (m[1] === '/') assert.match(words, /^Home/, `${f}: "${words}" goes to the homepage`);
+  }
+}
+{
+  const cron = read('netlify/functions/push-cron.js');
+  assert.ok(!/'\/#/.test(cron), 'an alert opens the homepage with an address it does not read');
+  assert.ok(!/'\/#/.test(read('assets/metric.js')), 'the Guide link opens the homepage');
+}
+
+console.log(`check-home OK: 12 addresses, 8 old links, ${compared}, `
+  + 'only regular players lead, only this season is printed, the day is named, a slow league is waited for, a page left open moves on, a missing league is said, the two pictures are the share buttons\' own, and the record has its sample size');
