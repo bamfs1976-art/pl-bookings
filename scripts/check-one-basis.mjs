@@ -30,7 +30,8 @@ const add = (rows) => rows.reduce((t, r) => t + r.prob, 0);
 const ok = (t) => console.log('  ok  ' + t);
 /* A function out of a page, by name. `pad` is how far in the page writes it. */
 const lift = (page, name, pad) => {
-  const src = read(page), at = src.indexOf(`\n${pad}function ${name}(`);
+  /* The shared pages' pricing is in a file of its own, which today.html loads. */
+  const src = read(page) + (page === 'today.html' ? read('assets/pricing.js') : ''), at = src.indexOf(`\n${pad}function ${name}(`);
   assert.ok(at >= 0, `${page} has lost ${name}`);
   return src.slice(at, src.indexOf(`\n${pad}}\n`, at) + pad.length + 3);
 };
@@ -85,7 +86,7 @@ ok('the board names each player with the chance he adds to the total, and no tot
 const CODES = ['PL', 'EFLC', 'LL', 'SA'];
 /* today.html's own prepare() and price(). `models` is the plmodel.js it is beside. */
 function page(code, sheets, models = PLModel) {
-  const box = vm.createContext({ C, window: { PLModel: models }, SHRINK_MATCHES: 6, console });
+  const box = vm.createContext({ C, PLModel: models, window: { PLModel: models }, SHRINK_MATCHES: 6, console });
   vm.runInContext(today('prepare', 'refFactor', 'rolesFor', 'sideProbs', 'inMatch', 'magnetFor', 'price'), box);
   box.L = { code, players: PLAYERS.map((p) => ({ ...p })), refs: REFS, fixtures: [FX], fxstats: null, clubs: [{ short: 'AAA' }, { short: 'BBB' }], CLUBS: [{ short: 'AAA' }, { short: 'BBB' }], model: MODEL, sim: null };
   box.fx = FX;
@@ -220,18 +221,23 @@ ok('a card says what its chances are, and beside the last release\'s files none 
 
 /* ---- 5. the connector ------------------------------------------------------- */
 {
-  const D = await import('../netlify/lib/desk.mjs');
+  const D = await import('../netlify/lib/desk.mjs'), A = await import('./accas.mjs');
   for (const [why, sheets] of Object.entries(SHEETS)) {
-    const M = maker(), g = { pl: M, plDraw: C.drawTable([], {}), players: PLAYERS, sheets: sheets || {}, refs: REFS, fixtures: [FX], injuries: [], L: { code: 'PL' } };
+    const L = { code: 'PL', players: PLAYERS, refs: REFS, fixtures: [FX], fxstats: null, clubs: [], model: MODEL, sim: null, injuries: [] };
+    A.PRICING.prepare(L);
+    /* The sheets the connector reads, for as long as this takes. */
+    const had = A.SHEETS[7]; if (sheets) A.SHEETS[7] = sheets[7]; else delete A.SHEETS[7];
+    const g = { L, pl: L.pl, plDraw: null, players: PLAYERS, refs: REFS, fixtures: [FX], injuries: [] }, M = L.pl;
     const p = page('PL', sheets), b = M.board('AAA', 'BBB', REF, false, undefined, undefined, rolesOf(sheets), 9);
     for (const [k, club] of [['home', 'AAA'], ['away', 'BBB']]) {
       const sp = D._price(g, FX, club), by = Object.fromEntries(b[k].all.map((r) => [r.p.n, r]));
       assert.equal(sp.rows.length, 16);
       for (const r of sp.rows) { near(r.prob, by[r.p.n].prob, `the connector, ${why}: ${r.p.n}`); near(r.full, by[r.p.n].full, `the connector, ${why}: ${r.p.n}'s full-match chance`); }
       assert.deepEqual(sp.rows.map((r) => r.prob), sp.rows.map((r) => r.prob).sort((x, y) => y - x), `the connector, ${why}: not likeliest first`);
-      assert.deepEqual(D._sideChances(sp, sheets && rolesOf(sheets)[k], 1), b[k].ps, `the connector, ${why}: his minutes are counted twice in the total`);
+      assert.deepEqual(sp.ps, b[k].ps, `the connector, ${why}: his minutes are counted twice in the total`);
       if (!sheets) assert.deepEqual(Array.from(p[k].top, (t) => t.p.n), sp.rows.slice(0, 4).map((r) => r.p.n), `the connector, ${why}: not the page's order`);
     }
+    if (had) A.SHEETS[7] = had; else delete A.SHEETS[7];
   }
   const src = read('netlify/lib/desk.mjs');
   assert.ok((src.match(/fullMatch\((c|row)\)/g) || []).length >= 3 && /prob_full_match/.test(src), 'the connector does not name the full-match chance in its picks, its fixture and its player');

@@ -87,12 +87,12 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
     }
   });
 }
-await t('desk: roundPicks probs equal sideTop for the same inputs', () => {
+await t('desk: roundPicks probs equal the shared side price for the same inputs', () => {
   const r = D.roundPicks('LL', { limit: 3 });
   const p = r.picks[0];
   const again = D._sidePrice('LL', p.fixture_id, p.club).rows;
   const hit = again.find((c) => c.p.n === p.player);
-  assert.ok(hit, 'player not in sideTop');
+  assert.ok(hit, 'player not in the shared side price');
   assert.equal(Math.round(hit.prob * 1e4) / 1e4, p.prob);
 });
 await t('desk: priced_odds < fair_odds for every pick', () => {

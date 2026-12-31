@@ -1322,7 +1322,7 @@ for (const [page, needle] of [
   glyph = () => 11;
 
   /* today.html, run: what the match card is given. */
-  const page = readFileSync(join(root, 'today.html'), 'utf8');
+  const page = readFileSync(join(root, 'today.html'), 'utf8') + readFileSync(join(root, 'assets', 'pricing.js'), 'utf8');
   const fn = (name) => {
     const at = page.indexOf(`function ${name}(`);
     assert.ok(at >= 0, `today.html has no ${name}()`);
@@ -1556,7 +1556,7 @@ for (const [page, needle] of [
   }
 
   /* today.html, run: the rows on screen and the rows on the card, together. */
-  const page = readFileSync(join(root, 'today.html'), 'utf8');
+  const page = readFileSync(join(root, 'today.html'), 'utf8') + readFileSync(join(root, 'assets', 'pricing.js'), 'utf8');
   const fn = (name) => {
     const at = page.indexOf(`function ${name}(`);
     assert.ok(at >= 0, `today.html has no ${name}()`);

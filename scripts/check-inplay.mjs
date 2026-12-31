@@ -22,6 +22,7 @@ const require = createRequire(import.meta.url);
 const C = require('../assets/core.js');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const A = await import('./accas.mjs');
+const { sharedPath } = await import('./shared-path.mjs');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
 const EVENTS = { PL: ['data/pl_cardevents.js', 'PL_CARDEVENTS'], EFLC: ['data/eflc_cardevents.js', 'EFLC_CARDEVENTS'],
@@ -47,19 +48,14 @@ for (const L of A.LEAGUES) {
   clocks++;
 
   /* 2. Kick-off reproduces the desk. */
-  const d = A.loadConsts(L.data, [L.players, 'REFS']);
-  const f = A.loadConsts(L.fixtures, [L.fx]);
-  const players = d[L.players] || [], refs = d.REFS || [], fixtures = f[L.fx] || [];
-  const pr = A.priors(players);
-  for (const p of players) p._y90 = A.shrunk(p, pr);
-  const avgs = A.leagueAverages(refs);
+  const Z = sharedPath(A, C, L), { players, refs, fixtures, avgs } = Z;
   const { round } = A.matchesFor(L);
   for (const fx of fixtures.filter((x) => x.r === round)) {
     const hit = fx.ref ? C.matchRefName(fx.ref, refs.map((r) => r.n)) : null;
     const ref = hit ? refs.find((r) => r.n === hit) : null;
     const factor = ref ? C.refCardFactor(ref, avgs, {}) : 1;
-    const home = A.sideTop(players, fx.h, factor, A.magnetFor(L, fixtures, fx, fx.a).value),
-      away = A.sideTop(players, fx.a, factor, A.magnetFor(L, fixtures, fx, fx.h).value);
+    const home = Z.side(fx.h, factor, Z.magnetFor(fx, fx.a)),
+      away = Z.side(fx.a, factor, Z.magnetFor(fx, fx.h));
     const desk = C.teamCardMarkets(home.map((c) => c.prob), away.map((c) => c.prob), [3.5]);
     const list = [...home, ...away].map((c) => ({ name: c.p.n, club: c.p.c, pre: c.prob }));
     for (const minute of [null, 0]) {

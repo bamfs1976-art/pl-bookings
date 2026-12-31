@@ -36,7 +36,6 @@ assert.ok(Math.abs(C.shrinkRate(8, 775, 0.2) - (8 + 0.2 * 20) / (775 / 90 + 20))
 const literal = [
   ['index.html', null], ['eflc.html', /var\s+SHRINK_MATCHES\s*=\s*(\d+)/],
   ['laliga.html', /var\s+SHRINK_MATCHES\s*=\s*(\d+)/], ['seriea.html', /var\s+SHRINK_MATCHES\s*=\s*(\d+)/],
-  ['today.html', /var\s+SHRINK_MATCHES\s*=\s*(\d+)/],
   ['scripts/build-model.mjs', /const\s+SHRINK_K\s*=\s*(\d+)/],
   ['scripts/check-eflc.mjs', /const\s+SHRINK_MATCHES\s*=\s*(\d+)/],
   ['scripts/check-laliga.mjs', /const\s+SHRINK_MATCHES\s*=\s*(\d+)/],
@@ -53,10 +52,13 @@ for (const [file, re] of literal) {
 const model = new Function(read('data/model.js') + ';return CARD_MODEL')();
 assert.equal(model.shrink.strengthMatches, C.SHRINK_MATCHES,
   'data/model.js (the Premier League page) smooths with a different strength — rebuild it: node scripts/build-model.mjs');
+/* The shared pages and the record: one file, and no number of its own. */
+assert.match(read('assets/pricing.js'), /var SHRINK_MATCHES = C\.SHRINK_MATCHES;/, 'assets/pricing.js has a smoothing strength of its own');
+assert.ok(!/SHRINK_MATCHES\s*=\s*\d/.test(read('today.html') + read('scripts/accas.mjs') + read('assets/pricing.js')), 'a shared page or the record sets its own smoothing strength');
 const A = await import(join(root, 'scripts', 'accas.mjs'));
 assert.equal(A.SHRINK_MATCHES, C.SHRINK_MATCHES, 'scripts/accas.mjs smooths with a different strength');
-assert.equal(A.MODEL_VERSION, `desk-${C.CARD_CONVERSION}/k${C.SHRINK_MATCHES}`,
+assert.equal(A.modelVersion('LL'), `page-${C.CARD_CONVERSION}/k${C.SHRINK_MATCHES}`,
   'the record must name both the conversion and the strength, or old and new forecasts pool');
 
 console.log(`check-shrink OK: one strength (${C.SHRINK_MATCHES} matches) across core, ${checked} declarations, `
-  + `the PL model and the acca engine; record version ${A.MODEL_VERSION}`);
+  + `the PL model and the acca engine; record version ${A.modelVersion('LL')}`);

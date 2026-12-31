@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { leagueCode } from './desk.mjs';
 
 const require = createRequire(import.meta.url);
+const C = require('../../assets/core.js');
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://knodunjnsxelmpziupwk.supabase.co').replace(/\/+$/, '');
 /* Public by design: the same key today.html ships to every browser. */
 const PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_xCECe0czArDwwIBtR8Mzxg_tuhyGYu-';
@@ -35,7 +36,10 @@ export async function accasFor(code, fetchImpl = fetch) {
   for (const l of legs) (by[l.acca_id] = by[l.acca_id] || []).push(l);
   return {
     stake_note: 'Each acca is logged before kick-off at a 50p stake and never revised; priced odds include an assumed 6% card-market margin.',
+    method_note: 'method "current" means every chance in the acca is the number our pages show. "older" means it was logged on '
+      + 'the method we stopped using in January 2027. Give the two apart and never add their profit together.',
     accas: accas.map((a) => ({
+      method: (by[a.id] || []).length && by[a.id].every((l) => C.onPageBasis(l.model_version)) ? 'current' : 'older',
       id: a.id, league: a.league, matchday: a.matchday, kickoff_first: a.kickoff_first,
       status: a.status, stake: a.stake, fair_odds: a.fair_odds, priced_odds: a.priced_odds,
       returns: a.returns ?? null, profit: a.pl ?? null,
@@ -69,10 +73,12 @@ export async function record({ league, site = 'https://' + require('../../assets
   /* The match record lists every graded fixture, hundreds by midseason and far
      too much for a chat. The connector keeps the summaries and the ten most
      recent; the full list stays on /record. */
-  if (matches && Array.isArray(matches.matches)) {
-    const { matches: list, ...summary } = matches;
-    matches = { ...summary, recent: list.slice(0, 10), listed_on_page: list.length };
-  }
+  const short = (m) => {
+    if (!m || !Array.isArray(m.matches)) return m;
+    const { matches: list, ...summary } = m;
+    return { ...summary, recent: list.slice(0, 10), listed_on_page: list.length };
+  };
+  if (matches) matches = { ...short(matches), older: short(matches.older) || null };
   /* Of the rounds, only those the method changed in: the rest say nothing new. */
   if (players && Array.isArray(players.rounds)) {
     const { rounds, ...rest } = players;
@@ -80,10 +86,15 @@ export async function record({ league, site = 'https://' + require('../../assets
   }
   if (!players && !matches) throw new Error(`The graded record could not be read just now. It is published at ${page}.`);
   return {
+    method: 'The headline figures count only forecasts saved with the same numbers our pages show, usually before team sheets '
+      + 'are out. They began at zero in January 2027, each league at its own next round, so n of 0 means nothing saved that way has '
+      + 'finished yet. older, in players and in matches, is the older method: those numbers were worked out separately from our pages and '
+      + 'the two did not always agree. Say how many are graded before quoting either, give the older one only as the older '
+      + 'method, and never add the two together.',
     what: 'players: every logged player forecast on each league\'s current model, graded against real team sheets '
       + '(Brier against a base-rate baseline, reliability, hit rate of up to 20 top-rated players in each league in each round). When a league\'s model changed partway '
       + 'through a round, only players added after the change count in that round, so its top 20 is not the highest '
-      + 'chances we logged. changedRounds lists those rounds, with older as the forecasts left out. '
+      + 'chances we logged. That can only have happened before January 2027: a round now keeps one method. changedRounds lists those rounds, with older as the forecasts left out. '
       + 'matches: every fixture forecast logged before kick-off on each league\'s current model, graded against the '
       + 'real card count. In both, modelVersions lists each league\'s current model version. A league missing from '
       + 'byLeague has nothing graded on it yet, and forecasts on older versions are counted under superseded. When '

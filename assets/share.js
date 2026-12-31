@@ -1960,7 +1960,10 @@
     return {
       league: row.league,
       title: 'Recommended acca',
-      subtitle: [row.season && row.season + ' season', md ? null : 'Matchday ' + row.matchday, shortDate(new Date(row.kickoff_first || NaN))].filter(Boolean).join(' · '),
+      /* One saved on the older method is marked, because the page beside it now
+         shows other numbers. */
+      subtitle: [row.season && row.season + ' season', md ? null : 'Matchday ' + row.matchday, shortDate(new Date(row.kickoff_first || NaN)),
+        meta && meta.older ? 'Older method' : null].filter(Boolean).join(' · '),
       meta: meta, chance: LOGGED_CHANCE,
       legs: (legs || []).map(function (l) {
         return {

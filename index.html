@@ -3962,14 +3962,20 @@ async function loadLiveCalibration(){
      three divisions with different card cultures is not this page's accuracy.
      The other desks ask for their own. */
   let d; try{ const r=await fetch("/api/model-calibration?league=PL"); if(!r.ok) return; d=await r.json(); }catch(e){ return; }
-  if(!d||!d.n||!d.configured) return;     // unconfigured or nothing graded yet
+  if(!d||!d.configured||(!d.n&&!d.older)) return;     // unconfigured or nothing graded yet
+  /* The older method: its own line, never added in. */
+  const o=d.older, was=o&&o.n?`<p class="muted" style="font-size:.84rem;margin:.6rem 0 0"><strong>Older method, kept apart.</strong> ${o.n.toLocaleString("en-GB")} forecasts, Brier ${o.brier.toFixed(3)} against ${o.baseBrier.toFixed(3)} for the base rate, and ${o.topHits} of ${o.topTot} top-rated players booked. Those numbers were worked out separately from the ones on our pages, and the two did not always match.</p>`:"";
+  if(!d.n){
+    el.innerHTML='<h3 style="margin-top:0">Live prediction accuracy</h3><p class="muted" style="font-size:.88rem;margin:.2rem 0 .6rem">This record starts again from zero. We now save the same numbers our match pages show, usually before team sheets are out, and no Premier League match saved this way has been graded yet.</p>'+was;
+    el.hidden=false; return;
+  }
   const beats=d.baseBrier!=null&&d.brier<d.baseBrier;
   const topPct=d.topTot?(100*d.topHits/d.topTot).toFixed(0):null;
   el.innerHTML='<h3 style="margin-top:0">Live prediction accuracy'
     +'<span class="chip surface-2" style="border:1px solid var(--border);font-size:.62rem;margin-left:.4rem">server-graded · '+esc(d.season||SEASON)+'</span></h3>'
-    +`<p class="muted" style="font-size:.88rem;margin:.2rem 0 .6rem">Before each round a scheduled job logs the model's P(card) for every candidate it rates — both sides of every fixture, not just the ones it tips — then grades them against the real match records. The model in the open, shared across everyone rather than scored in this browser. Over <strong class="num">${d.n.toLocaleString("en-GB")}</strong> Premier League forecasts across <strong>${d.gws}</strong> matchday${d.gws===1?"":"s"}: observed booking rate <strong class="num">${(d.obsRate*100).toFixed(0)}%</strong>.</p>`
+    +`<p class="muted" style="font-size:.88rem;margin:.2rem 0 .6rem">Before each match a scheduled job saves the chances our match pages show for the likeliest players on each side, usually before team sheets are out, then grades them against the real match records. The model in the open, shared across everyone rather than scored in this browser. Over <strong class="num">${d.n.toLocaleString("en-GB")}</strong> Premier League forecasts across <strong>${d.gws}</strong> matchday${d.gws===1?"":"s"}: observed booking rate <strong class="num">${(d.obsRate*100).toFixed(0)}%</strong>.</p>`
     +`<p class="muted" style="font-size:.84rem;margin:.2rem 0 .6rem"><strong>Brier ${d.brier.toFixed(3)}</strong> vs base-rate ${d.baseBrier!=null?d.baseBrier.toFixed(3):"—"} <span style="color:${beats?'var(--good)':'var(--warn)'}">(${beats?'model ahead':'not yet ahead'})</span>, <strong>log-loss ${d.logloss.toFixed(3)}</strong>.`
-    +(topPct!=null?` Of the top-rated players, up to 20 each matchday, <strong class="num">${topPct}%</strong> were booked. Only forecasts made our current way count, so if that changed during a matchday, only players added afterwards count.`:"")
+    +(topPct!=null?` Of the top-rated players, up to 20 each matchday, <strong class="num">${topPct}%</strong> were booked.`:"")
     +` Lower Brier/log-loss is better; beating the base-rate Brier means the model's confidence earns its keep.</p>`
     /* THE BUCKETS WERE ALWAYS THERE. /api/model-calibration has returned a
        reliability breakdown — mean forecast against observed frequency, with
@@ -3981,7 +3987,7 @@ async function loadLiveCalibration(){
       ?`<div class="chart-pair"><div>${PLDCharts.reliability(d.buckets)}
          <p class="chart-cap">Each dot is a band of forecasts, sized by how many. On the dashed line the model is exactly right. Above it the model was too cautious; below it, too confident.</p></div>
          <div><p class="muted" style="font-size:.84rem;margin:0">Read it as a decomposition of the Brier score above. A model can score well overall and still be badly wrong in one band — typically the high end, where it matters most and where the fewest forecasts land. The dot sizes are the guard against reading a three-forecast bucket as a finding.</p></div></div>`
-      :"");
+      :"")+was;
   el.hidden=false;
 }
 

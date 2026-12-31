@@ -1,32 +1,23 @@
 /* Flag & Card: the pricing the MCP connector serves.
 
-   NO MATHS LIVES HERE. Every probability is produced by the functions
-   scripts/accas.mjs already exports (the one server-side pricing path, which
-   `accas.mjs verify` and the guards hold to the desks) and by PLDCore. This
-   file only chooses the round, finds the fixture or player someone named, and
-   lays the answer out. If a number here ever differs from the desk, this file
-   is wrong.
+   NO MATHS LIVES HERE. Every probability is produced by assets/pricing.js, the
+   functions the pages price with, over leagues that scripts/accas.mjs puts
+   together. This file only chooses the round, finds the fixture or player
+   someone named, and lays the answer out. If a number here ever differs from
+   the page, this file is wrong.
 
-   Two choices that differ from the acca logger, both on purpose:
-   - THE ROUND. The logger stays on a round until its last match in turn has
+   One choice differs from the acca logger, on purpose. THE ROUND. The logger stays on a round until its last match in turn has
      kicked off (openMatches in scripts/accas.mjs), which for a whole weekend
      can be a round with one match left. A reader asking for "this round" means
      the next real one, so pickRound takes the earliest round with at least half
-     its fixtures unstarted, and finished fixtures are never offered.
-   - THE DERBY BOOST. The pages apply it to every player in a derby (and
-     matchesFor does too); the acca logger does not. The connector answers
-     for the pages. */
+     its fixtures unstarted, and finished fixtures are never offered. */
 import { createRequire } from 'node:module';
 import * as A from '../../scripts/accas.mjs';
 
 const require = createRequire(import.meta.url);
 const C = require('../../assets/core.js');
-/* The Premier League page prices through assets/plmodel.js (a fitted model
-   on the odds scale, with venue and game-state terms), not the shrink-then-
-   hazard path the other desks use. It attaches itself to the global object
-   and reads PLDCore from there. */
-if (!globalThis.PLDCore) globalThis.PLDCore = C;
-require('../../assets/plmodel.js');
+/* The pages' pricing with no team sheets, for a price off the season's minutes. */
+const PLAIN = require('../../assets/pricing.js').make(C, globalThis.PLModel, null);
 
 const TTL_MS = 5 * 60 * 1000;
 const ALIASES = {
@@ -75,40 +66,16 @@ const memo = new Map();
 function league(code) {
   const hit = memo.get(code);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.v;
-  const L = A.LEAGUES.find((x) => x.code === code);
-  if (!L) throw new Error(`No ${code} desk. Leagues: ${A.LEAGUES.map((x) => x.code).join(', ')}.`);
-  const d = A.loadConsts(L.data, [L.players, 'REFS', 'CLUBS']);
-  const fixtures = A.loadConsts(L.fixtures, [L.fx])[L.fx] || [];
-  const players = d[L.players] || [];
-  const pr = A.priors(players);
-  for (const p of players) p._y90 = A.shrunk(p, pr);
-  const refs = d.REFS || [];
-  let sheets = {};
-  try { sheets = A.loadConsts('data/lineups.js', ['__LINEUP_SHEETS']).__LINEUP_SHEETS || {}; } catch (_) { sheets = {}; }
-  /* The season's absences, one row per man per match he missed. No file, or an
-     unreadable one, is an empty list: nobody is dropped on a guess. */
-  const injConst = L.players.replace('_PLAYERS', '_INJURIES');
-  let injuries = [];
-  try { injuries = A.loadConsts(L.data.replace('_data.js', '_injuries.js'), [injConst])[injConst] || []; } catch (_) { injuries = []; }
-  let pl = null, plDraw = null;
-  if (code === 'PL') {
-    /* Built exactly as /today builds it (today.html, L.pl). */
-    const st = A.loadConsts('data/pl_fxstats.js', ['PL_FXSTATS']).PL_FXSTATS || {};
-    plDraw = C.drawTable(fixtures, st);
-    /* Who has played this season. Missing or unreadable, everyone keeps the
-       minutes in the squad file, as on the pages. */
-    let ledger = null;
-    try { ledger = A.loadConsts('data/pl_bookings.js', ['PL_BOOKINGS']).PL_BOOKINGS; } catch (_) { ledger = null; }
-    pl = globalThis.PLModel.create({
-      model: A.loadConsts('data/model.js', ['CARD_MODEL']).CARD_MODEL,
-      sim: A.loadConsts('data/sim_model.js', ['SIM_MODEL']).SIM_MODEL,
-      refs, players, ledger, magnet: (opp) => C.magnetFactor(plDraw, opp).value,
-    });
-  }
+  const file = A.LEAGUES.find((x) => x.code === code);
+  if (!file) throw new Error(`No ${code} desk. Leagues: ${A.LEAGUES.map((x) => x.code).join(', ')}.`);
+  const L = A.loadLeague(file);
+  if (!L) throw new Error(`The ${code} data could not be read.`);
   const v = {
-    L, players, fixtures, refs, clubs: d.CLUBS || [], sheets, injuries, pl, plDraw,
-    avgs: A.leagueAverages(refs), leagueRed: C.leagueRedRate(refs),
-    derbies: A.derbySet(code), boost: A.DERBY_BOOST_FOR(code),
+    L, players: L.players, fixtures: L.fixtures, refs: L.refs, clubs: L.clubs, sheets: A.SHEETS,
+    /* No file is an empty list: nobody is dropped on a guess. */
+    injuries: L.injuries || [], pl: L.pl || null,
+    plDraw: L.pl && L.fxstats ? C.drawTable(L.fixtures, L.fxstats) : null,
+    avgs: C.leagueRates(L.refs), leagueRed: C.leagueRedRate(L.refs),
   };
   memo.set(code, { at: Date.now(), v });
   return v;
@@ -118,82 +85,32 @@ export const _players = (code) => league(code).players;
 export const _sheets = (code) => league(code).sheets;
 export const _injuries = (code) => league(code).injuries;
 
-function refFor(g, name) {
-  if (!name) return null;
-  const hit = C.matchRefName(name, g.refs.map((r) => r.n));
-  return hit ? g.refs.find((r) => r.n === hit) || null : null;
-}
+const refFor = (g, name) => g.L.refFor(name);
 
-/* Everything one fixture is priced with, in the order the pages apply it. */
-function context(g, fx) {
-  const ref = refFor(g, fx.ref);
-  if (g.pl) {
-    const derby = g.pl.isDerby(fx.h, fx.a);
-    return { ref, rf: ref ? g.pl.refFactor(ref) : 1, derby, factor: null };
-  }
-  const rf = ref ? C.refCardFactor(ref, g.avgs, {}) : 1;
-  const derby = g.derbies.has([fx.h, fx.a].sort().join('|'));
-  return { ref, rf, derby, factor: rf * (derby ? g.boost : 1) };
-}
-
-/* A confirmed team sheet, as the pages read it: PLDCore.lineupRoles over the
-   club's squad, null when there is no sheet or it does not fully resolve. */
-function rolesFor(g, fx, club) {
-  const sheet = g.sheets[String(fx.id)] && g.sheets[String(fx.id)][club];
-  if (!sheet) return null;
-  return C.lineupRoles(sheet, g.players.filter((p) => p.c === club).map((p) => p.n));
-}
 /* BOTH SIDES OR NEITHER, the pages' rule: a match total priced half off a
    real XI and half off last season's minutes answers two questions. */
 function fixtureRoles(g, fx) {
-  const h = rolesFor(g, fx, fx.h), a = rolesFor(g, fx, fx.a);
+  const h = A.PRICING.rolesFor(g.L, fx, fx.h), a = A.PRICING.rolesFor(g.L, fx, fx.a);
   return h && a ? { [fx.h]: h, [fx.a]: a } : null;
 }
 
-/* Each player's share of the match, off a team sheet. */
-const sheetWeights = (players, roles) =>
-  C.xiWeights(players.map((p) => roles[p.n] || null), C.unknownStarters(roles));
-
+/* One side as the page prices it: each man's chance in this match (`rows`) and
+   the chances the match totals are added up from (`ps`), which has one more when
+   a starter is not in our list. */
 function sidePrice(g, fx, club, useXi = true) {
-  const ctx = context(g, fx);
-  const opp = club === fx.h ? fx.a : fx.h;
-  const roles = useXi ? fixtureRoles(g, fx) : null;
+  const p = (useXi ? A.PRICING : PLAIN).price(g.L, fx);
+  const home = club === fx.h, opp = home ? fx.a : fx.h;
+  const ref = refFor(g, fx.ref), derby = C.isDerby(fx.h, fx.a, g.L.code);
+  const ctx = { ref, rf: p ? p.factor : 1, derby };
+  const side = p ? p[home ? 'home' : 'away'] : { ps: [], all: [] };
+  const roles = p && p.roles ? { [fx.h]: p.roles.home, [fx.a]: p.roles.away } : null;
   const r = roles ? roles[club] : null;
-  if (g.pl) {
-    /* Each man's chance in this match, from the board the total is made of, as
-       the shared pages show it. `full` is his chance over a full match, which is
-       what the Premier League page shows. A team sheet moves the first, not the
-       second. */
-    const b = g.pl.board(fx.h, fx.a, ctx.ref, ctx.derby, undefined, undefined,
-      roles && { home: roles[fx.h], away: roles[fx.a] }, fx.r);
-    const side = b ? b[club === fx.h ? 'home' : 'away'] : { ps: [], all: [] };
-    const rows = side.all.map((c) => ({ ...c, role: r ? (r[c.p.n] || null) : undefined }))
-      .sort((x, y) => y.prob - x.prob);
-    return { ctx, magnet: C.magnetFactor(g.plDraw, opp).value, rows, ps: side.ps, xi: !!roles, roles };
-  }
-  const magnet = A.magnetFor(g.L, g.fixtures, fx, opp).value;
-  if (!r) return { ctx, magnet, rows: A.sideTop(g.players, club, ctx.factor, magnet, g.L.code, fx.r), xi: false, roles: null };
-  /* sideTop with the named XI's minutes in place of last season's: the one
-     substitution the pages make when a sheet lands (today.html sideProbs). */
-  const squad = g.players.filter((p) => p.c === club && p._y90 != null);
-  const w = sheetWeights(squad, r);
-  const rows = squad.map((p, i) => ({
-    p, role: r[p.n] || null, weight: w[i],
-    prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90,
-      { ref: ctx.factor, opponent: magnet, ban: C.banRiskFactor(p.lyc, fx.r, g.L.code) })) || 0,
-  })).sort((a, b) => b.prob - a.prob);
-  return { ctx, magnet, rows, xi: true, roles };
+  const rows = side.all.map((c) => ({ ...c, role: r ? (r[c.p.n] || null) : undefined }))
+    .sort((x, y) => y.prob - x.prob);
+  const magnet = g.pl ? (g.plDraw ? C.magnetFactor(g.plDraw, opp).value : 1) : A.PRICING.magnetFor(g.L, fx, opp);
+  return { ctx, magnet, rows, ps: side.ps, xi: !!roles, roles, m: p && p.m };
 }
 export const _price = sidePrice;
-/* The chances a side's totals are added up from. Every row allows for his minutes
-   already, so nothing here weighs them again. The Premier League's board says what
-   it added up, a starter who is not in our list included. For the other leagues he
-   is added here. */
-export function _sideChances(sp, roles, scale) {
-  if (sp.ps) return sp.ps;
-  const ps = sp.rows.map((x) => x.prob);
-  return roles ? C.fillUnknownStarter(ps, sp.rows.map((x) => roles[x.p.n] || null), roles, scale) : ps;
-}
 /* The Premier League's full-match chance, under its own name. The other leagues'
    rows have none. */
 const fullMatch = (row) => (row && row.full != null ? { prob_full_match: r4(row.full) } : {});
@@ -387,14 +304,13 @@ export function playerCheck(name, code) {
       opponent_magnet: r4(magnet), ban_factor: g.pl.banFactor(p, fx.r),
     };
   } else {
-    const squad = g.players.filter((x) => x.c === p.c && x._y90 != null);
-    const w = sp.xi ? null : C.minuteWeights(squad.map((x) => x.min), 11);
     inputs = {
       engine: sp.xi ? 'season rate shrunk to his position, over the confirmed XI\'s minutes' : 'season rate shrunk to his position, over his expected minutes',
-      minutes: p.min, yellows: p.yc, y90_shrunk: p._y90 == null ? null : r4(p._y90),
-      minutes_weight: row ? r4(sp.xi ? row.weight : w[squad.indexOf(p)]) : null,
+      minutes: p.min, yellows: p.yc,
+      ...(g.L.shareMin(p) === p.min ? {} : { minutes_counted: g.L.shareMin(p) }), y90_shrunk: p._y90 == null ? null : r4(p._y90),
+      minutes_weight: row ? r4(row.weight) : null,
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,
-      derby: ctx.derby, derby_boost: ctx.derby ? g.boost : 1,
+      derby: ctx.derby, derby_boost: ctx.derby ? 1.08 : 1,
       opponent_magnet: r4(magnet), ban_factor: C.banRiskFactor(p.lyc, fx.r, pick.lc),
     };
   }
@@ -438,16 +354,14 @@ export function fixtureBoard(query, code) {
     const g = league(lc);
     const fx = nextFor(g, [c.short]);
     if (!fx) continue;
-    const ctx = context(g, fx);
-    const hs = sidePrice(g, fx, fx.h), as = sidePrice(g, fx, fx.a);
+    const hs = sidePrice(g, fx, fx.h), as = sidePrice(g, fx, fx.a), ctx = hs.ctx;
     const home = hs.rows, away = as.rows;
     const hr = hs.roles && hs.roles[fx.h], ar = as.roles && as.roles[fx.a];
-    const hv = _sideChances(hs, hr, C.unlistedScale(hr, fx.h, g.players));
-    const av = _sideChances(as, ar, C.unlistedScale(ar, fx.a, g.players));
     const unlisted = C.unknownStarters(hr) + C.unknownStarters(ar);
-    const m = C.teamCardMarkets(hv, av, [3.5, 4.5, 5.5]);
+    const m = hs.m;
+    if (!m) continue;
     const lamRed = (ctx.ref && ctx.ref.red != null) ? Number(ctx.ref.red) : g.leagueRed;
-    const bp = C.bookingPointsMarkets(hv, av, lamRed, [35.5, 45.5, 55.5]);
+    const bp = C.bookingPointsMarkets(hs.ps, as.ps, lamRed, [35.5, 45.5, 55.5]);
     const hp = _splitOut(g, fx, home), ap = _splitOut(g, fx, away);
     const out = [...hp.out, ...ap.out];
     const top = (rows, club) => rows.slice(0, 3).map((c) => ({ player: c.p.n, prob: r4(c.prob), ...fullMatch(c), fair_odds: fair(c.prob), ...lineup(g, fx, club, c.p.n), availability: c.availability }));

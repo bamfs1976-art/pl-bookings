@@ -2710,6 +2710,25 @@
     return [String(home || ''), String(away || '')].sort().join('|');
   }
 
+  /* WHICH METHOD MADE A SAVED FORECAST, stamped on every row of the record and
+     read back by everything that counts it (netlify/lib/versions.js). One league,
+     one version at a time: two are never added together.
+
+     `page` means the number is the page's own, from assets/pricing.js. Rows saved
+     before January 2027 start `desk`: they came from a separate copy of the sums,
+     which left out players' share of the match and who was out. The rest is built
+     from the constants, so changing one changes the stamp by itself. The Premier
+     League counts two earlier seasons (HISTORY_K) and says so. */
+  const RECORD_BASIS = 'page';
+  function recordVersion(code) {
+    const v = RECORD_BASIS + '-' + CARD_CONVERSION + '/k' + SHRINK_MATCHES;
+    return code === 'PL' ? v + '/hist' + HISTORY_K : v;
+  }
+  /* The one before it: what the record's headline counted until then. The pages
+     show it apart, as the older method. */
+  function olderRecordVersion(code) { return recordVersion(code).replace(RECORD_BASIS, 'desk'); }
+  function onPageBasis(version) { return String(version || '').indexOf(RECORD_BASIS + '-') === 0; }
+
   function isDerby(home, away, league) {
     const m = DERBY_NAMES[league || 'PL'];
     return !!m && Object.prototype.hasOwnProperty.call(m, derbyKey(home, away));
@@ -3615,7 +3634,7 @@
     minuteWeights, shareMinutes, matchLambdas, lambdasFromWeights,
     venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, roundsPlayed, roundsText, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
-    MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,
+    MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES, recordVersion, olderRecordVersion, onPageBasis,
     HOME_FACTOR, AWAY_FACTOR,
     simLambdas, simPoissonPmf, simScoreGrid, simOutcomes, simFixture, simResultShare,
     SIM_MAX_GOALS, SIM_GOAL_LINES,

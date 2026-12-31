@@ -1282,8 +1282,22 @@ const cards = (over = {}) => { const d = over.data || everything(); return open(
   assert.match(fnSrc, /const md = r\.league \+ ' ' \+ r\.md;/, 'the page says 20 for each league in each round, and the record shares one 20 between leagues');
   const section = /<section[^>]*id="frontRecord"[\s\S]*?<\/section>/.exec(markup)[0];
   assert.match(fnSrc, /score\(inSeason\.filter\(\(r\) => r\.league === code\)\)/, 'byLeague is no longer counted the way the total is');
-  assert.match(read('scripts/accas.mjs'), /const fresh = pool\.filter\(\(r\) => !r\.kickoff \|\| new Date\(r\.kickoff\)\.getTime\(\) > now\)/, 'the page says logged before kick-off');
-  assert.match(text(section), /highest booking chances we logged before kick-off on the way each league is priced now, up to 20 for each league in each round\. If that changed during a round, only players added afterwards count\. That list is not checked for injuries or regular starters, so it differs from the standouts above\./);
+  assert.match(read('scripts/accas.mjs'), /const fresh = pool\.filter\(\(r\) => !r\.kickoff \|\| new Date\(r\.kickoff\)\.getTime\(\) > now\)/, 'the page says saved before kick-off');
+  assert.match(text(section), /highest booking chances we saved before kick-off, up to 20 for each league in each round\. Players we knew were out are not on it\. It is usually saved before team sheets are out, so some of them may not have played\. It is not checked for regular starters, so it differs from the standouts above\./);
+  /* THE METHOD HAS CHANGED. The new record leads, from nought, and the older one is
+     on a line of its own with the reason. The two are never added up. */
+  {
+    const older = { ...part(15, 69, 4), byLeague: {} }, apart = 'Older method, kept apart: 15 of 69 top-rated players booked (22%). '
+      + 'Those numbers were worked out separately from the ones on our pages, and the two did not always match.';
+    const front = async (d) => { const p = open({ data: light(), reply: () => Promise.resolve({ ok: true, json: () => Promise.resolve(d) }) }); await p.paint(); clean(p, 'the older method');
+      return p.el('frontRecord').hidden ? null : [p.el('frontRecHead').textContent, p.el('frontRecWhy').textContent, p.el('frontRecOld').hidden ? null : p.el('frontRecOld').textContent]; };
+    assert.deepEqual(await front({ configured: true, n: 0, season: '2026-27', byLeague: {}, rounds: [], older }),
+      ['Our record starts again from zero', 'We now save the same numbers our pages show. No match saved this way has finished yet.', apart]);
+    assert.deepEqual(await front({ ...real_, older }), ['15 of 53 top-rated players booked', 'That is 28%, from the Premier League (1 round) and the Championship (2 rounds). Too few to judge yet.', apart]);
+    assert.equal((await front({ ...real_, older: null }))[2], null, 'an older method nobody has');
+    assert.equal(await front({ configured: true, n: 0 }), null, 'nothing graded at all is called a new start');
+    for (const bad of [{}, { topHits: 70, topTot: 69 }, 'x']) assert.equal(await front({ configured: true, n: 0, older: bad }), null, 'a figure is made of an answer that does not add up');
+  }
   assert.ok(!/all leagues together|current method|top picks|first \w+ rounds?/i.test(text(section) + pageScript.slice(pageScript.indexOf('function recordWords('), pageScript.indexOf('function recordAsk('))), 'the record claims one method or one run of rounds for every league'); assert.match(section, /href="\/record"/);
   /* Drawn again for a late league, it is not asked for again. */
   const d = light(), p = open({ late: ['laliga'], data: { ...d, laliga: {} }, reply: () => Promise.resolve({ ok: true, json: () => Promise.resolve(real_) }) });

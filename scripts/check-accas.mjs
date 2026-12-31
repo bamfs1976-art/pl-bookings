@@ -430,35 +430,24 @@ group('the card nine-fold: built across three divisions, from real data');
 {
   /* today.html reaches its three datasets through same-origin iframes, which
      needs a browser, so its exact wiring is covered by source assertions
-     below. THIS builds the equivalent pool from the same core functions and
-     the same committed data through scripts/accas.mjs — whose primitives are
-     exported for precisely this ("so guards can RUN this file rather than
-     pattern-match it"). What it proves is the half a source check cannot:
+     below. THIS builds the pool with the page's own pricing (assets/pricing.js)
+     over the same committed data. What it proves is the half a source check cannot:
      that a cross-league pool allocates to nine legs with no club repeated. */
   const A = await import('./accas.mjs');
   const pool = { WIN: [], BTC: [], 'O2.5': [] };
   const seenLeagues = new Set();
 
   for (const L of A.LEAGUES) {
-    const d = A.loadConsts(L.data, [L.players, 'REFS']);
-    const f = A.loadConsts(L.fixtures, [L.fx]);
-    const players = d[L.players] || [], refs = d.REFS || [], fixtures = f[L.fx] || [];
-    if (!players.length || !fixtures.length) continue;
-    const pr = A.priors(players);
-    for (const p of players) p._y90 = A.shrunk(p, pr);
-    const avgs = A.leagueAverages(refs);
-    const derbies = A.derbySet(L.code);
-    const boost = A.DERBY_BOOST_FOR(L.code);
+    const league = A.loadLeague(L);
+    if (!league) continue;
+    const { fixtures } = league;
     const { round } = A.matchesFor(L);
     if (round == null) continue;
 
     for (const fx of fixtures.filter((x) => x.r === round)) {
-      const hit = fx.ref ? C.matchRefName(fx.ref, refs.map((r) => r.n)) : null;
-      const ref = hit ? refs.find((r) => r.n === hit) || null : null;
-      const factor = (ref ? C.refCardFactor(ref, avgs, {}) : 1)
-        * (derbies.has([fx.h, fx.a].sort().join('|')) ? boost : 1);
-      const home = A.sideTop(players, fx.h, factor, A.magnetFor(L, fixtures, fx, fx.a).value).map((c) => c.prob);
-      const away = A.sideTop(players, fx.a, factor, A.magnetFor(L, fixtures, fx, fx.h).value).map((c) => c.prob);
+      const priced = A.PRICING.price(league, fx);
+      if (!priced) continue;
+      const home = priced.home.ps, away = priced.away.ps;
       if (home.length + away.length < 12) continue;          // thin, same gate the page uses
       /* The 2.5 line the desks do not print. Through teamCardMarkets, the
          same entry point every board goes through. */
@@ -648,7 +637,7 @@ group('the accas as a destination: routed, and dated');
 /* ---- 5. the cross-league card nine-fold on today.html ------------------ */
 group('today.html: the week\'s card nine-fold, across every division');
 
-const today = readFileSync(join(root, 'today.html'), 'utf8');
+const today = readFileSync(join(root, 'today.html'), 'utf8') + readFileSync(join(root, 'assets', 'pricing.js'), 'utf8');
 const tfn = (name) => {
   const i = today.indexOf('function ' + name + '(');
   assert.ok(i > -1, `today.html no longer defines ${name}`);

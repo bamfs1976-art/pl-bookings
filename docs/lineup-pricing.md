@@ -105,7 +105,7 @@ minutes:
 
 - `eflc.html` / `laliga.html` — `sideProbs()`, via `C.minuteWeights(mins, 11)`
 - `index.html` — `gwCandidates()` and `teamCardBoard()`, same primitive
-- `scripts/accas.mjs` — `sideTop()`, again the same
+- `scripts/accas.mjs` — the pages' own pricing, through `assets/pricing.js`
 
 So a player's expected minutes are a function of what he played LAST season.
 On WOL v BLB that priced Mosquera at 56 expected minutes and João Gomes at 75

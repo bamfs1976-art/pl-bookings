@@ -28,11 +28,13 @@ model is not yet backtested, no bet before the lineup is confirmed.
   League player also has `prob_full_match`, his chance if he plays the full match, which
   matches the Premier League page. The
   other three divisions use the shrink-then-hazard path their desks use.
-  (The acca logger prices the PL with the hazard path; that is the record's
-  own documented model and is unchanged.)
-- Two deliberate differences from the acca logger: the default round is the
+  The pages, the record and the connector all price through `assets/pricing.js`,
+  so the record saves the number the pages show.
+- One deliberate difference from the acca logger: the default round is the
   earliest with at least half its fixtures unstarted (a lone straggler is not
-  "this round"), and player prices include the derby boost as the pages do.
+  "this round").
+- The record began again at zero in January 2027, when it started saving the pages'
+  numbers. Results from before are given apart, as `older`, and never added in.
 - A confirmed team sheet reprices a fixture the way the pages do: both
   sheets must resolve against the squads (`PLDCore.lineupRoles`), and then
   the named XI's minutes replace last season's. One starter a side may be

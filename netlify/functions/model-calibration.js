@@ -77,10 +77,10 @@ function score(rows) {
   };
 }
 
-/* What each round's top 20 was drawn from. A player is logged once and never
-   again, so when a league's method changes partway through a round, the players
-   already logged stay on the old one (`older`) and only those added later are
-   counted. That round's top 20 comes from those alone. */
+/* What each round's top 20 was drawn from. A round is saved on one method from
+   January 2027 (savedRounds in scripts/accas.mjs). Before that a method could
+   change partway through one: the players already logged stayed on the old one
+   (`older`), and only those added later are in that round's top 20. */
 function roundsOf(rows, older) {
   const by = new Map();
   for (const r of rows) {
@@ -120,7 +120,7 @@ exports.handler = async (event) => {
   if (!all || !all.length) return json({ configured: true, n: 0 }, 300);
 
   /* The latest season, each league on the model it is priced with now. */
-  const { season, inSeason, rows: data, older, about } = onCurrentModel(all, league);
+  const { season, inSeason, rows: data, older: replaced, before, about } = onCurrentModel(all, league);
 
   /* Per league, always — the three divisions have different card cultures and
      an aggregate that hides a badly calibrated one is the number a reader
@@ -131,8 +131,10 @@ exports.handler = async (event) => {
     if (s) byLeague[code] = s;
   }
   const overall = score(data);
-  const rounds = roundsOf(data, older);
-  if (!overall) return json({ configured: true, n: 0, season, league, ...about, byLeague, rounds }, 300);
+  const rounds = roundsOf(data, replaced);
+  /* The older method's results, scored the same way and never added in. */
+  const older = before.length ? { ...score(before), byLeague: Object.fromEntries(LEAGUES.map((c) => [c, score(before.filter((r) => r.league === c))]).filter((x) => x[1])) } : null;
+  if (!overall) return json({ configured: true, n: 0, season, league, ...about, byLeague, rounds, older }, 300);
 
   return json({
     configured: true,
@@ -145,5 +147,6 @@ exports.handler = async (event) => {
     ...overall,
     byLeague,
     rounds,
+    older,
   }, 1800);
 };

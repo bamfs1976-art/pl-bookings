@@ -338,6 +338,13 @@ jobs:
       - name: A player's share of a match comes from this season's minutes
         run: node scripts/check-moved-minutes.mjs
 
+      # The record saves the number the page shows, in every league, and starts
+      # again at a round of its own. The real commands, a made-up league, a made-up
+      # clock and a record in memory. scripts/compare-record.mjs does the first part
+      # for the real matches, by hand and reading files only.
+      - name: The record saves what the page shows
+        run: node scripts/check-record-basis.mjs
+
       # The referee factor: seven Premier League seasons walked forward. It is
       # priced by decision while it underperforms "no factor"; this fails the
       # day that changes, so the Methodology note cannot go stale.

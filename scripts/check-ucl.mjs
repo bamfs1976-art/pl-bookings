@@ -179,7 +179,7 @@ if (existsSync(refsPath)) {
    the league matches use (run in check-one-basis.mjs), or City crowd the
    Barcelona v City board at twice their true chance. */
 {
-  const page = readFileSync(join(root, 'today.html'), 'utf8');
+  const page = readFileSync(join(root, 'today.html'), 'utf8') + readFileSync(join(root, 'assets', 'pricing.js'), 'utf8');
   const i = page.indexOf('function europeSide(');
   assert.ok(i >= 0, 'today.html has no europeSide()');
   const body = page.slice(i, page.indexOf('function uclTitle(', i));

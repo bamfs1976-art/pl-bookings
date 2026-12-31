@@ -67,8 +67,9 @@ for (const [code, page] of Object.entries(DESKS)) {
      factor. The record has to do the same or every derby is mispriced. */
   const boost = /var DERBY_BOOST = ([\d.]+)/.exec(src);
   assert.ok(boost, `${page}: no DERBY_BOOST`);
-  assert.equal(Number(boost[1]), A.DERBY_BOOST_FOR(code),
-    `${page} boosts a derby by ${boost[1]}, the record by ${A.DERBY_BOOST_FOR(code)}`);
+  const shared = /\(C\.isDerby\(fx\.h, fx\.a, L\.code\) \? ([\d.]+) : 1\)/.exec(readFileSync(join(root, 'assets', 'pricing.js'), 'utf8'));
+  assert.ok(shared, 'assets/pricing.js no longer raises a derby where this guard looks');
+  assert.equal(Number(boost[1]), Number(shared[1]), `${page} boosts a derby by ${boost[1]}, the record by ${shared[1]}`);
 }
 
 /* ---- 1a. ALL THREE DESKS PRICE BOOKING POINTS, the same way ------------- */
@@ -109,15 +110,12 @@ for (const page of ['index.html', 'eflc.html', 'laliga.html', 'seriea.html']) {
     'dismissal risk, which is the one thing this market is for');
 }
 
-/* ---- 2. the derby list still parses out of each page -------------------- */
-for (const code of ['EFLC', 'LL', 'PL']) {
-  const set = A.derbySet(code);
-  assert.ok(set.size > 0,
-    `${code}: no derbies parsed — every fixture would price as a non-derby, ` +
-    'which looks like a number rather than a failure');
-  for (const k of set) {
-    assert.ok(/^[A-Z]{2,4}\|[A-Z]{2,4}$/.test(k), `${code}: derby key ${k} is not a club pair`);
-  }
+/* ---- 2. every league with derbies has some ------------------------------ */
+for (const L of A.LEAGUES) {
+  const league = A.loadLeague(L), clubs = [...new Set(league.fixtures.map((f) => f.h))];
+  const derbies = clubs.flatMap((h) => clubs.filter((a) => a !== h && C.isDerby(h, a, L.code)));
+  assert.ok(derbies.length > 0, `${L.code}: no derbies among its clubs, so every match would price as an ordinary one`);
+  if (league.pl) for (const h of clubs) for (const a of clubs) assert.equal(league.pl.isDerby(h, a), C.isDerby(h, a, 'PL'), `${h} v ${a}: plmodel.js and core.js disagree about whether it is a derby`);
 }
 
 /* ---- 3. the record itself, on the real data ---------------------------- */
@@ -253,5 +251,5 @@ assert.deepEqual(withSecond, asPlainRed,
   'the same dismissal both ways, so they must total the same');
 
 console.log(`check-match-record OK: ${checked} fixtures priced with the pages' own ` +
-  'constants, derby lists parse for all three desks, over-lines monotonic, and the ' +
+  'constants, every league has its derbies, over-lines monotonic, and the ' +
   'outcome convention (10/25, second yellow = dismissal) holds by hand');

@@ -79,7 +79,36 @@ function score(rows) {
 }
 
 const { fetchAllRows } = require('../lib/rest.js');
-const { onCurrentModel } = require('../lib/versions.js');
+const { LEAGUES, onCurrentModel } = require('../lib/versions.js');
+
+/* One set of graded matches: its figures and its list. Null when there are none. */
+function summary(rows) {
+  if (!rows.length) return null;
+  const bands = {}, byLeague = {};
+  for (const b of ['hot', 'warm', 'cool']) {
+    const s = score(rows.filter((r) => bandOf(Number(r.exp_cards)) === b));
+    if (s) bands[b] = s;
+  }
+  for (const code of LEAGUES) {
+    const s = score(rows.filter((r) => r.league === code));
+    if (s) byLeague[code] = s;
+  }
+  return {
+    overall: score(rows),
+    /* The split that explains most of the early record. */
+    withRatedRef: score(rows.filter((r) => r.ref_carded)),
+    withoutRatedRef: score(rows.filter((r) => !r.ref_carded)),
+    bands, byLeague,
+    matches: rows.map((r) => ({
+      league: r.league, md: r.matchday, kickoff: r.kickoff,
+      home: r.home, away: r.away,
+      rated: r2(Number(r.exp_cards)), actual: Number(r.cards_total),
+      band: bandOf(Number(r.exp_cards)),
+      ratedPoints: r2(Number(r.exp_points) || 0), points: Number(r.points_total),
+      referee: r.referee || null, ratedRef: !!r.ref_carded, derby: !!r.derby,
+    })),
+  };
+}
 
 exports.handler = async (event) => {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -107,36 +136,20 @@ exports.handler = async (event) => {
 
   /* The latest season, each league on the model it is priced with now, as in
      /api/model-calibration. */
-  const { season, inSeason, rows, about } = onCurrentModel(all, league);
+  const { season, inSeason, rows, before, about } = onCurrentModel(all, league);
+  /* The older method's results, scored the same way and never added in. */
+  const older = summary(before);
   /* Every league, whichever was asked for, as in /api/model-calibration. */
   const byLeague = {};
   for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
     const s = score(inSeason.filter((r) => r.league === code));
     if (s) byLeague[code] = s;
   }
-  if (!rows.length) return json({ configured: true, n: 0, season, ...about, byLeague, matches: [] }, 300);
-
-  const bands = {};
-  for (const b of ['hot', 'warm', 'cool']) {
-    const s = score(rows.filter((r) => bandOf(Number(r.exp_cards)) === b));
-    if (s) bands[b] = s;
-  }
+  if (!rows.length) return json({ configured: true, n: 0, season, ...about, cuts: { hot: HOT, warm: WARM }, byLeague, older, matches: [] }, 300);
 
   return json({
     configured: true, season, league: league || 'ALL', ...about,
     cuts: { hot: HOT, warm: WARM },
-    overall: score(rows),
-    /* The split that explains most of the early record. */
-    withRatedRef: score(rows.filter((r) => r.ref_carded)),
-    withoutRatedRef: score(rows.filter((r) => !r.ref_carded)),
-    bands, byLeague,
-    matches: rows.map((r) => ({
-      league: r.league, md: r.matchday, kickoff: r.kickoff,
-      home: r.home, away: r.away,
-      rated: r2(Number(r.exp_cards)), actual: Number(r.cards_total),
-      band: bandOf(Number(r.exp_cards)),
-      ratedPoints: r2(Number(r.exp_points) || 0), points: Number(r.points_total),
-      referee: r.referee || null, ratedRef: !!r.ref_carded, derby: !!r.derby,
-    })),
+    ...summary(rows), byLeague, older,
   }, 900);
 };

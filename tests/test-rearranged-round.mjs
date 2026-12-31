@@ -15,7 +15,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const box = mkdtempSync(join(tmpdir(), 'rearranged-'));
 process.on('exit', () => rmSync(box, { recursive: true, force: true }));
 for (const d of ['scripts', 'assets', 'data']) mkdirSync(join(box, d));
-for (const f of ['scripts/accas.mjs', 'assets/core.js', 'assets/accas.js']) cpSync(join(root, f), join(box, f));
+for (const f of ['scripts/accas.mjs', 'assets/core.js', 'assets/accas.js', 'assets/plmodel.js', 'assets/pricing.js']) cpSync(join(root, f), join(box, f));
 
 /* Eight clubs a league, twelve players each, no two priced alike. */
 const CLUBS = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG', 'HHH'];
@@ -48,14 +48,17 @@ globalThis.fetch = async (url, o = {}) => {
 };
 `);
 const DB = join(box, 'db.json');
+const EMPTY = JSON.stringify({ plb_accas: [], plb_acca_legs: [], plb_card_predictions: [], plb_match_predictions: [] });
 const T = (s) => Date.parse(`${s}Z`);
 const iso = (s) => `${s}:00+00:00`;
 
 /* Four matches a round. Rounds 18 to 21, Saturday to Monday, a week apart. */
 const HOURS = ['T15:00', 'T15:00', 'T17:30'];
 const DAYS = { 18: ['2027-01-02', '2027-01-04'], 19: ['2027-01-09', '2027-01-11'], 20: ['2027-01-16', '2027-01-18'], 21: ['2027-01-23', '2027-01-25'] };
-const season = (base) => Object.entries(DAYS).flatMap(([r, [sat, mon]]) => [0, 1, 2, 3].map((i) => ({
-  id: base + r * 10 + i, d: iso(i < 3 ? sat + HOURS[i] : `${mon}T20:00`), r: Number(r), h: CLUBS[(i * 2 + Number(r)) % 8], a: CLUBS[(i * 2 + 1 + Number(r)) % 8], ref: null, st: 'NS'
+/* Every match has its referee unless a check says otherwise, so that what is seen
+   here is when a round opens and not the wait for a name. */
+const season = (base, ref = 'Rated Official') => Object.entries(DAYS).flatMap(([r, [sat, mon]]) => [0, 1, 2, 3].map((i) => ({
+  id: base + r * 10 + i, d: iso(i < 3 ? sat + HOURS[i] : `${mon}T20:00`), r: Number(r), h: CLUBS[(i * 2 + Number(r)) % 8], a: CLUBS[(i * 2 + 1 + Number(r)) % 8], ref, st: 'NS'
 })));
 /* What the feed says at one moment: started matches are in play for two hours,
    then finished. `fixed` holds a status whatever the clock says. */
@@ -101,7 +104,7 @@ function properly(d, f) {
 
 let n = 0;
 const t = (name, fn) => {
-  writeFileSync(DB, JSON.stringify({ plb_accas: [], plb_acca_legs: [], plb_card_predictions: [], plb_match_predictions: [] }));
+  writeFileSync(DB, EMPTY);
   try { fn(); n++; console.log(`  ok - ${name}`); } catch (e) { process.exitCode = 1; console.log(`  FAILED - ${name}\n    ${String(e.message).split('\n')[0]}`); }
 };
 const S = season(0), MOVED = 181;
@@ -110,11 +113,17 @@ const WEEKS = ['2027-01-01T09:25', '2027-01-02T12:25', '2027-01-04T18:25', '2027
   '2027-01-11T19:25', '2027-01-11T20:25', '2027-01-16T10:25', '2027-01-16T16:25', '2027-01-18T19:25'];
 
 t('an ordinary week: a round opens when the one before has kicked off, not sooner', () => {
-  let d = walk(['2027-01-04T19:25'], S);
+  /* With a referee named and with none: nameless, each match waits for its own last twelve hours. */
+  const none = season(0, null);
+  let d = walk(['2027-01-04T20:25'], none);
+  assert.ok(!logged(d, 190) && !players(d, 190).length, 'a match with no referee is logged more than twelve hours ahead');
+  d = walk(WEEKS.slice(4), none);
+  none.filter((f) => f.r === 19 || f.r === 20).forEach((f) => properly(d, f));
+  writeFileSync(DB, EMPTY);
+  d = walk(['2027-01-04T19:25'], S);
   assert.deepEqual(roundsOf(d), [18]); assert.equal(d.plb_acca_legs.length, 0, 'one match left is not an acca');
   d = walk(['2027-01-04T20:25'], S);
   assert.deepEqual(roundsOf(d), [18, 19]);
-  assert.ok(!logged(d, 190), 'a match with no referee is logged more than twelve hours ahead');
   d = walk(WEEKS.slice(4), S);
   S.filter((f) => f.r === 19 || f.r === 20).forEach((f) => properly(d, f));
   assert.deepEqual(accaIds(d), ['LL:2026-27:19', 'LL:2026-27:20', 'LL:2026-27:21'].slice(0, accaIds(d).length));
@@ -168,14 +177,13 @@ t('a match moved in among the following round does not log that round early', ()
   assert.ok(d.plb_card_predictions.filter((r) => r.md === 19).every((r) => r.logged >= T('2027-01-08T03:00')), 'round 19 was logged with round 18');
 });
 
-/* GitHub starts the hourly job late: 24.8 hours apart at the worst measured.
-   Player forecasts only. A match forecast with no referee waits for the last
-   twelve hours, which a gap like this can still jump clean over. */
+/* GitHub starts the hourly job late: 24.8 hours apart at the worst measured. The
+   referee is named here. A match with none waits for the last twelve hours, which
+   a gap like this can still jump clean over. */
 const RARE = (from, to, gap) => { const a = []; for (let x = T(from); x < T(to); x += gap * 36e5) a.push(new Date(x).toISOString().slice(0, 16)); return a; };
 const caught = (d, f) => {
-  const p = players(d, f.id);
-  assert.equal(p.length, 16, `match ${f.id} (round ${f.r}) was missed`);
-  assert.ok(p.every((r) => r.md === f.r && r.kickoff === f.d && r.logged < Date.parse(f.d)), `match ${f.id} is filed wrongly`);
+  assert.ok(players(d, f.id).length && logged(d, f.id), `match ${f.id} (round ${f.r}) was missed`);
+  properly(d, f);
 };
 /* The first run after the last match before `d` started, then nothing until
    just after it: the widest hole that gap can leave. */
@@ -215,14 +223,25 @@ t('a lone match is not logged two days early, before the team news', () => {
   assert.ok(players(d, MOVED).length, 'not logged 35 hours ahead');
 });
 
-t('a match forecast with no referee waits until twelve hours before kick-off', () => {
-  const L = move(S, MOVED, { d: iso('2027-01-28T19:45') });
+t('a match with no referee waits until twelve hours before kick-off, players and all', () => {
+  const L = move(S, MOVED, { d: iso('2027-01-28T19:45'), ref: null });
   let d = walk(['2027-01-28T06:45'], L);
-  assert.ok(players(d, MOVED).length && !logged(d, MOVED), 'logged 13 hours ahead with no referee');
+  assert.ok(!players(d, MOVED).length && !logged(d, MOVED), 'logged 13 hours ahead with no referee');
+  /* One who is named but has no card record is no more use to a price than none. */
+  d = walk(['2027-01-28T06:45'], move(L, MOVED, { ref: 'Nobody Knows' }));
+  assert.ok(!players(d, MOVED).length && !logged(d, MOVED), 'logged 13 hours ahead with a referee we have no record of');
   d = walk(['2027-01-28T08:45'], L);
   const row = logged(d, MOVED);
   assert.ok(row, 'not logged 11 hours ahead, and the next run can be too late');
   assert.equal(row.ref_carded, false);
+  properly(d, L.find((f) => f.id === MOVED));
+  /* And named, it does not wait. What was saved is what is graded: a name that comes later changes nothing. */
+  const was = JSON.stringify([d.plb_card_predictions, d.plb_match_predictions]);
+  d = walk(['2027-01-28T10:45'], move(L, MOVED, { ref: 'Rated Official' }));
+  assert.equal(JSON.stringify([d.plb_card_predictions, d.plb_match_predictions]), was, 'saved again once the referee was named');
+  writeFileSync(DB, EMPTY);
+  d = walk(['2027-01-28T06:45'], move(L, MOVED, { ref: 'Rated Official' }));
+  assert.ok(logged(d, MOVED).ref_carded && players(d, MOVED).every((r) => r.referee === 'Rated Official'), 'the referee is named, and it still waits');
 });
 
 t('a finished season logs nothing', () => {
@@ -248,7 +267,7 @@ t('matches in play or already kicked off are never new legs or forecasts', () =>
   assert.ok(d.plb_acca_legs.length === 2 && d.plb_acca_legs.every((l) => left.has(l.fixture_id)), 'a leg had kicked off');
   assert.deepEqual(new Set(d.plb_card_predictions.map((r) => r.fixture_id)), left);
   /* The same hour with a feed that has not caught up. */
-  writeFileSync(DB, JSON.stringify({ plb_accas: [], plb_acca_legs: [], plb_card_predictions: [], plb_match_predictions: [] }));
+  writeFileSync(DB, EMPTY);
   d = walk(['2027-01-02T16:25'], L, { fixed: { 180: 'NS', 181: 'NS' } });
   assert.ok(d.plb_acca_legs.length === 2 && d.plb_acca_legs.every((l) => left.has(l.fixture_id)), 'a leg had kicked off, by the clock');
 });
@@ -264,7 +283,7 @@ t('a stale "not started" opens no round early, and stops none for good', () => {
   assert.deepEqual([...early], [190], 'round 19 was logged before the feed had caught up, beyond the match about to start');
   d = walk(['2027-01-05T12:25'], L);
   properly(d, L.find((f) => f.id === 190));
-  writeFileSync(DB, JSON.stringify({ plb_accas: [], plb_acca_legs: [], plb_card_predictions: [], plb_match_predictions: [] }));
+  writeFileSync(DB, EMPTY);
   d = walk(WEEKS.slice(4), S, stale);
   S.filter((f) => f.r === 19 || f.r === 20).forEach((f) => properly(d, f));
   assert.ok(accaIds(d).includes('LL:2026-27:20'));
@@ -274,11 +293,11 @@ t('the cross-league acca keeps its day and never uses a match that has kicked of
   const sa = season(1000);
   let d = walk(['2027-01-01T09:25', '2027-01-02T16:25', '2027-01-02T18:25', '2027-01-04T09:25'], S, { sa });
   assert.deepEqual(accaIds(d).filter((i) => /^ALL/.test(i)), ['ALL:2026-27:2027-01-02'], 'a second cross-league acca for one weekend');
-  writeFileSync(DB, JSON.stringify({ plb_accas: [], plb_acca_legs: [], plb_card_predictions: [], plb_match_predictions: [] }));
+  writeFileSync(DB, EMPTY);
   d = walk(['2027-01-02T18:25'], S, { sa });
   assert.ok(!accaIds(d).some((i) => /^ALL/.test(i)), 'a cross-league acca was logged after its matches had started');
   /* A rearranged match is never what makes a cross-league day. */
-  writeFileSync(DB, JSON.stringify({ plb_accas: [], plb_acca_legs: [], plb_card_predictions: [], plb_match_predictions: [] }));
+  writeFileSync(DB, EMPTY);
   d = walk(['2027-01-11T20:25', '2027-01-13T09:25'], move(S, MOVED, { d: iso('2027-01-13T19:45') }), { sa: sa.map((f) => (f.r === 20 ? { ...f, d: f.d.replace(/-16T|-18T/, '-13T') } : f)) });
   assert.ok(!d.plb_acca_legs.some((l) => l.fixture_id === MOVED) && !accaIds(d).some((i) => /^ALL/.test(i)));
 });

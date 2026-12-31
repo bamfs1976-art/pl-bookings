@@ -15,7 +15,8 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const src = readFileSync(join(root, 'today.html'), 'utf8');
+/* With the pricing it loads, which is in a file of its own. */
+const src = readFileSync(join(root, 'today.html'), 'utf8') + readFileSync(join(root, 'assets', 'pricing.js'), 'utf8');
 const require = createRequire(import.meta.url);
 
 /* One function's source, by counting braces from its name. */
@@ -32,11 +33,11 @@ function fnSource(name) {
 
 /* ---- 1. the two pure functions ------------------------------------------ */
 const pure = vm.runInNewContext(
-  `${['matchFromQuery', 'loggedRow', 'loggedCards'].map(fnSource).join('\n')}\n({ matchFromQuery, loggedCards })`,
+  `${['matchFromQuery', 'loggedRow'].map(fnSource).join('\n')}\n({ matchFromQuery, loggedRow })`,
   { URLSearchParams });
 /* A plain copy: an object made in the vm has another realm's prototype. */
 const matchFromQuery = (q) => { const m = pure.matchFromQuery(q); return m && { ...m }; };
-const { loggedCards } = pure;
+const loggedCards = (...a) => { const row = pure.loggedRow(...a); return row ? Number(row.rated) : null; };
 
 assert.deepEqual(matchFromQuery('?lg=PL&id=1557540'), { lg: 'PL', id: '1557540' });
 for (const q of ['', '?lg=PL', '?lg=XX&id=1', '?lg=PL&id=1%3Cscript%3E', '?id=1557540']) assert.equal(matchFromQuery(q), null);
@@ -90,7 +91,7 @@ function makeLeague(code, over) {
 const NOW = Date.parse('2026-12-29T12:00:00Z');
 const PAGE = ['calledOff', 'unconfirmed', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
   'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'matchCardFor', 'sendCard', 'shareFixture',
-  'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'];
+  'matchFromQuery', 'loggedRow', 'resultCells', 'matchHTML', 'renderMatch'];
 const HELPERS = PAGE.map(fnSource).join('\n');
 async function draw(search, leagues, reply, now = NOW, { sheets = null, share = null, tops = null } = {}) {
   const priced = [], page = { html: '', draws: 0 };

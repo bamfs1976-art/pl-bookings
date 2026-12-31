@@ -7,7 +7,7 @@
 //   1. the full-match price, with no referee and with every rated referee;
 //   2. the fixture price for the next round: expected minutes from the
 //      squad's minute shares, the fixture's referee factor and the derby
-//      uplift, priced the way the desks price (scripts/accas.mjs's sideTop);
+//      uplift, priced the way the desks price (assets/pricing.js);
 //   3. the Premier League's odds-scale chain (referee, derby, venue, game
 //      state), through contextProb, for a spread of factors.
 // Then the wiring: every desk marks its prices with data-why, sets a
@@ -23,26 +23,26 @@ const require = createRequire(import.meta.url);
 const C = require('../assets/core.js');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const A = await import('./accas.mjs');
+const { sharedPath } = await import('./shared-path.mjs');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const BANNED = /\b(tips?|tipster|locks?|banker|nailed|sure thing|guaranteed|value bets?|must[- ]bet|best bets?|stake|punt)\b/i;
 
 let season = 0, fixture = 0, odds = 0, sentences = 0, magnets = 0;
 const allText = [];
 for (const L of A.LEAGUES) {
-  const d = A.loadConsts(L.data, [L.players, 'REFS']);
-  const f = A.loadConsts(L.fixtures, [L.fx]);
-  const players = d[L.players] || [], refs = d.REFS || [], fixtures = f[L.fx] || [];
-  const pr = A.priors(players);
-  for (const p of players) p._y90 = A.shrunk(p, pr);
-  const avgs = A.leagueAverages(refs);
+  const Z = sharedPath(A, C, L), { players, refs, fixtures, avgs } = Z;
+  /* The position's average, and the league's for the comparison line. */
+  const pr = {}, played = players.filter((p) => Number(p.min) > 0 && p.y != null);
+  for (const p of players) if (p.p) pr[p.p] = Z.L.prior(p.p);
+  pr._league = played.reduce((t, p) => t + p.y * p.min, 0) / played.reduce((t, p) => t + p.min, 0);
   /* A Premier League row carries pm: its rate covers this season and the two
      before (PLDCore.historyRate), so the breakdown must too. */
   const rateOf = (p) => (p.pm !== undefined
     ? { yc: p.yc + (Number(p.py) || 0), minutes: p.min + (Number(p.pm) || 0),
-      prior: !p.p || pr[p.p] == null ? pr._league : pr[p.p], priorLabel: 'midfielder',
+      prior: Z.L.prior(p.p), priorLabel: 'midfielder',
       strength: C.HISTORY_K, span: 'This season and the two before' }
     : { yc: p.yc, minutes: p.min,
-      prior: !p.p || pr[p.p] == null ? pr._league : pr[p.p], priorLabel: 'midfielder', strength: A.SHRINK_MATCHES });
+      prior: Z.L.prior(p.p), priorLabel: 'midfielder', strength: A.SHRINK_MATCHES });
   const rated = players.filter((p) => p._y90 != null && Number(p.min) > 0);
   const refFactors = [1, ...refs.slice(0, 8).map((r) => C.refCardFactor(r, avgs, {}))];
 
@@ -65,14 +65,16 @@ for (const L of A.LEAGUES) {
     const ref = hit ? refs.find((r) => r.n === hit) : null;
     const factor = ref ? C.refCardFactor(ref, avgs, {}) : 1;
     for (const derby of [false, true]) {
-      const boost = derby ? A.DERBY_BOOST_FOR(L.code) : 1;
+      const boost = derby ? 1.08 : 1;
       for (const club of [fx.h, fx.a]) {
         const opp = club === fx.h ? fx.a : fx.h;
-        const mg = A.magnetFor(L, fixtures, fx, opp);
+        const t = C.MAGNET_LEAGUES.includes(L.code) ? C.drawTable(fixtures, Z.L.fxstats, { before: fx.d }) : null;
+        const mg = t ? C.magnetFactor(t, opp) : { value: 1, rate: null, league: null };
+        assert.equal(Z.magnetFor(fx, opp), mg.value, `${L.code} ${fx.id}: the opponent's factor`);
         if (mg.value !== 1) magnets++;
         const squad = players.filter((p) => p.c === club && p._y90 != null);
         const w = C.minuteWeights(squad.map((p) => p.min), 11);
-        const top = A.sideTop(players, club, factor * boost, mg.value);
+        const top = Z.side(club, factor * boost, mg.value);
         squad.forEach((p, i) => {
           const expMin = Math.max(0, w[i]) * 90;
           const shown = top.find((t) => t.p === p);
