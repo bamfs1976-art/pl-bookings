@@ -294,6 +294,7 @@
       reports a bias the model does not have.
     </p>
     <div class="stats" id="statsRecord"></div>
+    <p class="note" id="recordCovers" style="margin:10px 0 0" hidden></p>
   </section>
 
   <!-- MOST BOOKED — three questions, one ledger.
@@ -3050,17 +3051,25 @@
       + '<span class="lg">' + beat + ' beat their rating</span>';
     $('#recordNote').textContent = 'Cards counted the way the market counts them: a '
       + 'second yellow is one dismissal, not a fresh booking. Every row was logged '
-      + 'before kick-off and never revised. ' + recordCovers(RECORD.byLeague);
+      + 'before kick-off and never revised.';
   }
 
   /* Which matches are in the record. Leagues change method at different times,
-     and one that has just changed has nothing graded on the new one. */
-  function recordCovers(by) {
+     and one that has just changed has nothing graded on the new one. All of them
+     can change at once, and then there are no figures and no list. */
+  function recordCovers(d) {
+    var by = d.byLeague || {}, old = 0;
+    Object.keys(d.superseded || {}).forEach(function (v) { old += d.superseded[v]; });
+    var left = !old ? '' : ' ' + old.toLocaleString('en-GB') + (old === 1
+      ? ' older graded match is not counted here.' : ' older graded matches are not counted here.');
+    if (!(d.overall && d.overall.n)) {
+      return left && 'We have changed how we price matches. Nothing is graded on the new way yet.' + left;
+    }
     var none = [['PL', 'the Premier League'], ['EFLC', 'the Championship'], ['LL', 'La Liga'], ['SA', 'Serie A']]
       .filter(function (l) { return !by[l[0]]; }).map(function (l) { return l[1]; });
     var last = none.pop();
     return 'Each league counts only matches priced the way it is priced now, and leagues can differ.'
-      + (last ? ' There are none yet for ' + (none.length ? none.join(', ') + ' or ' : '') + last + '.' : '');
+      + (last ? ' There are none yet for ' + (none.length ? none.join(', ') + ' or ' : '') + last + '.' : '') + left;
   }
 
   function recordBandRow(name, b, label) {
@@ -3115,9 +3124,12 @@
     fetch('/api/match-record').then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (d) {
-      if (!d || !d.configured || !d.n && !(d.overall && d.overall.n)) return;
+      if (!d || !d.configured) return;
+      var covers = recordCovers(d), note = $('#recordCovers');
+      note.textContent = covers; note.hidden = !covers;
+      if (!(d.overall && d.overall.n)) return;
       RECORD = { n: (d.overall && d.overall.n) || 0, matches: d.matches || [],
-                 overall: d.overall, bands: d.bands || {}, cuts: d.cuts, byLeague: d.byLeague || {},
+                 overall: d.overall, bands: d.bands || {}, cuts: d.cuts,
                  withRatedRef: d.withRatedRef, withoutRatedRef: d.withoutRatedRef };
       renderRecordStats();
       renderRecord();

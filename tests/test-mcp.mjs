@@ -509,8 +509,10 @@ await t('the record answer says when its total covers more than one model', asyn
     const mixed = currentVersion('PL') !== currentVersion('EFLC');
     assert.deepEqual([all.players.n, all.players.mixedVersions, all.players.modelVersion], [2, mixed, mixed ? null : currentVersion('PL')]);
     assert.match(all.what, /mixedVersions is true the total covers more than one version/);
-    assert.match(all.what, /top 20 in each league in each round/);
+    assert.match(all.what, /up to 20 top-rated players in each league in each round/);
     assert.match(all.what, /A league missing from byLeague has nothing graded/);
+    assert.match(all.what, /changed partway through a round, only players added after the change count/);
+    assert.ok(!('rounds' in all.players) && Array.isArray(all.players.changedRounds));
     const one = await R.record({ league: 'Championship' });
     assert.deepEqual([one.players.n, one.players.mixedVersions, one.players.modelVersion], [1, false, currentVersion('EFLC')]);
   } finally { globalThis.fetch = real; }

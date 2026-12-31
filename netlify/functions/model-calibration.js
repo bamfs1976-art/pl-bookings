@@ -77,8 +77,25 @@ function score(rows) {
   };
 }
 
+/* What each round's top 20 was drawn from. A player is logged once and never
+   again, so when a league's method changes partway through a round, the players
+   already logged stay on the old one (`older`) and only those added later are
+   counted. That round's top 20 comes from those alone. */
+function roundsOf(rows, older) {
+  const by = new Map();
+  for (const r of rows) {
+    const key = r.league + ' ' + r.md;
+    if (!by.has(key)) by.set(key, []);
+    by.get(key).push(r);
+  }
+  return [...by.values()].map((list) => {
+    const { league, md } = list[0], { n, topHits, topTot } = score(list);
+    return { league, md, n, older: older.filter((r) => r.league === league && r.md === md).length, topHits, topTot };
+  }).sort((a, b) => LEAGUES.indexOf(a.league) - LEAGUES.indexOf(b.league) || a.md - b.md);
+}
+
 const { fetchAllRows } = require('../lib/rest.js');
-const { onCurrentModel } = require('../lib/versions.js');
+const { LEAGUES, onCurrentModel } = require('../lib/versions.js');
 
 exports.handler = async (event) => {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -103,9 +120,7 @@ exports.handler = async (event) => {
   if (!all || !all.length) return json({ configured: true, n: 0 }, 300);
 
   /* The latest season, each league on the model it is priced with now. */
-  const { season, inSeason, rows: data, about } = onCurrentModel(all, league);
-  const overall = score(data);
-  if (!overall) return json({ configured: true, n: 0, season, league, ...about }, 300);
+  const { season, inSeason, rows: data, older, about } = onCurrentModel(all, league);
 
   /* Per league, always — the three divisions have different card cultures and
      an aggregate that hides a badly calibrated one is the number a reader
@@ -115,6 +130,9 @@ exports.handler = async (event) => {
     const s = score(inSeason.filter((r) => r.league === code));
     if (s) byLeague[code] = s;
   }
+  const overall = score(data);
+  const rounds = roundsOf(data, older);
+  if (!overall) return json({ configured: true, n: 0, season, league, ...about, byLeague, rounds }, 300);
 
   return json({
     configured: true,
@@ -126,5 +144,6 @@ exports.handler = async (event) => {
     gws: overall.mds,
     ...overall,
     byLeague,
+    rounds,
   }, 1800);
 };

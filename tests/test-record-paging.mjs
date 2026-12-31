@@ -136,6 +136,30 @@ await t('one league reads the same alone as in the total', async () => {
   honest(none, []);
 });
 
+await t('each round says what its top 20 was drawn from', async () => {
+  /* The method changes partway through round 17: twenty-five players were
+     already logged, and only four added later carry the new version. */
+  const rows = [...picks(4, 'PL', 17, () => true), ...picks(25, 'PL', 17, () => false, { model_version: 'retired', prob: 0.6 }),
+    ...picks(30, 'PL', 18, (i) => i >= 20), ...picks(3, 'EFLC', 17, () => false),
+    ...picks(9, 'PL', 18, () => true, { season: '2029-30', model_version: 'retired' })];
+  const PL = [{ league: 'PL', md: 17, n: 4, older: 25, topHits: 4, topTot: 4 }, { league: 'PL', md: 18, n: 30, older: 0, topHits: 10, topTot: 20 }];
+  const EFLC = [{ league: 'EFLC', md: 17, n: 3, older: 0, topHits: 0, topTot: 3 }];
+  const d = await answer('model-calibration', rows);
+  assert.deepEqual(d.rounds, [...PL, ...EFLC]);
+  assert.deepEqual([d.topHits, d.topTot, d.mds], [14, 27, 3]);
+  const one = await answer('model-calibration', rows, 'PL');
+  assert.deepEqual(one.rounds, PL);
+});
+await t('when every league has just changed, the counts are left out and still said', async () => {
+  const d = await answer('model-calibration', LEAGUES.flatMap((l) => picks(5, l, 18, () => true, { model_version: 'retired' })));
+  assert.deepEqual([d.configured, d.n, d.byLeague, d.rounds, d.superseded], [true, 0, {}, [], { retired: 20 }]);
+  honest(d, []);
+});
+await t('a league we do not cover is not called an older version', async () => {
+  const d = await answer('model-calibration', [...picks(2, 'PL', 1, () => true), ...picks(3, 'XX', 1, () => true, { model_version: currentVersion('PL') })]);
+  assert.deepEqual([d.n, d.superseded], [2, {}]);
+});
+
 console.log('match-record');
 await t('the match record counts every graded fixture', async () => {
   const s = fakeServer(1800, 1000, (i) => ({
@@ -183,11 +207,16 @@ await t('the match record counts each league on its own current model', async ()
   assert.deepEqual(d.superseded, { retired: 2 });
   honest(d, ['PL', 'EFLC']);
   const one = await answer('match-record', rows, 'EFLC');
+  assert.deepEqual(one.byLeague, d.byLeague, 'asked for one league, the others look as if nothing is graded');
   assert.deepEqual([one.overall.n, one.overall.actual], [1, 6]);
   honest(one, ['EFLC']);
   const none = await answer('match-record', rows, 'LL');
-  assert.deepEqual([none.n, none.superseded], [0, { retired: 2 }]);
+  assert.deepEqual([none.n, none.superseded, none.matches, none.byLeague], [0, { retired: 2 }, [], d.byLeague]);
   honest(none, []);
+  /* Every league changed at once: read, and nothing to list. */
+  const all = await answer('match-record', LEAGUES.map((l) => match(l, 4, 'retired')));
+  assert.deepEqual([all.configured, all.n, all.matches, all.superseded], [true, 0, [], { retired: 4 }]);
+  assert.deepEqual((await answer('match-record', [])).matches, [], 'nothing graded at all reads as a failure');
 });
 
 console.log(`\n${passed} tests passed`);

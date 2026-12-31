@@ -27,6 +27,7 @@ function currentVersion(code) {
 /* `all` is every graded row and `league` one code or null.
      inSeason  the latest season's rows, each league on its current version
      rows      the same, for the league asked for
+     older     the latest season's rows on a version their league no longer uses
      about     what the answer says about the versions behind `rows`:
        modelVersion   the one version behind the figure, or null when there are
                       several (mixedVersions true) or nothing is graded
@@ -40,14 +41,15 @@ function onCurrentModel(all, league, current = currentVersion) {
   const inSeason = all.filter((r) => (r.season || '') === season && isCurrent(r));
   const rows = league ? inSeason.filter((r) => r.league === league) : inSeason;
   const superseded = {};
-  for (const r of all) {
-    if (isCurrent(r)) continue;
+  const old = all.filter((r) => LEAGUES.includes(r.league) && !isCurrent(r));
+  for (const r of old) {
     const v = r.model_version || 'unversioned';
     superseded[v] = (superseded[v] || 0) + 1;
   }
   const counted = [...new Set(rows.map((r) => r.model_version))];
   return {
     season, inSeason, rows,
+    older: old.filter((r) => (r.season || '') === season),
     about: {
       modelVersion: counted.length === 1 ? counted[0] : null,
       mixedVersions: counted.length > 1,

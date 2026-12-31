@@ -101,22 +101,25 @@ exports.handler = async (event) => {
       'exp_points,points_total,cards_total,referee,ref_carded,ref_factor,derby,model_version' +
       '&order=kickoff.desc,fixture_id.desc', H);
   } catch (_) { return json({ configured: true, n: 0 }, 300); }
-  if (!all || !all.length) return json({ configured: true, n: 0 }, 300);
+  /* `matches` is there whenever the database was read, empty or not. Without it
+     a page says the record could not be loaded. */
+  if (!all || !all.length) return json({ configured: true, n: 0, matches: [] }, 300);
 
   /* The latest season, each league on the model it is priced with now, as in
      /api/model-calibration. */
-  const { season, rows, about } = onCurrentModel(all, league);
-  if (!rows.length) return json({ configured: true, n: 0, season, ...about }, 300);
+  const { season, inSeason, rows, about } = onCurrentModel(all, league);
+  /* Every league, whichever was asked for, as in /api/model-calibration. */
+  const byLeague = {};
+  for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
+    const s = score(inSeason.filter((r) => r.league === code));
+    if (s) byLeague[code] = s;
+  }
+  if (!rows.length) return json({ configured: true, n: 0, season, ...about, byLeague, matches: [] }, 300);
 
   const bands = {};
   for (const b of ['hot', 'warm', 'cool']) {
     const s = score(rows.filter((r) => bandOf(Number(r.exp_cards)) === b));
     if (s) bands[b] = s;
-  }
-  const byLeague = {};
-  for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
-    const s = score(rows.filter((r) => r.league === code));
-    if (s) byLeague[code] = s;
   }
 
   return json({

@@ -361,12 +361,13 @@ const graded = (over) => ({ season: '2026-27', league: 'PL', matchday: 12, kicko
 const failed = await endpoint(async () => { throw new Error('database down'); });
 assert.ok(failed.configured === true && !('matches' in failed), 'the endpoint\'s failure reply has changed, so this no longer tests it');
 const other = await endpoint(rows([graded({ home: 'CCC', away: 'DDD' })]));
+const changed = await endpoint(rows([graded({ model_version: 'retired' })]));   // every league has just changed method
 const matched = await endpoint(rows([graded()]));
 assert.equal(matched.matches.length, 1, 'the endpoint\'s reply has changed, so this no longer tests it');
 
 const NONE = 'No pre-match card number is available for this match.';
 const LOST = 'The pre-match card number could not be loaded.';
-for (const [reply, says, not] of [[other, NONE, LOST], [failed, LOST, NONE], [new Error('offline'), LOST, NONE], [{ configured: false, n: 0 }, LOST, NONE]]) {
+for (const [reply, says, not] of [[other, NONE, LOST], [changed, NONE, LOST], [failed, LOST, NONE], [new Error('offline'), LOST, NONE], [{ configured: false, n: 0 }, LOST, NONE]]) {
   const { html, first, priced } = await draw('?lg=PL&id=3', all, reply);
   assert.deepEqual(priced, [], 'a finished match is priced again with today\'s model, which is not what we said before it');
   has(first, 'Looking for the pre-match card number.', 'before the record arrives');
