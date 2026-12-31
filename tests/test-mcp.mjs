@@ -267,12 +267,18 @@ const plRef = (name) => {
 /* A player's chance in this match is the one the board is made of. The number on
    the Premier League page is his chance over a full match, under its own name. */
 const inMatch = (fx, name) => { const b = PLM.board(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, undefined, null, fx.r); return [...b.home.all, ...b.away.all].find((x) => x.p.n === name).prob; };
+/* The odds are the in-match chance's, never the full-match one's. */
+const oddsOf = (row, prob) => {
+  assert.equal(row.fair_odds, Math.round(100 / prob) / 100, `${row.player}: fair odds of another chance`);
+  assert.equal(row.priced_odds, Math.round((100 / prob) * (1 - globalThis.PLDCore.TYPICAL_CARD_MARGIN)) / 100, `${row.player}: priced odds of another chance`);
+};
 await t('pl: a player\'s chance is the shared pages\', and his full-match one is the PL page\'s', () => {
   const r = everyoneFit('PL', () => D.playerCheck('Maguire', 'PL'));
   const fx = D._fixtures('PL').find((f) => f.id === r.fixture_id);
   const c = PLM.candidates(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, fx.r).find((x) => x.p.n === r.player);
   assert.equal(r.prob, Math.round(inMatch(fx, r.player) * 1e4) / 1e4);
   assert.equal(r.prob_full_match, Math.round(c.prob * 1e4) / 1e4);
+  oddsOf(r, inMatch(fx, r.player));
   assert.ok(r.prob_full_match > r.prob, 'the two chances are the same number');
 });
 await t('pl: the fixture board is the PL page\'s board (plmodel.board)', () => {
@@ -289,6 +295,8 @@ await t('pl: round picks are plmodel prices', () => {
   const c = PLM.candidates(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, fx.r).find((x) => x.p.n === p.player);
   assert.equal(p.prob, Math.round(inMatch(fx, p.player) * 1e4) / 1e4);
   assert.equal(p.prob_full_match, Math.round(c.prob * 1e4) / 1e4);
+  /* Fifty, because the likeliest man plays nearly every minute, and his two chances round alike. */
+  for (const q of D.roundPicks('PL', { limit: 50 }).picks) oddsOf(q, inMatch(D._fixtures('PL').find((f) => f.id === q.fixture_id), q.player));
 });
 
 /* ---- a confirmed team sheet reprices, as the pages do ---- */

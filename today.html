@@ -1439,6 +1439,10 @@
     if (prob >= 0.3) return ['mid', 'Watch'];
     return ['lo', ''];
   }
+  /* The word for a chance on the player card: the Premier League page's own. */
+  function bandWord(prob) {
+    return prob == null ? '' : band(prob)[1] || (prob >= 0.18 ? 'Moderate' : 'Low');
+  }
   /* The Premier League desk's yellow-rate meter, same 0.09-a-pip scale. */
   function pipMeter(pl) {
     var y = pl && pl.y;
@@ -1485,7 +1489,7 @@
       minutes: pl.min, yellows: pl.yc, reds: pl.rc,
       yc90: pl.y, fouls90: pl.f, foulsWon90: pl.fw, risk: pl.r,
       prob: prob, odds: prob ? C.fairOdds(prob) : null,
-      band: { label: b[1] || 'Low', colour: b[0] === 'hi' ? 'var(--danger-ink)'
+      band: { label: bandWord(prob), colour: b[0] === 'hi' ? 'var(--danger-ink)'
               : b[0] === 'mid' ? 'var(--warn-ink)' : '' }
     });
   }

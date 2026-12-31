@@ -635,6 +635,10 @@
     if (prob >= 0.3) return ['mid', 'Watch'];
     return ['lo', ''];
   }
+  /* The word for a chance on the player card: the Premier League page's own. */
+  function bandWord(prob) {
+    return prob == null ? '' : band(prob)[1] || (prob >= 0.18 ? 'Moderate' : 'Low');
+  }
 
   /* ---- header stats ----------------------------------------------------- */
   (function () {
@@ -782,7 +786,7 @@
       forecast: foulForecast(p),
       prob: prob, odds: prob ? C.fairOdds(prob) : null,
       whyKey: prob != null ? 'pl|' + keyOf(p) : null,
-      band: { label: b[1] || 'Low', colour: b[0] === 'hi' ? 'var(--danger-ink)'
+      band: { label: bandWord(prob), colour: b[0] === 'hi' ? 'var(--danger-ink)'
               : b[0] === 'mid' ? 'var(--warn-ink)' : '' },
       lowSample: (Number(p.min) || 0) < 450,
       ref: ref ? ref.n : null,
@@ -2232,7 +2236,7 @@
       code: 'CB', name: 'EFL Championship', accent: '#7c3aed', tag: 'Championship Bookings',
       glossary: [
         ['Booking heat', 'The expected number of cards in a match, both sides added together, with the referee applied where one has been appointed.'],
-        ['P(card)', "A player's chance of being booked if he plays the full 90. High is 50%+, Watch is 30–50%."],
+        ['P(card)', "A player's chance of being booked. In the players table and on his player card it is his chance if he plays the full match. In the match lists it allows for his likely minutes, so it is lower. High is 50%+, Watch is 30–50%."],
         ['Fair odds', 'The decimal price that P(card) implies with no margin. Beat it and there is an edge; that is an estimate, not a guarantee.'],
         ['Risk score', 'Yellows and fouls per 90 combined, shrunk toward the positional average so a small sample cannot top the table on one booking.'],
         ['Y/90 and Fouls/90', 'Per-90 rates rather than totals, so a substitute and an ever-present can be compared.'],
@@ -2244,8 +2248,8 @@
         ['Suspension watch', 'Who is closest to a ban by accumulated cautions, under this division\u2019s own rules.']
       ],
       tour: [
-        { sel: '.leaguebar', title: 'Three leagues, one model',
-          body: 'This desk is the Championship. The same thing exists for the other two divisions — same model, same numbers, so the percentages compare directly. Today pulls every league playing on one date into a single list.' },
+        { sel: '.leaguebar', title: 'Four leagues, one model',
+          body: 'This page is the Championship. The Premier League and two more leagues have one too, all from the same model. The match lists here allow for likely minutes, so their percentages compare directly with Today, which puts every league playing on one date in a single list. The players table here and the Premier League page show the chance if he plays the full match, so they are higher.' },
         { sel: '#panel-matchday', title: 'This Matchday',
           body: 'Your landing view: the next round\u2019s fixtures ranked hottest to coolest by booking heat, with the referee folded in where one has been appointed.' },
         { sel: '.as-nav', title: 'Where everything lives',

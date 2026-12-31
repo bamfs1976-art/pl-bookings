@@ -39,7 +39,9 @@ Before you add an eleventh, say which question it answers that these do not.
   League row without it comes from a page of the last release, and its card says "if he
   plays the full match", which is what that page's number is.
 - A card made on `/pl` gives a player the chance `/cards` gives him, not the full-match
-  chance in that page's own lists. Its match total is that page's own.
+  chance in that page's own lists. Its match total is that page's own until both team
+  sheets are in. Then the names, the total and the line-up words all come off the sheets,
+  as on `/cards`.
 - Who is out, a doubt or on the bench comes from `PLDCore.squadStatus` on every card: the
   team sheet first, then `data/<league>_injuries.js`. The league pages do not load that
   file. `share.js` loads it when a card with players on it is made. If it will not load

@@ -4797,7 +4797,9 @@ function plCardModel(){
   return PL_CARD_MODEL;
 }
 /* The priced row a share card or the text pack is made from. The totals are this
-   page's own board. everyone: with the players the live feed lists as out, for the
+   page's own board until both team sheets are in. Then the names come off the
+   sheets, so the totals and the words about the line-ups do too, from the same
+   board /cards uses. everyone: with the players the live feed lists as out, for the
    share cards, which mark them. A team sheet is kept under the match's number in
    our own fixture file, not the live feed's, so the match is looked up there. */
 function plPricedRow(f,M,everyone){
@@ -4807,13 +4809,14 @@ function plPricedRow(f,M,everyone){
   const own=typeof PL_FIXTURES!=="undefined"&&PL_FIXTURES.find(x=>x.h===h&&x.a===a);
   const rh=own?rolesFor(own.id,h):null, ra=own?rolesFor(own.id,a):null;
   const b=plCardModel().board(h,a,ref,derby,undefined,undefined,rh&&ra?{home:rh,away:ra}:null,f.event);
+  const m=b&&b.xi?b:board;
   const side=k=>({ top:(b?b[k].all:[]).map(c=>({p:c.p.row,prob:c.prob}))
     .filter(c=>everyone||!(c.p.live&&"isu".includes(c.p.live.st)))
     .sort((x,y)=>y.prob-x.prob) });
   return {
     inMatch:true,
     fx:{ id:f.id, h:h, a:a, r:f.event, d:f.kickoff_time },
-    m:board||{ expected:heat, over:{}, bothCarded:null, bothTwo:null },
+    m:m||{ expected:heat, over:{}, bothCarded:null, bothTwo:null },
     ref:{ ref:ref||null, name:ref?refNameFor(f.id,ref):null, appointed:!!ref&&refIsAppointed(f.id) },
     factor:rf,
     home:side("home"),
@@ -4823,7 +4826,7 @@ function plPricedRow(f,M,everyone){
 
 /* THE WEEKLY STATS PACK for one gameweek: the rows above, plus the season's
    per-game averages from the feed's per-fixture counts (PL_FIXTURES and
-   PL_FXSTATS carry the same API-Football ids). Every price is this page's. */
+   PL_FXSTATS carry the same API-Football ids). */
 function openStatPack(gw){
   if(!LIVE||!window.PLDStatPack) return;
   if(!(window.PLModel&&window.PLModel.IN_MATCH)){ toast("This page was updated a moment ago. Reload it in five minutes to get the pack"); return; }
@@ -6875,7 +6878,7 @@ const TOUR_KEY="pl_desk_tour_seen_v2";
 const HINT_KEY="pl_desk_hint_seen_v1";
 const TOUR=[
   {sel:".gw-hero",title:"This Gameweek",body:"Your landing view. Fixtures are ranked hottest to coolest by booking heat, and the hero carries the gameweek, a deadline countdown and the model's live track record."},
-  {sel:".leaguebar",title:"Three leagues, and a combined view",body:"This desk is the Premier League. The same thing exists for the Championship and La Liga — same model, same numbers, so the percentages compare directly across all three. Today pulls every league playing on one date into a single list, with a share card across the lot and a whole-season calendar behind it."},
+  {sel:".leaguebar",title:"Four leagues, and a combined view",body:"This page is the Premier League. The Championship, La Liga and Serie A have one too, from the same model. The percentages here are for a player who plays the full match. The other pages allow for his likely minutes, so theirs are lower. Today puts every league playing on one date in a single list, with share cards and a whole-season calendar."},
   {sel:".fx-card",title:"Fixture cards",body:"Each match lists both sides' highest-risk players, banded High (50%+) and Watch (30–50%) by a fixture-aware booking probability. Assign the referee once appointments drop and every number scales to his whistle."},
   {sel:"#helpBtn",title:"Help whenever you need it",body:"Reopen this tour or the glossary here. New to card markets? The Beginner toggle adds a plain-English line to each view — flip to Expert once you know your way around."}
 ];

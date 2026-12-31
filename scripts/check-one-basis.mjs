@@ -11,7 +11,7 @@
  *
  *     node scripts/check-one-basis.mjs
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -85,11 +85,15 @@ ok('the board names each player with the chance he adds to the total, and no tot
 const CODES = ['PL', 'EFLC', 'LL', 'SA'];
 /* today.html's own prepare() and price(). `models` is the plmodel.js it is beside. */
 function page(code, sheets, models = PLModel) {
-  const box = vm.createContext({ C, window: { PLModel: models }, XI_SHEETS: sheets, SHRINK_MATCHES: 6, console });
+  const box = vm.createContext({ C, window: { PLModel: models }, SHRINK_MATCHES: 6, console });
   vm.runInContext(today('prepare', 'refFactor', 'rolesFor', 'sideProbs', 'inMatch', 'magnetFor', 'price'), box);
   box.L = { code, players: PLAYERS.map((p) => ({ ...p })), refs: REFS, fixtures: [FX], fxstats: null, clubs: [{ short: 'AAA' }, { short: 'BBB' }], CLUBS: [{ short: 'AAA' }, { short: 'BBB' }], model: MODEL, sim: null };
   box.fx = FX;
-  return vm.runInContext('prepare(L); price(L, fx)', box);
+  /* Set after the page's own code, which says what it is without a sheet. */
+  box.XI_SHEETS = sheets;
+  const p = vm.runInContext('prepare(L); price(L, fx)', box);
+  assert.equal(!!p.m.xi, !!(sheets && sheets[7].BBB), `${code}: the made-up team sheets are not the ones it is priced on`);
+  return p;
 }
 /* plmodel.js as it was: a board with no names. */
 const OLD_MODEL = { ...PLModel, create: (o) => { const M = PLModel.create(o); return { ...M, board: (...a) => { const b = M.board(...a); if (b) { delete b.home; delete b.away; } return b; } }; } };
@@ -110,6 +114,33 @@ for (const [why, sheets] of Object.entries(SHEETS)) {
   assert.equal(old.m.expected, now.m.expected);
 }
 ok('in all four leagues the names add up to the total, with and without team sheets, and beside the last plmodel.js');
+
+/* A tap on a player opens his card with the chance his row carries, so the row
+   carries the one it shows. */
+{
+  const said = [];
+  const box = vm.createContext({ C, S: null, pipMeter: () => '', injuryMark: () => null, markHTML: () => '', esc: String, pct: (x) => `${(x * 100).toFixed(1)}%`, PLDProfile: { crest: () => '', open: (r) => said.push(r) } });
+  vm.runInContext(today('band', 'bandWord', 'candHTML', 'openCand'), box);
+  for (const code of CODES) {
+    const p = page(code, null); box.p = Object.assign(p, { L: { ...p.L, code, clubBy: {} } }); box.LEAGUES = [p.L];
+    for (const t of p.home.all) {
+      box.t = t; const html = vm.runInContext('candHTML(p, t)', box), carried = /data-prob="([^"]*)"/.exec(html)[1];
+      near(Number(carried), t.prob, `${code}: ${t.p.n}'s row carries another chance than the one it shows`);
+      assert.ok(html.includes(box.pct(t.prob)), `${code}: ${t.p.n}'s row does not show it`);
+      box.el = { closest: () => ({ getAttribute: () => code }), getAttribute: (k) => (k === 'data-prob' ? carried : `${t.p.c}|${t.p.n}`) };
+      vm.runInContext('openCand(el)', box); near(said.at(-1).prob, t.prob, `${code}: ${t.p.n}'s card opens with another chance`); near(said.at(-1).odds, C.fairOdds(t.prob), `${code}: his fair odds`);
+    }
+  }
+  /* The same words as the Premier League page's key, on every page. */
+  const sev = vm.createContext({}); vm.runInContext(pl('severity'), sev);
+  for (const file of ['today.html', 'eflc.html', 'laliga.html', 'seriea.html']) {
+    const b = vm.createContext({}); vm.runInContext(lift(file, 'band', '  ') + lift(file, 'bandWord', '  '), b);
+    for (const v of [0.05, 0.1799, 0.18, 0.282, 0.2999, 0.3, 0.4999, 0.5, 0.8]) assert.equal(vm.runInContext(`bandWord(${v})`, b), vm.runInContext(`severity(${v}).label`, sev), `${file}: the word for ${v}`);
+    assert.equal(vm.runInContext('bandWord(null)', b), '', `${file}: a player with no chance is given a word`);
+    assert.match(read(file), /band: \{ label: bandWord\(prob\)/, `${file}: the player card has its own words`);
+  }
+}
+ok('a row carries the chance it shows, and a player card uses the Premier League page\'s words for it');
 
 /* ---- 3. the Premier League page's cards ------------------------------------ */
 /* /pl prices its own tables with the live feed: this season's live rates, and
@@ -134,6 +165,20 @@ ok('in all four leagues the names add up to the total, with and without team she
     assert.ok(some[k].top.length && some[k].top.every((t) => t.p.live.st === 'a'), '/pl: the text pack lists a player the feed has out');
   }
   assert.equal(all.m.expected, 4.321, '/pl: a card made there has another total');
+  /* A team sheet: the names, the total and the words about the line-ups are one
+     match card, so all three come off the sheet, as they do on /cards. With a
+     sheet for one side only neither page uses it. The sheet is kept under our own
+     number for the match (7), which is not the live feed's (1). */
+  const ONE = { 7: { AAA: SHEETS['team sheets'][7].AAA } };
+  for (const [why, sheets, on] of [['no sheet', null, false], ['one side', ONE, false], ['both sides', SHEETS['team sheets'], true], ['a starter we do not list', SHEETS['a starter we do not list'], true]]) {
+    box.XI_SHEETS = sheets;
+    const here = vm.runInContext('plPricedRow(f, undefined, true)', box), there = page('PL', sheets);
+    for (const k of ['home', 'away']) assert.deepEqual(Object.fromEntries(here[k].top.map((t) => [t.p.n, t.prob])), Object.fromEntries(there[k].all.map((t) => [t.p.n, t.prob])), `/pl, ${why}: the ${k} names are not the ones on /cards`);
+    const card = (r) => { const s = S.jointMatchSpec(r, null, { league: 'PL', clubBy: {}, palette: {}, pricedOffXI: !!(r.m && r.m.xi) }); return JSON.stringify([s.lineup, s.cards]); };
+    if (on) { assert.equal(card(here), card(there), `/pl, ${why}: the total or the line-ups are not the ones on /cards`); assert.match(card(here), /Line-ups confirmed/, why); } else {
+      assert.equal(here.m.expected, 4.321, `/pl, ${why}: the page's own total has moved`); assert.match(card(here), /Line-ups not confirmed/, why); }
+  }
+  box.XI_SHEETS = null;
   assert.equal(all.inMatch, true, '/pl: nothing tells the cards what these chances are');
 }
 ok('a card made on /pl has the chances /cards has, whatever the live feed says');
@@ -202,5 +247,25 @@ ok('the connector gives the page\'s chance, and the full-match one under its own
   assert.match(lift('index.html', 'fixtureCardHtml', ''), /class="cand-basis faint">Chance of a card if he plays the full match\./, 'a match on /pl does not say its chances are for a full match');
   for (const [what, re] of [['the players table', /title="[^"]*if he plays the full match[^"]*"><button data-sort="ip"/], ['the key', /50%\+ chance of a card if he plays the full match/], ['the guide', /playing time/]]) assert.match(p, re, `/pl: ${what} does not say which chance it is`);
 }
+/* /pl's own percentages assume a full match, so no page may say that they compare
+   directly with another league's. */
+{
+  const files = readdirSync(root).filter((f) => f.endsWith('.html'));
+  for (const f of files) {
+    const text = read(f).replace(/\s+/g, ' ');
+    for (const m of text.matchAll(/percentages[^.]{0,60}compare directly/g)) {
+      const near_ = text.slice(Math.max(0, m.index - 260), m.index + 420);
+      assert.ok(f !== 'index.html', '/pl says its percentages compare directly with another league');
+      assert.ok(/chanceNote\(\)/.test(near_) || /the Premier League page[^.]*full match/i.test(near_), `${f}: says the percentages compare directly, and not that the Premier League page's do not`);
+    }
+  }
+  const tour = /sel:"\.leaguebar"[^\n]*/.exec(read('index.html'))[0];
+  assert.match(tour, /full match/); assert.match(tour, /likely minutes/);
+  for (const f of ['eflc.html', 'laliga.html', 'seriea.html']) {
+    const key = /\['P\(card\)',[^\n]*/.exec(read(f))[0], step = /sel: '\.leaguebar'[\s\S]*?\},/.exec(read(f))[0];
+    for (const [what, t] of [['the key', key], ['the tour', step]]) { assert.match(t, /full match/, `${f}: ${what}`); assert.match(t, /likely minutes/, `${f}: ${what}`); }
+  }
+}
+ok('no page says that /pl\'s own percentages compare directly');
 ok('the shared pages say what a chance is, and /pl says its own are for a full match');
 console.log('check-one-basis: a player has one chance in a match, wherever it is shown');
