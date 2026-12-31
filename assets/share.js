@@ -1650,7 +1650,7 @@
       /* Wrapped, never cut: four leagues' averages do not fit on one line. */
       var notes = spec.notes.reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
       var top = 236, foot = 1186 - notes.length * 30, head = 62, gap = 22;
-      var rh = Math.min(150, (foot - top - groups.length * head - (groups.length - 1) * gap) / Math.max(1, n));
+      var rh = Math.min(230, (foot - top - groups.length * head - (groups.length - 1) * gap) / Math.max(1, n));
       var c1 = W - P - 190, c2 = W - P, y = top;
       groups.forEach(function (g) {
         var ink = g.more ? '#b45309' : '#0e7490';

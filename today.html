@@ -5143,19 +5143,19 @@
     { key: 'heat', label: 'Booking heat', make: function (L) {
       var made = scDesk(L, 'deskRoundSpec', 'roundCard'), f = made && made.spec.fixtures[0];
       return f ? Object.assign(made, { what: made.round + ', matches with the most cards expected first.', alt: function () {
-        return 'Booking heat card for the ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + f.home + ' v ' + f.away + ': ' + f.heat.toFixed(1) + ' cards expected.';
+        return 'Booking heat card, ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + f.home + ' v ' + f.away + ': ' + f.heat.toFixed(1) + ' cards expected.';
       } }) : null;
     } },
     { key: 'board', label: 'Booking board', make: function (L) {
       var made = scDesk(L, 'deskBoardSpec', 'bookingBoardCard'), r = made && made.spec.rows[0];
       return r ? Object.assign(made, { what: made.round + ', the players most likely to be booked.', alt: function () {
-        return 'Booking board card for the ' + SC_NAMES[L.code] + ', ' + made.round + '. Most likely to be booked: ' + r.name + ', ' + Math.round(r.prob * 100) + '%.';
+        return 'Booking board card, ' + SC_NAMES[L.code] + ', ' + made.round + '. Most likely to be booked: ' + r.name + ', ' + Math.round(r.prob * 100) + '%.';
       } }) : null;
     } },
     { key: 'refs', label: 'Refs to watch', make: function (L) {
       var made = scDesk(L, 'deskRefsSpec', 'refsToWatchCard'), r = made && made.spec.rows[0];
       return r ? Object.assign(made, { what: made.round + ', the referees named so far, by cards a game.', alt: function () {
-        return 'Refs to Watch card for the ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + r.name + ': ' + Number(r.ypg).toFixed(2) + ' cards a game.';
+        return 'Refs to Watch card, ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + r.name + ': ' + Number(r.ypg).toFixed(2) + ' cards a game.';
       } }) : null;
     } },
     { key: 'sheet', label: 'Cheat sheet', tall: true, make: function (L) {
