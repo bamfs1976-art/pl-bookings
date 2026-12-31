@@ -256,10 +256,12 @@ assert.ok(/\.add\([^)]*\)\.catch/.test(sw),
     return out.join(';');
   };
   const css = codeOnly(read('assets/tw.css'));
-  for (const w of [320, 360, 390]) {
+  for (const w of [320, 360, 390, 391, 400]) {
     assert.match(within(css, w, 'select'), /max-width:\s*100%/,
       `assets/tw.css: nothing stops a select growing past a ${w}px screen without touch, so its longest option widens the page`);
   }
+  assert.match(within(css, 320, '.rec-arrow'), /margin:\s*0 \.1rem/,
+    'assets/tw.css: a track record row with a Championship badge is wider than a 320px screen');
   for (const p of PAGES) {
     assert.ok(/<link[^>]+href="\/?assets\/tw\.css/.test(read(p)), `${p} does not load assets/tw.css, so its selects are not capped`);
   }

@@ -946,7 +946,7 @@ select,input[type=search],input[type=number],input[type=text],input:not([type]){
   border:1px solid var(--border-2);background:var(--surface);color:var(--text)}
 /* A select is as wide as its longest option. The pages cap that for touch, and
    a narrow window with a mouse was still pushed sideways by it. */
-@media (max-width:390px){ select{max-width:100%} }
+@media (max-width:400px){ select{max-width:100%} }
 label.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;
   color:var(--text-2);cursor:pointer}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
@@ -1698,6 +1698,7 @@ tr[data-club]:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
    that missed its rating by a card and a half either way. */
 .rec-nums{display:flex;align-items:center;gap:.15rem;margin-left:auto}
 .rec-arrow{color:var(--text-2);margin:0 .35rem;font-size:13px}
+@media (max-width:340px){ .rec-arrow{margin:0 .1rem} }
 .drb.rec-over{box-shadow:inset 3px 0 0 var(--danger-ink)}
 .drb.rec-under{box-shadow:inset 3px 0 0 var(--text-2)}
 /* Seven columns: on a phone the table scrolls inside this, not the page. */
