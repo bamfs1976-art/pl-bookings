@@ -6,7 +6,22 @@
 
 Sign-in is optional and everything works signed out. The app uses the same Supabase project as Gameweek Edge (the publishable key is public-safe; RLS does the protecting). Picks live in `plb_picks`, locked to `auth.uid() = user_id` on every policy. On first sign-in, local and cloud picks merge (a settled result beats pending), then the merged set is pushed back up.
 
-One-time setup in the Supabase project: run `supabase/plb_picks.sql` in the SQL editor, and add the deployed site URL to Authentication → URL Configuration → Redirect URLs so confirmation and reset emails return here. Until the table exists, sign-in still works and picks simply stay local.
+One-time setup in the Supabase project: run `supabase/plb_picks.sql` in the SQL editor, and add the deployed site URL, followed by `/**`, to Authentication → URL Configuration → Redirect URLs so confirmation and reset emails return here. Leave the Site URL alone, because it belongs to Gameweek Edge. Until the table exists, sign-in still works and picks simply stay local.
+
+### Links in emails
+
+Password reset and sign-up confirmation both return to `/pl`, the only page with account code. `scripts/check-accounts.mjs` checks all of this.
+
+- The first script in `index.html` (`PLDAuthLink`) takes the sign-in out of the address before the router runs. The Supabase client's own `detectSessionInUrl` is off. It reads the address too late, and it clears it by adding a history entry, which leaves the token one Back away.
+- A reset link's sign-in is held by a separate client, not the shared one, until a password is saved. So a sign-in in another tab can't change whose password is set, and opening a link signs nobody out.
+- Escape or a tap outside hides the form, and the account button brings it back. Cancel ends it, and so does signing out while it is hidden. A reload keeps it, in that tab, for an hour from opening the link. After the hour the link and the form are dropped, by a timer or on coming back to the tab.
+- An ordinary new tab does not see the form. A duplicated tab does, because browsers copy `sessionStorage`, and it can also save a password for the same account until the hour is up.
+- If the browser is already signed in as somebody else, that person stays signed in and is named. Swapping them would merge one person's picks into the other's account.
+- Anybody can write a link that carries the sign-in of an account they own. So a sign-up link signs in by itself only if this browser asked for that same address in the last 24 hours (`plb_signup_asked`, cleared once used, when out of date, and on any sign-in or sign-out). Otherwise it asks "Sign in as X?" and says that picks saved in this browser will be added. Until the click, nothing is stored or uploaded. A confirmation opened in another browser gets the question too. The reset form names the account and says the same about picks before Save.
+- `adopt()` is the only code that signs a browser in from a link. It needs a click on "Sign in", Save on a form that said so, or that note. The click counts only for the account named and for who was signed in when the words were drawn. An error, or not knowing who is signed in, is never a yes.
+- If somebody signs in or out while a window is open, its words are redrawn. Save checks again first, and if the words are out of date it redraws them and changes nothing.
+- A server fault or no connection while a link is checked offers "Try again" and keeps a reset link, over a reload too. Only a refusal is called an expired link.
+- "Forgot password?" gives one answer for every outcome that could depend on the address. Supabase only reaches its email limits, or a failed send, for an address that has an account. Only "too many requests" from this connection and no connection get their own words.
 
 ## AI review of picks (optional)
 

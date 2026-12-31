@@ -583,7 +583,7 @@ group('the accas as a destination: routed, and dated');
 {
   const t = readFileSync(join(root, 'today.html'), 'utf8');
   /* THE ACCAS VIEW IS GONE, and that is the current design rather than a
-     regression. today.html now serves two ROUTES: `/` is today's matches and
+     regression. today.html now serves two ROUTES: /matches is today's matches and
      carries the day's acca; /today is the season calendar and carries the
      week's nine-fold. Each acca sits with the timeframe it covers, which is
      what the old third view existed to avoid — the two accas being buried
@@ -591,10 +591,10 @@ group('the accas as a destination: routed, and dated');
      So what is asserted is the split itself: each acca renders on exactly one
      route, and refuses on the other. */
   assert.ok(/var ROUTE = document\.documentElement\.getAttribute\('data-route'\)/.test(t),
-    'today.html no longer derives its view from the route, so `/` and /today ' +
+    'today.html no longer derives its view from the route, so /matches and /today ' +
     'cannot be two pages');
   const accaFn = t.slice(t.indexOf('function renderAcca('));
-  /* FOUR ROUTES NOW: `/`, /today, /accas and /derbies. The rules these pin are
+  /* FOUR ROUTES NOW: /matches, /today, /accas and /derbies. The rules these pin are
      unchanged — the day's acca must not render on the SEASON CALENDAR, where
      there is no selected date for it to be the acca of, and the nine-fold must
      not render under TODAY'S card, which is what made the home page several

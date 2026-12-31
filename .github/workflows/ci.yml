@@ -632,6 +632,16 @@ jobs:
       - name: Unit tests (PLDCore)
         run: node tests/test-core.mjs
 
+      # The homepage's picks. A rarely used or doubtful player leading the page,
+      # or a double taken from one match, looks like any other pick.
+      - name: Unit tests (standouts)
+        run: node tests/test-standouts.mjs
+
+      # The page itself, and the match list it moved to /matches. Runs the page's
+      # own scripts: old links, who may lead, whose minutes, which day.
+      - name: The homepage names regular players and the right day
+        run: node scripts/check-home.mjs
+
       # The corners model. The backtest asserts that it still beats the league
       # average on unseen seasons, and the test replays those seasons through
       # assets/corners.js so the shipped maths cannot drift from the tested maths.
@@ -652,6 +662,12 @@ jobs:
       # match must show the saved card number, never today's model run again.
       - name: The match page and its states
         run: node scripts/check-match-page.mjs
+
+      # A reset or confirmation link that lands on a page which cannot use it, a
+      # refusal reported as "sent", or a sign-in token left in the address, the
+      # history or the offline copy. The real client runs over a made-up network.
+      - name: Emailed account links (password reset and sign-up)
+        run: node scripts/check-accounts.mjs
 
       # The old name in a title, a card or a notification, or the new one in a
       # storage key, a table or the connector's id, which would lose what

@@ -185,7 +185,7 @@ function alertText(news, names, ypg, leagueYpg) {
    state key it has always had. */
 const LEAGUES = [
   { code: 'PL', fixtures: ['/data/pl_fixtures.js', 'PL_FIXTURES'], refs: ['/data/pl_data.js', 'REFS'],
-    state: 'appointments', url: '/#p=gameweek', tag: (id) => 'appointment-' + id },
+    state: 'appointments', url: '/pl#p=gameweek', tag: (id) => 'appointment-' + id },
   { code: 'EFLC', fixtures: ['/data/eflc_fixtures.js', 'EFLC_FIXTURES'], refs: ['/data/eflc_data.js', 'REFS'],
     state: 'appointments_EFLC', url: '/eflc.html', tag: (id) => 'appointment-EFLC-' + id },
   { code: 'LL', fixtures: ['/data/laliga_fixtures.js', 'LALIGA_FIXTURES'], refs: ['/data/laliga_data.js', 'REFS'],
@@ -346,7 +346,7 @@ exports.handler = async () => {
          never seen the live feed has no ids yet and simply does not match. */
       if (!Array.isArray(s.els) || s.els.indexOf(w.el) < 0) return;
       const { title, body } = banText(w);
-      await deliver(s, { title, body, url: '/#p=gameweek', tag: 'ban-' + w.el });
+      await deliver(s, { title, body, url: '/pl#p=gameweek', tag: 'ban-' + w.el });
     }));
   }
 

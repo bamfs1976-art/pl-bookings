@@ -12,6 +12,28 @@
 <meta name="apple-mobile-web-app-title" content="Flag &amp; Card">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.sportmonks.com https://resources.premierleague.com https://media.api-sports.io; connect-src 'self' https://knodunjnsxelmpziupwk.supabase.co">
 <title>Flag &amp; Card · Premier League</title>
+<!-- FIRST, before any other script. A link Supabase emails (password reset,
+     sign-up confirmation) arrives with a sign-in token in the address. This
+     takes it out at once, so the router never reads it as a page and it is
+     not left in the address bar, the history or a copied link. The account
+     section uses what it found. scripts/check-accounts.mjs runs it. -->
+<script>
+window.PLDAuthLink={first:null,take:function(){
+  var h,q,src,url,out,names=["access_token","refresh_token","provider_token","provider_refresh_token","expires_in","expires_at","token_type","type","error","error_code","error_description","sb"];
+  function has(p){ return p.has("access_token")||p.has("refresh_token")||p.has("error_code")||p.has("error_description")||p.has("error")||p.get("type")==="recovery"||p.get("type")==="signup"; }
+  try{ h=new URLSearchParams(location.hash.slice(1)); q=new URLSearchParams(location.search); }catch(e){ return null; }
+  var inHash=has(h), inQuery=has(q);
+  if(!inHash&&!inQuery) return null;
+  src=inHash?h:q;
+  out={type:src.get("type")||"",access:src.get("access_token")||"",refresh:src.get("refresh_token")||"",
+    failed:src.has("error")||src.has("error_code")||src.has("error_description"),expired:src.get("error_code")==="otp_expired"};
+  if(inQuery) names.forEach(function(n){ q.delete(n); });
+  url=location.pathname+(inQuery?(q.toString()?"?"+q.toString():""):location.search)+(inHash?"":location.hash);
+  history.replaceState(null,"",url);
+  return out;
+}};
+window.PLDAuthLink.first=window.PLDAuthLink.take();
+</script>
 <meta name="description" content="Premier League 2026-27 player-bookings analysis. Player card risk, club discipline, referees, fixtures and a suspension watch, on live FPL data.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <!-- PNG fallbacks. The SVG is the better icon where it is honoured, but
@@ -292,6 +314,10 @@
   .modal-back.show{display:flex}
   .modal{max-width:380px;width:100%;border-radius:16px;padding:1.3rem;box-shadow:var(--shadow)}
   .modal input{width:100%}
+  /* Scrolls on a short screen, and stays clear of the phone's bottom bar. */
+  #acctModal{overflow-y:auto;align-items:flex-start}
+  #acctModal .modal{margin:auto}
+  @media(max-width:900px){#acctModal{padding-bottom:calc(5rem + env(safe-area-inset-bottom))}}
   .modal-err{color:var(--danger);font-size:.8rem;min-height:1.1rem;margin:.5rem 0 0}
   .acct-link{background:none;border:0;color:var(--accent-ink);cursor:pointer;font:inherit;font-size:.8rem;padding:0;margin-top:.7rem}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);opacity:0;transition:.25s;background:var(--accent);color:var(--on-accent);padding:.55rem 1rem;border-radius:10px;font-weight:600;font-size:.88rem;z-index:70;pointer-events:none}
@@ -860,12 +886,13 @@
      exists: the other two divisions were live but effectively unreachable. -->
 <nav class="leaguebar" aria-label="Leagues">
   <div class="leaguebar-in">
-    <a class="lb-item lb-today" href="/"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-home" href="/"><span class="lb-dot"></span><span class="lb-full">Home</span><span class="lb-abbr">Home</span></a>
+    <a class="lb-item lb-today" href="/matches"><span class="lb-dot"></span><span class="lb-full">Today's matches</span><span class="lb-abbr">Today</span></a>
+    <a class="lb-item lb-corners" href="/corners"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
     <a class="lb-item lb-accas" href="/accas"><span class="lb-dot"></span><span class="lb-full">Accas</span><span class="lb-abbr">Accas</span></a>
     <a class="lb-item lb-derbies" href="/derbies"><span class="lb-dot"></span><span class="lb-full">Derbies</span><span class="lb-abbr">Derbies</span></a>
     <a class="lb-item lb-record" href="/record"><span class="lb-dot"></span><span class="lb-full">Track record</span><span class="lb-abbr">Record</span></a>
     <a class="lb-item lb-booked" href="/booked"><span class="lb-dot"></span><span class="lb-full">Most booked</span><span class="lb-abbr">Booked</span></a>
-    <a class="lb-item lb-corners" href="/corners"><span class="lb-dot"></span><span class="lb-full">Corners</span><span class="lb-abbr">Corners</span></a>
     <a class="lb-item lb-pl" href="/pl" aria-current="page"><span class="lb-dot"></span><span class="lb-full">Premier League</span><span class="lb-abbr">PL</span></a>
     <a class="lb-item lb-eflc" href="/eflc"><span class="lb-dot"></span><span class="lb-full">Championship</span><span class="lb-abbr">Championship</span></a>
     <a class="lb-item lb-ll" href="/laliga"><span class="lb-dot"></span><span class="lb-full">La Liga</span><span class="lb-abbr">La Liga</span></a>
@@ -924,7 +951,7 @@
            things nothing else offers. -->
       <span><button type="button" class="linkish" data-open-tour>How to read this page</button> &middot;
         <a href="#p=accas">Nine-fold</a> &middot;
-        <a href="/">Today&rsquo;s matches</a> &middot; <a href="/today">Season calendar</a> &middot;
+        <a href="/matches">Today&rsquo;s matches</a> &middot; <a href="/today">Season calendar</a> &middot;
         <a href="/derbies">Derbies</a></span>
       <button class="gw-intro-x" type="button" data-hint-dismiss aria-label="Dismiss this hint">&times;</button>
     </p>
@@ -1108,7 +1135,7 @@
       <div class="acca-two" id="accaRoundBody"></div>
       <p class="note" id="accaRoundNote"></p>
       <p class="faint" style="font-size:.78rem;margin:.5rem 0 0">The card nine-fold is on
-        <a href="/">today&rsquo;s matches</a> — three to win, three both teams carded, three
+        <a href="/matches">today&rsquo;s matches</a> — three to win, three both teams carded, three
         over 2.5 cards, drawn from every Premier League, Championship and La Liga match in a
         seven-day window.</p>
     </section>
@@ -1381,7 +1408,7 @@
       <button class="btn" id="fxPackBtn" style="padding:.4rem .8rem;font-size:.82rem" type="button" title="Stats pack for this gameweek: image cards plus text for Reddit and Discord">Stats pack</button>
     </div>
     <div id="fixtureList"></div>
-    <p class="faint" style="font-size:.78rem;margin-top:.6rem">Booking heat is the model's <strong>expected cards</strong> for the match — every rated available player's own chance of a booking, added up, with the referee's card rate and the derby boost already applied. It is the same number the card's Model detail panel shows, and the same one the combined <a href="/">Today's matches</a> view prices with. Hot is 4.0 plus, warm 3.5 plus. The heat tooltip also shows one combined cards-against figure for the two clubs, adjusted for the referee and any derby. It uses each side's home or away rate (split as in 2025-26), or the all-venue rate for a club without one, such as a promoted club. The flame marks a combustible side; recognised derbies get a ×1.15 heat boost and a derby chip. Each card also carries the match model's read: win probabilities, the fitted chance the game finishes within one goal (“tight”), and the game-state factor each side's players are scaled by. Top risks are each fixture's highest-risk available players. Referee appointments are not published in the FPL feed — once the PGMOL announcement is out, assign the official with each fixture's Ref control (saved in this browser) and the booking heat scales to his card rate, clamped. Schedule via the official FPL API.</p>
+    <p class="faint" style="font-size:.78rem;margin-top:.6rem">Booking heat is the model's <strong>expected cards</strong> for the match — every rated available player's own chance of a booking, added up, with the referee's card rate and the derby boost already applied. It is the same number the card's Model detail panel shows, and the same one the combined <a href="/matches">Today's matches</a> view prices with. Hot is 4.0 plus, warm 3.5 plus. The heat tooltip also shows one combined cards-against figure for the two clubs, adjusted for the referee and any derby. It uses each side's home or away rate (split as in 2025-26), or the all-venue rate for a club without one, such as a promoted club. The flame marks a combustible side; recognised derbies get a ×1.15 heat boost and a derby chip. Each card also carries the match model's read: win probabilities, the fitted chance the game finishes within one goal (“tight”), and the game-state factor each side's players are scaled by. Top risks are each fixture's highest-risk available players. Referee appointments are not published in the FPL feed — once the PGMOL announcement is out, assign the official with each fixture's Ref control (saved in this browser) and the booking heat scales to his card rate, clamped. Schedule via the official FPL API.</p>
   </section>
 
   <!-- TRACKER -->
@@ -1458,7 +1485,7 @@
       <p>The desk pulls the official FPL feed through its own proxy: the 2026-27 schedule for the Fixtures tab, each player's live yellow and red card count, and availability flags (injured, suspended, doubtful). Once a player has 450 minutes of 2026-27 football, his yellow rate in the risk score switches from the stored rate to the live rate — rows carry a green dot when live rates are in use. If the feed is unreachable the desk falls back to the stored form and says so in the top bar. Player photos are the official cutouts from the same FPL feed; a player without one (pre-season, or unmatched) simply shows his club crest.</p>
       <h3>Team card markets — total cards and both teams carded</h3>
       <p>Each fixture card carries a market strip: <strong>EXP CARDS</strong> (the expected total in the match), <strong>O3.5</strong> and <strong>O4.5</strong> (the chance of 4+ and 5+ cards) and <strong>BTC</strong> (both teams carded — each side picks up at least one). These are the liquid card markets, and they fall out of the per-player numbers the desk already computes: every rated available player is one coin-flip with his own probability, so the match total follows a <em>Poisson-binomial</em> distribution, which has an exact answer — no simulation involved.</p>
-      <p>One correction matters. A player's percentage is his chance of a card <em>if he plays the full 90</em>, so simply adding up a 25-man squad would price a match with 50 players on the pitch — it returns about 9 expected cards instead of 4. Each player is therefore weighted by the share of his side's minutes he actually takes, scaled to an eleven. Across all 380 possible pairings in the shipped data the model averages <strong>3.5 cards a match</strong>, against the 3.76 the free match records show the division actually produced (3.64 yellows plus 0.12 reds) — so it runs about 8% conservative, the same direction and size as the Championship and La Liga desks, which is what makes the three comparable on <a href="/">today’s matches</a>. It prices away sides above home sides, which is the right direction.</p>
+      <p>One correction matters. A player's percentage is his chance of a card <em>if he plays the full 90</em>, so simply adding up a 25-man squad would price a match with 50 players on the pitch — it returns about 9 expected cards instead of 4. Each player is therefore weighted by the share of his side's minutes he actually takes, scaled to an eleven. Across all 380 possible pairings in the shipped data the model averages <strong>3.5 cards a match</strong>, against the 3.76 the free match records show the division actually produced (3.64 yellows plus 0.12 reds) — so it runs about 8% conservative, the same direction and size as the Championship and La Liga desks, which is what makes the three comparable on <a href="/matches">today’s matches</a>. It prices away sides above home sides, which is the right direction.</p>
       <p>The honest limit: the maths assumes players are booked independently, and they are not — a flashpoint books two at once, and a referee losing control books five. That makes the extreme tails slightly thin, so treat O5.5 and above as a floor rather than a price. Fixtures with fewer than twelve rated players are marked <em>thin sample</em>.</p>
       <h3>Home and away</h3>
       <p>Away sides collect more cards than home sides, in every season on record. Booking heat and the <em>per-player</em> number both reflect that: a player is priced at <span class="num">×0.95</span> at home and <span class="num">×1.08</span> away, the factors carried over from the forecast pipeline. Across the league that opens a gap of about 0.2 cards a match between the two sides, which is the size the match record shows.</p>
@@ -1676,7 +1703,7 @@
           <p>A statistical filter for Premier League player-bookings markets. It ranks players by how often they are carded and give away fouls and rescales that for the appointed referee. It does not pick players or price markets.</p>
           <ul class="ft-list">
             <li><a href="#p=guide">How the model works</a></li>
-            <li><a href="/eflc">Championship desk</a> &middot; <a href="/laliga">La Liga desk</a> &middot; <a href="/">Today&rsquo;s matches</a> &middot; <a href="/today">Season calendar</a></li>
+            <li><a href="/eflc">Championship desk</a> &middot; <a href="/laliga">La Liga desk</a> &middot; <a href="/matches">Today&rsquo;s matches</a> &middot; <a href="/today">Season calendar</a></li>
           </ul>
         </section>
         <section class="ft-col" aria-labelledby="ftData">
@@ -3381,7 +3408,9 @@ function applyHash(){
 }
 // Following a link that only changes the hash doesn't reload the page, so
 // re-apply the state (writeHash uses replaceState and never re-triggers this).
-window.addEventListener("hashchange",()=>{ applyHash(); renderPlayers(); if(LIVE&&gwInit&&PENDING_GW){ if([...$("gwSelect").options].some(o=>o.value===PENDING_GW)) $("gwSelect").value=PENDING_GW; PENDING_GW=null; renderFixtures(); } });
+// An emailed account link opened in this tab lands here too, and is not a page.
+window.addEventListener("hashchange",()=>{ const link=PLDAuthLink.take(); if(link){ writeHash(); onAuthLink(link); return; }
+  applyHash(); renderPlayers(); if(LIVE&&gwInit&&PENDING_GW){ if([...$("gwSelect").options].some(o=>o.value===PENDING_GW)) $("gwSelect").value=PENDING_GW; PENDING_GW=null; renderFixtures(); } });
 
 // ---- events ----
 ["search","clubFilter","posFilter","hideLow","watchOnly"].forEach(id=>$(id).addEventListener("input",()=>{ renderPlayers(); writeHash(); }));
@@ -6487,6 +6516,9 @@ $("fxPackBtn").addEventListener("click",()=>{ const gw=Number($("gwSelect").valu
 // (RLS keeps each user to their own rows) and follow you across devices.
 // ═══════════════════════════════════════════════════════════
 const SUPA={url:"https://knodunjnsxelmpziupwk.supabase.co",key:"sb_publishable_xCECe0czArDwwIBtR8Mzxg_tuhyGYu-"};
+/* Where emailed links come back to. NOT the bare origin: that is the home page,
+   which has no account code. Supabase must list the address it is on. */
+const AUTH_RETURN=location.origin+"/pl";
 let sb=null,SESSION=null,SYNCED_UID=null;
 
 /* ── Stale-client guard ────────────────────────────────────────────────
@@ -6517,14 +6549,29 @@ function setReadOnly(on,why){
   if(CLOUD_RO&&why&&window.console) console.warn("[plb] cloud sync read-only:",why);
 }
 function uid(){ return SESSION&&SESSION.user?SESSION.user.id:null; }
+/* detectSessionInUrl is OFF. The client would read the link itself, but only
+   after the router has rewritten the address, and it clears the address by
+   adding a history entry, which leaves the token one Back away. PLDAuthLink
+   takes the link first and openLink() below hands it over. */
+let AUTH_READY=false;
 function initAuth(){
-  if(!(window.supabase&&window.supabase.createClient)) return;
-  try{ sb=window.supabase.createClient(SUPA.url,SUPA.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}); }catch(e){ return; }
+  AUTH_READY=true; askedFor("");                  // forget a sign-up note that is out of date
+  const link=PLDAuthLink.first; PLDAuthLink.first=null;
+  if(window.supabase&&window.supabase.createClient){
+    try{ sb=window.supabase.createClient(SUPA.url,SUPA.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}); }catch(e){ sb=null; }
+  }
+  if(link) onAuthLink(link); else if(sb) resumeReset();
+  if(!sb) return;
   sb.auth.getSession().then(({data})=>onAuthChange(data&&data.session)).catch(()=>{});
   sb.auth.onAuthStateChange((_e,s)=>onAuthChange(s));
 }
 function onAuthChange(session){
-  SESSION=session||null; updateAcctUI();
+  /* Somebody signed out, here or in another tab: do not leave a hidden,
+     unfinished reset behind the account button for the next person. */
+  if(SESSION&&!session&&RESET&&!RESET.busy&&!$("acctModal").classList.contains("show")) dropReset();
+  /* The sign-up note is an address: do not leave it for whoever is next. */
+  if(!SESSION!==!session) forgetAsked();
+  SESSION=session||null; updateAcctUI(); peopleChanged(SESSION);
   if(uid()&&uid()!==SYNCED_UID) syncOnLogin();
   if(!uid()) SYNCED_UID=null;
 }
@@ -6607,10 +6654,12 @@ function cloudToPick(r){
 }
 
 // ---- account modal ----
-function acctErr(m){ const e=$("acctErr"); if(e) e.textContent=m; }
+function acctErr(m,good){ const e=$("acctErr"); if(e){ e.textContent=m; e.style.color=good?"var(--good-ink)":""; } }
 function openAccount(){
   const body=$("acctBody");
-  if(SESSION){
+  if(resetTooOld(RESET)){ dropReset(); RESET={kind:"dead",expired:true}; }
+  if(RESET) renderReset(body);
+  else if(SESSION){
     body.innerHTML=
       '<h2 id="acctTitle" style="margin:0 0 .3rem;font-size:1.15rem">You\'re signed in</h2>'+
       '<p class="muted" style="margin:0 0 .4rem;font-size:.85rem">'+esc(SESSION.user.email||"")+'</p>'+
@@ -6640,9 +6689,303 @@ function openAccount(){
     $("acctPass").addEventListener("keydown",e=>{ if(e.key==="Enter") doAuth("in"); });
   }
   $("acctModal").classList.add("show");
-  setTimeout(()=>{ const f=$("acctModal").querySelector("input,button"); if(f) f.focus(); },60);
+  setTimeout(()=>{ const f=$("acctModal").querySelector("input:not([hidden]),button"); if(f) f.focus(); },60);
 }
-function closeAccount(){ $("acctModal").classList.remove("show"); }
+/* A half-finished reset is kept, so a stray Escape does not waste a link that
+   works once: the account button brings it back. A finished one is dropped, and
+   closing "Sign in as X?" is a No. */
+function closeAccount(){ $("acctModal").classList.remove("show"); if(RESET&&!RESET.busy&&/^(done|dead|ask)$/.test(RESET.kind)) dropReset(); }
+
+/* ── Links from an email: password reset and sign-up confirmation ──────
+   The sign-in in a reset link belongs to ITS OWN client, never to `sb`:
+     - `sb` is shared by every tab. If another tab signed in as somebody else
+       while the form was open, updateUser on `sb` would set THAT person's
+       password. This client only ever holds the account the link was for.
+     - opening a link changes nothing until a password is saved. Whoever was
+       signed in still is, and no picks are merged.
+   It lives in sessionStorage so a reload keeps the form: the link itself is
+   used up by then. An ordinary new tab does not see it, though a duplicated
+   one gets a copy. It lasts an hour, in either.
+
+   ANYBODY CAN WRITE A LINK, with the sign-in of an account THEY own. Following
+   one must not sign a visitor in to it and send their picks there. adopt() is
+   the only way in, and it needs a yes: see there. What was agreed to is what
+   the words on screen said, so they are redrawn when who is signed in changes. */
+const RESET_KEY="plb_reset", RESET_LINK="plb_reset_link", RESET_AT="plb_reset_at", RESET_MS=3600e3;
+const SIGNUP_KEY="plb_signup_asked", SIGNUP_MS=24*3600e3;
+let RESET=null;
+function resetTooOld(r){ return !!(r&&r.at&&!r.busy&&Date.now()-r.at>RESET_MS); }
+function signupAsked(email){ try{ localStorage.setItem(SIGNUP_KEY,JSON.stringify({email:email.toLowerCase(),at:Date.now()})); }catch(e){} }
+function forgetAsked(){ try{ localStorage.removeItem(SIGNUP_KEY); }catch(e){} }
+/* True once, for the address this browser signed up with in the last day. */
+function askedFor(email){
+  try{
+    const a=JSON.parse(localStorage.getItem(SIGNUP_KEY)||"null"); if(!a) return false;
+    const age=Date.now()-a.at, live=age>=0&&age<SIGNUP_MS, same=!!email&&a.email===email.toLowerCase();
+    if(!live||same) localStorage.removeItem(SIGNUP_KEY);
+    return live&&same;
+  }catch(e){ forgetAsked(); return false; }
+}
+/* The hour also ends in a tab nobody touches: on a timer, and on coming back to
+   the tab because a sleeping one runs its timers late. */
+let RESET_TIMER=0;
+function sweepReset(){
+  askedFor("");
+  let at=RESET&&RESET.at||0; if(!at) try{ at=Number(sessionStorage.getItem(RESET_AT))||0; }catch(e){}
+  if(!at) return;
+  if(!(RESET&&RESET.busy)&&Date.now()-at>RESET_MS){
+    const seen=RESET&&$("acctModal").classList.contains("show");
+    dropReset(); if(seen) showReset({kind:"dead",expired:true});
+  }else armReset(at);
+}
+function armReset(at){ clearTimeout(RESET_TIMER); RESET_TIMER=setTimeout(sweepReset,Math.max(1e3,at+RESET_MS-Date.now()+1e3)); }
+function linkClient(keep){
+  let store=null;
+  if(keep) try{ sessionStorage.setItem(RESET_AT,sessionStorage.getItem(RESET_AT)||String(Date.now())); store=sessionStorage; }catch(e){ store=null; }
+  const auth={persistSession:!!store,autoRefreshToken:false,detectSessionInUrl:false,storageKey:RESET_KEY};
+  if(store) auth.storage=store;
+  return window.supabase.createClient(SUPA.url,SUPA.key,{auth:auth});
+}
+/* Forget, not sign out: signing out would end the session just handed to sb. */
+function dropReset(){
+  if(RESET&&RESET.rc) RESET.rc.auth.dispose().catch(()=>{});
+  RESET=null;
+  try{ sessionStorage.removeItem(RESET_KEY); sessionStorage.removeItem(RESET_LINK); sessionStorage.removeItem(RESET_AT); }catch(e){}
+}
+function showReset(r,open){ RESET=r; if(open||$("acctModal").classList.contains("show")) openAccount(); }
+function offline(e){ return !!e&&!e.status&&(e.name==="AuthRetryableFetchError"||e.name==="TypeError"); }
+/* Says nothing about the link: worth trying again with the same one. */
+function serverFault(e){ return offline(e)||!!e&&(e.status===429||e.status>=500); }
+/* Supabase's own wording never reaches the page. */
+function authWords(e,otherwise){
+  if(offline(e)) return "We could not reach the server. Check your connection and try again.";
+  if(e&&e.status===429) return "Too many requests just now. Wait a few minutes and try again.";
+  const c=e&&e.code;
+  if(c==="same_password") return "That is already your password. Choose a different one, or close this window and sign in with it.";
+  if(c==="weak_password") return "Choose a stronger password. A longer one that you do not use anywhere else is best.";
+  return otherwise;
+}
+function onAuthLink(link){ if(AUTH_READY) openLink(link); else PLDAuthLink.first=link; }
+async function openLink(link){
+  if(!link.failed&&link.type!=="recovery"&&link.type!=="signup") return;   // not a link this site asks for
+  dropReset();
+  if(!sb){ showReset({kind:"dead",why:"Accounts are unavailable right now, so the link could not be used. Try again later with a new one."},true); return; }
+  if(link.failed||!link.access||!link.refresh){ showReset({kind:"dead",expired:link.expired},true); return; }
+  /* Kept until the check is done, so a reload or a server fault does not lose
+     a link that works once. A sign-up link is never kept. */
+  link.at=link.at||Date.now();
+  if(link.type==="recovery") try{ sessionStorage.setItem(RESET_AT,String(link.at)); sessionStorage.setItem(RESET_LINK,JSON.stringify(link)); }catch(e){}
+  if(link.type==="recovery") armReset(link.at);
+  const mine={kind:"checking",at:link.type==="recovery"?link.at:0}; showReset(mine,true);
+  let rc=null, session=null, error=null;
+  try{
+    rc=linkClient(link.type==="recovery");
+    const res=await rc.auth.setSession({access_token:link.access,refresh_token:link.refresh});
+    session=res.data&&res.data.session; error=res.error;
+  }catch(e){ error=e; }
+  if(RESET!==mine){ if(rc) rc.auth.dispose().catch(()=>{}); return; }   // a newer link took over
+  mine.rc=rc;
+  if(serverFault(error)){
+    if(rc) rc.auth.dispose().catch(()=>{});
+    showReset({kind:"retry",offline:offline(error),at:link.type==="recovery"?link.at:0,again:()=>openLink(link)}); return;
+  }
+  if(error||!session){ dropReset(); showReset({kind:"dead",expired:true}); return; }
+  if(link.type==="recovery"){
+    try{ sessionStorage.removeItem(RESET_LINK); }catch(e){}
+    const f=await resetForm(rc,session,link.at); if(RESET===mine) showReset(f); return;
+  }
+  await finishSignup(mine,session);
+}
+/* `yes` is the person's click on "Sign in", if there was one. */
+async function finishSignup(r,session,yes){
+  const a=await adopt(session,yes), email=session.user.email||"", who=esc(email);
+  if(RESET!==r) return;
+  if(a.ask){
+    showReset({kind:"ask",rc:r.rc,session:session,email:email,saved:r.saved});
+    if(yes) acctErr("We could not check who is signed in here. Try again in a few minutes.");
+    return;
+  }
+  dropReset();
+  showReset({kind:"done",title:r.saved?"Your new password is saved":a.ok&&r.kind==="ask"?"You are signed in":"Your email is confirmed",text:
+    a.other?"The account for "+who+" is ready. You are still signed in here as "+esc(a.other)+". Sign out first to use the new one."
+    :a.ok?"You are signed in as "+who+". Your picks now follow you to every device you sign in on."
+    :"The account for "+who+" is ready. Sign in with your email and password."});
+}
+/* Who this browser is signed in as: an id, "" for nobody, null for not known.
+   A refused old sign-in is an error the first time and nobody the next, so a
+   refusal is read twice. A failure to ask is never taken for nobody. */
+async function whoIsHere(){
+  let u=null, error=null;
+  for(let i=0;i<2;i++){
+    try{ const res=await sb.auth.getSession(); u=res.data&&res.data.session&&res.data.session.user; error=res.error; }catch(e){ u=null; error=e; }
+    if(!error||error.name==="AuthRetryableFetchError") break;
+  }
+  return u?{id:u.id,email:u.email||"another account"}:{id:error?null:"",email:""};
+}
+async function resetForm(rc,session,at){
+  const r={kind:"form",rc:rc,at:at,id:session.user.id,email:session.user.email||""}, now=await whoIsHere();
+  setHere(r,now.id,now.email); return r;
+}
+function setHere(r,id,email){ r.here=id; r.other=id&&id!==r.id?(email||"another account"):""; }
+/* Draw the form again with true words, keeping what was typed. */
+function redrawForm(){
+  const typed=$("acctNew")?$("acctNew").value:"", plain=!!($("acctShow")&&$("acctShow").checked);
+  openAccount();
+  if($("acctNew")){ $("acctNew").value=typed; $("acctShow").checked=plain; $("acctNew").type=plain?"text":"password"; }
+}
+/* Somebody signed in or out, here or in another tab. */
+function peopleChanged(session){
+  const r=RESET, u=session&&session.user; if(!r||r.busy) return;
+  if(r.kind==="ask"&&u) finishSignup(r,r.session);
+  if(r.kind!=="form"||r.here===(u?u.id:"")) return;
+  setHere(r,u?u.id:"",u&&u.email);
+  if($("acctModal").classList.contains("show")) redrawForm();
+}
+/* THE ONLY WAY A LINK SIGNS THIS BROWSER IN. It needs one of three:
+     - a click on "Sign in" under this account's name            {why:"yes"}
+     - Save on a form that named it and said Save signs you in   {why:"save"}
+     - this browser's own sign-up note, in date, for this address.
+   A click counts only for the account named and the person signed in (`here`)
+   when it was drawn. Anything else, an error or an unknown included, gets
+   {ask:true} and nothing is stored. Somebody else who is signed in stays:
+   swapping them would merge one person's picks into the other's account. */
+async function adopt(session,yes){
+  const id=session.user.id, now=await whoIsHere();
+  if(now.id===null) return {ask:true,unknown:true};
+  if(now.id&&now.id!==id) return {other:now.email};
+  const said=!!yes&&(yes.why==="yes"||yes.why==="save")&&yes.id===id&&(yes.here===now.id||now.id===id);
+  if(!said){
+    if(now.id===id) return {ok:true};                // already theirs, nothing to do
+    if(!askedFor(session.user.email||"")) return {ask:true};
+  }
+  try{ const {error}=await sb.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token}); return {ok:!error}; }
+  catch(e){ return {ok:false}; }
+}
+/* After a reload the form comes back, in this tab only. */
+async function resumeReset(){
+  let at=0; try{ at=Number(sessionStorage.getItem(RESET_AT))||0; }catch(e){}
+  if(!at) return;
+  if(Date.now()-at>RESET_MS){ dropReset(); return; }
+  armReset(at);
+  let link=null; try{ link=JSON.parse(sessionStorage.getItem(RESET_LINK)||"null"); }catch(e){}
+  if(link){ openLink(link); return; }               // reloaded before the check finished
+  let rc=null, s=null, error=null;
+  try{ rc=linkClient(true); const res=await rc.auth.getSession(); s=res.data.session; error=res.error; }catch(e){ error=e; }
+  if(RESET) return;
+  if(!s){
+    if(rc) rc.auth.dispose().catch(()=>{});
+    if(serverFault(error)) showReset({kind:"retry",offline:offline(error),at:at,again:()=>{ RESET=null; return resumeReset(); }},true);
+    else dropReset();
+    return;
+  }
+  const r=await resetForm(rc,s,at);
+  if(!RESET) showReset(r,true);
+}
+function renderReset(body){
+  const r=RESET, h=t=>'<h2 id="acctTitle" style="margin:0 0 .3rem;font-size:1.15rem;overflow-wrap:anywhere">'+t+'</h2>',
+    p=t=>'<p class="muted" style="margin:0 0 .8rem;font-size:.85rem;overflow-wrap:anywhere">'+t+'</p>',
+    row='<div style="display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:.8rem">',
+    shut='<button type="button" class="btn btn-ghost" data-acct-close>Close</button>';
+  if(r.kind==="checking"){ body.innerHTML=h("Checking your link")+'<p class="muted" role="status" style="margin:0;font-size:.85rem">This takes a moment.</p>'+row+shut+'</div>'; return; }
+  if(r.kind==="done"){ body.innerHTML=h(r.title)+'<div role="status">'+p(r.text)+'</div>'+row+'<button type="button" class="btn btn-primary" data-acct-close>Close</button></div>'; return; }
+  if(r.kind==="retry"){
+    body.innerHTML=h("We could not check your link")+p((r.offline?"Check your connection and try again.":"The sign-in service had a problem. Wait a minute and try again.")+" Keep this page open, because the link only works once.")+row+shut+
+      '<button type="button" class="btn btn-primary" id="acctRetry">Try again</button></div>';
+    $("acctRetry").addEventListener("click",()=>resetTooOld(r)?openAccount():r.again()); return;
+  }
+  if(r.kind==="ask"){
+    /* Two buttons of one kind, and the focus lands on No. */
+    body.innerHTML=h("Sign in as "+esc(r.email)+"?")+
+      (r.saved?p("Your new password is saved."):"")+
+      p("The link you opened is for this account. If you sign in, any picks saved in this browser will be added to it.")+
+      p("If this is not your account, choose No. Nothing is added unless you choose Sign in.")+
+      '<div class="modal-err" id="acctErr" role="alert"></div>'+row+
+      '<button type="button" class="btn btn-ghost" id="acctNo">No</button>'+
+      '<button type="button" class="btn btn-ghost" id="acctYes">Sign in</button></div>';
+    $("acctNo").addEventListener("click",closeAccount);
+    $("acctYes").addEventListener("click",()=>{ if(r.busy) return; r.busy=true; $("acctNo").disabled=$("acctYes").disabled=true; return finishSignup(r,r.session,{why:"yes",id:r.session.user.id,here:""}); });
+    return;
+  }
+  if(r.kind==="dead"){
+    body.innerHTML=h("That link did not work")+
+      p(r.why||(r.expired?"It has expired or has already been used. ":"")+"Links work once and only for a short time. To set a new password, enter your email and we will send a new link.")+
+      (r.why?"":p("Confirming a new account? Try signing in first, because it may already be confirmed."))+
+      '<label for="acctEmail" style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">Email</label>'+
+      '<input id="acctEmail" type="email" inputmode="email" autocomplete="email" style="font-size:16px">'+
+      '<div class="modal-err" id="acctErr" role="alert"></div>'+row+
+      '<button type="button" class="btn btn-ghost" id="acctToSignin">Sign in</button>'+
+      '<button type="button" class="btn btn-primary" id="acctReset">Send a new link</button></div>';
+    $("acctReset").addEventListener("click",doReset);
+    $("acctEmail").addEventListener("keydown",e=>{ if(e.key==="Enter") doReset(); });
+    $("acctToSignin").addEventListener("click",()=>{ RESET=null; openAccount(); });
+    return;
+  }
+  /* The hidden email is for password managers, so they save against the right
+     account. No field has a name, so nothing could go into an address. */
+  body.innerHTML=h("Set a new password")+
+    p("For <b>"+esc(r.email)+"</b>. This account is shared with Gameweek Edge, so the new password works there too.")+
+    (r.other?p("You are signed in here as <b>"+esc(r.other)+"</b>. That account will not change."):"")+
+    (r.here===null?p("We could not check who is signed in here, so saving will not sign you in."):"")+
+    (r.here===""?p("Saving signs you in, and any picks saved in this browser will be added to that account. Not yours? Choose Cancel."):"")+
+    '<form id="acctNewForm" method="post" novalidate>'+
+    '<input type="email" autocomplete="username" readonly hidden id="acctNewFor">'+
+    '<label for="acctNew" style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">New password (min 6 characters)</label>'+
+    '<input id="acctNew" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" aria-describedby="acctErr" style="font-size:16px">'+
+    '<label style="display:flex;align-items:center;gap:.5rem;min-height:44px;font-size:.85rem"><input id="acctShow" type="checkbox" style="width:auto">Show password</label>'+
+    '<div class="modal-err" id="acctErr" role="alert" style="margin-top:0"></div>'+row+
+    '<button type="button" class="btn btn-ghost" id="acctCancel">Cancel</button>'+
+    '<button type="submit" class="btn btn-primary" id="acctSave">Save</button></div></form>';
+  $("acctNewFor").value=r.email;
+  $("acctNewForm").addEventListener("submit",e=>{ e.preventDefault(); return saveNewPass(); });
+  $("acctShow").addEventListener("change",()=>{ $("acctNew").type=$("acctShow").checked?"text":"password"; });
+  $("acctCancel").addEventListener("click",()=>{ dropReset(); closeAccount(); });
+  resetBusy(r);
+}
+function resetBusy(r){
+  const save=$("acctSave"), cancel=$("acctCancel"); if(!save) return;
+  save.disabled=cancel.disabled=!!r.busy; save.textContent=r.busy?"Saving":"Save";
+}
+async function saveNewPass(){
+  const r=RESET; if(!r||r.kind!=="form"||r.busy) return;
+  if(resetTooOld(r)){ openAccount(); return; }
+  const pass=$("acctNew").value||"", refused=m=>{ const f=$("acctNew"); acctErr(m); if(f){ f.setAttribute("aria-invalid","true"); f.focus(); } };
+  if(pass.length<6){ refused("Password must be at least 6 characters."); return; }
+  acctErr(""); $("acctNew").setAttribute("aria-invalid","false"); r.busy=true; resetBusy(r);
+  /* Save does what the words on screen say. If they are out of date, put them
+     right and let the person choose again. */
+  const now=await whoIsHere();
+  if(RESET!==r) return;
+  if(now.id!==r.here){
+    r.busy=false; setHere(r,now.id,now.email); redrawForm();
+    acctErr("Who is signed in here has changed. Read this again, then choose Save."); return;
+  }
+  let error=null, session=null;
+  try{
+    error=(await r.rc.auth.updateUser({password:pass})).error;
+    if(!error) session=(await r.rc.auth.getSession()).data.session;
+  }catch(e){ error=e; }
+  if(RESET!==r) return;
+  /* The window opens again if it was closed meanwhile: a password that did or
+     did not change is too important for a toast, which the phone's bottom bar
+     half covers. */
+  if(error){
+    r.busy=false; peopleChanged(SESSION);
+    if(error.name==="AuthSessionMissingError"||error.status===401||error.status===403||/^(session_|refresh_token_|bad_jwt|user_not_found)/.test(error.code||"")){
+      dropReset(); showReset({kind:"dead",expired:true},true);
+    }else{ if(!$("acctModal").classList.contains("show")) openAccount(); resetBusy(r);
+      const m=authWords(error,"We could not save that password. Try again in a few minutes.");
+      if(/^(same|weak)_password$/.test(error.code||"")) refused(m); else acctErr(m); }
+    return;
+  }
+  const a=session?await adopt(session,{why:"save",id:r.id,here:r.here}):{ok:false};
+  if(RESET!==r) return;
+  dropReset();
+  if(a.ask&&!a.unknown){ showReset({kind:"ask",session:session,email:r.email,saved:true},true); return; }
+  showReset({kind:"done",title:"Your new password is saved",text:
+    (a.other?"It is for "+esc(r.email)+". You are still signed in here as "+esc(a.other)+"."
+    :a.ok?"You are signed in as "+esc(r.email)+".":"Sign in with it to sync your picks.")+
+    " Use the same password on Gameweek Edge."},true);
+}
 async function doAuth(mode){
   if(!sb){ acctErr("Accounts are unavailable right now."); return; }
   const email=($("acctEmail").value||"").trim(), pass=$("acctPass").value||"";
@@ -6657,28 +7000,45 @@ async function doAuth(mode){
       if(error) throw error;
       closeAccount(); toast("Signed in");
     }else{
-      const {data,error}=await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:location.origin}});
+      const {data,error}=await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:AUTH_RETURN}});
       if(error) throw error;
       if(data.session) closeAccount();
-      else acctErr("Account created — check your email to confirm, then sign in.");
+      else{
+        signupAsked(email);
+        /* Supabase sends nothing to an address that already has an account, and
+           does not say so. These words are true either way. */
+        acctErr("If this address is new, look out for an email with a link to confirm it. Already have an account here or on Gameweek Edge? Sign in instead.",true);
+      }
     }
   }catch(e){ acctErr((e&&e.message)||"Something went wrong."); }
   finally{ btn.disabled=false; btn.textContent=label; }
 }
+/* ONE ANSWER for every outcome that could depend on the address. Supabase says
+   200 to an address with no account before it reaches the email limit or tries
+   to send, so over_email_send_rate_limit, "only request this after N seconds"
+   and a failed send only ever happen to an address that HAS one. The words are
+   advice, not a claim that something was sent, so they hold in every case.
+   over_request_rate_limit counts requests from here, whatever the address. */
 async function doReset(){
-  if(!sb) return;
-  const email=($("acctEmail").value||"").trim();
+  if(!sb){ acctErr("Accounts are unavailable right now."); return; }
+  const email=($("acctEmail").value||"").trim(), btn=$("acctReset");
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ acctErr("Enter your email above first."); return; }
-  try{ await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin}); acctErr("Password reset link sent — check your email."); }
-  catch(e){ acctErr((e&&e.message)||"Could not send reset email."); }
+  if(btn.disabled) return;
+  acctErr(""); btn.disabled=true;
+  let error=null;
+  try{ error=(await sb.auth.resetPasswordForEmail(email,{redirectTo:AUTH_RETURN})).error; }catch(e){ error=e; }
+  btn.disabled=false;
+  if(error&&(offline(error)||error.code==="over_request_rate_limit")) acctErr(authWords(error,""));
+  else acctErr("If that address has an account, look out for an email with a reset link. If nothing arrives in a few minutes, check your junk folder, then try again in an hour.",true);
 }
 async function doSignOut(){
   if(sb) try{ await sb.auth.signOut(); }catch(e){}
-  SESSION=null; SYNCED_UID=null; updateAcctUI(); closeAccount(); toast("Signed out");
+  dropReset(); forgetAsked(); SESSION=null; SYNCED_UID=null; updateAcctUI(); closeAccount(); toast("Signed out");
 }
 $("acctBtn").addEventListener("click",openAccount);
 $("acctModal").addEventListener("click",e=>{ if(e.target.id==="acctModal"||e.target.closest("[data-acct-close]")) closeAccount(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeAccount(); });
+document.addEventListener("visibilitychange",sweepReset);
 
 function toast(msg){
   let t=document.getElementById("plbToast");

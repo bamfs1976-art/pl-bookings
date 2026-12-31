@@ -1,7 +1,7 @@
 {
   "name": "Flag & Card",
   "short_name": "Flag & Card",
-  "description": "Booking risk across the Premier League, Championship, La Liga and Serie A. Opens on today's matches ranked by expected cards, with a desk per division behind it.",
+  "description": "Booking risk across the Premier League, Championship, La Liga and Serie A. Opens on the day's standouts, with every match ranked by expected cards and a desk per division behind them.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

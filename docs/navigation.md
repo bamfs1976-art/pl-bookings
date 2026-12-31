@@ -4,7 +4,9 @@
 
 ## Getting between the desks
 
-There is a **league switcher** on every page, sticky under the topbar, marking the desk you are on. It has twelve entries: Today's matches, Accas, Derbies, Track record, Most booked, Corners, the four league desks, Champions League and the season calendar.
+There is a **league switcher** on every page, sticky under the topbar, marking the desk you are on. It has thirteen entries: Home, Today's matches, Corners, Accas, Derbies, Track record, Most booked, the four league desks, Champions League and the season calendar.
+
+**`/` is the day's standouts and `/matches` is the match list.** The list was at `/` until 30 December 2026. An old link to `/` keeps its place: `/#d=2026-12-31` opens that date on `/matches`, `/#all` opens `/today`, `/#accas` opens `/accas`, and the older Premier League links (`/#p=...`, `/#guide`) open `/pl`. `today.html` forwards them itself, because a redirect rule never sees what follows the `#`. `check-home.mjs` holds each one.
 
 **Corners has four addresses behind one entry**: `/corners` (matches), `/corners/accas`, `/corners/clubs` and `/corners/method`, all served by `corners.html`, with tabs of their own under the page heading. All four mark the same switcher entry, through the named `CHILD_ROUTES` map in `check-nav.mjs`. The chosen league, line and number of legs are kept in the address (`?lg=PL&c=ARS`, `?line=9.5&folds=8`).
 
