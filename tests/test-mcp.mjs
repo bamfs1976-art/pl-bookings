@@ -252,6 +252,7 @@ const PLM = globalThis.PLModel.create({
   model: A.loadConsts('data/model.js', ['CARD_MODEL']).CARD_MODEL,
   sim: A.loadConsts('data/sim_model.js', ['SIM_MODEL']).SIM_MODEL,
   refs: PLD.REFS, players: PLD.PL_PLAYERS,
+  ledger: A.loadConsts('data/pl_bookings.js', ['PL_BOOKINGS']).PL_BOOKINGS,
   magnet: (() => {
     const fx = A.loadConsts('data/pl_fixtures.js', ['PL_FIXTURES']).PL_FIXTURES;
     const st = A.loadConsts('data/pl_fxstats.js', ['PL_FXSTATS']).PL_FXSTATS;

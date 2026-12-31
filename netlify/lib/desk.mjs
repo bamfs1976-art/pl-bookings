@@ -95,10 +95,14 @@ function league(code) {
     /* Built exactly as /today builds it (today.html, L.pl). */
     const st = A.loadConsts('data/pl_fxstats.js', ['PL_FXSTATS']).PL_FXSTATS || {};
     plDraw = C.drawTable(fixtures, st);
+    /* Who has played this season. Missing or unreadable, everyone keeps the
+       minutes in the squad file, as on the pages. */
+    let ledger = null;
+    try { ledger = A.loadConsts('data/pl_bookings.js', ['PL_BOOKINGS']).PL_BOOKINGS; } catch (_) { ledger = null; }
     pl = globalThis.PLModel.create({
       model: A.loadConsts('data/model.js', ['CARD_MODEL']).CARD_MODEL,
       sim: A.loadConsts('data/sim_model.js', ['SIM_MODEL']).SIM_MODEL,
-      refs, players, magnet: (opp) => C.magnetFactor(plDraw, opp).value,
+      refs, players, ledger, magnet: (opp) => C.magnetFactor(plDraw, opp).value,
     });
   }
   const v = {
@@ -371,6 +375,9 @@ export function playerCheck(name, code) {
     inputs = {
       engine: 'Premier League page model (assets/plmodel.js): season base price, then referee, derby, venue, game state, opponent and ban terms on the odds scale, then his share of the match',
       minutes: p.min, yellows: p.yc,
+      /* `minutes` is what his rate comes from. For a man up from the Championship
+         that is last season, and his share of a match is not. */
+      ...(g.pl.shareMin(p) === p.min ? {} : { minutes_counted: g.pl.shareMin(p) }),
       minutes_weight: row && row.full > 0 ? r4(row.prob / row.full) : null,
       base_prob: row ? r4(g.pl.pModelBase(p)) : null,
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,

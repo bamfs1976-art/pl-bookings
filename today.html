@@ -1112,7 +1112,7 @@
          cards drawn, from this season's finished fixtures. */
       var plDraw = (C.drawTable && L.fxstats) ? C.drawTable(L.fixtures, L.fxstats) : null;
       L.pl = window.PLModel.create({
-        model: L.model, sim: L.sim, refs: L.refs, players: L.players,
+        model: L.model, sim: L.sim, refs: L.refs, players: L.players, ledger: L.bookings,
         magnet: function (opp) { return plDraw ? C.magnetFactor(plDraw, opp).value : 1; }
       });
       return;
@@ -1219,16 +1219,19 @@
      page's totals, or beside the other leagues, it reads too high.
      A plmodel.js from before the last release has a board with no names on it. Then
      the same sum is done here with the same functions, so the two never mix. */
-  function inMatch(short, board, cands, roles, players) {
+  function inMatch(short, board, cands, roles, players, shareMin) {
     var ps, all;
     if (board && board.all) { ps = board.ps; all = board.all; } else {
-      var mine = cands.filter(function (c) { return c.p.c === short; });
+      var mins = shareMin || function (p) { return p.min; };
+      var mine = cands.filter(function (c) {
+        return c.p.c === short && (!shareMin || mins(c.p) > 0 || !!(roles && roles[c.p.n]));
+      });
       var full = mine.map(function (c) { return c.prob; });
       var named = mine.map(function (c) { return (roles && roles[c.p.n]) || null; });
       ps = roles
         ? C.fillUnknownStarter(C.lambdasFromWeights(full, C.xiWeights(named, C.unknownStarters(roles))),
             named, roles, C.unlistedScale(roles, short, players))
-        : C.matchLambdas(full, mine.map(function (c) { return c.p.min; }));
+        : C.matchLambdas(full, mine.map(function (c) { return mins(c.p); }));
       all = mine.map(function (c, i) { return { p: c.p, prob: ps[i], full: c.prob }; });
     }
     all = all.slice().sort(function (a, b) { return b.prob - a.prob; });
@@ -3233,7 +3236,7 @@
         .filter(function (c) { return c.p.c === short; });
       if (!cands.length) return null;
       /* ONE BASIS ACROSS THE TIE, by the rule price() uses for a league match. */
-      return inMatch(short, null, cands, null, L.players);
+      return inMatch(short, null, cands, null, L.players, L.pl.shareMin);
     }
     return sideProbs(L, short, f, null);
   }

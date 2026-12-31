@@ -148,7 +148,7 @@ ok('a row carries the chance it shows, and a player card uses the Premier League
    which has no live feed. */
 {
   const live = PLAYERS.map((p, i) => ({ ...p, ...(i % 4 === 1 ? { live: { st: 'i', min: 900, yc: 9 } } : { live: { st: 'a', min: 1100, yc: 7 } }), yLive: 0.7, rLive: 3, liveRate: true, liveFouls: true, fLive: 3, fMinLive: 1100 }));
-  const box = vm.createContext({ PLDCore: C, PL_PLAYERS: live, MODEL, SIM: null, SIM_MODEL: null, REFS, XI_SHEETS: null, window: { PLModel }, PLModel, plMagnet: () => ({ value: 1 }), refNameFor: () => REF.n, refIsAppointed: () => true, PL_FIXTURES: [FX], CARD_MODEL: MODEL, PL_CARD_MODEL: null });
+  const box = vm.createContext({ PLDCore: C, PL_PLAYERS: live, MODEL, SIM: null, SIM_MODEL: null, REFS, XI_SHEETS: null, window: { PLModel }, PLModel, plMagnet: () => ({ value: 1 }), refNameFor: () => REF.n, refIsAppointed: () => true, PL_FIXTURES: [FX], CARD_MODEL: MODEL, PL_CARD_MODEL: null, PL_LEDGER: null });
   box.window.CARD_MODEL = MODEL; box.window.SIM_MODEL = null;
   box.gwCandidates = () => live.map((p) => ({ p, prob: 0.5 }));
   box.fixtureMeta = () => ({ h: 'AAA', a: 'BBB', ref: REF, rf: 1.1, derby: false, sim: null, heat: 4, board: { expected: 4.321, over: {}, bothCarded: 0.8, bothTwo: 0.5 } });

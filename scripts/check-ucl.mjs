@@ -184,7 +184,7 @@ if (existsSync(refsPath)) {
   assert.ok(i >= 0, 'today.html has no europeSide()');
   const body = page.slice(i, page.indexOf('function uclTitle(', i));
   const rule = page.slice(page.indexOf('function inMatch('), page.indexOf('function price('));
-  assert.ok(/return inMatch\(short, null, cands, null, L\.players\)/.test(body) && /prob:\s*ps\[i\]/.test(rule),
+  assert.ok(/return inMatch\(short, null, cands, null, L\.players, L\.pl\.shareMin\)/.test(body) && /prob:\s*ps\[i\]/.test(rule),
     'europeSide() no longer lists Premier League players at their minute-share ' +
     'chance (ps[i]): the European board is back to mixing full-90 and minute bases');
   assert.ok(!/top:\s*cands\.slice\(/.test(body),

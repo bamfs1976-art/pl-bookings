@@ -31,7 +31,7 @@ import assert from 'node:assert';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const index = readFileSync(join(root, 'index.html'), 'utf8');
-const need = ['pl_data.js', 'pl_fixtures.js', 'model.js', 'sim_model.js'];
+const need = ['pl_data.js', 'pl_fixtures.js', 'model.js', 'sim_model.js', 'pl_bookings.js'];
 for (const f of need) {
   if (!existsSync(join(root, 'data', f))) {
     console.log(`check-heat: data/${f} not built yet — skipping.`);
@@ -89,10 +89,11 @@ for (const f of need) {
 const G = vm.runInContext(`({
   CLUBS, REFS, PLAYERS: PL_PLAYERS, FIX: PL_FIXTURES, PLModel, C: PLDCore,
   MODEL: typeof MODEL !== 'undefined' ? MODEL : null,
+  LEDGER: PL_BOOKINGS,
   SIM: typeof SIM_MODEL !== 'undefined' ? SIM_MODEL : null
 })`, ctx);
 
-const M = G.PLModel.create({ model: G.MODEL, sim: G.SIM, refs: G.REFS, players: G.PLAYERS });
+const M = G.PLModel.create({ model: G.MODEL, sim: G.SIM, refs: G.REFS, players: G.PLAYERS, ledger: G.LEDGER });
 const clubBy = Object.fromEntries(G.CLUBS.map((c) => [c.short, c]));
 const refBy = Object.fromEntries(G.REFS.map((r) => [r.n, r]));
 const CA_MEDIAN = Number(/const CA_MEDIAN=([\d.]+);/.exec(index)[1]);
