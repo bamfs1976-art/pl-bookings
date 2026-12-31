@@ -489,7 +489,7 @@
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
     });
   };
-  var n1 = function (x) { return x == null ? '—' : (Math.round(x * 10) / 10).toFixed(1); };
+  var n1 = function (x) { return x == null ? '—' : Number(x).toFixed(1); };
   var n2 = function (x) { return x == null ? '—' : (Math.round(x * 100) / 100).toFixed(2); };
   var pct = function (x) { return x == null ? '—' : (x * 100).toFixed(1) + '%'; };
 

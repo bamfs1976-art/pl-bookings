@@ -1002,13 +1002,12 @@
        core.js — which is also what excludes an official BORROWED from another
        division, whose matches belong to that league's baseline and not this
        one's. See data/cross_refs.py. */
-    L.leagueYpg = C.leagueRates(L.refs).avgYpg;
+    L.leagueRates = C.leagueRates(L.refs);
   }
 
-  function refFactor(L, ref) {
-    if (!ref || !L.leagueYpg || ref.ypg == null) return 1;
-    return Math.max(0.75, Math.min(1.30, ref.ypg / L.leagueYpg));
-  }
+  /* The one rule every page uses, so a match has one total wherever it is
+     shown: this season's record, pulled towards the league's average. */
+  function refFactor(L, ref) { return ref ? C.refCardFactor(ref, L.leagueRates, {}) : 1; }
 
   /* The confirmed team sheets, when a harvest has landed one. Absent is the
      ordinary state — sheets publish about an hour before kick-off — and an

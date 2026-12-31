@@ -712,6 +712,45 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
     'the maternal surname, and no two officials share a cell');
 }
 
+/* ---- the COMBINED page weighs a referee by the desks' rule ---------------- */
+/*
+ * The rule changed on 13 December 2026: this season's record, pulled towards
+ * the league. today.html kept its own copy of the older one, a bare rate over
+ * the league's, for the three leagues outside the Premier League. So the front
+ * page had Birmingham v Portsmouth at 5.1 cards and the Championship page had
+ * 4.6. Made-up officials, run through each page's own function.
+ */
+{
+  const C = coreOf();
+  const rates = { avgYpg: 4, avgCpf: 0.2 };
+  const officials = [null, { n: 'No games', matches: 0, ypg: null, sy: 0, sl: 4 },
+    { n: 'Two hot games', matches: 2, ypg: 8, sy: 16, sl: 4 }, { n: 'Nine games', matches: 9, ypg: 4.78, sy: 43, sl: 3.83, cpf: 0.23 },
+    { n: 'Lenient', matches: 12, ypg: 2.5, sy: 30, sl: 4 }, { n: 'An older row', matches: 30, ypg: 5, cpf: 0.2 }];
+  for (const [file, call] of [['today.html', 'refFactor(L, ref)'], ['eflc.html', 'refFactor(ref)'], ['laliga.html', 'refFactor(ref)'], ['seriea.html', 'refFactor(ref)']]) {
+    const src = readFileSync(join(root, file), 'utf8');
+    const at = src.indexOf(`function ${call}`);
+    assert.ok(at > 0, `${file} no longer has ${call}, so this check cannot see how it weighs a referee`);
+    const one = src.slice(at, src.indexOf('\n', at)).trim();
+    const fn = one.endsWith('}') ? one : src.slice(at, src.indexOf('\n  }', at) + 4);
+    const ctx = { C, LEAGUE: rates, L: { leagueRates: rates, leagueYpg: rates.avgYpg }, ref: null, Math };
+    vm.createContext(ctx); vm.runInContext(fn, ctx);
+    for (const ref of officials) {
+      ctx.ref = ref;
+      assert.equal(vm.runInContext(call, ctx), ref ? C.refCardFactor(ref, rates, {}) : 1,
+        `${file} weighs "${ref ? ref.n : 'nobody'}" by its own rule and not by PLDCore.refCardFactor, so its card totals differ from the other pages`);
+    }
+  }
+}
+
+/* The same total has to read the same too. 3.65 was 3.7 on a league page and
+   3.6 everywhere else, because the two rounded an exact half differently. */
+for (const file of ['today.html', 'eflc.html', 'laliga.html', 'seriea.html']) {
+  const line = readFileSync(join(root, file), 'utf8').split('\n').find((l) => /^\s*(var n1 = function|function n1)\b/.test(l));
+  assert.ok(line, `${file} no longer has n1, which prints a match's expected cards`);
+  const n1 = vm.runInNewContext(`${line}; n1`);
+  for (const v of [3.65, 4.55, 2.25, 3.14, 0]) assert.equal(n1(v), v.toFixed(1), `${file} prints ${v} as ${n1(v)}, and the share cards print ${v.toFixed(1)}`);
+}
+
 /* ---- the COMBINED page resolves an appointment too ----------------------- */
 /*
  * EVERY PAGE THAT PRICES A FIXTURE, not just the three desks. today.html was
