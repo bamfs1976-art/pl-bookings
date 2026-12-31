@@ -1112,7 +1112,7 @@
          cards drawn, from this season's finished fixtures. */
       var plDraw = (C.drawTable && L.fxstats) ? C.drawTable(L.fixtures, L.fxstats) : null;
       L.pl = window.PLModel.create({
-        model: L.model, sim: L.sim, refs: L.refs, players: L.players, ledger: L.bookings,
+        model: L.model, sim: L.sim, refs: L.refs, players: L.players, ledger: L.bookings, fixtures: L.fixtures,
         magnet: function (opp) { return plDraw ? C.magnetFactor(plDraw, opp).value : 1; }
       });
       return;
@@ -1138,6 +1138,10 @@
        division, whose matches belong to that league's baseline and not this
        one's. See data/cross_refs.py. */
     L.leagueRates = C.leagueRates(L.refs);
+    /* The minutes a player's share of a match comes from: this season's, for a
+       man up from the division below too. His rate above keeps the old ones. */
+    L.shareMin = typeof C.shareMinutes === 'function'
+      ? C.shareMinutes(L.players, L.bookings, L.fixtures) : function (p) { return p.min; };
   }
 
   /* The one rule every page uses, so a match has one total wherever it is
@@ -1165,8 +1169,11 @@
   }
 
   function sideProbs(L, short, factor, roles, opponent) {
+    /* A man with no minutes this season is in no list and no total, unless both
+       team sheets are in and his has him. */
+    var mins = L.shareMin || function (p) { return p.min; };
     var squad = L.players.filter(function (p) {
-      return p.c === short && p._y90 != null;
+      return p.c === short && p._y90 != null && (mins(p) > 0 || !!(roles && roles[p.n]));
     });
     if (!squad.length) return null;
     /* THE ONLY BRANCH. Without a sheet this is the identical call it always
@@ -1177,7 +1184,7 @@
     var named = squad.map(function (p) { return (roles && roles[p.n]) || null; });
     var w = roles
       ? C.xiWeights(named, C.unknownStarters(roles))
-      : C.minuteWeights(squad.map(function (p) { return p.min; }), 11);
+      : C.minuteWeights(squad.map(mins), 11);
     var rows = squad.map(function (p, i) {
       var lam = C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: factor, opponent: opponent });
       return { p: p, prob: C.pCardFromLambda(lam) || 0 };

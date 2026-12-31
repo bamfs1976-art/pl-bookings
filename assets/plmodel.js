@@ -56,9 +56,10 @@
     var MAGNET = typeof opts.magnet === 'function' ? opts.magnet : null;
     /* The minutes a player's share of a match comes from (PLDCore.shareMinutes).
        opts.ledger is the bookings ledger, which knows who has played this season.
-       Without it every row's own minutes are used, as before. */
+       Without it every row's own minutes are used, as before. opts.fixtures says
+       which season is being played, so last season's ledger is not read as this. */
     var shareMin = C && typeof C.shareMinutes === 'function'
-      ? C.shareMinutes(PLAYERS, opts.ledger) : function (p) { return p.min; };
+      ? C.shareMinutes(PLAYERS, opts.ledger, opts.fixtures) : function (p) { return p.min; };
     var CALIB = opts.calib || (C && C.calibrate ? C.calibrate(PLAYERS) : null);
 
     /* Only use the v2 model when BOTH the parameters and the v2 pure

@@ -4360,7 +4360,7 @@ function suspFlagInline(p){
    PLDCore.shareMinutes. Not the live feed's, which the others do not have. */
 let PL_SHARE=null;
 function plShareMin(p){
-  if(!PL_SHARE) PL_SHARE=typeof PLDCore.shareMinutes==="function"?PLDCore.shareMinutes(PL_PLAYERS,PL_LEDGER):q=>q.min;
+  if(!PL_SHARE) PL_SHARE=typeof PLDCore.shareMinutes==="function"?PLDCore.shareMinutes(PL_PLAYERS,PL_LEDGER,typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:null):q=>q.min;
   return PL_SHARE(p);
 }
 /* A man with no minutes this season is on no match list, unless both team sheets are
@@ -4802,7 +4802,7 @@ function recentCards(short,n){
 let PL_CARD_MODEL=null;
 function plCardModel(){
   if(!PL_CARD_MODEL) PL_CARD_MODEL=PLModel.create({
-    model:window.CARD_MODEL, sim:window.SIM_MODEL, refs:REFS, ledger:PL_LEDGER, magnet:opp=>plMagnet(opp).value,
+    model:window.CARD_MODEL, sim:window.SIM_MODEL, refs:REFS, ledger:PL_LEDGER, fixtures:typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:null, magnet:opp=>plMagnet(opp).value,
     players:PL_PLAYERS.map(p=>{
       const q=Object.assign({},p,{row:p,liveRate:false,liveFouls:false});
       ["live","yLive","rLive","fLive","fMinLive"].forEach(k=>{ delete q[k]; });

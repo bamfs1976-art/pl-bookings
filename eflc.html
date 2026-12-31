@@ -355,7 +355,10 @@
       <ul>
         <li><span class="pill eflc">EFLC</span> 2026-27 Championship form. Same division, directly comparable.</li>
         <li><span class="pill l1">L1</span> On a player: a 2025-26 League One record. Flagged because a foul rate
-        earned in a lower division is not the same evidence as one earned here. In the club table it only marks a
+        earned in a lower division is not the same evidence as one earned here. His minutes there are not counted
+        here once this season is under way. If he has not played for his club since, he is not on a match's
+        list, unless both team sheets are out and his has him.
+        In the club table it only marks a
         club that was not in the Championship last season, promoted or relegated.</li>
         <li><span class="pill new">NEW</span> No usable record: minutes too few, or no fouls data. Rates
         are blank rather than zero, because “unknown” and “never fouls” are different claims.</li>
@@ -1170,7 +1173,7 @@
   /* Squad probabilities for one club, weighted by the chance of playing.
      A fringe player is not a starter, and counting his full-match card
      chance would inflate every total. minuteWeights spreads an XI across
-     the squad by last season's minutes; the weight becomes expected minutes,
+     the squad by the minutes they have played; the weight becomes expected minutes,
      which is what the hazard model takes. */
   /* The confirmed team sheets, when a harvest has landed one. Absent is the
      ordinary state — sheets publish about an hour before kick-off — and an
@@ -1190,8 +1193,17 @@
     return C.lineupRoles(sheet[short], squad);
   }
 
+  /* The minutes a player's share of a match comes from: this season's, for a man
+     up from the division below too (PLDCore.shareMinutes). His rate keeps the old
+     ones. A man with none is in no match list and no total, unless both team
+     sheets are in and his has him. */
+  var shareMin = typeof C.shareMinutes === 'function'
+    ? C.shareMinutes(PLAYERS, LEDGER, FIXTURES) : function (p) { return p.min; };
+
   function sideProbs(short, factor, roles) {
-    var squad = PLAYERS.filter(function (p) { return p.c === short && p._y90 != null; });
+    var squad = PLAYERS.filter(function (p) {
+      return p.c === short && p._y90 != null && (shareMin(p) > 0 || !!(roles && roles[p.n]));
+    });
     if (!squad.length) return { ps: [], top: [] };
     /* THE ONLY BRANCH. With no roles this is the weighting that has always
        run, reached by the same call with the same arguments — a fixture with
@@ -1199,7 +1211,7 @@
     var named = squad.map(function (p) { return (roles && roles[p.n]) || null; });
     var w = roles
       ? C.xiWeights(named, C.unknownStarters(roles))
-      : C.minuteWeights(squad.map(function (p) { return p.min; }), 11);
+      : C.minuteWeights(squad.map(shareMin), 11);
     var rows = squad.map(function (p, i) {
       var expMin = Math.max(0, w[i]) * 90;
       var lam = C.cardLambda(p._y90, expMin, { ref: factor });

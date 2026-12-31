@@ -253,10 +253,13 @@ ok('the connector gives the page\'s chance, and the full-match one under its own
   const files = readdirSync(root).filter((f) => f.endsWith('.html'));
   for (const f of files) {
     const text = read(f).replace(/\s+/g, ' ');
-    for (const m of text.matchAll(/percentages[^.]{0,60}compare directly/g)) {
-      const near_ = text.slice(Math.max(0, m.index - 260), m.index + 420);
+    /* In any words: "compare directly", "directly comparable", "compared directly".
+       Two lines
+       are about other things: rates from one division, and yellows in two places. */
+    for (const m of text.replace(/Same division, directly comparable\.|so the two numbers are directly comparable\./g, (x) => ' '.repeat(x.length)).matchAll(/compar\w*\s+(?:\w+\s+){0,2}directly|directly\s+(?:\w+\s+)?compar/gi)) {
+      const near_ = text.slice(m.index, m.index + 330);
       assert.ok(f !== 'index.html', '/pl says its percentages compare directly with another league');
-      assert.ok(/chanceNote\(\)/.test(near_) || /the Premier League page[^.]*full match/i.test(near_), `${f}: says the percentages compare directly, and not that the Premier League page's do not`);
+      assert.ok(/^[^;]{0,60}chanceNote\(\)/.test(near_) || /the Premier League page[^.]*full match/i.test(near_), `${f}: says the percentages compare directly, and not that the Premier League page's do not`);
     }
   }
   const tour = /sel:"\.leaguebar"[^\n]*/.exec(read('index.html'))[0];

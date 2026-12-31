@@ -90,23 +90,25 @@ function league(code) {
   const injConst = L.players.replace('_PLAYERS', '_INJURIES');
   let injuries = [];
   try { injuries = A.loadConsts(L.data.replace('_data.js', '_injuries.js'), [injConst])[injConst] || []; } catch (_) { injuries = []; }
+  /* Who has played this season. Missing or unreadable, the squad file goes by
+     itself, as on the pages. */
+  let ledger = null;
+  const bookConst = L.players.replace('_PLAYERS', '_BOOKINGS');
+  try { ledger = A.loadConsts(L.data.replace('_data.js', '_bookings.js'), [bookConst])[bookConst] || null; } catch (_) { ledger = null; }
   let pl = null, plDraw = null;
   if (code === 'PL') {
     /* Built exactly as /today builds it (today.html, L.pl). */
     const st = A.loadConsts('data/pl_fxstats.js', ['PL_FXSTATS']).PL_FXSTATS || {};
     plDraw = C.drawTable(fixtures, st);
-    /* Who has played this season. Missing or unreadable, everyone keeps the
-       minutes in the squad file, as on the pages. */
-    let ledger = null;
-    try { ledger = A.loadConsts('data/pl_bookings.js', ['PL_BOOKINGS']).PL_BOOKINGS; } catch (_) { ledger = null; }
     pl = globalThis.PLModel.create({
       model: A.loadConsts('data/model.js', ['CARD_MODEL']).CARD_MODEL,
       sim: A.loadConsts('data/sim_model.js', ['SIM_MODEL']).SIM_MODEL,
-      refs, players, ledger, magnet: (opp) => C.magnetFactor(plDraw, opp).value,
+      refs, players, ledger, fixtures, magnet: (opp) => C.magnetFactor(plDraw, opp).value,
     });
   }
   const v = {
     L, players, fixtures, refs, clubs: d.CLUBS || [], sheets, injuries, pl, plDraw,
+    shareMin: pl ? pl.shareMin : C.shareMinutes(players, ledger, fixtures),
     avgs: A.leagueAverages(refs), leagueRed: C.leagueRedRate(refs),
     derbies: A.derbySet(code), boost: A.DERBY_BOOST_FOR(code),
   };
@@ -172,17 +174,17 @@ function sidePrice(g, fx, club, useXi = true) {
     return { ctx, magnet: C.magnetFactor(g.plDraw, opp).value, rows, ps: side.ps, xi: !!roles, roles };
   }
   const magnet = A.magnetFor(g.L, g.fixtures, fx, opp).value;
-  if (!r) return { ctx, magnet, rows: A.sideTop(g.players, club, ctx.factor, magnet, g.L.code, fx.r), xi: false, roles: null };
-  /* sideTop with the named XI's minutes in place of last season's: the one
-     substitution the pages make when a sheet lands (today.html sideProbs). */
-  const squad = g.players.filter((p) => p.c === club && p._y90 != null);
-  const w = sheetWeights(squad, r);
+  /* The pages' sideProbs (today.html): his share of the match is this season's
+     minutes, or the named XI's once the sheets are in. A man with no minutes this
+     season is on no list and in no total unless the sheet names him. */
+  const squad = g.players.filter((p) => p.c === club && p._y90 != null && (g.shareMin(p) > 0 || !!(r && r[p.n])));
+  const w = r ? sheetWeights(squad, r) : C.minuteWeights(squad.map(g.shareMin), 11);
   const rows = squad.map((p, i) => ({
-    p, role: r[p.n] || null, weight: w[i],
+    p, ...(r ? { role: r[p.n] || null } : {}), weight: w[i],
     prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90,
       { ref: ctx.factor, opponent: magnet, ban: C.banRiskFactor(p.lyc, fx.r, g.L.code) })) || 0,
   })).sort((a, b) => b.prob - a.prob);
-  return { ctx, magnet, rows, xi: true, roles };
+  return { ctx, magnet, rows, xi: !!r, roles };
 }
 export const _price = sidePrice;
 /* The chances a side's totals are added up from. Every row allows for his minutes
@@ -369,15 +371,16 @@ export function playerCheck(name, code) {
   const isOut = !!avail && avail.status === 'OUT';
   const rated = !isOut && !!row && (g.pl ? prob != null : p._y90 != null);
   const isHome = fx.h === p.c;
+  /* `minutes` is what his rate comes from. For a man up from the division below
+     that is last season, and his share of a match is not. */
+  const counted = g.shareMin(p) === p.min ? {} : { minutes_counted: g.shareMin(p) };
   let inputs;
   if (g.pl) {
     const sim = g.pl.simFor(fx.h, fx.a);
     inputs = {
       engine: 'Premier League page model (assets/plmodel.js): season base price, then referee, derby, venue, game state, opponent and ban terms on the odds scale, then his share of the match',
       minutes: p.min, yellows: p.yc,
-      /* `minutes` is what his rate comes from. For a man up from the Championship
-         that is last season, and his share of a match is not. */
-      ...(g.pl.shareMin(p) === p.min ? {} : { minutes_counted: g.pl.shareMin(p) }),
+      ...counted,
       minutes_weight: row && row.full > 0 ? r4(row.prob / row.full) : null,
       base_prob: row ? r4(g.pl.pModelBase(p)) : null,
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,
@@ -387,12 +390,10 @@ export function playerCheck(name, code) {
       opponent_magnet: r4(magnet), ban_factor: g.pl.banFactor(p, fx.r),
     };
   } else {
-    const squad = g.players.filter((x) => x.c === p.c && x._y90 != null);
-    const w = sp.xi ? null : C.minuteWeights(squad.map((x) => x.min), 11);
     inputs = {
       engine: sp.xi ? 'season rate shrunk to his position, over the confirmed XI\'s minutes' : 'season rate shrunk to his position, over his expected minutes',
-      minutes: p.min, yellows: p.yc, y90_shrunk: p._y90 == null ? null : r4(p._y90),
-      minutes_weight: row ? r4(sp.xi ? row.weight : w[squad.indexOf(p)]) : null,
+      minutes: p.min, yellows: p.yc, ...counted, y90_shrunk: p._y90 == null ? null : r4(p._y90),
+      minutes_weight: row ? r4(row.weight) : null,
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,
       derby: ctx.derby, derby_boost: ctx.derby ? g.boost : 1,
       opponent_magnet: r4(magnet), ban_factor: C.banRiskFactor(p.lyc, fx.r, pick.lc),
