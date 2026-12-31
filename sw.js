@@ -3,7 +3,7 @@
    cache-first. Live FPL data (/api/fpl/*) and Supabase calls are never
    touched here — the app's own data layer decides what is fresh vs cached. */
 
-const VERSION = 'plb-v46';
+const VERSION = 'plb-v48';
 /* Every desk, not just the Premier League one. The shell decides what opens
    with no connection: installed on a phone, a page missing from here is a
    blank screen on the Underground even though it works perfectly on wifi.
@@ -182,10 +182,13 @@ self.addEventListener('fetch', (e) => {
     /\.(?:js|css|html|webmanifest)$/.test(p);
 
   if (isCode) {
+    /* Kept without the #part. The worker is given the whole address, and an
+       emailed account link carries its sign-in token there. */
+    const key = url.hash ? url.href.slice(0, -url.hash.length) : req;
     e.respondWith(
       fetch(req).then((res) => {
         const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+        caches.open(VERSION).then((c) => c.put(key, copy)).catch(() => {});
         return res;
       /* Last resort is `/` — the home page. It used to be '/index.html', which
          WAS the home page until today's matches took that URL; leaving it

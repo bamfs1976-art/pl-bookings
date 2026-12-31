@@ -663,6 +663,12 @@ jobs:
       - name: The match page and its states
         run: node scripts/check-match-page.mjs
 
+      # A reset or confirmation link that lands on a page which cannot use it, a
+      # refusal reported as "sent", or a sign-in token left in the address, the
+      # history or the offline copy. The real client runs over a made-up network.
+      - name: Emailed account links (password reset and sign-up)
+        run: node scripts/check-accounts.mjs
+
       # The old name in a title, a card or a notification, or the new one in a
       # storage key, a table or the connector's id, which would lose what
       # readers have saved with no error anywhere.
