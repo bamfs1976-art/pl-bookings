@@ -4832,8 +4832,12 @@ function plCards(fixtures){
     clubBy:CLUBMAP, palette:CLUB_COLOURS, fixtures,
     fxstats:typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:null,
     price:f=>f.live?plPricedRow(f.live,undefined,true):null,
-    /* Who is out comes from the list /cards reads, so the two name
-       the same men. That list marks them, so the rows leave nobody out. */
+    /* The rows leave nobody out, so the card can mark who is. He is out if the
+       live feed says so, or if the list /cards reads does. */
+    injuries:()=>PL_PLAYERS.filter(p=>p.live&&"isu".includes(p.live.st))
+      .flatMap(p=>fixtures.filter(f=>f.h===p.c||f.a===p.c)
+        .map(f=>({c:p.c,n:p.n,type:"Missing Fixture",reason:p.live.news,fx:f.id})))
+      .concat(window.PLDShare.injuriesOf("PL")||[]),
     sheets:XI_SHEETS,
     /* The last-5 strips and the referee's season, for the stat sheet. */
     formOf:plForm,

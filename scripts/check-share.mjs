@@ -954,6 +954,18 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
   assert.deepEqual([...names_(row)], ['Fit', 'Hurt', 'Banned', 'Gone'], 'a card on /pl cannot mark the players who are out');
   box.f = f.live; assert.deepEqual([...names_(vm.runInContext('plPricedRow(f)', box))], ['Fit'], 'the text pack on /pl lists players who are out');
   assert.equal(vm.runInContext('plCards([])', box).sheets, box.XI_SHEETS);
+  { /* A player either source has as out is marked, whatever the other says. */
+    const real = PLDCore.squadStatus, listed = [{ c: 'AAA', n: 'Fit', type: 'Missing Fixture', reason: 'Knee', fx: 5 }];
+    const marks = (list) => {
+      box.window.PLDShare.injuriesOf = (code) => (code === 'PL' ? list : null);
+      const out = vm.runInContext("plCards([{ id: 5, h: 'AAA', a: 'BBB' }, { id: 6, h: 'CCC', a: 'AAA' }])", box).injuries();
+      return [['AAA', 'Fit', 5], ['AAA', 'Hurt', 5], ['AAA', 'Hurt', 6], ['BBB', 'Banned', 5], ['BBB', 'Gone', 5]]
+        .map(([club, n, fxId]) => ((real({ club, injuries: out, fxId, squad: [n] })(n).mark || {}).text || '-'));
+    };
+    assert.deepEqual(marks(null), ['-', 'OUT', 'OUT', 'OUT', 'OUT'], 'a card on /pl does not mark a player the live feed has as out');
+    assert.deepEqual(marks(listed), ['OUT', 'OUT', 'OUT', 'OUT', 'OUT'], 'a card on /pl loses a player only the injuries file has as out');
+    assert.deepEqual(marks([{ c: 'AAA', n: 'Hurt', type: 'Questionable', fx: 5 }])[1], 'OUT', 'a doubt in the file hides a player the live feed has as out');
+  }
   /* Beside the last release's files /pl makes no card and says when to come back. */
   const gate = /\nconst SHEET_OK=[^\n]+/.exec(src)[0].replace('const SHEET_OK=', '');
   const ok_ = (core, share) => vm.runInNewContext(gate, { window: { PLDShare: share, CornersCore: {} }, PLDCore: core });
