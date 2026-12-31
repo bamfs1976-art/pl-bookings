@@ -1406,6 +1406,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
       <button class="btn btn-primary" id="fxShareBtn" style="padding:.4rem .8rem;font-size:.82rem;margin-left:auto" type="button" title="Download a card of this gameweek: expected cards and corners for every match">⬇ Share gameweek</button>
       <button class="btn" id="fxPackBtn" style="padding:.4rem .8rem;font-size:.82rem" type="button" title="Stats pack for this gameweek: text for Reddit and Discord">Stats pack</button>
     </div>
+    <p class="note" id="injNote" hidden></p>
     <div id="fixtureList"></div>
     <p class="faint" style="font-size:.78rem;margin-top:.6rem">Booking heat is the model's <strong>expected cards</strong> for the match — every rated available player's own chance of a booking, added up, with the referee's card rate and the derby boost already applied. It is the same number the card's Model detail panel shows, and the same one the combined <a href="/matches">Today's matches</a> view prices with. Hot is 4.0 plus, warm 3.5 plus. The heat tooltip also shows one combined cards-against figure for the two clubs, adjusted for the referee and any derby. It uses each side's home or away rate (split as in 2025-26), or the all-venue rate for a club without one, such as a promoted club. The flame marks a combustible side; recognised derbies get a derby chip and a ×1.08 boost to every player's chance (×1.15 on the combined cards-against figure). Each card also carries the match model's read: win probabilities, the fitted chance the game finishes within one goal (“tight”), and the game-state factor each side's players are scaled by. Top risks are each fixture's highest-risk available players. Referee appointments are not published in the FPL feed — once the PGMOL announcement is out, assign the official with each fixture's Ref control (saved in this browser) and the booking heat scales to his card rate, clamped. Schedule via the official FPL API.</p>
   </section>
@@ -1871,6 +1872,8 @@ License: MIT
 <!-- The feed's fouls and cards per fixture. 3KB, and nothing loaded it
      until the share card needed a club's last five. -->
 <script src="data/pl_fxstats.js" onerror="void 0"></script>
+<!-- Who is out or a doubt for each match. A player's chance in a match allows for it. -->
+<script src="data/pl_injuries.js" onerror="void 0"></script>
 <script src="data/ref_history.js"></script>
 <script src="data/h2h.js"></script>
 <script src="data/model.js"></script>
@@ -4363,21 +4366,46 @@ function plShareMin(p){
   if(!PL_SHARE) PL_SHARE=typeof PLDCore.shareMinutes==="function"?PLDCore.shareMinutes(PL_PLAYERS,PL_LEDGER,typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:null):q=>q.min;
   return PL_SHARE(p);
 }
+/* The match in our own fixture file, which the team sheets and the injury list are
+   kept under. The live feed has numbers of its own. */
+function plOwn(h,a){ return typeof PL_FIXTURES!=="undefined"&&PL_FIXTURES.find(x=>x.h===h&&x.a===a)||null; }
+/* WHO IS OUT, FROM TWO PLACES. The injury file sets the prices, here and on every
+   other page, so a match has one answer. The live feed is only on this page: a man it
+   has as injured, banned or gone is left off this page's lists, as a man the file has
+   OUT is, and it moves nobody's number. Read once: nothing changes while the page is
+   open. */
+const PL_INJ=typeof PLDCore.injuryList==="function"
+  ?PLDCore.injuryList(typeof PL_INJURIES!=="undefined"?PL_INJURIES:null,typeof PL_INJURIES_BUILT!=="undefined"?PL_INJURIES_BUILT:null)
+  :{rows:[],ok:true};
+function plMarks(list,club,h,a){
+  if(typeof PLDCore.matchMarks!=="function") return list.map(()=>null);
+  const own=plOwn(h,a);
+  return PLDCore.matchMarks(list.map(p=>p.n),club,PL_INJ.rows,own&&own.id,PL_PLAYERS.filter(p=>p.c===club).map(p=>p.n));
+}
+/* The men the file has OUT of a match. None once both team sheets are in. */
+function plOutOf(h,a){
+  const own=plOwn(h,a), out=new Set();
+  if(own&&rolesFor(own.id,h)&&rolesFor(own.id,a)) return out;
+  [h,a].forEach(c=>{ const s=PL_PLAYERS.filter(p=>p.c===c); plMarks(s,c,h,a).forEach((m,i)=>{ if(m==="OUT") out.add(s[i]); }); });
+  return out;
+}
 /* A man with no minutes this season is on no match list, unless both team sheets are
    in and his has him. They are kept under our own number for the match. */
 function plPlays(p,h,a){
   if(plShareMin(p)>0) return true;
-  const own=typeof PL_FIXTURES!=="undefined"&&PL_FIXTURES.find(x=>x.h===h&&x.a===a);
+  const own=plOwn(h,a);
   const rh=own&&rolesFor(own.id,h), ra=own&&rolesFor(own.id,a);
   return !!(rh&&ra&&(p.c===h?rh:ra)[p.n]);
 }
 /* THIS PAGE'S OWN NUMBER: each player's chance of a card if he plays the full
    match. Every list on this page shows it and says so. The share cards and the
-   text pack do not: see plPricedRow. */
-function gwCandidates(h,a,ref,derby,sim,gw){
+   text pack do not: see plPricedRow. `everyone` keeps the men who are out, for the
+   totals, which allow for them in their own way. */
+function gwCandidates(h,a,ref,derby,sim,gw,everyone){
+  const out=everyone?null:plOutOf(h,a);
   const s=sim===undefined?simFor(h,a):sim;
   return PL_PLAYERS
-    .filter(p=>(p.c===h||p.c===a)&&rEff(p)!=null&&pImp(p)!=null&&!p.ls&&!(p.live&&"isu".includes(p.live.st))&&plPlays(p,h,a))
+    .filter(p=>(p.c===h||p.c===a)&&rEff(p)!=null&&pImp(p)!=null&&!p.ls&&(everyone||!(p.live&&"isu".includes(p.live.st))&&!out.has(p))&&plPlays(p,h,a))
     .map(p=>({p,prob:fixtureProb(p,ref,derby,p.c===h,s,p.c===h?a:h,gw)}))
     .filter(c=>c.prob!=null)
     .sort((x,y)=>y.prob-x.prob);
@@ -4403,12 +4431,12 @@ function rolesFor(fid,club){
    players they belong to. teamCardBoard prices off exactly these, and the
    in-play view reads them, so the two cannot describe different teams. */
 function plBoardSides(h,a,ref,derby,fid){
-  const cands=gwCandidates(h,a,ref,derby);
+  const cands=gwCandidates(h,a,ref,derby,undefined,undefined,true), own=plOwn(h,a);
   if(!cands.length) return null;
   /* BOTH SIDES OR NEITHER — the match total is the sum of the two halves, and
      pricing one off its real XI and the other off last season's minutes would
      make them answer different questions. */
-  let rh=rolesFor(fid,h), ra=rolesFor(fid,a);
+  let rh=rolesFor(own?own.id:fid,h), ra=rolesFor(own?own.id:fid,a);
   if(!rh||!ra){ rh=null; ra=null; }
   /* Each candidate's probability assumes he plays 90, so scale it by the
      share of his side's minutes he actually takes — otherwise a 25-man
@@ -4419,6 +4447,9 @@ function plBoardSides(h,a,ref,derby,fid){
        with them the same clamp runs over XI weights instead. Both go through
        lambdasFromWeights, so the two paths cannot drift apart. */
     const named=s.map(x=>(roles&&roles[x.p.n])||null);
+    if(typeof PLDCore.sideFromFull==="function") return PLDCore.sideFromFull({full:s.map(x=>x.prob),mins:s.map(x=>plShareMin(x.p)),
+      named,roles,scale:PLDCore.unlistedScale(roles,c,PL_PLAYERS),marks:plMarks(s.map(x=>x.p),c,h,a)}).ps;
+    /* Beside a core.js from before the last release: as the page did then. */
     return roles
       ? PLDCore.fillUnknownStarter(PLDCore.lambdasFromWeights(s.map(x=>x.prob),
           PLDCore.xiWeights(named,PLDCore.unknownStarters(roles))),named,roles,PLDCore.unlistedScale(roles,c,PL_PLAYERS))
@@ -4464,14 +4495,14 @@ function teamCardBoard(h,a,ref,derby,fid){
  */
 function teamFoulBoard(h,a){
   if(!MODEL_OK) return null;
-  const rated=PL_PLAYERS.filter(p=>(p.c===h||p.c===a)&&fEff(p)!=null&&!p.ls
-    &&!(p.live&&"isu".includes(p.live.st)));
+  const rated=PL_PLAYERS.filter(p=>(p.c===h||p.c===a)&&fEff(p)!=null&&!p.ls);
   if(rated.length<12) return null;      // same floor the card board uses
   const mus=[];
   [h,a].forEach(c=>{
     const s=rated.filter(p=>p.c===c);
     if(!s.length) return;
-    const w=PLDCore.minuteWeights(s.map(plShareMin));
+    let w=PLDCore.minuteWeights(s.map(plShareMin));
+    if(PLDCore.playingShares) w=PLDCore.playingShares(w,plMarks(s,c,h,a)).share;
     s.forEach((p,i)=>{ const m=fEff(p)*(w[i]||0); if(m>0) mus.push(m); });
   });
   const dist=PLDCore.sumNegBin(mus,MODEL.nbFouls.dispersion);
@@ -4802,7 +4833,7 @@ function recentCards(short,n){
 let PL_CARD_MODEL=null;
 function plCardModel(){
   if(!PL_CARD_MODEL) PL_CARD_MODEL=PLModel.create({
-    model:window.CARD_MODEL, sim:window.SIM_MODEL, refs:REFS, ledger:PL_LEDGER, fixtures:typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:null, magnet:opp=>plMagnet(opp).value,
+    model:window.CARD_MODEL, sim:window.SIM_MODEL, refs:REFS, ledger:PL_LEDGER, fixtures:typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:null, injuries:PL_INJ.rows, magnet:opp=>plMagnet(opp).value,
     players:PL_PLAYERS.map(p=>{
       const q=Object.assign({},p,{row:p,liveRate:false,liveFouls:false});
       ["live","yLive","rLive","fLive","fMinLive"].forEach(k=>{ delete q[k]; });
@@ -4821,12 +4852,12 @@ function plPricedRow(f,M,everyone){
   M=M||fixtureMeta(f);
   if(!M) return null;
   const {h,a,ref,rf,board,heat,derby}=M;
-  const own=typeof PL_FIXTURES!=="undefined"&&PL_FIXTURES.find(x=>x.h===h&&x.a===a);
+  const own=plOwn(h,a);
   const rh=own?rolesFor(own.id,h):null, ra=own?rolesFor(own.id,a):null;
-  const b=plCardModel().board(h,a,ref,derby,undefined,undefined,rh&&ra?{home:rh,away:ra}:null,f.event);
+  const b=plCardModel().board(h,a,ref,derby,undefined,undefined,rh&&ra?{home:rh,away:ra}:null,f.event,own?own.id:null);
   const m=b&&b.xi?b:board;
-  const side=k=>({ top:(b?b[k].all:[]).map(c=>({p:c.p.row,prob:c.prob}))
-    .filter(c=>everyone||!(c.p.live&&"isu".includes(c.p.live.st)))
+  const side=k=>({ top:(b?b[k].all:[]).map(c=>({p:c.p.row,prob:c.prob,out:c.mark==="OUT"}))
+    .filter(c=>everyone||!(c.out||c.p.live&&"isu".includes(c.p.live.st)))
     .sort((x,y)=>y.prob-x.prob) });
   return {
     inMatch:true,
@@ -4886,7 +4917,9 @@ function plCards(fixtures){
     injuries:()=>PL_PLAYERS.filter(p=>p.live&&"isu".includes(p.live.st))
       .flatMap(p=>fixtures.filter(f=>f.h===p.c||f.a===p.c)
         .map(f=>({c:p.c,n:p.n,type:"Missing Fixture",reason:p.live.news,fx:f.id})))
-      .concat(window.PLDShare.injuriesOf("PL")||[]),
+      .concat(PL_INJ.rows),
+    /* The marks its numbers were priced with, so a list that comes late is not used. */
+    loadInjuries:()=>PL_INJ.why==="missing"?Promise.reject({say:"We could not load who is out. Reload the page and try again."}):Promise.resolve(),
     sheets:XI_SHEETS,
     /* The last-5 strips and the referee's season, for the stat sheet. */
     formOf:plForm,
@@ -5180,7 +5213,7 @@ function plInPlayState(id){
   const players=[];
   S.hc.forEach((c,i)=>{ players.push({name:c.p.n,club:c.p.c,pre:c.prob,match:S.hp[i]}); el[c.p.c+"|"+c.p.n]=c.p.el; });
   S.ac.forEach((c,i)=>{ players.push({name:c.p.n,club:c.p.c,pre:c.prob,match:S.ap[i]}); el[c.p.c+"|"+c.p.n]=c.p.el; });
-  if(S.hp.length>S.hc.length||S.ap.length>S.ac.length) players.push(...PLDCore.unlistedStarter(M.h,S.hp,S.hc.length),...PLDCore.unlistedStarter(M.a,S.ap,S.ac.length));
+  if(S.hp.length>S.hc.length||S.ap.length>S.ac.length) players.push(...PLDCore.unlistedStarter(M.h,S.hp,S.hc.length,S.rh?undefined:"A player not in our list"),...PLDCore.unlistedStarter(M.a,S.ap,S.ac.length,S.ra?undefined:"A player not in our list"));
   const fx=typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:[], st=typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:{};
   return {
     home:M.h, away:M.a, homeName:clubName(M.h), awayName:clubName(M.a),
@@ -5236,7 +5269,7 @@ function fixtureCardHtml(f,opts){
     /* A REAL LIST. Four to forty sibling buttons with nothing grouping them is
        four to forty separate controls to a screen reader, with no "list of 12"
        to say how far this goes or where it ends. */
-    body='<p class="cand-basis faint">Chance of a card if he plays the full match. The share cards and the other pages allow for likely minutes, so theirs is lower.</p>'
+    body='<p class="cand-basis faint">Chance of a card if he plays the full match. The share cards and the other pages allow for likely minutes and the chance that he does not play, so theirs is lower.</p>'
       +'<ul class="cand-list" aria-label="Booking candidates, highest chance if he plays the full match first">'
       +shown.map((c,i)=>'<li>'+candRowHtml(c,ref,opts.expanded&&i>=DEF_SHOW,f.id)+'</li>').join("")
       +'</ul>'
@@ -5619,6 +5652,8 @@ function renderGwStats(fx){
   el.hidden=false;
 }
 function renderGameweek(){
+  $("injNote").textContent=PL_INJ.ok?"":PLDCore.injuryNote(["Premier League"]);
+  $("injNote").hidden=PL_INJ.ok;
   renderGwHero();
   renderGwSusp();
   renderWatchDash();

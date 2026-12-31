@@ -2150,7 +2150,7 @@
         var first = make(what);
         if (typeof first === 'string') return first;
         return { spec: first.spec, file: first.file, draw: function () {
-          return Promise.resolve().then(load).catch(function (e) { throw Object.assign(e || new Error(NO_LIST), { say: NO_LIST }); })
+          return Promise.resolve().then(load).catch(function (e) { throw Object.assign(e || new Error(NO_LIST), { say: (e && e.say) || NO_LIST }); })
             .then(function () {
               var now = make(what);
               if (typeof now === 'string') throw Object.assign(new Error(now), { say: now });

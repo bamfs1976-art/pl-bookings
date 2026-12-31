@@ -928,7 +928,7 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
     fail(Object.assign(new Error('x'), { say: 'Words for the reader.' })); fail(new Error('x')); await new Promise((ok) => setImmediate(ok));
     assert.deepEqual(said, ['Words for the reader.', 'Could not make that card. Try again.'], `${page}: a card that fails says nothing`);
   }
-  assert.ok(/injur/i.test(src) && !/<script src="data\/\w+_injuries\.js"/.test(src), `${page} loads the list of who is out before anybody asks for a card`);
+  assert.ok(/<script src="data\/\w+_injuries\.js" onerror="void 0"><\/script>/.test(src) && !/_injuries\.js" (?:async|defer)/.test(src), `${page} does not have the list of who is out before it prices a match`);
   { /* The words are seen on the tab the button is on, not only on Players. */
     const fn = /  function toastLite\(msg\) \{[\s\S]*?\n  \}/.exec(src)[0];
     for (const away of [true, false]) {
@@ -951,7 +951,8 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
   /* The board both pages share, as far as this needs it: one chance for each man it is given. */
   box.PLModel = { create: ({ players }) => ({ board: (h, a) => { const side = (c) => ({ all: players.filter((p) => p.c === c).map((p) => ({ p, prob: 0.3 })) }); return { home: side(h), away: side(a) }; } }) };
   box.window = { PLDShare: { leagueCards: (o) => o } }; vm.createContext(box);
-  vm.runInContext(['rolesFor', 'plCardModel', 'plPricedRow', 'plCards'].map(lift_).join('\n'), box);
+  box.PL_INJ = { rows: [], ok: true };
+  vm.runInContext('function plOwn(' + src.split('\nfunction plOwn(')[1].split('\n')[0] + '\n' + ['rolesFor', 'plCardModel', 'plPricedRow', 'plCards'].map(lift_).join('\n'), box);
   const f = { live: { id: 1, event: 7 } }, row = vm.runInContext('plCards([])', box).price(f), names_ = (x) => [...x.home.top, ...x.away.top].map((t) => t.p.n);
   assert.deepEqual([...names_(row)], ['Fit', 'Hurt', 'Banned', 'Gone'], 'a card on /pl cannot mark the players who are out');
   box.f = f.live; assert.deepEqual([...names_(vm.runInContext('plPricedRow(f)', box))], ['Fit'], 'the text pack on /pl lists players who are out');
@@ -959,7 +960,7 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
   { /* A player either source has as out is marked, whatever the other says. */
     const real = PLDCore.squadStatus, listed = [{ c: 'AAA', n: 'Fit', type: 'Missing Fixture', reason: 'Knee', fx: 5 }];
     const marks = (list) => {
-      box.window.PLDShare.injuriesOf = (code) => (code === 'PL' ? list : null);
+      box.PL_INJ.rows = list || [];
       const out = vm.runInContext("plCards([{ id: 5, h: 'AAA', a: 'BBB' }, { id: 6, h: 'CCC', a: 'AAA' }])", box).injuries();
       return [['AAA', 'Fit', 5], ['AAA', 'Hurt', 5], ['AAA', 'Hurt', 6], ['BBB', 'Banned', 5], ['BBB', 'Gone', 5]]
         .map(([club, n, fxId]) => ((real({ club, injuries: out, fxId, squad: [n] })(n).mark || {}).text || '-'));

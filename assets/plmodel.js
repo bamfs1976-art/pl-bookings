@@ -60,6 +60,12 @@
        which season is being played, so last season's ledger is not read as this. */
     var shareMin = C && typeof C.shareMinutes === 'function'
       ? C.shareMinutes(PLAYERS, opts.ledger, opts.fixtures) : function (p) { return p.min; };
+    /* The injury list, from PLDCore.injuryList. It lowers the chance of a man who may
+       not play, in the one match it names him for. */
+    var INJURIES = opts.injuries || null;
+    function squadOf(c) {
+      return PLAYERS.filter(function (p) { return p.c === c; }).map(function (p) { return p.n; });
+    }
     var CALIB = opts.calib || (C && C.calibrate ? C.calibrate(PLAYERS) : null);
 
     /* Only use the v2 model when BOTH the parameters and the v2 pure
@@ -218,7 +224,9 @@
        for, and `full` is candidates()' figure for a full match. A starter who
        is not in our list is in `ps` and has no name. Do not weigh `prob` by
        his minutes again. */
-    function board(h, a, ref, derby, sim, lines, roles, gw) {
+    /* `fxId` is the match's own number in our fixture file, for the injury list. Left
+       out, no marks are read. */
+    function board(h, a, ref, derby, sim, lines, roles, gw, fxId) {
       var cands = candidates(h, a, ref, derby, sim, gw);
       if (!cands.length) return null;
       var rh = roles && roles.home, ra = roles && roles.away;
@@ -235,20 +243,28 @@
         /* THE ONLY BRANCH, and both arms end in the same clamp — without roles
            this is the identical call it always was. */
         var named = s.map(function (x) { return (r && r[x.p.n]) || null; });
-        return r
-          ? C.fillUnknownStarter(C.lambdasFromWeights(s.map(function (x) { return x.prob; }),
+        var full = s.map(function (x) { return x.prob; }), mins = s.map(function (x) { return shareMin(x.p); });
+        if (typeof C.sideFromFull === 'function') {
+          return C.sideFromFull({ full: full, mins: mins, roles: r, named: named, scale: C.unlistedScale(r, c, PLAYERS),
+            marks: C.matchMarks(s.map(function (x) { return x.p.n; }), c, INJURIES, fxId, squadOf(c)) });
+        }
+        /* Beside a core.js from before the last release: as this file did then. */
+        return { men: [], ps: r
+          ? C.fillUnknownStarter(C.lambdasFromWeights(full,
               C.xiWeights(named, C.unknownStarters(r))), named, r, C.unlistedScale(r, c, PLAYERS))
-          : C.matchLambdas(s.map(function (x) { return x.prob; }),
-                           s.map(function (x) { return shareMin(x.p); }));
+          : C.matchLambdas(full, mins) };
       };
-      var hp = side(h, rh), ap = side(a, ra);
+      var hs = side(h, rh), as = side(a, ra), hp = hs.ps, ap = as.ps;
       var b = C.teamCardMarkets(hp, ap, lines || [3.5, 4.5, 5.5]);
-      var named = function (c, ps) {
-        return { ps: ps, all: cands.filter(function (x) { return x.p.c === c; })
-          .map(function (x, i) { return { p: x.p, prob: ps[i], full: x.prob }; }) };
+      var named = function (c, s) {
+        return { ps: s.ps, all: cands.filter(function (x) { return x.p.c === c; })
+          .map(function (x, i) {
+            var man = s.men[i] || {};
+            return { p: x.p, prob: s.ps[i], full: x.prob, plays: man.plays, weight: man.share, mark: man.mark };
+          }) };
       };
-      b.home = named(h, hp);
-      b.away = named(a, ap);
+      b.home = named(h, hs);
+      b.away = named(a, as);
       b.thin = cands.length < 12;
       b.xi = !!(rh && ra);
       b.xiUnknown = b.xi ? C.unknownStarters(rh) + C.unknownStarters(ra) : 0;
