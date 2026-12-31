@@ -256,7 +256,7 @@ ok('the connector gives the page\'s chance, and the full-match one under its own
     /* In any words: "compare directly", "directly comparable", "compared directly".
        Two lines
        are about other things: rates from one division, and yellows in two places. */
-    for (const m of text.replace(/Same division, directly comparable\.|so the two numbers are directly comparable\./g, (x) => ' '.repeat(x.length)).matchAll(/compar\w*\s+(?:\w+\s+){0,2}directly|directly\s+(?:\w+\s+)?compar/gi)) {
+    for (const m of text.replace(/Same division, directly comparable\.|so the two numbers are directly comparable\./g, (x) => ' '.repeat(x.length)).matchAll(/compar\w*\s+(?:\w+\s+){0,2}directly|directly\s+(?:\w+\s+)?compar|like[- ]for[- ]like|\b(?:same|equal|common) (?:basis|footing|yardstick)\b|\bon a par\b|compar\w*\s+(?:\w+\s+){0,4}(?:the|all|our) four (?:leagues|divisions)|(?:the|all|our) four (?:leagues|divisions)(?:\s+\w+){0,3}\s+compar/gi)) {
       const near_ = text.slice(m.index, m.index + 330);
       assert.ok(f !== 'index.html', '/pl says its percentages compare directly with another league');
       assert.ok(/^[^;]{0,60}chanceNote\(\)/.test(near_) || /the Premier League page[^.]*full match/i.test(near_), `${f}: says the percentages compare directly, and not that the Premier League page's do not`);

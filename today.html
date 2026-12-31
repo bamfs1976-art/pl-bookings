@@ -1169,35 +1169,23 @@
   }
 
   function sideProbs(L, short, factor, roles, opponent) {
-    /* A man with no minutes this season is in no list and no total, unless both
-       team sheets are in and his has him. */
-    var mins = L.shareMin || function (p) { return p.min; };
-    var squad = L.players.filter(function (p) {
-      return p.c === short && p._y90 != null && (mins(p) > 0 || !!(roles && roles[p.n]));
-    });
+    /* PLDCore.sideCards has the sums, which the league pages and the connector use
+       too. `rest` is men in the total and on no list. */
+    if (typeof C.sideCards === 'function') {
+      return C.sideCards({ players: L.players, share: L.shareMin, club: short, factor: factor, opponent: opponent, roles: roles });
+    }
+    /* Beside a core.js from before the last release: as the page did then. */
+    var squad = L.players.filter(function (p) { return p.c === short && p._y90 != null; });
     if (!squad.length) return null;
-    /* THE ONLY BRANCH. Without a sheet this is the identical call it always
-       was; with one the same eleven is spread over the named XI instead of
-       last season's minutes. Both totals conserve eleven players' worth of
-       football, so a fixture with a sheet does not run hot against one
-       without. */
     var named = squad.map(function (p) { return (roles && roles[p.n]) || null; });
-    var w = roles
-      ? C.xiWeights(named, C.unknownStarters(roles))
-      : C.minuteWeights(squad.map(mins), 11);
+    var w = roles ? C.xiWeights(named, C.unknownStarters(roles))
+      : C.minuteWeights(squad.map(function (p) { return p.min; }), 11);
     var rows = squad.map(function (p, i) {
-      var lam = C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: factor, opponent: opponent });
-      return { p: p, prob: C.pCardFromLambda(lam) || 0 };
+      return { p: p, prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90, { ref: factor, opponent: opponent })) || 0 };
     });
-    return {
-      /* One longer than the squad when a starter is not in our list. */
-      ps: roles ? C.fillUnknownStarter(rows.map(function (r) { return r.prob; }), named, roles, C.unlistedScale(roles, short, L.players))
-        : rows.map(function (r) { return r.prob; }),
-      top: rows.slice().sort(function (a, b) { return b.prob - a.prob; }).slice(0, 4),
-      /* Every priced player, for the streaks table, which asks for one named
-         man's price rather than a side's top four. */
-      all: rows
-    };
+    var ps = rows.map(function (r) { return r.prob; });
+    return { ps: roles ? C.fillUnknownStarter(ps, named, roles, C.unlistedScale(roles, short, L.players)) : ps, all: rows,
+      top: rows.slice().sort(function (a, b) { return b.prob - a.prob; }).slice(0, 4) };
   }
 
   /* CARD MAGNETS, as the La Liga and Serie A desks price them: the opponent's

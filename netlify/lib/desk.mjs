@@ -152,10 +152,6 @@ function fixtureRoles(g, fx) {
   return h && a ? { [fx.h]: h, [fx.a]: a } : null;
 }
 
-/* Each player's share of the match, off a team sheet. */
-const sheetWeights = (players, roles) =>
-  C.xiWeights(players.map((p) => roles[p.n] || null), C.unknownStarters(roles));
-
 function sidePrice(g, fx, club, useXi = true) {
   const ctx = context(g, fx);
   const opp = club === fx.h ? fx.a : fx.h;
@@ -174,23 +170,15 @@ function sidePrice(g, fx, club, useXi = true) {
     return { ctx, magnet: C.magnetFactor(g.plDraw, opp).value, rows, ps: side.ps, xi: !!roles, roles };
   }
   const magnet = A.magnetFor(g.L, g.fixtures, fx, opp).value;
-  /* The pages' sideProbs (today.html): his share of the match is this season's
-     minutes, or the named XI's once the sheets are in. A man with no minutes this
-     season is on no list and in no total unless the sheet names him. */
-  const squad = g.players.filter((p) => p.c === club && p._y90 != null && (g.shareMin(p) > 0 || !!(r && r[p.n])));
-  const w = r ? sheetWeights(squad, r) : C.minuteWeights(squad.map(g.shareMin), 11);
-  const rows = squad.map((p, i) => ({
-    p, ...(r ? { role: r[p.n] || null } : {}), weight: w[i],
-    prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90,
-      { ref: ctx.factor, opponent: magnet, ban: C.banRiskFactor(p.lyc, fx.r, g.L.code) })) || 0,
-  })).sort((a, b) => b.prob - a.prob);
-  return { ctx, magnet, rows, xi: !!r, roles };
+  /* The pages' own sums. `ps` has the men who are in the total and on no list. */
+  const side = C.sideCards({ players: g.players, share: g.shareMin, club, factor: ctx.factor, opponent: magnet, roles: r }) || { ps: [], all: [] };
+  const rows = side.all.map((x) => ({ ...x, ...(r ? { role: r[x.p.n] || null } : {}) })).sort((a, b) => b.prob - a.prob);
+  return { ctx, magnet, rows, ps: side.ps, xi: !!r, roles };
 }
 export const _price = sidePrice;
 /* The chances a side's totals are added up from. Every row allows for his minutes
-   already, so nothing here weighs them again. The Premier League's board says what
-   it added up, a starter who is not in our list included. For the other leagues he
-   is added here. */
+   already, so nothing here weighs them again. A side says what it added up, men who
+   are on no list included. */
 export function _sideChances(sp, roles, scale) {
   if (sp.ps) return sp.ps;
   const ps = sp.rows.map((x) => x.prob);
@@ -373,7 +361,8 @@ export function playerCheck(name, code) {
   const isHome = fx.h === p.c;
   /* `minutes` is what his rate comes from. For a man up from the division below
      that is last season, and his share of a match is not. */
-  const counted = g.shareMin(p) === p.min ? {} : { minutes_counted: g.shareMin(p) };
+  const from = !g.pl && row ? row : { yc: p.yc, mins: p.min, y90: p._y90 };
+  const counted = g.shareMin(p) === from.mins ? {} : { minutes_counted: g.shareMin(p) };
   let inputs;
   if (g.pl) {
     const sim = g.pl.simFor(fx.h, fx.a);
@@ -392,7 +381,7 @@ export function playerCheck(name, code) {
   } else {
     inputs = {
       engine: sp.xi ? 'season rate shrunk to his position, over the confirmed XI\'s minutes' : 'season rate shrunk to his position, over his expected minutes',
-      minutes: p.min, yellows: p.yc, ...counted, y90_shrunk: p._y90 == null ? null : r4(p._y90),
+      minutes: from.mins, yellows: from.yc, ...counted, y90_shrunk: from.y90 == null ? null : r4(from.y90),
       minutes_weight: row ? r4(row.weight) : null,
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,
       derby: ctx.derby, derby_boost: ctx.derby ? g.boost : 1,
@@ -404,6 +393,8 @@ export function playerCheck(name, code) {
       ? `Out of this match${avail.reason ? ` (${avail.reason})` : ''}, so the desk gives him no price.`
       : g.pl
       ? 'Not rated: no usable record this season, or flagged unavailable, so the desk gives him no price. That is not a 0% chance.'
+      : p._y90 == null && Number(g.shareMin(p)) > 0
+      ? 'Not rated: he has played this season but has no usable record, so he counts in the match total at the average for his position and has no chance of his own.'
       : 'Not rated: no league minutes this season, so the desk gives him no booking chance. That is a gap in the data, not a 0% chance.' }),
     player: p.n, club: p.c, league: pick.lc, position: p.p || null,
     fixture: fixtureLabel(fx), fixture_id: fx.id, kickoff: fx.d, matchday: fx.r,
