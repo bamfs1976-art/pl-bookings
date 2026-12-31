@@ -73,11 +73,21 @@ export async function record({ league, site = 'https://' + require('../../assets
     const { matches: list, ...summary } = matches;
     matches = { ...summary, recent: list.slice(0, 10), listed_on_page: list.length };
   }
+  /* Of the rounds, only those the method changed in: the rest say nothing new. */
+  if (players && Array.isArray(players.rounds)) {
+    const { rounds, ...rest } = players;
+    players = { ...rest, changedRounds: rounds.filter((r) => r.older > 0) };
+  }
   if (!players && !matches) throw new Error(`The graded record could not be read just now. It is published at ${page}.`);
   return {
-    what: 'players: every logged player forecast graded against real team sheets (Brier against a base-rate '
-      + 'baseline, reliability, top-pick hit rate). matches: every fixture forecast logged before kick-off, '
-      + 'graded against the real card count.',
+    what: 'players: every logged player forecast on each league\'s current model, graded against real team sheets '
+      + '(Brier against a base-rate baseline, reliability, hit rate of up to 20 top-rated players in each league in each round). When a league\'s model changed partway '
+      + 'through a round, only players added after the change count in that round, so its top 20 is not the highest '
+      + 'chances we logged. changedRounds lists those rounds, with older as the forecasts left out. '
+      + 'matches: every fixture forecast logged before kick-off on each league\'s current model, graded against the '
+      + 'real card count. In both, modelVersions lists each league\'s current model version. A league missing from '
+      + 'byLeague has nothing graded on it yet, and forecasts on older versions are counted under superseded. When '
+      + 'mixedVersions is true the total covers more than one version, so do not describe it as one model\'s record.',
     players, matches, page,
   };
 }

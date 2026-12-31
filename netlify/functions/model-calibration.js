@@ -1,7 +1,7 @@
 /* Flag & Card: public model-calibration read (the calibration loop).
    Returns AGGREGATE accuracy of the logged forecasts vs actual bookings:
    sample size, observed booking rate, Brier score, log loss, a reliability
-   curve, and the top-20-per-matchday hit rate — server-verified and shared
+   curve, and the hit rate of each league's top 20 a matchday — server-verified and shared
    across everyone rather than scored in each visitor's own storage.
 
    READS plb_card_predictions, which covers ALL THREE leagues. It used to read
@@ -43,9 +43,12 @@ function score(rows) {
     brier += (p - y) * (p - y);
     logloss += -(y * Math.log(p) + (1 - y) * Math.log(1 - p));
     booked += y;
-    mds.add(r.md);
+    /* A ROUND IS ONE LEAGUE'S. Two leagues on the same round number are two
+       rounds with a top 20 each, so the total is the sum of the leagues. */
+    const md = r.league + ' ' + r.md;
+    mds.add(md);
     const b = acc[Math.min(B - 1, Math.floor(p * B))]; b.sp += p; b.sy += y; b.n++;
-    (byMd[r.md] = byMd[r.md] || []).push({ p, y });
+    (byMd[md] = byMd[md] || []).push({ p, y });
   }
   const n = rows.length;
   if (!n) return null;
@@ -74,7 +77,25 @@ function score(rows) {
   };
 }
 
+/* What each round's top 20 was drawn from. A player is logged once and never
+   again, so when a league's method changes partway through a round, the players
+   already logged stay on the old one (`older`) and only those added later are
+   counted. That round's top 20 comes from those alone. */
+function roundsOf(rows, older) {
+  const by = new Map();
+  for (const r of rows) {
+    const key = r.league + ' ' + r.md;
+    if (!by.has(key)) by.set(key, []);
+    by.get(key).push(r);
+  }
+  return [...by.values()].map((list) => {
+    const { league, md } = list[0], { n, topHits, topTot } = score(list);
+    return { league, md, n, older: older.filter((r) => r.league === league && r.md === md).length, topHits, topTot };
+  }).sort((a, b) => LEAGUES.indexOf(a.league) - LEAGUES.indexOf(b.league) || a.md - b.md);
+}
+
 const { fetchAllRows } = require('../lib/rest.js');
+const { LEAGUES, onCurrentModel } = require('../lib/versions.js');
 
 exports.handler = async (event) => {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -98,31 +119,8 @@ exports.handler = async (event) => {
   } catch (_) { return json({ n: 0 }, 300); }
   if (!all || !all.length) return json({ configured: true, n: 0 }, 300);
 
-  /* Latest season with graded data — never mix seasons (matchday numbers
-     repeat every year). */
-  const season = all.reduce((m, r) => (r.season > m ? r.season : m), all[0].season || '');
-
-  /* AND NEVER MIX MODELS. A forecast is only interpretable alongside others
-     from the same model: pooling a season prior with a later refit reports the
-     average of two different things as one, silently, and no later query can
-     unpick it. The rows arrive newest-first, so the first is the model in force
-     now — which is the one a reader is being asked to trust. Earlier models are
-     reported separately as history rather than folded in or thrown away. */
-  const modelVersion = all[0].model_version || null;
-  const sameModel = all.filter((r) => (r.model_version || null) === modelVersion);
-
-  const inSeason = sameModel.filter((r) => (r.season || '') === season);
-  const data = league ? inSeason.filter((r) => r.league === league) : inSeason;
-
-  /* What exists under older models, so the record is not quietly truncated. */
-  const superseded = {};
-  for (const r of all) {
-    const v = r.model_version || 'unversioned';
-    if (v === modelVersion) continue;
-    superseded[v] = (superseded[v] || 0) + 1;
-  }
-  const overall = score(data);
-  if (!overall) return json({ configured: true, n: 0, season, league }, 300);
+  /* The latest season, each league on the model it is priced with now. */
+  const { season, inSeason, rows: data, older, about } = onCurrentModel(all, league);
 
   /* Per league, always — the three divisions have different card cultures and
      an aggregate that hides a badly calibrated one is the number a reader
@@ -132,17 +130,20 @@ exports.handler = async (event) => {
     const s = score(inSeason.filter((r) => r.league === code));
     if (s) byLeague[code] = s;
   }
+  const overall = score(data);
+  const rounds = roundsOf(data, older);
+  if (!overall) return json({ configured: true, n: 0, season, league, ...about, byLeague, rounds }, 300);
 
   return json({
     configured: true,
     season,
     league,
-    modelVersion,
-    superseded,
+    ...about,
     /* `gws` kept as an alias of `mds` so an older cached page does not lose
        its sentence when this deploys. */
     gws: overall.mds,
     ...overall,
     byLeague,
+    rounds,
   }, 1800);
 };

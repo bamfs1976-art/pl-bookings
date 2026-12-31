@@ -29,10 +29,11 @@ most cards, the most corners and a double. The list is unchanged and is now at
   after the picks from the functions the share buttons on `/matches` call. A
   late league draws them again; a picture from the old numbers is dropped.
 - **How we are doing** is `topHits` of `topTot` from `/api/model-calibration`:
-  up to 20 players for each round number. That reply holds one model stamp, and
-  the Premier League has had its own since 24 December, so the page names the
-  leagues it covers, from `byLeague`, when they add up to the total. Two leagues
-  on the same round number do not, and then it names none. Under 200 it says
+  up to 20 players for each league in each round. Each league counts on the
+  model it is priced with now, so one that has just changed is missing until it
+  has something graded, and a round it changed in counts only the players added
+  afterwards. The page names the leagues covered, from `byLeague`, when they add
+  up to the total, and names none if they do not. Under 200 it says
   they are too few to judge. A failed or unreadable reply hides the section.
 - **Fewer numbers than matches.** When some matches have no corners (or cards)
   number the pick says how many do, and one alone is not called the most.

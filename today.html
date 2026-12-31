@@ -348,7 +348,7 @@
       <div class="fr-card fr-rec">
         <p class="fr-name" id="frontRecHead">Loading our record.</p>
         <p class="fr-why" id="frontRecWhy"></p>
-        <p class="fr-why">Top-rated means the highest booking chances we logged before kick-off, up to 20 for each round number. That list is not checked for injuries or regular starters, so it differs from the standouts above.</p>
+        <p class="fr-why">Top-rated means the highest booking chances we logged before kick-off on the way each league is priced now, up to 20 for each league in each round. If that changed during a round, only players added afterwards count. That list is not checked for injuries or regular starters, so it differs from the standouts above.</p>
         <p class="fr-name fr-go"><a href="/record">See the match track record</a></p>
       </div>
     </section>
@@ -458,6 +458,7 @@
       reports a bias the model does not have.
     </p>
     <div class="stats" id="statsRecord"></div>
+    <p class="note" id="recordCovers" style="margin:10px 0 0" hidden></p>
   </section>
 
   <!-- MOST BOOKED — three questions, one ledger.
@@ -529,7 +530,7 @@
 
   <section class="card" id="recordCard" data-for="record" style="margin-top:14px" hidden>
     <div class="controls" style="margin-bottom:4px">
-      <h2 style="font-size:16px">Every graded match</h2>
+      <h2 style="font-size:16px">Graded matches</h2>
       <span class="spacer"></span>
       <label style="font-size:13px;display:inline-flex;align-items:center;gap:6px">
         <input type="checkbox" id="recordRatedRef"> priced off a rated referee only
@@ -2154,10 +2155,10 @@
   var RECORD_NAMES = [['PL', 'the Premier League'], ['EFLC', 'the Championship'], ['LL', 'La Liga'], ['SA', 'Serie A']];
   function whole(v) { return typeof v === 'number' && isFinite(v) && v >= 0 && Math.floor(v) === v; }
   /* "the Premier League (1 round) and the Championship (2 rounds)", or nothing.
-     The reply holds one method's forecasts, and the Premier League has its own,
-     so it seldom covers every league. The total is the top 20 of each round
-     NUMBER over all of them together: two leagues on the same number do not add
-     up to it, and then none is named rather than guessed at. */
+     Each league counts on the method it is priced with now, so one that has just
+     changed is missing until it has something graded. The total is the top 20 of
+     each league in each round, so the leagues add up to it. If they ever do not,
+     none is named rather than guessed at. */
   function recordFrom(d) {
     var by = d.byLeague || {}, hits = 0, tot = 0, said = [];
     var fine = RECORD_NAMES.every(function (l) {
@@ -3728,6 +3729,24 @@
       + 'before kick-off and never revised.';
   }
 
+  /* Which matches are in the record. Leagues change method at different times,
+     and one that has just changed has nothing graded on the new one. All of them
+     can change at once, and then there are no figures and no list. */
+  function recordCovers(d) {
+    var by = d.byLeague || {}, old = 0;
+    Object.keys(d.superseded || {}).forEach(function (v) { old += d.superseded[v]; });
+    var left = !old ? '' : ' ' + old.toLocaleString('en-GB') + (old === 1
+      ? ' older graded match is not counted here.' : ' older graded matches are not counted here.');
+    if (!(d.overall && d.overall.n)) {
+      return left && 'We have changed how we price matches. Nothing is graded on the new way yet.' + left;
+    }
+    var none = [['PL', 'the Premier League'], ['EFLC', 'the Championship'], ['LL', 'La Liga'], ['SA', 'Serie A']]
+      .filter(function (l) { return !by[l[0]]; }).map(function (l) { return l[1]; });
+    var last = none.pop();
+    return 'Each league counts only matches priced the way it is priced now, and leagues can differ.'
+      + (last ? ' There are none yet for ' + (none.length ? none.join(', ') + ' or ' : '') + last + '.' : '') + left;
+  }
+
   function recordBandRow(name, b, label) {
     if (!b) return '';
     return '<tr><th scope="row">' + esc(label) + '</th>'
@@ -3780,7 +3799,10 @@
     fetch('/api/match-record').then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (d) {
-      if (!d || !d.configured || !d.n && !(d.overall && d.overall.n)) return;
+      if (!d || !d.configured) return;
+      var covers = recordCovers(d), note = $('#recordCovers');
+      note.textContent = covers; note.hidden = !covers;
+      if (!(d.overall && d.overall.n)) return;
       RECORD = { n: (d.overall && d.overall.n) || 0, matches: d.matches || [],
                  overall: d.overall, bands: d.bands || {}, cuts: d.cuts,
                  withRatedRef: d.withRatedRef, withoutRatedRef: d.withoutRatedRef };

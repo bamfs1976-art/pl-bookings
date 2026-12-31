@@ -18,7 +18,7 @@ Static pages and vanilla JavaScript. No build step.
 - A factor that only ties with leaving it out hasn't earned its place. Tell the owner so.
 - Report results that failed as well.
 - Changing any price needs the owner's yes, even when it passes.
-- Change one thing at a time where you can. Give each new version its own record name and never pool two versions.
+- Change one thing at a time where you can. Give each new version its own record name and never pool two versions of one league. The all-leagues total adds each league on its own current version, and says so.
 - Say how many graded forecasts the live version has before quoting its record. An older version's results aren't its results.
 - All maths lives in `assets/core.js` as pure, tested functions. Pages, accas and the connector reuse it. Never copy it.
 

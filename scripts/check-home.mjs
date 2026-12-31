@@ -930,8 +930,8 @@ for (const stage of ['the day is being drawn', 'the match is being drawn', 'both
     [{ PL: part(5, 20, 1), LL: part(0, 0, 0) }, 'That is 25%, from the Premier League (1 round).']]) {
     assert.equal((await says(of(byLeague)))[1], `${from} Too few to judge yet.`);
   }
-  /* The total takes the top 20 of each round number over every league, so two
-     leagues on the same number do not add up to it. Then no league is named. */
+  /* The leagues add up to the total. A reply where they do not is one the page
+     cannot explain, so no league is named. */
   for (const byLeague of [undefined, null, {}, [], 'x', { PL: null }, { PL: part(5, 20, 1) }, { PL: part(5, 20, 1), LL: part(8, 40, 2) }, { PL: part(5, 20, 1), EFLC: part(9, 33, 2) },
     { PL: part(5, 20, 1), XX: part(10, 33, 2) }, { PL: part(5, 20, 0), EFLC: part(10, 33, 2) }, { PL: part('5', 20, 1), EFLC: part(10, 33, 2) }]) {
     assert.deepEqual(await says({ byLeague }), ['15 of 53 top-rated players booked', 'That is 28%. Too few to judge yet.'], `leagues guessed from ${JSON.stringify(byLeague)}`);
@@ -948,10 +948,11 @@ for (const stage of ['the day is being drawn', 'the match is being drawn', 'both
   /* What the figures are, held to the function that counts them. */
   const fnSrc = read('netlify/functions/model-calibration.js');
   assert.match(fnSrc, /byMd\[md\]\.sort\(\(a, b\) => b\.p - a\.p\)\.slice\(0, 20\)/, 'the page says up to 20 a round, and the record counts something else');
+  assert.match(fnSrc, /const md = r\.league \+ ' ' \+ r\.md;/, 'the page says 20 for each league in each round, and the record shares one 20 between leagues');
   const section = /<section[^>]*id="frontRecord"[\s\S]*?<\/section>/.exec(markup)[0];
   assert.match(fnSrc, /score\(inSeason\.filter\(\(r\) => r\.league === code\)\)/, 'byLeague is no longer counted the way the total is');
   assert.match(read('scripts/accas.mjs'), /const fresh = pool\.filter\(\(r\) => !r\.kickoff \|\| new Date\(r\.kickoff\)\.getTime\(\) > now\)/, 'the page says logged before kick-off');
-  assert.match(text(section), /highest booking chances we logged before kick-off, up to 20 for each round number\. That list is not checked for injuries or regular starters, so it differs from the standouts above\./);
+  assert.match(text(section), /highest booking chances we logged before kick-off on the way each league is priced now, up to 20 for each league in each round\. If that changed during a round, only players added afterwards count\. That list is not checked for injuries or regular starters, so it differs from the standouts above\./);
   assert.ok(!/all leagues together|current method|top picks|first \w+ rounds?/i.test(text(section) + pageScript.slice(pageScript.indexOf('function recordWords('), pageScript.indexOf('function recordAsk('))), 'the record claims one method or one run of rounds for every league'); assert.match(section, /href="\/record"/);
   /* Drawn again for a late league, it is not asked for again. */
   const d = light(), p = open({ late: ['laliga'], data: { ...d, laliga: {} }, reply: () => Promise.resolve({ ok: true, json: () => Promise.resolve(real_) }) });

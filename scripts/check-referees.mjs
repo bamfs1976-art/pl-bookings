@@ -446,6 +446,7 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
 {
   const { createRequire } = await import('node:module');
   const req = createRequire(import.meta.url);
+  const A = await import('file://' + join(root, 'scripts', 'accas.mjs'));
   const rows = [
     /* PL: two forecasts at 50%, one booked. Brier = ((.5-1)^2+(.5-0)^2)/2 = .25
        Observed rate .5, so the base-rate Brier is also .25 — a model that
@@ -457,7 +458,7 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
     { season: '2026-27', league: 'EFLC', md: 1, prob: 0.01, carded: false },
     /* An older season, which must never be mixed in — matchday numbers repeat. */
     { season: '2025-26', league: 'PL', md: 1, prob: 0.9, carded: false }
-  ].map((r) => ({ ...r, model_version: 'desk-hazard/k6' }));
+  ].map((r) => ({ ...r, model_version: A.modelVersion(r.league) }));
   /* A SUPERSEDED MODEL's rows, in the same season and league. Pooling these
      with the current model's would report the average of two different things
      as one — the failure model_version exists to prevent. They are deliberately
@@ -484,8 +485,12 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
   /* The superseded rows must be excluded from the score and DECLARED, not
      silently dropped — a record that quietly truncates itself is the same
      failure as one that quietly pools. */
-  assert.equal(out.modelVersion, 'desk-hazard/k6',
-    `the reader scored the wrong model: ${out.modelVersion}`);
+  assert.deepEqual([out.modelVersions.PL, out.modelVersions.EFLC], [A.modelVersion('PL'), A.modelVersion('EFLC')],
+    `the reader scored the wrong model: ${JSON.stringify(out.modelVersions)}`);
+  assert.equal(out.mixedVersions, A.modelVersion('PL') !== A.modelVersion('EFLC'),
+    'a total over two models does not say so');
+  assert.equal(out.modelVersion, out.mixedVersions ? null : A.modelVersion('PL'),
+    `a total over two models is put down to one: ${out.modelVersion}`);
   assert.equal(out.superseded['desk-hazard/k2'], 2,
     'rows from a superseded model are not reported at all');
   assert.equal(out.byLeague.PL.brier, 0.25, `PL Brier ${out.byLeague.PL.brier}, expected 0.25`);

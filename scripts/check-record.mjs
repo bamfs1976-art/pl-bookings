@@ -57,7 +57,7 @@ const row = (league, exp, cards, refCarded, o35) => ({
   home: 'AAA', away: 'BBB', exp_cards: exp, cards_total: cards,
   p_over_3_5: o35, p_over_4_5: 0.3, exp_points: exp * 10, points_total: cards * 10,
   referee: refCarded ? 'A Referee' : null, ref_carded: refCarded, ref_factor: 1,
-  derby: false, model_version: 'test',
+  derby: false, model_version: require_(join(root, 'netlify', 'lib', 'versions.js')).currentVersion(league),
 });
 /* THE FOURTH ROW IS THE POINT OF THE SET. Rated 4.0 and returning exactly
    four, it CLEARS the line the card quotes and does NOT beat its own number —
@@ -114,6 +114,50 @@ assert.equal(d.withoutRatedRef.actual, 3);      // (4+2)/2
    sample far too small to support it. */
 assert.ok(d.overall.se != null && d.overall.sd != null,
   'the record reports a bias with no spread beside it');
+
+/* ---- 3b. the page says which matches it counts --------------------------- */
+/* A league that has just changed method has nothing graded on it, so it is not
+   in the list. Without a word the page would look as if it had been forgotten,
+   and when every league changes at once the page would be empty. The page's own
+   loader is run on the function's own answer. */
+{
+  const page = read('today.html');
+  const part = (name) => {
+    const m = new RegExp(`\\n  function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n`).exec(page);
+    assert.ok(m, `today.html has no ${name}()`);
+    return m[0];
+  };
+  const answerFor = async (list) => {
+    globalThis.fetch = async () => ({ ok: true, json: async () => list });
+    try { return JSON.parse((await mod.handler({ queryStringParameters: {} })).body); } finally { globalThis.fetch = realFetch; }
+  };
+  const load = async (reply) => {
+    const el = { hidden: true, textContent: '' }, drawn = [];
+    const run = new Function('fetch', '$', 'onRoute', 'draw', 'console', `var RECORD = null;
+      function renderRecordStats() { draw('stats', RECORD); } function renderRecord() { draw('list', RECORD); }
+      ${part('recordCovers')}${part('loadRecord')} loadRecord();`);
+    run(async () => ({ ok: true, json: async () => reply }), (id) => { assert.equal(id, '#recordCovers'); return el; },
+      () => true, (what) => drawn.push(what), { warn: (m, e) => { throw e; } });
+    await new Promise((ok) => setTimeout(ok, 0));
+    return { says: el.hidden ? null : el.textContent, drawn };
+  };
+  const ALL = 'Each league counts only matches priced the way it is priced now, and leagues can differ.';
+  const old = (n) => Array.from({ length: n }, () => ({ ...row('PL', 4, 4, true, 0.5), model_version: 'retired' }));
+  assert.deepEqual(await load(await answerFor(rows)), { says: `${ALL} There are none yet for Serie A.`, drawn: ['stats', 'list'] });
+  assert.equal((await load(await answerFor([...rows, row('SA', 4, 4, true, 0.5)]))).says, ALL);
+  assert.equal((await load(await answerFor([rows[0], ...old(1)]))).says,
+    `${ALL} There are none yet for the Championship, La Liga or Serie A. 1 older graded match is not counted here.`);
+  assert.match((await load({ ...await answerFor(rows), superseded: { a: 1600, b: 19 } })).says, / 1,619 older graded matches are not counted here\.$/);
+  /* Every league changed at once. */
+  assert.deepEqual(await load(await answerFor(old(60))), { drawn: [],
+    says: 'We have changed how we price matches. Nothing is graded on the new way yet. 60 older graded matches are not counted here.' });
+  /* Nothing graded at all, or a failed read, is not a change of method. */
+  for (const reply of [await answerFor([]), { configured: true, n: 0 }, { configured: false, n: 0 }]) assert.deepEqual(await load(reply), { says: null, drawn: [] });
+  const at = (id) => page.indexOf(`id="${id}"`);
+  assert.ok(at('statsRecord') > 0 && at('statsRecord') < at('recordCovers') && at('recordCovers') < at('recordCard'),
+    'what the record leaves out is not said between its figures and its list');
+  assert.ok(!/Every graded match/.test(page), 'the record is called every graded match, and older forecasts are left out of it');
+}
 
 /* ---- 4. the logger waits for the official ------------------------------- */
 /* The row is written once and never revised, so WHEN it is written decides
