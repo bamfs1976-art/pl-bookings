@@ -283,16 +283,15 @@ assert.ok(lift('today.html', 'matchHTML').includes('C.lineupStatus('), 'the matc
 {
   const box = { window: {}, document: { createElement: () => ({}) } };
   const S = require(join(root, 'assets', 'share.js'));
-  const share = S && S.deskMatchSpec ? S : (globalThis.PLDShare || box.window.PLDShare);
+  const share = S && S.jointMatchSpec ? S : (globalThis.PLDShare || box.window.PLDShare);
   const priced = { fx: { h: 'AAA', a: 'BBB', r: 1 }, m: { xi: true, xiUnknown: 1, over: {} }, home: { top: [] }, away: { top: [] }, ref: {} };
   const ctx = { league: 'PL', clubBy: {}, pricedOffXI: true };
-  assert.equal(share.deskMatchSpec(priced, ctx).lineup.text, 'CONFIRMED XI, 1 NOT LISTED');
   assert.equal(share.jointMatchSpec(priced, null, ctx).lineup.text, 'Line-ups confirmed, 1 not listed');
 }
 for (const f of ['today.html', 'index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'assets/plmodel.js']) {
   assert.ok(/\.xiUnknown\s*=\s*\w+\.xi\s*\?\s*\w+\.unknownStarters\(\w+\)\s*\+\s*\w+\.unknownStarters\(\w+\)/.test(read(f)),
     `${f} does not count the starters we do not list`);
 }
-ok('the match page and both share cards say when a starter is not in our list');
+ok('the match page and the match card say when a starter is not in our list');
 
 console.log(`\n${passed} checks passed`);

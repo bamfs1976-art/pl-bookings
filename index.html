@@ -1014,11 +1014,11 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
     <div id="gwToolbar" hidden>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.55rem;flex-wrap:wrap">
         <div class="gw-seclabel">Top probabilities <span style="color:var(--text-3);text-transform:none;letter-spacing:0">· hottest first</span></div>
-        <button class="btn btn-primary" id="gwShareBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download a shareable card of this gameweek's fixtures by booking heat">⬇ Share gameweek</button>
-        <button class="btn" id="gwBoardBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download the Booking Board — the round's most likely bookings with fair odds">⬇ Booking Board</button>
-        <button class="btn" id="gwRefsBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download Refs to Watch — the round's referees by card record, once appointments are published">⬇ Refs to Watch</button>
+        <button class="btn btn-primary" id="gwShareBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download a card of this gameweek: expected cards and corners for every match">⬇ Share gameweek</button>
+        <button class="btn" id="gwBoardBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download a card of the players most likely to be booked this gameweek">⬇ Players to watch</button>
+        <button class="btn" id="gwRefsBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Download a card of this gameweek's referees against the league's average">⬇ Refs to Watch</button>
         <button class="btn" id="gwLineBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Your logged bookmaker prices against the model, settled after each match">Model v line</button>
-        <button class="btn" id="gwPackBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Stats pack for this gameweek: image cards plus text for Reddit and Discord">Stats pack</button>
+        <button class="btn" id="gwPackBtn" style="padding:.32rem .75rem;font-size:.78rem" type="button" title="Stats pack for this gameweek: text for Reddit and Discord">Stats pack</button>
       </div>
       <!-- STICKY. Ten near-identical cards and the only control was
            ALL/DEF/MID/FWD, which does not answer "which of these 200 players
@@ -1237,7 +1237,6 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
       <label class="muted" style="font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem" title="Show only players you have starred">
         <input type="checkbox" id="watchOnly"> <span aria-hidden="true">★</span> Watchlist
       </label>
-      <button id="exportBtn" class="btn btn-primary" title="Export a shareable card of this view">⬇ Share card</button>
       <button id="csvBtn" class="btn btn-ghost" title="Download the current view as CSV">⬇ CSV</button>
     </div>
     <div id="filterChips" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-bottom:.8rem" hidden></div>
@@ -1404,8 +1403,8 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
         <select id="gwSelect" aria-label="Choose gameweek"></select>
       </label>
       <span id="gwDeadline" class="faint" style="font-size:.8rem"></span>
-      <button class="btn btn-primary" id="fxShareBtn" style="padding:.4rem .8rem;font-size:.82rem;margin-left:auto" type="button" title="Download a shareable card of this gameweek's fixtures by booking heat">⬇ Share gameweek</button>
-      <button class="btn" id="fxPackBtn" style="padding:.4rem .8rem;font-size:.82rem" type="button" title="Stats pack for this gameweek: image cards plus text for Reddit and Discord">Stats pack</button>
+      <button class="btn btn-primary" id="fxShareBtn" style="padding:.4rem .8rem;font-size:.82rem;margin-left:auto" type="button" title="Download a card of this gameweek: expected cards and corners for every match">⬇ Share gameweek</button>
+      <button class="btn" id="fxPackBtn" style="padding:.4rem .8rem;font-size:.82rem" type="button" title="Stats pack for this gameweek: text for Reddit and Discord">Stats pack</button>
     </div>
     <div id="fixtureList"></div>
     <p class="faint" style="font-size:.78rem;margin-top:.6rem">Booking heat is the model's <strong>expected cards</strong> for the match — every rated available player's own chance of a booking, added up, with the referee's card rate and the derby boost already applied. It is the same number the card's Model detail panel shows, and the same one the combined <a href="/matches">Today's matches</a> view prices with. Hot is 4.0 plus, warm 3.5 plus. The heat tooltip also shows one combined cards-against figure for the two clubs, adjusted for the referee and any derby. It uses each side's home or away rate (split as in 2025-26), or the all-venue rate for a club without one, such as a promoted club. The flame marks a combustible side; recognised derbies get a derby chip and a ×1.08 boost to every player's chance (×1.15 on the combined cards-against figure). Each card also carries the match model's read: win probabilities, the fitted chance the game finishes within one goal (“tight”), and the game-state factor each side's players are scaled by. Top risks are each fixture's highest-risk available players. Referee appointments are not published in the FPL feed — once the PGMOL announcement is out, assign the official with each fixture's Ref control (saved in this browser) and the booking heat scales to his card rate, clamped. Schedule via the official FPL API.</p>
@@ -1893,12 +1892,7 @@ License: MIT
 <script src="data/pl_backtest_2526.js"></script>
 <script src="assets/clubcolours.js"></script>
 <script src="assets/accas.js"></script>
-<!-- THE SHARED CARD BUILDER. It was on the other three decks and not on this
-     one, which is how the Premier League desk ended up with its own inline
-     drawing code — and how its nine-fold share button came to be dead: the
-     button is gated on SHARE_OK, SHARE_OK asks for window.PLDShare, and
-     nothing on this page had ever defined it. Loading it here revives that
-     button and is what lets the stat sheet reach this desk at all. -->
+<!-- The share cards, the same on every page. -->
 <script src="assets/share.js"></script>
 <script src="assets/statpack.js"></script>
 <script src="assets/linelog.js"></script>
@@ -1906,6 +1900,7 @@ License: MIT
 <script src="assets/why.js"></script>
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
+<script src="assets/corners.js"></script>
 <script src="assets/save.js"></script>
 <script src="assets/leaguebar.js"></script>
 <script src="assets/plmodel.js"></script>
@@ -1977,17 +1972,11 @@ function basisNote(p){
   return "";
 }
 function combustible(c){ return c.ca!=null && c.fm!=null && c.ca>=2.0 && c.fm>=12.0; }
-/* Club crest. Prefers the OFFICIAL Premier League badge (from the live feed's
+/* TEAM_CODE: the club crest. crest() prefers the OFFICIAL Premier League badge (from the live feed's
    team code, same CDN as the player cutouts and already allowed by the CSP),
    falls back to the baked vendor crest, and finally to a club-colour chip — so
    a club always carries a visual mark instead of collapsing to bare text. */
 const TEAM_CODE={};
-function crestUrl(c){
-  const code=TEAM_CODE[c];
-  if(code) return "https://resources.premierleague.com/premierleague/badges/50/t"+code+".png";
-  const club=CLUBMAP[c];
-  return (club&&club.img)?club.img:"";
-}
 function crestFallback(img){
   const fb=img.getAttribute("data-fb");
   if(fb){ img.removeAttribute("data-fb"); img.src=fb; return; }   // official -> baked
@@ -2689,7 +2678,6 @@ function renderTracker(){
   });
 }
 
-// ---- social PNG export ----
 /* The twenty clubs' colours now live in assets/clubcolours.js with the other
    two divisions' — this table was inline here, and the three other desks had
    none at all, which is why their share cards drew both halves of a fixture in
@@ -2697,72 +2685,6 @@ function renderTracker(){
 const CLUB_COLOURS=(window.PLDClubColours&&window.PLDClubColours.of("PL"))||{};
 function clubColour(c){ return CLUB_COLOURS[c]||"#3d195b"; }
 function textOn(hex){ const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16); return (0.299*r+0.587*g+0.114*b)>150?"#0c1322":"#ffffff"; }
-function riskHexAbs(r){ if(r==null)return"#94a3b8"; return r>=2.5?"#dc2626":r>=1.8?"#d97706":r>=1.2?"#16a34a":"#64748b"; }
-function roundRect(x,a,b,w,h,r){ x.beginPath(); x.moveTo(a+r,b); x.arcTo(a+w,b,a+w,b+h,r); x.arcTo(a+w,b+h,a,b+h,r); x.arcTo(a,b+h,a,b,r); x.arcTo(a,b,a+w,b,r); x.closePath(); }
-/* The brand mark is drawn once, in assets/share.js, so these five cards and the
-   shared ones cannot carry two different logos. They did: these kept the logo
-   before last until December 2026. */
-function drawCardsMark(x,cx,cy,h){ if(window.PLDShare&&PLDShare.drawMark) PLDShare.drawMark(x,cx,cy,h); }
-async function exportPNG(){
-  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
-  const cf=$("clubFilter").value;
-  const list=currentPlayers().filter(p=>rEff(p)!=null).slice(0,10);
-  const W=1080,H=1350,P=64, c=document.createElement("canvas"); c.width=W;c.height=H;
-  const x=c.getContext("2d");
-  const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
-  // background
-  x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
-  // top brand band
-  const g=x.createLinearGradient(0,0,W,0); g.addColorStop(0,"#3d195b"); g.addColorStop(1,"#e90052");
-  x.fillStyle=g; x.fillRect(0,0,W,160);
-  drawCardsMark(x,W-P-30,80,86);
-  x.fillStyle="rgba(255,255,255,.82)"; x.font=`700 22px ${body}`; x.fillText("FLAG & CARD · PREMIER LEAGUE",P,66);
-  x.fillStyle="#ffffff"; x.font=`800 48px ${disp}`;
-  const title = cf==="all" ? "Top Booking Risks" : (CLUBMAP[cf]?CLUBMAP[cf].name:cf);
-  x.fillText(title,P,126);
-  // subtitle
-  x.fillStyle="#586275"; x.font=`600 22px ${body}`;
-  x.fillText("Booking risk = yellows/90 ×2 + fouls/90 · 2026-27 form; EFL players 2025-26",P,200);
-  // column hint
-  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`;
-  x.textAlign="right"; x.fillText("RISK",W-P,200); x.textAlign="left";
-  x.fillStyle="#8b94a5"; x.fillText("YC/90 · FOULS/90",P,232);
-  // rows
-  const top=232, rh=98;
-  list.forEach((p,i)=>{
-    const y=top+i*rh;
-    if(i%2===0){ x.fillStyle="#f4f6fa"; roundRect(x,P-16,y+8,W-2*(P-16),rh-12,14); x.fill(); }
-    // rank
-    x.fillStyle="#c2c8d4"; x.font=`800 30px ${disp}`; x.textAlign="right"; x.fillText(String(i+1),P+18,y+58); x.textAlign="left";
-    // club badge
-    const col=clubColour(p.c); x.fillStyle=col; roundRect(x,P+36,y+26,52,40,9); x.fill();
-    x.fillStyle=textOn(col); x.font=`800 17px ${body}`; x.textAlign="center"; x.fillText(p.c,P+62,y+52); x.textAlign="left";
-    // name + meta
-    x.fillStyle="#0c1322"; x.font=`700 30px ${disp}`;
-    let nm=p.n; while(x.measureText(nm).width>W-P-430) nm=nm.slice(0,-1);
-    x.fillText(nm + (nm!==p.n?"…":""),P+108,y+50);
-    x.fillStyle="#586275"; x.font=`600 19px ${body}`;
-    /* "booked 2 of last 5" leads the line when the ledger has it: it is the
-       figure a reader of a posted image takes in first. Trimmed from the end
-       so a long line never runs under the risk bar. */
-    const bf=plForm(p);
-    let meta=`${p.p||""}${bf?"  ·  booked in "+bf.x+" of last "+bf.n:""}  ·  ${yEff(p)!=null?yEff(p).toFixed(2):"—"} yc  ·  ${fEff(p)!=null?fEff(p).toFixed(2):"—"} fouls${p.fw!=null?"  ·  "+p.fw.toFixed(2)+" won":""}`+(p.b==="EFL"?"  · EFL":"");
-    while(x.measureText(meta).width>W-P-260-(P+108)) meta=meta.slice(0,-1);
-    x.fillText(meta,P+108,y+78);
-    // risk number + bar
-    const pr=rEff(p), rc=riskHexAbs(pr);
-    x.fillStyle=rc; x.font=`800 44px ${disp}`; x.textAlign="right"; x.fillText(pr.toFixed(2),W-P,y+50); x.textAlign="left";
-    const bw=200, bx=W-P-bw, by=y+64;
-    x.fillStyle="#e3e7ee"; roundRect(x,bx,by,bw,8,4); x.fill();
-    x.fillStyle=rc; roundRect(x,bx,by,bw*Math.min(1,pr/3.8),8,4); x.fill();
-  });
-  // footer
-  x.fillStyle="#8b94a5"; x.font=`600 18px ${body}`;
-  x.fillText("18+ · Form via API-Football · research, not betting advice · begambleaware.org",P,H-50);
-  x.fillStyle="#3d195b"; x.font=`800 20px ${disp}`; x.textAlign="right"; x.fillText("PL BOOKINGS",W-P,H-50); x.textAlign="left";
-  c.toBlob(blob=>dlBlob(blob,`flag-and-card-pl-${cf==="all"?"top":cf.toLowerCase()}.png`),"image/png");
-}
-
 // ---- suspension watch ----
 // The rule ships in pl_data.js as SUSPENSION, generated from data/leagues.py,
 // and the maths is assets/suspension.js — shared with the Championship desk,
@@ -2838,9 +2760,6 @@ function renderSuspension(){
     +" See <code>docs/suspension-rules.md</code>.";
 }
 
-// ---- fixture & gameweek share cards ----
-// Same brand-band canvas as the players export. Heat colours match the
-// on-screen chips (green = hot/target, amber = warm, grey = cool).
 /* Every file this page hands the user — cards, CSVs, the calendar invite —
    goes out through here. On an iPhone the desktop idiom (an <a download> on a
    blob: or data: URL) is silently inert: Safari ignores the attribute, so the
@@ -2860,261 +2779,6 @@ function saveFile(blob,name,mime,done){
     .catch(e=>{ console.warn("[Flag & Card] save:",e); if(done) done("download"); });
 }
 
-function heatHex(heat){ return heat>=HEAT_HOT?"#16a34a":heat>=HEAT_WARM?"#d97706":"#64748b"; }
-function probHex(p){ return p>=0.50?"#dc2626":p>=0.30?"#d97706":"#64748b"; }
-function dlBlob(blob,name){
-  saveFile(blob,name,"image/png",
-    r=>toast(r==="cancelled"?"Card not saved":r==="share"?"Card ready to share":"Card downloaded — "+name));
-}
-function shareBrandBand(x,W,P,body,disp,title,subtitle){
-  const g=x.createLinearGradient(0,0,W,0); g.addColorStop(0,"#3d195b"); g.addColorStop(1,"#e90052");
-  x.fillStyle=g; x.fillRect(0,0,W,168);
-  drawCardsMark(x,W-P-30,84,86);
-  x.fillStyle="rgba(255,255,255,.82)"; x.font=`700 22px ${body}`; x.fillText("FLAG & CARD · PREMIER LEAGUE",P,66);
-  // The title shrinks before it is cut, and always stops short of the mark.
-  const room=W-2*P-90;
-  x.fillStyle="#ffffff"; let fs=46; x.font=`800 ${fs}px ${disp}`;
-  while(x.measureText(title).width>room&&fs>34) x.font=`800 ${--fs}px ${disp}`;
-  let t=title; while(x.measureText(t).width>room&&t.length>4) t=t.replace(/…$/,"").slice(0,-1)+"…";
-  x.fillText(t,P,126);
-  x.fillStyle="#586275"; x.font=`600 22px ${body}`; x.fillText(subtitle,P,210);
-}
-/* The date and time in the foot of the three cards /cards has for the other
-   leagues too. The date is the last match with corner counts, as it is there. */
-function cardMeta(){
-  return { resultsTo:PLDCore.resultsTo?PLDCore.resultsTo(typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:null,typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:null):null,
-    madeAt:new Date().toISOString() };
-}
-function shareFooter(x,W,P,H,body,disp,note,meta){
-  if(meta&&window.PLDShare&&PLDShare.cardFoot){ PLDShare.cardFoot(x,"PL",meta,note); return; }
-  // The 18+ line shrinks to stop short of the wordmark; it used to run under it.
-  x.font=`800 20px ${disp}`; const room=W-2*P-x.measureText("PL BOOKINGS").width-20;
-  const line="18+ · "+note+" · begambleaware.org"; let fs=18;
-  x.fillStyle="#8b94a5"; x.font=`600 ${fs}px ${body}`;
-  while(x.measureText(line).width>room&&fs>12){ fs-=.5; x.font=`600 ${fs}px ${body}`; }
-  x.fillText(line,P,H-50);
-  x.fillStyle="#3d195b"; x.font=`800 20px ${disp}`; x.textAlign="right"; x.fillText("PL BOOKINGS",W-P,H-50); x.textAlign="left";
-}
-// One match: teams, referee, heat and the fixture-aware booking candidates.
-async function exportFixturePNG(fid){
-  if(!LIVE){ toast("Live data needed to build a match card"); return; }
-  const f=LIVE.fixtures.find(x=>x.id===fid), M=f&&fixtureMeta(f);
-  if(!M){ toast("Couldn't build that match card"); return; }
-  const {h,a,ref,rf,derby,heat,lbl}=M;
-  const cands=gwCandidates(h,a,ref,derby).slice(0,8);
-  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
-  const W=1080,H=1350,P=64, c=document.createElement("canvas"); c.width=W;c.height=H;
-  const x=c.getContext("2d");
-  const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
-  x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
-  const gwName=(LIVE.bootstrap.events.find(e=>e.id===f.event)||{}).name||("GW"+f.event);
-  shareBrandBand(x,W,P,body,disp,`${clubName(h)} v ${clubName(a)}`,`${gwName}${f.kickoff_time?" · "+fmtKO(f.kickoff_time):""}`);
-  // referee + heat row
-  const ry=256;
-  x.fillStyle="#0c1322"; x.font=`700 22px ${body}`;
-  x.fillText(ref?`Referee: ${ref.n}${ref.ypg!=null?" · "+ref.ypg.toFixed(2)+" c/g (×"+rf.toFixed(2)+")":""}`:"Referee: not yet assigned",P,ry);
-  const hc=heatHex(heat), ht=`${heat.toFixed(1)} ${lbl}${derby?" · Derby":""}`;
-  x.font=`800 22px ${disp}`; const hw=x.measureText(ht).width+40;
-  x.fillStyle=hc; roundRect(x,W-P-hw,ry-28,hw,38,19); x.fill();
-  x.fillStyle="#fff"; x.textAlign="center"; x.fillText(ht,W-P-hw/2,ry-1); x.textAlign="left";
-  const top=322;
-  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`;
-  x.fillText("MOST LIKELY BOOKED",P,top-16);
-  x.textAlign="right"; x.fillText("P(CARD)",W-P,top-16); x.textAlign="left";
-  const listCands=cands.slice(0,5);
-  if(!listCands.length){ x.fillStyle="#586275"; x.font=`600 24px ${body}`; x.fillText("No rated available players yet.",P,top+40); }
-  const rh=Math.min(122,(958-top)/Math.max(1,listCands.length));
-  listCands.forEach((cd,i)=>{
-    const p=cd.p, prob=cd.prob, y=top+i*rh, mid=y+rh/2;
-    if(i%2===0){ x.fillStyle="#f4f6fa"; roundRect(x,P-16,y+6,W-2*(P-16),rh-10,14); x.fill(); }
-    x.fillStyle=i<3?"#3d195b":"#c2c8d4"; x.font=`800 26px ${disp}`; x.textAlign="center"; x.fillText(String(i+1),P+14,mid+8); x.textAlign="left";
-    const col=clubColour(p.c); x.fillStyle=col; roundRect(x,P+36,mid-20,52,40,9); x.fill();
-    x.fillStyle=textOn(col); x.font=`800 17px ${body}`; x.textAlign="center"; x.fillText(p.c,P+62,mid+6); x.textAlign="left";
-    x.fillStyle="#0c1322"; x.font=`700 30px ${disp}`;
-    let nm=p.n; while(x.measureText(nm).width>W-P-470&&nm.length>3) nm=nm.slice(0,-1);
-    x.fillText(nm+(nm!==p.n?"…":""),P+108,mid-2);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`;
-    x.fillText(`${p.p||""} · base ${(pImp(p)*100).toFixed(0)}%${fEff(p)!=null?" · "+fEff(p).toFixed(1)+" fls/90":""}${p.fw!=null?" · "+p.fw.toFixed(1)+" won":""}${ref&&Math.abs(rf-1)>=0.02?" · ×"+rf.toFixed(2)+" ref":""}`,P+108,mid+24);
-    const pc=probHex(prob);
-    x.fillStyle=pc; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText((prob*100).toFixed(0)+"%",W-P,mid-4); x.textAlign="left";
-    const bw=190,bx=W-P-bw,by=mid+12;
-    x.fillStyle="#e3e7ee"; roundRect(x,bx,by,bw,8,4); x.fill();
-    x.fillStyle=pc; roundRect(x,bx,by,bw*Math.min(1,prob),8,4); x.fill();
-  });
-  // ── ACCA BUILDER: best same-match double & treble from the top 3 ──
-  // Combined chance assumes independent bookings (a research estimate — real
-  // same-game legs are correlated); implied fair odds = 1 / combined chance.
-  const top3=cands.filter(c=>c.prob>0).slice(0,3);
-  const ay=1004;
-  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`;
-  x.fillText("ACCA BUILDER · SAME MATCH",P,ay-18);
-  x.textAlign="right"; x.fillText("ALL BOOKED",W-P,ay-18); x.textAlign="left";
-  // The combo rule lives in assets/accas.js — one implementation for the two
-  // builders on this card, the one in assets/share.js and the /accas page.
-  const accaRows=PLDAccas.comboRows(top3);
-  if(!accaRows.length){ x.fillStyle="#586275"; x.font=`600 22px ${body}`; x.fillText("Not enough rated players for a combo.",P,ay+34); }
-  const arh=120;
-  accaRows.forEach((row,i)=>{
-    const y=ay+i*arh, mid=y+arh/2;
-    x.fillStyle="#faf5ff"; roundRect(x,P-16,y+4,W-2*(P-16),arh-12,14); x.fill();
-    x.fillStyle="#3d195b"; roundRect(x,P,mid-18,104,36,9); x.fill();
-    x.fillStyle="#ffffff"; x.font=`800 18px ${body}`; x.textAlign="center"; x.fillText(row.tag,P+52,mid+6); x.textAlign="left";
-    const names=row.legs.map(c=>c.p.n).join(" + ");
-    x.fillStyle="#0c1322"; x.font=`700 26px ${disp}`;
-    let nm=names; while(x.measureText(nm).width>W-P-430&&nm.length>3) nm=nm.slice(0,-1);
-    x.fillText(nm+(nm!==names?"…":""),P+124,mid-2);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`;
-    x.fillText(row.legs.map(c=>c.p.c).join(" · "),P+124,mid+24);
-    const cp=row.legs.reduce((s,c)=>s*c.prob,1);
-    x.fillStyle=probHex(cp); x.font=`800 38px ${disp}`; x.textAlign="right"; x.fillText((cp*100).toFixed(0)+"%",W-P,mid-4);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("~"+(1/cp).toFixed(1)+" fair odds",W-P,mid+24); x.textAlign="left";
-  });
-  shareFooter(x,W,P,H,body,disp,"Same-match combos assume independent bookings · research, not a guarantee");
-  c.toBlob(blob=>dlBlob(blob,`flag-and-card-pl-${h.toLowerCase()}-${a.toLowerCase()}.png`),"image/png");
-}
-// Whole gameweek: every fixture by booking heat, hottest first, with its top risk.
-async function exportGameweekPNG(gw){
-  if(!LIVE){ toast("Live data needed to build a gameweek card"); return; }
-  const fx=sortFixturesByHeat(LIVE.fixtures.filter(f=>f.event===gw));
-  if(!fx.length){ toast("No fixtures to share for this gameweek"); return; }
-  const ev=LIVE.bootstrap.events.find(e=>e.id===gw)||{};
-  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
-  const W=1080,H=1350,P=64, c=document.createElement("canvas"); c.width=W;c.height=H;
-  const x=c.getContext("2d");
-  const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
-  x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
-  shareBrandBand(x,W,P,body,disp,`${ev.name||("GW"+gw)} · Booking Heat`,`Most cards expected first${ev.deadline_time?" · deadline "+fmtKO(ev.deadline_time):""}`);
-  const top=272;
-  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`;
-  x.fillText("FIXTURE",P+92,top-16); x.fillText("TOP RISK",P+430,top-16);
-  x.textAlign="right"; x.fillText("HEAT",W-P,top-16); x.textAlign="left";
-  const rows=fx.slice(0,8), rh=Math.min(92,(968-top)/Math.max(1,rows.length));
-  const badge=(x,cx,mid,short)=>{ const col=clubColour(short); x.fillStyle=col; roundRect(x,cx,mid-16,46,32,7); x.fill(); x.fillStyle=textOn(col); x.font=`800 14px ${body}`; x.textAlign="center"; x.fillText(short,cx+23,mid+5); x.textAlign="left"; };
-  rows.forEach((f,i)=>{
-    const M=fixtureMeta(f); if(!M) return;
-    const {h,a,ref,derby,heat,lbl}=M, y=top+i*rh, mid=y+rh/2;
-    if(i%2===0){ x.fillStyle="#f4f6fa"; roundRect(x,P-16,y+6,W-2*(P-16),rh-10,14); x.fill(); }
-    x.fillStyle="#c2c8d4"; x.font=`800 26px ${disp}`; x.textAlign="right"; x.fillText(String(i+1),P+12,mid+8); x.textAlign="left";
-    badge(x,P+30,mid,h); x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("v",P+84,mid+6); badge(x,P+102,mid,a);
-    if(derby){ x.fillStyle="#e90052"; x.font=`700 14px ${body}`; x.fillText("derby",P+158,mid+6); }
-    const t1=gwCandidates(h,a,ref,derby)[0];
-    if(t1){ x.fillStyle="#0c1322"; x.font=`700 22px ${disp}`; let nm=t1.p.n; while(x.measureText(nm).width>250&&nm.length>3) nm=nm.slice(0,-1); x.fillText(nm+(nm!==t1.p.n?"…":""),P+430,mid-2);
-      x.fillStyle=probHex(t1.prob); x.font=`700 17px ${body}`; x.fillText((t1.prob*100).toFixed(0)+"% card",P+430,mid+22);
-    }else{ x.fillStyle="#8b94a5"; x.font=`600 18px ${body}`; x.fillText("No player to list",P+430,mid+6); }
-    const hc=heatHex(heat);
-    x.fillStyle=hc; x.font=`800 36px ${disp}`; x.textAlign="right"; x.fillText(heat.toFixed(1),W-P,mid-2);
-    x.font=`700 15px ${body}`; x.fillText(lbl,W-P,mid+22); x.textAlign="left";
-  });
-  // ── ACCA BUILDER: best cross-match double & treble, one leg per fixture ──
-  // Each leg is a different match's most likely booking, so the legs are
-  // uncorrelated; combined chance = product, fair odds = 1 / combined chance.
-  const legPool=fx.map(f=>{ const M=fixtureMeta(f); if(!M) return null; const t=gwCandidates(M.h,M.a,M.ref,M.derby)[0]; return (t&&t.prob>0)?{p:t.p,prob:t.prob}:null; }).filter(Boolean).sort((p,q)=>q.prob-p.prob);
-  const ay=1002;
-  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`;
-  x.fillText("ACCA BUILDER · CROSS-MATCH",P,ay-18);
-  x.textAlign="right"; x.fillText("ALL BOOKED",W-P,ay-18); x.textAlign="left";
-  const accaRows=PLDAccas.comboRows(legPool);
-  if(!accaRows.length){ x.fillStyle="#586275"; x.font=`600 22px ${body}`; x.fillText("Not enough rated players for a combo.",P,ay+34); }
-  const arh=110;
-  accaRows.forEach((row,i)=>{
-    const y=ay+i*arh, mid=y+arh/2;
-    x.fillStyle="#faf5ff"; roundRect(x,P-16,y+4,W-2*(P-16),arh-12,14); x.fill();
-    x.fillStyle="#3d195b"; roundRect(x,P,mid-18,104,36,9); x.fill();
-    x.fillStyle="#ffffff"; x.font=`800 18px ${body}`; x.textAlign="center"; x.fillText(row.tag,P+52,mid+6); x.textAlign="left";
-    const names=row.legs.map(c=>c.p.n).join(" + ");
-    x.fillStyle="#0c1322"; x.font=`700 26px ${disp}`;
-    let nm=names; while(x.measureText(nm).width>W-P-430&&nm.length>3) nm=nm.slice(0,-1);
-    x.fillText(nm+(nm!==names?"…":""),P+124,mid-2);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`;
-    x.fillText(row.legs.map(c=>c.p.c).join(" · "),P+124,mid+24);
-    const cp=row.legs.reduce((s,c)=>s*c.prob,1);
-    x.fillStyle=probHex(cp); x.font=`800 38px ${disp}`; x.textAlign="right"; x.fillText((cp*100).toFixed(0)+"%",W-P,mid-4);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("~"+(1/cp).toFixed(1)+" fair odds",W-P,mid+24); x.textAlign="left";
-  });
-  shareFooter(x,W,P,H,body,disp,"Cross-match combos assume independent bookings · research, not a guarantee",cardMeta());
-  c.toBlob(blob=>dlBlob(blob,`flag-and-card-pl-gw${gw}.png`),"image/png");
-}
-// Booking Board: the round's most likely bookings across every fixture, ranked,
-// with fair odds. A round-level sibling of the per-fixture "most likely booked"
-// list in exportFixturePNG; reuses the same inline helpers and card chrome.
-async function exportBookingBoardPNG(){
-  if(!LIVE){ toast("Live data needed to build the Booking Board"); return; }
-  const gw=LIVE.currentGW;
-  const rows=[];
-  LIVE.fixtures.filter(f=>f.event===gw).forEach(f=>{
-    const M=fixtureMeta(f); if(!M) return;
-    gwCandidates(M.h,M.a,M.ref,M.derby).forEach(cd=>{ rows.push({p:cd.p,prob:cd.prob,fx:M.h+" v "+M.a}); });
-  });
-  rows.sort((p,q)=>q.prob-p.prob);
-  const list=rows.slice(0,10);
-  if(!list.length){ toast("No rated players for this round yet"); return; }
-  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
-  const W=1080,H=1350,P=64, c=document.createElement("canvas"); c.width=W;c.height=H;
-  const x=c.getContext("2d");
-  const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
-  x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
-  const ev=LIVE.bootstrap.events.find(e=>e.id===gw)||{};
-  shareBrandBand(x,W,P,body,disp,"Booking Board",`${ev.name||("GW"+gw)} · most likely booked, with fair odds`);
-  const top=300;
-  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`; x.fillText("MOST LIKELY BOOKED",P,top-16);
-  x.textAlign="right"; x.fillText("CHANCE · FAIR",W-P,top-16); x.textAlign="left";
-  const rh=Math.min(92,(1200-top)/Math.max(1,list.length));
-  list.forEach((r,i)=>{
-    const p=r.p, prob=r.prob, y=top+i*rh, mid=y+rh/2;
-    if(i%2===0){ x.fillStyle="#f4f6fa"; roundRect(x,P-16,y+6,W-2*(P-16),rh-10,14); x.fill(); }
-    x.fillStyle=i<3?"#3d195b":"#c2c8d4"; x.font=`800 26px ${disp}`; x.textAlign="center"; x.fillText(String(i+1),P+14,mid+8); x.textAlign="left";
-    const col=clubColour(p.c); x.fillStyle=col; roundRect(x,P+36,mid-20,52,40,9); x.fill();
-    x.fillStyle=textOn(col); x.font=`800 17px ${body}`; x.textAlign="center"; x.fillText(p.c,P+62,mid+6); x.textAlign="left";
-    x.fillStyle="#0c1322"; x.font=`700 30px ${disp}`;
-    let nm=p.n; while(x.measureText(nm).width>W-P-470&&nm.length>3) nm=nm.slice(0,-1);
-    x.fillText(nm+(nm!==p.n?"…":""),P+108,mid-2);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText(r.fx,P+108,mid+24);
-    const pc=probHex(prob);
-    x.fillStyle=pc; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText((prob*100).toFixed(0)+"%",W-P,mid-4);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("~"+(1/prob).toFixed(1)+" fair",W-P,mid+24); x.textAlign="left";
-  });
-  shareFooter(x,W,P,H,body,disp,"Model estimates, player model not yet backtested · lineups not yet confirmed",cardMeta());
-  c.toBlob(blob=>dlBlob(blob,`flag-and-card-pl-booking-board-gw${gw}.png`),"image/png");
-}
-// Refs to Watch: the round's referees ranked by card record. Gated — only
-// builds once real appointments map to the round's fixtures, never fabricated.
-async function exportRefsToWatchPNG(){
-  if(!LIVE){ toast("Live data needed to build Refs to Watch"); return; }
-  const gw=LIVE.currentGW, seen={}, refs=[];
-  LIVE.fixtures.filter(f=>f.event===gw).forEach(f=>{
-    const M=fixtureMeta(f); if(!M||!M.ref||!M.ref.n||M.ref.ypg==null) return;
-    if(seen[M.ref.n]) return; seen[M.ref.n]=1;
-    refs.push({n:refNameFor(f.id,M.ref),ypg:M.ref.ypg,rf:M.rf,fx:M.h+" v "+M.a});
-  });
-  if(!refs.length){ toast("Referee appointments for this round aren't published yet"); return; }
-  refs.sort((p,q)=>q.ypg-p.ypg);
-  const list=refs.slice(0,10);
-  try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready; }catch(e){}
-  const W=1080,H=1350,P=64, c=document.createElement("canvas"); c.width=W;c.height=H;
-  const x=c.getContext("2d");
-  const disp="'Bricolage Grotesque',sans-serif", body="'Hanken Grotesk',sans-serif";
-  x.fillStyle="#ffffff"; x.fillRect(0,0,W,H);
-  const ev=LIVE.bootstrap.events.find(e=>e.id===gw)||{};
-  shareBrandBand(x,W,P,body,disp,"Refs to Watch",`${ev.name||("GW"+gw)} · the round's referees by card record`);
-  const top=300;
-  x.fillStyle="#8b94a5"; x.font=`700 16px ${body}`; x.fillText("REFEREE · FIXTURE",P,top-16);
-  x.textAlign="right"; x.fillText("YEL/GAME · FACTOR",W-P,top-16); x.textAlign="left";
-  const rh=Math.min(92,(1200-top)/Math.max(1,list.length));
-  list.forEach((r,i)=>{
-    const y=top+i*rh, mid=y+rh/2;
-    if(i%2===0){ x.fillStyle="#f4f6fa"; roundRect(x,P-16,y+6,W-2*(P-16),rh-10,14); x.fill(); }
-    x.fillStyle=i<3?"#3d195b":"#c2c8d4"; x.font=`800 26px ${disp}`; x.textAlign="center"; x.fillText(String(i+1),P+14,mid+8); x.textAlign="left";
-    x.fillStyle="#0c1322"; x.font=`700 30px ${disp}`;
-    let nm=r.n; while(x.measureText(nm).width>W-P-470&&nm.length>3) nm=nm.slice(0,-1);
-    x.fillText(nm+(nm!==r.n?"…":""),P+36,mid-2);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText(r.fx,P+36,mid+24);
-    const col=r.ypg>=4.5?"#dc2626":r.ypg>=4.0?"#d97706":"#64748b";
-    x.fillStyle=col; x.font=`800 40px ${disp}`; x.textAlign="right"; x.fillText(r.ypg.toFixed(2),W-P,mid-4);
-    x.fillStyle="#586275"; x.font=`600 18px ${body}`; x.fillText("×"+(r.rf||1).toFixed(2),W-P,mid+24); x.textAlign="left";
-  });
-  shareFooter(x,W,P,H,body,disp,"Season card record · a second yellow counts once · appointments as published",cardMeta());
-  c.toBlob(blob=>dlBlob(blob,`flag-and-card-pl-refs-to-watch-gw${gw}.png`),"image/png");
-}
 
 // ---- navigation (shell ported from Gameweek Edge) ----
 // Sidebar with grouped areas + sub-panels on desktop; off-canvas drawer with
@@ -3648,7 +3312,6 @@ $("playerRows").addEventListener("click",e=>{ const b=e.target.closest(".watch-b
   if(i>=0) state.watch.splice(i,1); else state.watch.push(k);
   saveState(); renderPlayers();
 });
-$("exportBtn").addEventListener("click",exportPNG);
 document.querySelectorAll("th [data-sort]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.sort; if(sortKey===k) sortDir*=-1; else { sortKey=k; sortDir=(k==="n"||k==="p")?1:-1; } syncSortA11y(); renderPlayers(); }));
 /* The arrow was the only signal that a sort had happened, and an arrow is
    no signal at all to a screen reader. The screener also LOADS sorted by
@@ -5045,8 +4708,6 @@ function roundAccaHtml(a){
   }).join("");
   return '<article class="acca-block">'
     +'<div class="acca-head"><h3 class="acca-h">'+esc(a.spec.title)+'</h3>'
-    +(SHARE_OK?'<button class="mkt fx-share" type="button" data-share-acca="'+esc(a.spec.id)+'">'
-      +'\u2b07 Share</button>':'')
     +'</div>'
     +'<p class="faint acca-sub">'
       +(rng?'<b class="acca-when">'+esc(rng.text)+'</b> \u00b7 ':'')
@@ -5073,14 +4734,9 @@ function renderRoundAccas(fx){
      five-fold labelled as a nine-fold. */
   const empty=$("accaRoundEmpty");
   if(built.length!==ROUND_ACCAS.length){
-    card.hidden=true; if(empty) empty.hidden=false; ROUND_BUILT={}; return;
+    card.hidden=true; if(empty) empty.hidden=false; return;
   }
   card.hidden=false; if(empty) empty.hidden=true;
-  /* Held for the share button, which must draw the acca that is ON SCREEN
-     rather than rebuild one — a card that re-derived its own legs could
-     disagree with the page it was shared from, and nobody looking at the PNG
-     could tell. */
-  ROUND_BUILT={}; built.forEach(b=>{ ROUND_BUILT[b.spec.id]=b; });
   $("accaRoundBody").innerHTML=built.map(roundAccaHtml).join("");
   $("accaRoundNote").textContent=
     "Nine legs at these prices is a long shot by construction — the joint chance is printed "
@@ -5089,45 +4745,6 @@ function renderRoundAccas(fx){
     +"and a weekend's officiating, and that residual correlation is positive, so the joint figure "
     +"is if anything a slight overstatement. Research, not a tip.";
 }
-/* ---- THE STAT SHEET, on the PL desk at last ----------------------------
- *
- * The landscape dossier the other three decks have shipped for months: the two
- * clubs down the sides in their own colours with their badges, the referee and
- * the expected-cards number down the middle, four ranked player panels a side.
- * Every figure on it is one this desk already computes — nothing here reads a
- * new feed or invents a market.
- *
- * IT GOES THROUGH assets/share.js RATHER THAN A FOURTH DRAWING ROUTINE. The PL
- * desk still exports its own portrait card inline (exportFixturePNG, above),
- * which is why the sheet had never reached it: the shared module's adapter
- * wants a `priced` row and this desk speaks fixtureMeta/gwCandidates. So the
- * adapter is fed a `priced` SHAPE assembled from exactly those two calls —
- * the same board the market strip on the page prints and the same candidate
- * list the portrait card ranks — instead of the sheet re-deriving anything.
- * One pricing, three renderings of it.
- */
-const SHEET_OK=typeof window!=="undefined"&&!!window.PLDShare
-  &&typeof window.PLDShare.statSheetCard==="function"
-  &&typeof window.PLDShare.deskStatSheetSpec==="function";
-
-/* THE PORTRAIT LADDER for this desk: the official FPL cutout first, the baked
-   vendor portrait behind it. The CDN genuinely has no cutout for some players
-   — the same gaps gameweekedge.co.uk hits with the same URL — and the baked
-   photo covers a good share of them, so trying both is the difference between
-   a panel of faces and a panel of monograms. */
-function sharePhotoUrls(p){
-  const out=[]; const fpl=photoUrl(p,250); if(fpl) out.push(fpl);
-  if(p&&p.ph&&out.indexOf(p.ph)<0) out.push(p.ph);
-  return out;
-}
-function shareCrestUrls(c){
-  const out=[], code=TEAM_CODE[c];
-  if(code) out.push("https://resources.premierleague.com/premierleague/badges/50/t"+code+".png");
-  const club=CLUBMAP[c];
-  if(club&&club.img&&out.indexOf(club.img)<0) out.push(club.img);
-  return out;
-}
-
 /* A CLUB'S LAST FIVE COMPLETED MATCHES, as the share card's form grid reads
    them: {tc} team cards, {mc} cards in the match, {both} whether both sides
    were carded. Straight off PL_FXSTATS, which is the feed's own count per
@@ -5155,8 +4772,7 @@ function recentCards(short,n){
   return out;
 }
 
-/* The `priced` row the shared adapters read — the stat sheet and the weekly
-   stats pack both. `board` is null for a fixture with no rated players —
+/* The `priced` row the shared cards and the weekly stats pack read. `board` is null for a fixture with no rated players —
    early season, or a squad the join missed — and the row then carries the
    cards-against heat with no market numbers rather than refusing to build. */
 function plPricedRow(f,M){
@@ -5167,7 +4783,7 @@ function plPricedRow(f,M){
   return {
     fx:{ id:f.id, h:h, a:a, r:f.event, d:f.kickoff_time },
     m:board||{ expected:heat, over:{}, bothCarded:null, bothTwo:null },
-    ref:{ ref:ref||null, name:ref?ref.n:null },
+    ref:{ ref:ref||null, name:ref?refNameFor(f.id,ref):null, appointed:!!ref&&refIsAppointed(f.id) },
     factor:rf,
     home:{ top:cands.filter(c=>c.p.c===h) },
     away:{ top:cands.filter(c=>c.p.c===a) }
@@ -5178,7 +4794,7 @@ function plPricedRow(f,M){
    per-game averages from the feed's per-fixture counts (PL_FIXTURES and
    PL_FXSTATS carry the same API-Football ids). Every price is this page's. */
 function openStatPack(gw){
-  if(!LIVE||!window.PLDStatPack||!window.PLDShare||!window.PLDShare.statPackCard) return;
+  if(!LIVE||!window.PLDStatPack) return;
   const rows=LIVE.fixtures.filter(f=>f.event===gw).map(f=>plPricedRow(f)).filter(Boolean);
   if(!rows.length){ toast("No fixtures to build a stats pack from"); return; }
   const names={}; Object.keys(CLUBMAP).forEach(k=>names[k]=clubName(k));
@@ -5188,100 +4804,64 @@ function openStatPack(gw){
     fixtures:typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:[],
     fxstats:typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:{}, clubName:names
   });
-  window.PLDStatPack.open({pack, C:PLDCore, S:window.PLDShare, palette:CLUB_COLOURS});
+  window.PLDStatPack.open({pack, C:PLDCore});
 }
 
-function exportFixtureSheet(fid,btn){
-  if(!SHEET_OK) return;
-  if(!LIVE){ toast("Live data needed to build a stat sheet"); return; }
-  const S=window.PLDShare;
-  const f=LIVE.fixtures.find(x=>x.id===fid), M=f&&fixtureMeta(f);
-  if(!M){ toast("Couldn't build that stat sheet"); return; }
-  const {h,a,ref,derby}=M;
-  const priced=plPricedRow(f,M);
-  const p=h2hFor(h,a);
-  const spec=S.deskStatSheetSpec(priced,{
-    league:"PL",
-    /* The last-5 strips on the sheet's player rows, and this season's record
-       for the referee box. Both from the ledger and the harvested fixtures,
-       which carry API-Football ids like PL_FXSTATS does. */
+/* THE SHARE CARDS, from assets/share.js, the same as on every other page. It
+   reads the league's own fixture file, which has the match counts, so the live
+   feed's round, kick-off and result are laid over that, matched by the two
+   clubs. Made at each click, because the feed and the referees change. */
+const SHEET_OK=typeof window!=="undefined"&&!!(window.PLDShare&&window.PLDShare.leagueCards&&window.CornersCore);
+const plReady=()=>SHEET_OK&&!!LIVE&&typeof PL_FIXTURES!=="undefined";
+function plFixtures(){
+  const live={};
+  LIVE.fixtures.forEach(f=>{ live[LIVE.teamMap[f.team_h]+"|"+LIVE.teamMap[f.team_a]]=f; });
+  return PL_FIXTURES.map(f=>{
+    const l=live[f.h+"|"+f.a]; if(!l) return f;
+    return Object.assign({},f,{ live:l, r:l.event||f.r, d:l.kickoff_time||f.d, st:l.finished&&!PLDCore.isPlayed(f)?"FT":f.st });
+  });
+}
+function plCards(fixtures){
+  return window.PLDShare.leagueCards({
+    C:PLDCore, CC:window.CornersCore, league:"PL", seasonLabel:"Premier League "+SEASON, roundWord:"Gameweek",
+    clubBy:CLUBMAP, palette:CLUB_COLOURS, fixtures,
+    fxstats:typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:null,
+    price:f=>f.live?plPricedRow(f.live):null,
+    /* gwCandidates has already left out anyone the live feed says is out. */
+    isOut:()=>false,
+    /* The last-5 strips and the referee's season, for the stat sheet. */
     formOf:plForm,
     foulsOf:p=>p?PLDCore.foulForm(PL_LEDGER,p.c,p.n):null,
-    refThisSeason:n=>(typeof PL_FIXTURES!=="undefined"&&typeof PL_FXSTATS!=="undefined")
+    refThisSeason:n=>(typeof PL_FXSTATS!=="undefined")
       ?PLDCore.refSeason(PL_FIXTURES,PL_FXSTATS,n,REFS.map(r=>r.n)):null,
-    seasonLabel:"Premier League "+SEASON,
-    roundWord:"Gameweek",
-    clubBy:CLUBMAP,
     squadOf:short=>PL_PLAYERS.filter(q=>q.c===short),
-    whenText:iso=>iso?fmtKO(iso):"",
-    photoUrl:sharePhotoUrls,
-    crestUrl:shareCrestUrls,
-    /* THE TWO CLUBS' OWN COLOURS, which is the point of the layout: without a
-       palette every side of every sheet draws in the league's ink and the two
-       halves of the card are the same purple. This desk is the only one of the
-       four with a club colour table, so it is the only one that can. */
-    palette:CLUB_COLOURS,
     heatMid:HEAT_WARM, heatHot:HEAT_HOT,
     recentFor:short=>recentCards(short,5),
-    /* WHAT THE NUMBERS ARE DRAWN FROM, printed along the bottom. A card
-       outlives the page it came from, and a rate with no season on it is a
-       rate the reader cannot date or check. */
     basis:"Premier League "+SEASON+" only",
-    /* In CARDS, which is the whole difference between this and a general
-       stats graphic: the reference layout lists the last three scorelines,
-       and a scoreline is the one thing on it this desk has no opinion about.
-       So the panel answers the same question in the currency the desk deals
-       in — how many cards these two actually produce, how often that ran hot,
-       and the individual counts behind the average, most recent first.
-       Omitted below three meetings, which is h2hFor's own floor: under three
-       it is anecdote, and the card drops the panel rather than drawing one. */
-    h2hRows:p?[
+    /* In cards, not goals. Nothing below three meetings, which is h2hFor's own
+       floor, and the sheet then drops the panel. */
+    h2hRows:f=>{ const p=h2hFor(f.h,f.a); return p?[
       { left:"Last "+p.n+" meetings", right:p.avg.toFixed(1)+" cards avg" },
       { left:"5 or more cards", right:Math.round(p.o45*100)+"%" },
       p.last&&p.last.length
         ? { left:"Most recent first", right:p.last.slice(0,6).join("  ·  ") } : null
-    ].filter(Boolean):[]
+    ].filter(Boolean):[]; }
   });
-  const label=btn?btn.getAttribute("aria-label"):null;
-  if(btn) btn.disabled=true;
-  S.statSheetCard(spec)
-    .then(b=>saveFile(b,spec.filename,"image/png",
-      r=>toast(r==="cancelled"?"Sheet not saved":r==="share"?"Sheet ready to share":"Stat sheet downloaded")))
-    .catch(e=>{ console.error(e); toast("Couldn't build that stat sheet"); })
-    .then(()=>{ if(btn){ btn.disabled=false; if(label) btn.setAttribute("aria-label",label); } });
 }
-
-/* THE SHARE CARD for a nine-fold. Draws the acca currently rendered, not a
-   fresh one: PLDShare.nineFoldSpec takes the built object, so the PNG and the
-   page cannot print different legs. */
-let ROUND_BUILT={};
-const SHARE_OK=typeof window!=="undefined"&&!!window.PLDShare
-  &&typeof window.PLDShare.nineFoldSpec==="function";
-function shareRoundAcca(id,btn){
-  const a=ROUND_BUILT[id]; if(!a||!SHARE_OK) return;
-  const S=window.PLDShare;
-  const ev=LIVE&&LIVE.bootstrap?(LIVE.bootstrap.events.find(e=>e.id===LIVE.currentGW)||null):null;
-  /* THE DATES GO ON THE CARD. A share card outlives the page it came from —
-     it gets posted, saved and looked at later — so "Gameweek 1" alone leaves
-     a reader no way to tell which round, or whether it has already settled.
-     The range is the picked legs' own, so it cannot name days the slip does
-     not play on. */
-  const rng=koRange(a.picks);
-  const spec=S.nineFoldSpec({
-    league:"PL",
-    title:a.spec.title,
-    subtitle:[ev&&ev.name?ev.name:("GW"+(LIVE?LIVE.currentGW:"")), rng&&rng.text, SEASON]
-      .filter(Boolean).join(" \u00b7 "),
-    legs:a.picks.map(o=>({fx:o.fx, market:o.label, prob:o.prob, code:"PL"})),
-    price:a.price,
-    note:"Fair odds per leg; total margined "+Math.round(a.margin*100)+"%."
-  });
-  btn.dataset.label=btn.dataset.label||btn.textContent;
-  btn.disabled=true; btn.textContent="Building\u2026";
-  S.accaCard(spec)
-    .then(b=>S.download(b,spec.filename))
-    .catch(e=>console.error(e))
-    .then(()=>{ btn.disabled=false; btn.textContent=btn.dataset.label; });
+/* kind: match, sheet, round, board or refs. `what` is a live fixture id for the
+   first two and a gameweek for the rest. */
+function plShare(kind,what,btn){
+  if(!plReady()){ toast("The card needs the live data, which has not loaded"); return; }
+  const list=plFixtures(), one=kind==="match"||kind==="sheet", cards=plCards(list);
+  const arg=one?list.find(f=>f.live&&f.live.id===what):what;
+  const card=cards[kind](arg);
+  if(typeof card==="string"){ toast(card); return; }
+  if(btn) btn.disabled=true;
+  card.draw()
+    .then(b=>saveFile(b,card.file,"image/png",
+      r=>toast(r==="cancelled"?"Card not saved":r==="share"?"Card ready to share":"Card downloaded: "+card.file)))
+    .catch(e=>{ console.error(e); toast("Could not make that card"); })
+    .then(()=>{ if(btn) btn.disabled=false; });
 }
 // Severity band from the fixture-aware probability (prototype language).
 /* COLOUR IS NOT THE ENCODING. The four bands were a red/amber/grey/grey ramp,
@@ -6312,9 +5892,9 @@ function wireFixtureGrid(id,rerender){
   const el=$(id); if(!el) return;
   el.addEventListener("click",e=>{
     const share=e.target.closest("[data-share-fid]");
-    if(share){ exportFixturePNG(Number(share.dataset.shareFid)); return; }
+    if(share){ plShare("match",Number(share.dataset.shareFid),share); return; }
     const sheet=e.target.closest("[data-sheet-fid]");
-    if(sheet){ exportFixtureSheet(Number(sheet.dataset.sheetFid),sheet); return; }
+    if(sheet){ plShare("sheet",Number(sheet.dataset.sheetFid),sheet); return; }
     const more=e.target.closest(".fx-more");
     if(more){ const fid=Number(more.dataset.expand); GW_EXPANDED.has(fid)?GW_EXPANDED.delete(fid):GW_EXPANDED.add(fid);
       const y=window.scrollY; rerender(); window.scrollTo({top:y}); return; }
@@ -6347,15 +5927,6 @@ function wireFixtureGrid(id,rerender){
   });
 }
 wireFixtureGrid("gwFixtures",renderGameweek);
-/* Delegated on the card, because renderRoundAccas rebuilds its innards on
-   every gameweek render and per-button listeners would leak one set a redraw. */
-(function(){
-  const card=$("accaRound"); if(!card) return;
-  card.addEventListener("click",e=>{
-    const b=e.target.closest("[data-share-acca]");
-    if(b) shareRoundAcca(b.dataset.shareAcca,b);
-  });
-})();
 wireFixtureGrid("fixtureList",renderFixtures);
 if(PRICES){PRICES.wire($("gwFixtures"));PRICES.wire($("fixtureList"));}
 $("gwWatch").addEventListener("click",e=>{ const row=e.target.closest(".wl-row[data-pk]"); if(row) openPlayerProfile(row.dataset.pk); });
@@ -6494,29 +6065,22 @@ $("gwPosSeg").addEventListener("click",e=>{
   renderGameweek();
 });
 // Gameweek share cards: the current GW from the landing view, the selected GW from the Fixtures tab.
-$("gwShareBtn").addEventListener("click",()=>{ if(LIVE) exportGameweekPNG(LIVE.currentGW); });
-$("gwBoardBtn").addEventListener("click",()=>{ if(LIVE) exportBookingBoardPNG(); });
-$("gwRefsBtn").addEventListener("click",()=>{ if(LIVE) exportRefsToWatchPNG(); });
-/* DIM, DON'T DISABLE — as on the league desks. The refs card needs a referee
-   with a record appointed to this gameweek; until the feed carries one, the
-   button is dimmed with a not-allowed cursor and a tooltip, refreshed whenever
-   LIVE reloads (through the gameweek render list). The click still toasts. */
-function gwRefsAvailable(){
-  if(!LIVE) return false;
-  const gw=LIVE.currentGW;
-  return (LIVE.fixtures||[]).filter(f=>f.event===gw).some(f=>{ const M=fixtureMeta(f); return M&&M.ref&&M.ref.n&&M.ref.ypg!=null; });
-}
+$("gwShareBtn").addEventListener("click",function(){ plShare("round",LIVE&&LIVE.currentGW,this); });
+$("gwBoardBtn").addEventListener("click",function(){ plShare("board",LIVE&&LIVE.currentGW,this); });
+$("gwRefsBtn").addEventListener("click",function(){ plShare("refs",LIVE&&LIVE.currentGW,this); });
+/* DIM, DON'T DISABLE, as on the league pages. The card needs three named
+   referees. The click and the tooltip say so, and it is asked again whenever
+   LIVE reloads (through the gameweek render list). */
 function refreshGwRefsBtn(){
   const b=$("gwRefsBtn"); if(!b) return;
-  const ok=gwRefsAvailable();
-  b.style.opacity=ok?"":"0.5";
-  b.style.cursor=ok?"":"not-allowed";
-  b.title=ok
-    ? "Download Refs to Watch — the round's referees by card record"
-    : "Referee appointments for this round aren't published yet";
+  const card=plReady()&&plCards(plFixtures()).refs(LIVE.currentGW), none=!card||typeof card==="string";
+  b.style.opacity=none?"0.5":"";
+  b.style.cursor=none?"not-allowed":"";
+  b.title=none ? card||"The card needs the live data"
+    : "Download a card of this gameweek's referees against the league's average";
 }
 refreshGwRefsBtn();
-$("fxShareBtn").addEventListener("click",()=>{ const gw=Number($("gwSelect").value); if(LIVE&&gw) exportGameweekPNG(gw); });
+$("fxShareBtn").addEventListener("click",function(){ plShare("round",Number($("gwSelect").value),this); });
 $("gwPackBtn").addEventListener("click",()=>{ if(LIVE) openStatPack(LIVE.currentGW); });
 $("gwLineBtn").addEventListener("click",()=>{ if(window.PLDLineLog) window.PLDLineLog.open(); });
 $("fxPackBtn").addEventListener("click",()=>{ const gw=Number($("gwSelect").value); if(LIVE&&gw) openStatPack(gw); });
@@ -7096,7 +6660,6 @@ function cmdkItems(q){
   const verbs=[
     {label:"Toggle light / dark theme",sub:"action",icon:"action",run:cmdkToggleTheme},
     {label:"Export current view as CSV",sub:"action",icon:"action",run:()=>{ openPanel("panel-players"); exportCSV(); }},
-    {label:"Share card (PNG)",sub:"action",icon:"action",run:()=>{ openPanel("panel-players"); exportPNG(); }},
     {label:"Keyboard shortcuts",sub:"action",icon:"action",run:()=>{ $("kbdOverlay").hidden=false; }},
     {label:"Refresh data",sub:"action",icon:"action",run:()=>location.reload()}
   ];

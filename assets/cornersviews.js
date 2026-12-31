@@ -247,7 +247,7 @@
     });
     out += note(resultsTo(shown) + ' Times are UK time.');
     /* Links, because the picture needs the card numbers and Today has them. */
-    out += '<div class="cn-sheets"><span id="cnSheets">Cheat sheet to share</span><span class="cn-sheet-row" role="group" aria-labelledby="cnSheets">' +
+    out += '<div class="cn-sheets"><span id="cnSheets">Round to share</span><span class="cn-sheet-row" role="group" aria-labelledby="cnSheets">' +
       ORDER.filter(function (k) { return core().TESTED.indexOf(k) !== -1; }).map(function (k) {
         return '<a class="btn" href="/today?sheet=' + k + '">' + SHORT[k] + '</a>';
       }).join('') + '</span></div>';

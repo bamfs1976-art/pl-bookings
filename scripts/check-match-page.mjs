@@ -62,6 +62,8 @@ for (const rated of [0, null, -1, 'x']) assert.equal(loggedCards([rec({ rated })
 const C = require('../assets/core.js');
 const CC = require('../assets/corners.js');
 const CV = require('../assets/cornersviews.js');
+require('../assets/share.js');
+const REAL = globalThis.PLDShare;
 const played = [];
 for (let r = 0; r < 14; r++) {
   for (const [h, a] of [['AAA', 'BBB'], ['CCC', 'DDD'], ['EEE', 'FFF']]) {
@@ -87,7 +89,7 @@ function makeLeague(code, over) {
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
 const PAGE = ['calledOff', 'unconfirmed', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
-  'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'matchCardFor', 'shareFixture',
+  'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'matchCardFor', 'sendCard', 'shareFixture',
   'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'];
 const HELPERS = PAGE.map(fnSource).join('\n');
 async function draw(search, leagues, reply, now = NOW, { sheets = null, share = null, tops = null } = {}) {
@@ -191,7 +193,7 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
     const tops = (_, fx) => ({ L, fx, ref: { ref: null, name: null }, home: { all, top: rated.map(row('AAA')).slice(0, 4) }, away: { all: away, top: away },
       m: { expected: 4, expectedHome: 2, expectedAway: 2, over: {}, bothCarded: 0.5, xi: false } });
     let ctx = null;
-    const share = { deskMatchSpec() {}, matchCard() {}, download() {}, jointMatchSpec: (_p, _c, x) => { ctx = x; return {}; }, jointMatchCard: async () => {} };
+    const share = { kickoffUK: REAL.kickoffUK, download() {}, jointMatchSpec: (_p, _c, x) => { ctx = x; return {}; }, jointMatchCard: async () => {} };
     const { html, row: today } = await draw('?lg=PL&id=1', [L], null, NOW, { sheets, share, tops });
     const read = (text) => text.split('class="cand ').slice(1).map((r) => ({
       name: /data-pk="AAA\|([^"]*)"/.exec(r), prob: Number(/data-prob="([^"]*)"/.exec(r)[1]),
@@ -267,8 +269,6 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
    for the match, so a substitute or a player marked OUT is never a leg. */
 {
   const A = require('../assets/accas.js');
-  require('../assets/share.js');
-  const REAL = globalThis.PLDShare;
   const FULL = ['Al Start', 'Ed Next', 'Flo Later', ...Array.from({ length: 8 }, (_, i) => `Xi ${'abcdefgh'[i]}son`)];
   /* Likeliest first. Bosun Lawal may or may not be the Mohammed Olabosun Lawal
      on the bench; Cy Gone is certainly not in the squad, and nothing else says so. */
@@ -294,23 +294,25 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
       refAbbr: String, fmtTime: () => '15:00', shortDay: String, onRoute: () => true, leaguesOn: () => ['PL'], calendarKeys: () => ['2026-12-30'],
       rowsFor: () => ALL, building() {}, pricedFor: (id) => ALL.find((p) => String(p.fx.id) === String(id)),
       $: (sel) => (els[sel] = els[sel] || { value: '2026-12-30', hidden: false, innerHTML: '', textContent: '' }),
-      /* A share.js from before the joint card, and the two adapters as they are. */
-      S: { slug: String, ukTime: REAL.ukTime, download() {}, deskMatchSpec: REAL.deskMatchSpec, deskStatSheetSpec: REAL.deskStatSheetSpec,
-        matchCard: async (x) => { specs.match = x; }, statSheetCard: async (x) => { specs.sheet = x; }, calendarCard: (x) => { specs.season = x; } }
+      /* The adapters as they are, and drawing that keeps what it was given. */
+      S: { slug: String, ukTime: REAL.ukTime, kickoffUK: REAL.kickoffUK, download() {}, jointMatchSpec: REAL.jointMatchSpec, deskStatSheetSpec: REAL.deskStatSheetSpec, deskBoardSpec: REAL.deskBoardSpec,
+        jointMatchCard: async (x) => { specs.match = x; }, statSheetCard: async (x) => { specs.sheet = x; } }
     };
     vm.createContext(box);
-    const names = [...PAGE, 'playable', 'hottest', 'comboLegHTML', 'comboBlock', 'renderCombos', 'strongestRows', 'oldDaySpec', 'shareSheet', 'shareCalendar', 'calendarCardFor', 'cardDay', 'resultsTo'];
+    const names = [...PAGE, 'playable', 'hottest', 'comboLegHTML', 'comboBlock', 'renderCombos', 'strongestRows', 'shareSheet', 'sheetCardFor', 'cardDay', 'resultsTo'];
     vm.runInContext(names.map(fnSource).join('\n'), box);
     const before = JSON.stringify(ALL.map((p) => [p.home, p.away, p.m]));
     const run = (code) => vm.runInContext(code, box);
     const marked = (html, name) => [...html.matchAll(name)].map((m) => m[1] + (m[2] ? ` ${m[2]}` : ''));
-    run("shareFixture('1', 'PL', null); shareSheet('1', 'PL', null); shareCalendar(); renderCombos()");
+    run("shareFixture('1', 'PL', null); shareSheet('1', 'PL', null); renderCombos()");
     const combos = (els['#comboBody'] || { innerHTML: '' }).innerHTML, hidden = els['#comboCard'].hidden;
     const out = {
       run, box, specs, hidden,
       row: run('rowHTML(ALL[0])').split('class="cand ').slice(1).map((r) => /data-pk="[A-Z]+\|([^"]*)"/.exec(r)[1] + ((/class="avail [^>]*>([^<]*)</.exec(r) || [, ''])[1] && ` ${/class="avail [^>]*>([^<]*)</.exec(r)[1]}`)),
       combos: combos.split('class="acca-combo"').slice(1).map((c) => ({ legs: marked(c, /class="acca-fx">([^<]*?)(?: <span class="avail [^>]*>([^<]*)<\/span>)?<\/span>/g), prob: /booked<\/span><span class="v">([^<]*)</.exec(c)[1] })),
-      picks: run('strongestRows()')[0].picks, day: run("oldDaySpec('2026-12-30')")
+      picks: run('strongestRows()')[0].picks,
+      /* Players to watch, as /cards builds it. */
+      board: run("S.deskBoardSpec(ALL.map(function (p) { return forCard(p, legList(p, 'home'), legList(p, 'away')); }), { league: 'PL', round: 18 }).rows")
     };
     assert.equal(JSON.stringify(ALL.map((p) => [p.home, p.away, p.m])), before, 'listing the players changed the priced rows');
     return out;
@@ -329,11 +331,8 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   assert.deepEqual(panels[0], ['Di Bench (SUB)', 'Al Start', 'Bosun Lawal (DOUBT)', 'Ed Next'], 'the stat sheet');
   assert.deepEqual(named(t.specs.sheet.away.panels[0].rows), ['Bo Out (OUT)', 'Bo Doubt (DOUBT)', 'Bo Fit', 'Bo Four'], 'the stat sheet, no team sheet');
   for (const p of panels) { assert.equal(p.length >= 4, true); assert.ok(!p.includes('Cy Gone'), 'the stat sheet names a player who is not in the squad'); }
-  /* The older match card builds a double and a treble from its first players. */
-  assert.deepEqual(named(t.specs.match.candidates), ['Al Start', 'Bo Doubt (DOUBT)', 'Ed Next', 'Bo Fit', 'Flo Later', 'Bo Four', 'Bo Five'], 'the older match card');
-  assert.deepEqual(named(t.day.legs), ['Al Start', 'Ca Fit'], 'the older day card, its legs');
-  assert.deepEqual(list(t.day.fixtures).map((f) => f.top.name), ['Bo Out (OUT)', 'Ca Out (OUT)'], 'the older day card, its rows');
-  assert.deepEqual(named(t.specs.season.legs), ['Al Start', 'Ca Fit'], 'the season card');
+  /* Players to watch names nobody who is out or cannot be starting. */
+  assert.deepEqual(named(t.board), ['Al Start', 'Bo Doubt (DOUBT)', 'Ed Next', 'Bo Fit', 'Flo Later', 'Ca Fit', 'Da Fit', 'Bo Four', 'Bo Five'], 'players to watch');
   // No sheet: the feed's marks as ever, nobody left out of a row.
   const none = today({ sheet: null });
   assert.deepEqual(none.row, ['Cy Gone', 'Bo Out OUT', 'Di Bench', 'Al Start OUT', 'Bo Doubt DOUBT'], 'a row with no team sheet has changed');
@@ -343,7 +342,7 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   for (const [feed, mark] of [[{}, ''], [{ 'Bosun Lawal': 'Missing Fixture' }, ' OUT']]) {
     const maybe = today({ feed });
     assert.ok(maybe.row.includes(`Bosun Lawal${mark}`), 'an uncertain player left the row');
-    assert.ok(!/Lawal/.test(JSON.stringify([maybe.combos, maybe.specs.match.candidates, maybe.day.legs, maybe.specs.season.legs])), 'a player who cannot be starting is a leg');
+    assert.ok(!/Lawal/.test(JSON.stringify([maybe.combos, maybe.board])), 'a player who cannot be starting is a leg');
   }
   // Two starters we cannot place: either could be him, so the feed decides.
   const unread = today({ sheet: { start: [...FULL.slice(0, 9), 'Who Isthis', 'Nor Himeither'], sub: ['Di Bench', 'Mohammed Olabosun Lawal'] }, feed: { 'Cy Gone': 'Missing Fixture', 'Di Bench': 'Missing Fixture', 'Al Start': 'Missing Fixture', 'Bosun Lawal': 'Questionable', 'Bo Out': 'Missing Fixture', 'Bo Doubt': 'Missing Fixture' } });
@@ -353,8 +352,8 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
      sheet is used now, and a man it does not name is never one. */
   const eleven = today({ sheet: { start: [...FULL.slice(0, 10), 'Who Isthis'], sub: ['Di Bench', 'Mohammed Olabosun Lawal'] }, feed: { 'Cy Gone': 'Missing Fixture', 'Di Bench': 'Missing Fixture', 'Al Start': 'Missing Fixture', 'Bosun Lawal': 'Questionable', 'Bo Out': 'Missing Fixture', 'Bo Doubt': 'Missing Fixture' } });
   assert.deepEqual(eleven.combos[0].legs, ['Ed Next', 'Bo Fit'], 'a player who is not on the team sheet is a leg');
-  assert.ok(!/Lawal|Cy Gone/.test(JSON.stringify([eleven.combos, eleven.specs.match.candidates, eleven.day.legs, eleven.specs.season.legs])), 'a player who is not on the team sheet is a leg on a card');
-  assert.ok(!/Lawal|Cy Gone/.test(JSON.stringify([eleven.picks, eleven.day.fixtures, eleven.specs.sheet.home.panels])), 'a player who is not on the team sheet is named on a card');
+  assert.ok(!/Lawal|Cy Gone/.test(JSON.stringify([eleven.combos, eleven.board])), 'a player who is not on the team sheet is a leg on a card');
+  assert.ok(!/Lawal|Cy Gone/.test(JSON.stringify([eleven.picks, eleven.specs.sheet.home.panels])), 'a player who is not on the team sheet is named on a card');
   /* A man that sheet names as a starter, and the feed calls a doubt, is a leg. */
   const starts = today({ sheet: { start: [...FULL.slice(0, 10), 'Who Isthis'], sub: ['Di Bench'] }, feed: { 'Al Start': 'Questionable' } });
   assert.deepEqual(list(starts.combos[0].legs), ['Bo Out', 'Al Start'], 'a named starter the feed doubts is no leg');

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* The "Share strongest games" card on the home page: `node scripts/check-strongest.mjs`.
+/* The "Share the week ahead" card on /matches: `node scripts/check-strongest.mjs`.
  *
  * The card is a picture of the page, so it must print the page's numbers:
  *   1. the rows come from the page's own priced fixtures (p.m.expected,
@@ -40,7 +40,7 @@ assert.ok(/\$\('#strongBtn'\)\.hidden = true;/.test(page), 'a browser without ca
 
 const share = read('assets/share.js');
 const card = share.slice(share.indexOf('function strongestCard('), share.indexOf('root.PLDShare = {'));
-assert.ok(/footer\(x, th,/.test(card), 'the card has no footer, so no 18+ line');
+assert.ok(/jointFooter\(x, th,/.test(card), 'the card has no footer, so no 18+ line');
 assert.ok(/18\+ · begambleaware\.org/.test(share), 'the shared footer lost its 18+ line');
 assert.ok(/REFEREE-DRIVEN/.test(card) && /r\.refDriven/.test(card), 'the card does not show the referee-driven tag');
 assert.ok(!BANNED.test(card.replace(/\/\*[\s\S]*?\*\//g, '')), 'the card drawing uses tipping language');

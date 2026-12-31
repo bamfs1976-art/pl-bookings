@@ -1,7 +1,7 @@
-// Guard for the Refs to Watch card of one day, and for the older cards that now
-// sit beside it on /cards.
+// Guard for the ten share cards: what every one of them must have and must not,
+// and the Refs to Watch card in detail.
 //
-// The card sets each referee against his own league. The ways it goes wrong
+// Refs to Watch sets each referee against his own league. The ways it goes wrong
 // quietly: a raw rate ranking the leagues instead of the referees; a man with
 // two matches leading it; a record borrowed from another division measured
 // against this one's average; the same man twice under two spellings; a
@@ -21,14 +21,12 @@ const C = createRequire(import.meta.url)(join(root, 'assets', 'core.js'));
 
 /* ---- a canvas that writes down what it is told ----------------------------- */
 /* A letter is as wide as its font makes it, so shrinking to fit really happens. */
-const drawn = [], boxes = [];
+const drawn = [], canvases = [], pics = [];
 const letter = (font) => Number(/(\d+)px/.exec(font || '')?.[1] || 20) * 0.56;
 function pen() {
   const own = {
-    font: '', textAlign: 'left', at: [],
-    /* A box is known by its corners, and by whether it is filled. */
-    beginPath() { this.at = []; }, moveTo(x, y) { this.at.push([x, y]); }, arcTo(a, b, x, y) { this.at.push([a, b], [x, y]); },
-    fill() { if (this.at.length) boxes.push({ left: Math.min(...this.at.map((p) => p[0])), right: Math.max(...this.at.map((p) => p[0])), bottom: Math.max(...this.at.map((p) => p[1])) }); },
+    font: '', textAlign: 'left',
+    drawImage() { pics.push('drawn'); },
     measureText(t) { return { width: String(t).length * letter(this.font) }; },
     createLinearGradient: () => ({ addColorStop() {} }),
     fillText(t, x, y) {
@@ -41,15 +39,15 @@ function pen() {
 }
 const ctx = vm.createContext({
   console, setTimeout, Promise,
-  document: { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: pen, toBlob: (cb) => cb({ size: 1 }) }) },
-  Image: class { set src(u) { setTimeout(() => this.onerror && this.onerror(), 0); } }
+  document: { fonts: { ready: Promise.resolve() }, createElement: () => { const c = { getContext: pen, toBlob: (cb) => cb({ size: 1 }) }; canvases.push(c); return c; } },
+  Image: class { set src(u) { pics.push(u); setTimeout(() => this.onerror && this.onerror(), 0); } }
 });
 ctx.window = ctx;
 for (const f of ['assets/accas.js', 'assets/share.js']) vm.runInContext(read(f), ctx);
 const S = ctx.PLDShare;
 const plain = (x) => JSON.parse(JSON.stringify(x));
 async function draw(card, spec) {
-  drawn.length = 0; boxes.length = 0;
+  drawn.length = 0;
   await S[card](spec);
   return drawn.slice();
 }
@@ -164,80 +162,174 @@ const names = (s) => s.groups.map((g) => [g.more, ...g.rows.map((r) => r.name)])
   }
 }
 
-/* ---- 3. the older cards beside it ------------------------------------------- */
-/* The same foot as the new ones, UK dates, and their own numbers and caveats. */
+/* ---- 3. the ten cards ------------------------------------------------------- */
+/* What all ten share: one header, one foot, no pictures, no name cut short, and
+   a percentage that says what it is. */
 const FOOT = { resultsTo: '2026-12-29', madeAt: '2027-01-01T10:00:00Z' };
-const footed = (all, why) => {
+const LONG = 'Bartholomew Featherstonehaugh-Cholmondeley III', WOLVES = 'Wolverhampton Wanderers', HOVE = 'Brighton and Hove Albion';
+const FULL = 'if he plays the full match', LIKELY = 'allowing for his likely minutes';
+const NAMES = { PL: 'Premier League', EFLC: 'Championship', LL: 'La Liga', SA: 'Serie A' };
+const CODES = Object.keys(NAMES);
+const clubBy = { ABC: { short: 'ABC', name: WOLVES, img: 'https://pics.test/abc.png' }, DEF: { short: 'DEF', name: HOVE, img: 'https://pics.test/def.png' } };
+const palette = { ABC: '#fdb913', DEF: '#0057b8' };
+const man = (n, c, prob) => ({ p: { n, c, p: 'MID', ph: `https://pics.test/${prob}.png`, y: 0.31, f: 1.6, fw: 1.2 }, prob });
+const match = (i, over = {}) => ({
+  fx: { id: 100 + i, h: 'ABC', a: 'DEF', r: 18, d: '2027-01-02T15:00:00+00:00', st: 'NS', ref: `Elliot Bell${'abcdefghijkl'[i]}` }, factor: 1.05,
+  m: { expected: 5.4 - i / 10, expectedHome: 2.9, expectedAway: 2.5, over: { 3.5: 0.81, 4.5: 0.6, 5.5: 0.4 }, bothCarded: 0.93, bothTwo: 0.7 },
+  ref: { ref: { n: `E Bell${'abcdefghijkl'[i]}`, ypg: 4.86, matches: 9, sl: 4 }, name: `Elliot Bell${'abcdefghijkl'[i]}`, appointed: true },
+  home: { top: [man(`${LONG} ${'abcdefghijkl'[i]}`, 'ABC', 0.52 - i / 100), man(`A. Second${i}`, 'ABC', 0.31)] }, away: { top: [man(`W. Other${i}`, 'DEF', 0.3)] }, ...over
+});
+/* Draws one, and checks what every card must have. `height` is the canvas. */
+async function one(card_, spec, why, { league = 'ALL', w = 1080, h = 1350 } = {}) {
+  pics.length = 0;
+  const marks = await draw(card_, spec), all = marks.map((m) => m.t).join(' | '), run = marks.map((m) => m.t).join(' ');
+  const strap = { PL: 'PREMIER LEAGUE', EFLC: 'EFL CHAMPIONSHIP', LL: 'LA LIGA', SA: 'SERIE A', ALL: 'ALL LEAGUES', UCL: 'CHAMPIONS LEAGUE' }[league];
+  assert.deepEqual([canvases.at(-1).width, canvases.at(-1).height], [w, h], `${why}: the size of the picture`);
+  assert.equal(marks[0].t, `FLAG & CARD \u00b7 ${strap}`, `${why}: not the shared header`);
   for (const must of ['Results to 29 Dec 2026 \u00b7 made 1 Jan 2027, 10:00 UK time', '18+ \u00b7 begambleaware.org', 'flagandcard.netlify.app']) {
-    assert.ok(all.includes(must), `${why}: the footer has no "${must}"`);
+    assert.equal(marks.filter((m) => m.t === must).length, 1, `${why}: the foot has no "${must}"`);
   }
-  assert.ok(!/hottest|undefined|NaN|null/i.test(all), `${why}: ${all}`);
+  /* The mark sits in the top right corner, from 955. */
+  if (w === 1080) for (const m of marks) assert.ok(m.y > 168 || m.right <= 945, `${why}: "${m.t}" runs into the mark`);
+  assert.deepEqual(pics, [], `${why}: a photo or a club badge is asked for, or drawn`);
+  assert.ok(!all.includes('\u2026'), `${why}: words are cut short: ${marks.filter((m) => m.t.includes('\u2026')).map((m) => m.t)}`);
+  assert.ok(!/undefined|NaN|null|hottest|BOOKINGS|ACCA BUILDER|ALL BOOKED|DOUBLE|TREBLE/.test(all), `${why}: ${all}`);
+  assert.ok(!/\u2014/.test(all), `${why}: a long dash in its words`);
+  for (const m of marks) assert.ok(m.left >= 0 && m.right <= w && m.y > 0 && m.y < h, `${why}: "${m.t}" runs off the card`);
+  for (const [i, a] of marks.entries()) for (const b of marks.slice(i + 1)) {
+    if (Math.abs(a.y - b.y) < Math.min(a.size, b.size) * 0.7) assert.ok(a.right <= b.left || b.right <= a.left, `${why}: "${a.t}" runs into "${b.t}"`);
+  }
+  return { marks, all, run, has: (...list) => { for (const t of list) assert.ok(all.includes(t) || run.includes(t), `${why} has lost "${t}": ${all}`); } };
+}
+/* The percentages of players on a card, and the leagues they are from. */
+const says = (c, why, codes) => {
+  const pl = codes.includes('PL'), rest = codes.some((x) => x !== 'PL');
+  assert.equal(c.all.includes(FULL), pl, `${why}: whether a Premier League chance is ${FULL}`);
+  if (!pl) assert.ok(c.all.includes(LIKELY), `${why}: a percentage does not say what it is`);
+  if (pl && rest) assert.ok(c.all.includes(`Premier League: ${FULL}`), `${why}: two leagues are set side by side with no word on it`);
+  assert.match(c.all, /chance of a card/i);
 };
+
+{ /* 1. The day's matches. */
+  const rows = Array.from({ length: 12 }, (_, i) => ({ time: '15:00', tag: CODES[i % 4], home: WOLVES, away: HOVE, cards: 5.1 - i / 10, corners: 9.4, state: null }));
+  for (const n of [1, 2, 3, 10, 12]) (await one('matchdayCard', S.matchdaySpec(rows.slice(0, n), { key: '2027-01-02', sort: 'cards', total: n, ...FOOT }), `the day's matches, ${n}`))
+    .has('Saturday 2 January 2027', 'CARDS', 'CORNERS', '5.1', ...(n > 1 ? ['Championship corners: not tested'] : []));
+}
+{ /* 2. Week ahead. */
+  const picks = [LONG, 'B. Longsurname', 'C. Longsurname (DOUBT)'].map((name, i) => ({ name, prob: 0.41 - i / 10 }));
+  const rows = (codes) => Array.from({ length: 6 }, (_, i) => ({ code: codes[i % codes.length], id: i, homeName: WOLVES, awayName: HOVE, when: 'Sun 4 Apr, 15:15', ref: LONG, refFactor: 1.2, refDriven: !i, exp: 5.34, o35: 0.81, picks }));
+  for (const codes of [['LL'], ['PL'], ['PL', 'LL', 'SA']]) {
+    const c = await one('strongestCard', S.weekSpec(rows(codes), { days: 7, flag: 1.15, ...FOOT }), `week ahead, ${codes}`);
+    c.has('Week ahead', 'most cards expected first', 'Next 7 days', 'EXPECTED CARDS', 'OVER 3.5 CARDS', 'REFEREE-DRIVEN \u00d71.20', 'barely predicts bookings', 'Research estimates, not a guarantee.', '5.34', '81%', `${LONG} 41%`, `Sun 4 Apr, 15:15 \u00b7 Referee: ${LONG}`);
+    says(c, `week ahead, ${codes}`, codes);
+  }
+  assert.ok(!(await one('strongestCard', S.weekSpec(rows(['LL']).slice(1), { days: 7, flag: 1.15, ...FOOT }), 'week ahead')).all.includes('barely predicts'), 'the referee caveat is there with no such match');
+}
+{ /* 3. Refs to Watch: a day, or one league's round, and one design. */
+  const rows = [[LONG, 5], ['Bea High', 4.5], ['Cal High', 4.4], [`X ${LONG}`, 2], ['Eve Low', 2.9]].map(([n, y]) => ({ ...ref(n, 'EFLC', y), home: WOLVES, away: HOVE, day: 'Sat 2 Jan' }));
+  const day = await one('dayRefsCard', S.dayRefsSpec(rows, { ...META }, C), 'refs, a day');
+  const spec = plain(S.dayRefsSpec(rows, { ...FOOT, round: { league: 'EFLC', text: 'Matchday 25' } }, C));
+  const round = await one('dayRefsCard', spec, 'refs, a round', { league: 'EFLC' });
+  day.has('Friday 1 January 2027 \u00b7 each against their league\u2019s average', '15:00 \u00b7 9 matches this season');
+  round.has('Matchday 25 \u00b7 each against the league\u2019s average', 'Sat 2 Jan, 15:00 \u00b7 9 matches this season', 'Championship 3.83 yellows a game');
+  for (const c of [day, round]) c.has('Refs to Watch', 'More yellows than average', 'Fewer yellows than average', 'V AVERAGE', 'Past yellows, not a forecast.', LONG, '+1.17');
+  assert.equal(spec.filename, 'flag-and-card-eflc-refs-matchday-25.png');
+  rows[0].time = 'TBC';
+  assert.match(S.dayRefsSpec(rows, { ...FOOT, round: { league: 'EFLC', text: 'Matchday 25' } }, C).groups[0].rows[0].when, /^Sat 2 Jan, time to be confirmed/);
+}
+/* 4. The match card, in each league, and for a European tie. */
+for (const league of CODES) {
+  const ctx_ = { league, clubBy, palette, seasonLabel: 'Season 2026-27', whenText: () => 'Sat 2 Jan, 15:00', pricedOffXI: false, cornersNote: 'Championship corners: not tested', ...FOOT };
+  const c = await one('jointMatchCard', S.jointMatchSpec(match(0), null, ctx_), `match card, ${league}`, { league });
+  c.has('Line-ups not confirmed', 'Championship corners: not tested', 'Research estimates, not a guarantee.', 'Referee: Elliot Bella', '4.86 yellows a game', `${LONG} a`, 'Over 3.5', '81%', 'Both carded', '93%', '52%');
+  says(c, `match card, ${league}`, [league]);
+}
 {
+  const tie = match(0, { fx: { id: 9, h: 'ABC', a: 'DEF', r: 'League Stage - 3', d: null }, uref: { ypg: 4.2, matches: 6 }, ref: { ref: { n: 'E Bella', ypg: 9.99, matches: 9 }, name: 'Elliot Bella', appointed: true } });
+  const ctx_ = { clubBy, palette, seasonLabel: '2026-27', formSeason: '2026-27', whenText: () => 'Tue 5 Jan, 20:00', ...FOOT };
+  const c = await one('jointMatchCard', S.uclMatchSpec(tie, ctx_), 'a European tie', { league: 'UCL' });
+  c.has('2026-27 \u00b7 League Stage - 3', 'Kick-off not published yet', '4.20 yellows a game in 6 Champions League matches', 'Each side is priced on its own league form, 2026-27.', 'Corners: not worked out for European matches.', 'Line-ups not confirmed');
+  assert.ok(!/9\.99|Matchday/.test(c.all), 'a European card has the referee\u2019s record at home, or a round it made up');
+  says(c, 'a European tie', ['UCL']);
+  (await one('jointMatchCard', S.uclMatchSpec({ ...tie, uref: null, fx: { ...tie.fx, d: '2027-01-05T20:00:00Z' } }, ctx_), 'a tie with a new referee', { league: 'UCL' })).has('Tue 5 Jan, 20:00', 'no European record');
+  (await one('jointMatchCard', S.uclMatchSpec({ ...tie, uref: null, ref: {} }, ctx_), 'a tie with no referee', { league: 'UCL' })).has('Referee not named');
+}
+/* 5. The stat sheet. */
+for (const league of CODES) {
+  const squad = Array.from({ length: 6 }, (_, i) => ({ ...man(`${LONG} ${i}`, 'ABC', 0.3).p, y: 0.4 - i / 100 }));
+  const spec = S.deskStatSheetSpec(match(0), { league, clubBy, palette, seasonLabel: 'Season 2026-27', whenText: () => 'Sat 2 Jan, 15:00', pricedOffXI: false, squadOf: (c) => squad.map((p) => ({ ...p, c })),
+    recentFor: () => [{ tc: 2, mc: 4, both: true }], h2hRows: [{ left: 'Last 6 meetings', right: '4.1 cards avg' }], basis: 'Season 2026-27 only', meta: FOOT });
+  const c = await one('statSheetCard', spec, `stat sheet, ${league}`, { league, w: S.SHEET_W, h: S.SHEET_H });
+  c.has(WOLVES.toUpperCase(), 'Season 2026-27 only', 'Research estimates, not a guarantee.', 'LINE-UPS NOT CONFIRMED', 'Elliot Bella', 'EXPECTED CARDS', '5.4', '0.40', `${LONG} a`);
+  says(c, `stat sheet, ${league}`, [league]);
+}
+/* 6. The league round, with corners where they are tested, and without. */
+{
+  const L = { code: 'EFLC', name: 'Championship', clubs: clubBy };
+  const fixtures = Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, d: '2027-01-02T15:00:00+00:00', r: 25, h: 'ABC', a: 'DEF' }));
+  const by = Object.fromEntries(fixtures.map((f, i) => [f.id, { cards: 3 + i / 10, over35: 0.41 + i / 100, both: 0.8, time: '15:00', state: null, referee: i ? LONG : null }]));
+  for (const n of [1, 4, 10, 12]) {
+    const spec = plain(S.cheatSheetSpec(L, null, by, { fixtures: fixtures.slice(0, n), total: 12, roundWord: 'Matchday', palette, ...FOOT }));
+    const c = await one('cheatSheetCard', spec, `Championship round, ${n}`, { league: 'EFLC', h: 1920 });
+    c.has('Championship round', 'Matchday 25 \u00b7 Sat 2 Jan \u00b7 UK time', 'Most expected cards first', 'CARDS', 'OVER 3.5', 'BOTH', 'Championship corners: not tested', WOLVES, HOVE, 'Referee not named', '3.0', '41%', '80%', 'Research estimates, not a guarantee.');
+    assert.equal(c.all.includes(`${n} of 12 matches`), n < 12);
+    assert.deepEqual(spec.rows.map((r) => r.cards), spec.rows.map((r) => r.cards).slice().sort().reverse(), 'not most cards first');
+    assert.ok(!/CORNERS|WON|CONC/.test(c.all), 'corner columns for a league whose corners are not tested');
+  }
+  assert.ok(S.cheatSheetSpec(L, null, by, { fixtures, roundWord: 'Matchday', ...FOOT }).filename.startsWith('flag-and-card-championship-round-2027-01-02'));
+}
+/* 7. Players to watch. */
+for (const league of CODES) {
+  const c = await one('bookingBoardCard', S.deskBoardSpec(Array.from({ length: 10 }, (_, i) => match(i)), { league, round: 18, seasonLabel: 'Season 2026-27', clubBy, palette, meta: FOOT }), `players to watch, ${league}`, { league });
+  c.has('Players to watch', 'Season 2026-27 \u00b7 Matchday 18', 'Not yet tested on past matches', 'ine-ups may change', `${LONG} a`, `${WOLVES} v ${HOVE}`, '52%', 'fair odds 1.9');
+  says(c, `players to watch, ${league}`, [league]);
+  (await one('bookingBoardCard', S.deskBoardSpec([], { league, round: 18, meta: FOOT }), 'nobody to watch', { league })).has('No players to show yet.');
+}
+{ /* 8. The recommended acca, open, won and lost. */
   const row = { id: 'x', league: 'ALL', season: '2026-27', matchday: null, kickoff_first: '2027-01-02T23:30:00+00:00', stake: 0.5, fair_odds: 41.49, priced_odds: 34.52, status: 'open' };
-  const leg = (i, over) => ({ player: `P. Layer${i}`, club: 'ABC', league: 'LL', prob: 0.3, priced_odds: 3.09, carded: null, ...over });
-  for (const n of [2, 3, 4, 7, 9, 10]) {
+  const leg = (i, over) => ({ player: i ? `P. Layer${i}` : LONG, club: 'ABC', league: 'LL', prob: 0.3, priced_odds: 3.09, carded: null, ...over });
+  for (const n of [2, 3, 4, 7]) {
     const spec = plain(S.accaRowSpec(row, Array.from({ length: n }, (_, i) => leg(i)), FOOT));
     assert.equal(spec.subtitle, '2026-27 season \u00b7 Sat 2 Jan');
     assert.ok(spec.filename.includes('2027-01-02'), 'the file lost the date that tells two accas apart');
-    const marks = await draw('accaCard', spec), all = marks.map((m) => m.t).join(' | '), at = (t) => marks.find((m) => m.t === t).y;
-    inside(marks, `an acca of ${n}`); footed(all, 'the acca card');
-    for (const must of ['MODEL CHANCE', '2.41%', '2.90%', '\u221217p in \u00a31', '\u00a30.50', '34.52', '\u00a317.26', `OPEN \u00b7 ${n} LEGS`]) assert.ok(all.includes(must), `the acca card lost ${must}`);
-    assert.match(all, /margin/i);
+    const c = await one('accaCard', spec, `an acca of ${n}`), at = (t) => c.marks.find((m) => m.t.startsWith(t)).y;
+    c.has('Recommended acca', 'MODEL CHANCE', '2.41%', '2.90%', '\u221217p in \u00a31', '\u00a30.50', '34.52', '\u00a317.26', `OPEN \u00b7 ${n} PLAYERS TO BE BOOKED`, 'margin', 'not a guarantee');
+    says(c, `an acca of ${n}`, ['LL']);
     /* The legs sit in the middle of the space between the count and the chance. */
-    const over = at('P. Layer0') - at(`OPEN \u00b7 ${n} LEGS`), under = at('MODEL CHANCE') - at(`P. Layer${n - 1}`);
-    assert.ok(Math.abs(over - under) < 50, `an acca of ${n}: ${over} above the legs and ${under} below`);
+    const over = at(LONG.split(' ')[0]) - at('OPEN'), under = at('MODEL CHANCE') - at(`P. Layer${n - 1}`);
+    assert.ok(Math.abs(over - under) < 60, `an acca of ${n}: ${over} above the legs and ${under} below`);
   }
+  says(await one('accaCard', S.accaRowSpec(row, [leg(0, { league: 'PL' }), leg(1), leg(2)], FOOT), 'an acca with a Premier League player'), 'an acca over two leagues', ['PL', 'LL']);
+  for (const [status, pl, word] of [['won', 16.76, 'WON'], ['lost', -0.5, 'LOST']]) {
+    (await one('accaCard', S.accaRowSpec({ ...row, status, pl }, [leg(0, { carded: status === 'won' }), leg(1, { carded: true })], FOOT), status)).has(word, status === 'won' ? '+\u00a316.76' : '\u2212\u00a30.50', status === 'won' ? 'RETURNED' : 'WOULD HAVE RETURNED');
+  }
+  (await one('accaCard', S.accaRowSpec(row, Array.from({ length: 9 }, (_, i) => leg(i)), FOOT), 'too many to list')).has('2 more players not shown. The price is for all 9.');
   assert.equal(S.accaRowSpec({ ...row, kickoff_first: null }, [], FOOT).subtitle, '2026-27 season');
   /* Summer time: 23:30 UTC on Saturday is Sunday here. */
   assert.match(S.accaRowSpec({ ...row, kickoff_first: '2027-04-03T23:30:00+00:00' }, [], FOOT).subtitle, /Sun 4 Apr$/);
 }
-{
-  const picks = [{ name: 'A. Longsurname', prob: 0.41 }, { name: 'B. Longsurname', prob: 0.31 }, { name: 'C. Longsurname', prob: 0.3 }];
-  const rows = Array.from({ length: 6 }, (_, i) => ({ code: 'LL', id: i, homeName: 'Wolverhampton Wanderers', awayName: 'Brighton and Hove Albion', when: 'Sun 4 Apr, 15:15', ref: 'Ann Whistle', refFactor: 1.2, refDriven: !i, exp: 5.34, o35: 0.81, picks }));
-  const marks = await draw('strongestCard', { title: 'Strongest card games', subtitle: 'Next 7 days', rows, note: 'Research, not advice', meta: FOOT });
-  const all = marks.map((m) => m.t).join(' | ');
-  inside(marks, 'strongest'); footed(all, 'the strongest games card');
-  for (const must of ['Research, not advice', 'Sun 4 Apr, 15:15', 'REFEREE-DRIVEN \u00d71.20', '5.34', '81%', 'A. Longsurname 41%']) assert.ok(all.includes(must), `the strongest games card lost ${must}`);
+/* 9. Most booked this season, for one league or all four. */
+for (const n of [1, 2, 3, 4]) {
+  const panels = CODES.slice(0, n).map((code) => ({ code, title: NAMES[code], sub: 'through round 17, and 2 matches from later rounds', rows: Array.from({ length: 10 }, (_, i) => ({ n: i % 2 ? `A. Name${i}` : `${LONG} ${i}`, c: 'ABC', v: 11 - i })) }));
+  const c = await one('rankCard', { title: 'Most booked this season', subtitle: 'Season 2026-27', panels, palettes: { PL: palette }, meta: FOOT }, `most booked, ${n}`);
+  c.has('Most booked this season', 'a second yellow counts once', 'through round 17, and 2 matches from later rounds', `${LONG} 0`, `${LONG} 8`, 'A. Name9', 'ABC');
+  for (const code of CODES) assert.equal(c.all.includes(NAMES[code]), CODES.indexOf(code) < n);
+  /* Two to a row, so a name has room. */
+  if (n === 4) assert.equal(new Set(c.marks.filter((m) => Object.values(NAMES).includes(m.t)).map((m) => Math.round(m.left))).size <= 4 && new Set(c.marks.filter((m) => Object.values(NAMES).includes(m.t)).map((m) => m.y)).size, 2, 'the four leagues are not two by two');
 }
-{
-  const fixtures = Array.from({ length: 8 }, (_, i) => ({ date: 'Sun 4 Apr', home: 'ABC', away: 'DEF', tag: 'EFLC', heat: 5.6 - i / 10, top: { name: 'A. Longsurname (DOUBT)', prob: 0.3 } }));
-  const legs = ['One', 'Two', 'Three'].map((n) => ({ name: `Bartholomew ${n} (DOUBT)`, club: 'ABC', prob: 0.4 }));
-  const marks = await draw('calendarCard', { league: 'ALL', title: 'Most cards expected this season', subtitle: 'x', stats: [{ value: 67, label: 'match dates' }], fixtures, legs,
-    coverage: { dates: 67, matches: 672, filter: 'max 3 a league, 1 a club \u00b7 from today' }, note: 'Legs on different days', meta: FOOT });
-  const all = marks.map((m) => m.t).join(' | ');
-  inside(marks, 'calendar'); footed(all, 'the calendar card');
-  for (const must of ['8 of 672 matches across 67 dates', 'max 3 a league', 'Legs on different days', 'Sun 4 Apr', '5.6', 'ALL BOOKED']) assert.ok(all.includes(must), `the calendar card lost ${must}`);
-}
-/* The three league cards, for all four leagues and for a league page that is
-   newer than share.js or older than it. */
-{
-  const man = (n, c, prob) => ({ p: { n, c, p: 'MID' }, prob });
-  const match = (i, ref, name) => ({ fx: { h: 'ABC', a: 'DEF', r: 18, d: '2027-01-02T15:00:00+00:00', ref: name }, factor: 1.05, m: { expected: 5 - i / 10 },
-    ref: { ref, appointed: !!ref }, home: { top: [man(`Bartholomew Longsurname${'abcdefghij'[i]} (DOUBT)`, 'ABC', 0.4)] }, away: { top: [man(`Wolfgang Other${'abcdefghij'[i]}`, 'DEF', 0.3)] } });
-  const round = Array.from({ length: 10 }, (_, i) => match(i, { n: `E Bell${'abcdefghij'[i]}`, ypg: 4.86, matches: 9 }, `Elliot Bell${'abcdefghij'[i]}`));
-  for (const league of ['PL', 'EFLC', 'LL', 'SA']) for (const [spec, draw_, must] of [
-    ['deskRoundSpec', 'roundCard', ['Most cards expected first', 'Cross-match combos assume independent bookings \u00b7 research, not a guarantee', 'ALL BOOKED', '5.0', '16%']],
-    ['deskBoardSpec', 'bookingBoardCard', ['not yet backtested', 'lineups may change', '40%', '~2.5 fair']],
-    ['deskRefsSpec', 'refsToWatchCard', ['YELLOWS A GAME', 'Season card record \u00b7 a second yellow to one player counts once \u00b7 appointments as published', 'Elliot Bella', '4.86', '\u00d71.05']]]) {
-    const ctx_ = { league, round: 18, seasonLabel: 'Season 2026-27', clubBy: {}, meta: FOOT }, why = `${league} ${draw_}`;
-    const s = S[spec](round, ctx_), marks = await draw(draw_, s), all = marks.map((m) => m.t).join(' | ');
-    inside(marks, why); footed(all, why);
-    /* The boxes stop above the foot. Letters rise about three quarters of their size. */
-    const note = marks.find((m) => m.t === s.note || m.t.startsWith('Cross-match')), low = Math.max(...boxes.filter((b) => b.right - b.left > 600).map((b) => b.bottom));
-    assert.ok(note && low > 900 && low < note.y - note.size * 0.75, `${why}: a box runs into the note under it (${low}, ${note && note.y})`);
-    for (const m of must) assert.ok(all.includes(m), `${why} lost "${m}": ${all}`);
-    assert.ok(!/BOOKINGS|cards\/game|cards a game/.test(all), `${why} keeps the old foot, or calls yellow cards cards`);
-    assert.ok(!/[\u2013\u2014]/.test(all), `${why} has a dash in its words`);
-    /* Nothing at all to draw, and no numbers for one match. */
-    const none = await draw(draw_, S[spec]([], ctx_)); inside(none, `${why}, empty`); footed(none.map((m) => m.t).join(' | '), `${why}, empty`);
-    const bare = S[spec]([{ ...match(0, null, null), home: { top: [] }, away: { top: [] } }], ctx_);
-    assert.ok(!/[\u2013\u2014]/.test((await draw(draw_, bare)).map((m) => m.t).join(' | ')), `${why}: a dash stands for a missing player`);
+{ /* 10. Booking streaks. */
+  const rows = (codes) => Array.from({ length: 10 }, (_, i) => ({ n: i % 2 ? `A. Name${i}` : `${LONG} ${i}`, c: 'ABC', code: codes[i % codes.length], dots: [true, false, true, true, true], hit: '4/5', season: '0.42 yellows per 90', next: 'Sat 2 Jan v DEF (H) \u00b7 Elliot Featherstonehaugh', prob: i === 9 ? null : 0.31 }));
+  for (const codes of [['LL'], ['PL'], CODES]) {
+    const c = await one('streakCard', { title: 'Booking streaks', subtitle: 'Booked in 3 or more of their last 5', rows: rows(codes), palettes: {}, meta: FOOT }, `streaks, ${codes}`);
+    c.has('Booking streaks', 'LAST 5', 'NEXT MATCH', '4/5', '31%', `${LONG} 0`, 'Sat 2 Jan v DEF (H)', 'Research estimates, not a guarantee.');
+    says(c, `streaks, ${codes}`, codes);
   }
-  /* The Premier League page draws these three itself, with the same foot. */
-  drawn.length = 0; S.cardFoot(pen(), 'PL', FOOT, 'A note'); footed(drawn.map((m) => m.t).join(' | '), 'the foot for a page that draws its own');
-  assert.ok(drawn.some((m) => m.t === 'A note'));
+  (await one('streakCard', { title: 'Booking streaks', subtitle: 'x', rows: [], meta: FOOT }, 'no streaks')).has('No player is on a streak of three or more yet.');
 }
+/* The cards that went are gone, and so is everything that fetched a picture. */
+for (const gone of ['matchCard', 'roundCard', 'deskRoundSpec', 'refsToWatchCard', 'deskRefsSpec', 'calendarCard', 'statPackCard', 'statPackSpecs', 'nineFoldSpec', 'deskMatchSpec', 'cardFoot']) assert.equal(S[gone], undefined, `${gone} is still there`);
+assert.deepEqual(Object.keys(S).filter((k) => /Card$/.test(k)).sort(), ['accaCard', 'bookingBoardCard', 'cheatSheetCard', 'dayRefsCard', 'jointMatchCard', 'matchdayCard', 'rankCard', 'statSheetCard', 'streakCard', 'strongestCard'], 'not the ten cards');
+assert.ok(!/drawImage|new Image|crossOrigin/.test(read('assets/share.js')), 'a card can hold a picture again');
 /* The date is the last match with corner counts, as the corners pages have it. */
 {
   const K = createRequire(import.meta.url)(join(root, 'assets', 'corners.js'));
@@ -271,4 +363,77 @@ const footed = (all, why) => {
   for (const load of [() => Promise.reject(new Error('blocked')), () => { throw new Error('old browser'); }, undefined]) { c = box({ ready: Promise.resolve(), load }); assert.ok(await c.PLDShare.dayRefsCard(spec)); }
 }
 
-console.log('check-share-cards OK: the day\u2019s referees are set against their own leagues');
+/* ---- 5. one league's page --------------------------------------------------- */
+/* /pl, /championship, /la-liga and /serie-a hand their matches to leagueCards
+   and get the same cards as everywhere else, or the words for why there is none. */
+{
+  const K = createRequire(import.meta.url)(join(root, 'assets', 'corners.js'));
+  const clubs = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG', 'HHH'], clubBy = Object.fromEntries(clubs.map((c) => [c, { name: `${c} Town`, short: c }]));
+  const now = new Date('2027-01-08T12:00:00Z'), fixtures = [], fxstats = {};
+  /* Twelve rounds played, with corners. */
+  for (let r = 1; r <= 12; r++) for (let i = 0; i < 4; i++) {
+    const pair = [clubs[i], clubs[4 + ((i + r) % 4)]], [h, a] = r % 2 ? pair : pair.reverse(), id = r * 100 + i;
+    fixtures.push({ id, r, h, a, st: 'FT', d: new Date(Date.UTC(2026, 8, 5 + r * 7, 15)).toISOString() });
+    fxstats[id] = { [h]: { corners: 4 + ((r + i) % 5), yc: 2 }, [a]: { corners: 3 + (i % 4), yc: 1 } };
+  }
+  const next = (id, h, a, d, st = 'NS', ref) => fixtures.push({ id, r: 13, h, a, d, st, ref });
+  next(1301, 'AAA', 'EEE', '2027-01-07T20:00:00Z', 'FT', 'Z Played');
+  next(1302, 'BBB', 'FFF', '2027-01-08T11:30:00Z', '1H', 'Z Live');
+  next(1303, 'CCC', 'GGG', '2027-01-09T15:00:00Z', 'NS', 'Ann High');
+  next(1304, 'DDD', 'HHH', '2027-01-09T17:30:00Z', 'NS', 'Bea High');
+  next(1305, 'EEE', 'BBB', '2027-01-10T14:00:00Z', 'NS', 'Cal Low');
+  next(1306, 'GGG', 'AAA', '2027-01-10T16:00:00Z', 'PST', 'Dan Off');
+  const REC = { 'Ann High': 5, 'Bea High': 4.5, 'Cal Low': 3, 'Z Played': 6, 'Z Live': 6, 'Dan Off': 6 };
+  const make = (league, more = {}) => S.leagueCards({
+    C, CC: K, league, seasonLabel: 'Test League 2026-27', roundWord: 'Matchday', clubBy, palette: {}, fixtures, fxstats, now,
+    price: (fx) => ({
+      fx, m: { expected: 4.2, expectedHome: 2.1, expectedAway: 2.1, over: { 3.5: 0.6, 4.5: 0.4, 5.5: 0.2 }, bothCarded: 0.7, xi: false },
+      ref: { appointed: true, name: `${fx.ref[0]} Short`, ref: { n: `${fx.ref[0]} Short`, ypg: REC[fx.ref], sl: 4, matches: 12 } },
+      home: { top: [{ p: { n: `${fx.h} Booker`, c: fx.h }, prob: fx.id / 5000 }] }, away: { top: [{ p: { n: `${fx.a} Hurt`, c: fx.a, inj: true }, prob: 0.9 }] }
+    }), ...more
+  });
+  const LL = make('LL'), ids = (code) => fixtures.filter((f) => f.id === code)[0];
+  const round = LL.round(13), board = LL.board(13), refs = LL.refs(13), match = LL.match(ids(1303)), sheet = LL.sheet(ids(1303));
+  for (const [n, m] of Object.entries({ round, board, refs, match, sheet })) {
+    assert.ok(m && m.spec && /\.png$/.test(m.file) && typeof m.draw === 'function', `${n}: ${m}`);
+    assert.ok(await m.draw(), `${n} is not drawn`);
+    assert.equal(m.spec.meta.resultsTo, '2026-11-28', `${n}: wrong results date`);
+    assert.equal(m.spec.meta.madeAt, now.toISOString(), `${n}: wrong time made`);
+  }
+  /* Only the matches still to come: not the one played, on now or called off. */
+  assert.deepEqual(plain(round.spec.rows.map((r) => r.home.code).sort()), ['CCC', 'DDD', 'EEE']);
+  assert.ok(round.spec.corners && !make('EFLC').round(13).spec.corners, 'the Championship round shows corners');
+  assert.equal(round.spec.count, '3 of 5 matches');
+  /* Early in a season there are too few games to work out corners. The cards
+     are still worth a picture, and it says why there are no corners on it. */
+  {
+    const early = fixtures.filter((f) => f.r === 1 || f.r === 13), r1 = make('LL', { fixtures: early }).round(13);
+    assert.equal(r1.spec && r1.spec.corners, false, `no round card early in the season: ${r1}`); assert.equal(r1.spec.rows.length, 3);
+    assert.ok(r1.spec.notes.includes('La Liga corners: not enough games yet'), r1.spec.notes); assert.ok(!/not tested/.test(r1.spec.notes)); assert.ok(await r1.draw());
+  }
+  assert.deepEqual(plain(board.spec.rows.map((r) => r.name)), ['EEE Booker', 'DDD Booker', 'CCC Booker'], 'wrong players, or one who is out');
+  assert.deepEqual(plain(refs.spec.groups.flatMap((g) => g.rows.map((r) => r.name))), ['Ann High', 'Bea High', 'Cal Low']);
+  assert.match(refs.spec.groups[0].rows[0].when, /^Sat 9 Jan, 15:00/); assert.match(refs.spec.subtitle, /^Matchday 13/);
+  assert.deepEqual(plain(match.spec.sides.map((s) => s.risks.map((r) => [r.name, r.mark]))), [[['CCC Booker', null]], [['GGG Hurt', 'OUT']]], 'a player who is out is on the match card with nothing to say so');
+  assert.equal(match.spec.ref.name, 'Referee: Ann High', 'not the name the league published');
+  assert.equal(match.spec.when, 'Sat 9 Jan, 15:00'); assert.match(match.spec.corners.total, /^\d+\.\d$/);
+  assert.equal(make('EFLC').match(ids(1303)).spec.corners.note, 'Championship corners: not tested');
+  assert.equal(LL.match(ids(1302)).spec.meta.warning, 'Kicked off. These numbers do not use the live match.');
+  /* No card, and why. */
+  const words = 'This match has finished.', off = 'This match is off.';
+  assert.deepEqual([LL.match(ids(1301)), LL.match(ids(1306)), LL.sheet(ids(1306)), LL.match(undefined)], [words, off, off, 'No match to share.']);
+  assert.ok(LL.sheet(ids(1301)).spec, 'a finished match still has its stat sheet');
+  const late = make('LL', { now: new Date('2027-01-12T12:00:00Z') });
+  for (const k of ['round', 'board', 'refs']) assert.equal(late[k](13), 'No match left to play in this round.', k);
+  /* A referee the reader picked is a guess, and is not on the card. */
+  const guess = make('LL', { price: (fx) => ({ fx, m: {}, ref: { appointed: false, ref: { n: 'Ann High', ypg: 5, sl: 4, matches: 9 } } }) });
+  assert.match(guess.refs(13), /^No card yet\. It needs three named referees/);
+  assert.equal(guess.board(13), 'No players to show for this round yet.');
+  /* A page that lists its round in another way, as /pl does. */
+  assert.equal(make('LL', { inRound: (r) => (r === 99 ? [ids(1303), ids(1304), ids(1305)] : []) }).round(99).spec.rows.length, 3);
+  /* The time is the UK's, and one nobody has set yet is not printed. */
+  assert.equal(S.kickoffUK(C, [], { id: 1, d: '2027-06-01T18:45:00Z' }), 'Tue 1 Jun, 19:45');
+  assert.equal(S.kickoffUK(C, [], { id: 1 }), 'Time to be confirmed');
+}
+
+console.log('check-share-cards OK: the ten cards say what they are, fit, hold no pictures and share one foot');

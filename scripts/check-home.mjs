@@ -197,7 +197,7 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
        stood in for: each picture knows the spec it was made from. */
     if (f === 'assets/share.js') {
       for (const [name, kind] of [['matchdayCard', 'day'], ['jointMatchCard', 'match'], ['dayRefsCard', 'refs'], ['strongestCard', 'strongest'], ['accaCard', 'acca'],
-        ['roundCard', 'heat'], ['bookingBoardCard', 'board'], ['refsToWatchCard', 'roundRefs'], ['cheatSheetCard', 'sheet'], ['calendarCard', 'season']]) {
+        ['statSheetCard', 'statsheet'], ['cheatSheetCard', 'sheet'], ['bookingBoardCard', 'board'], ['rankCard', 'rank'], ['streakCard', 'streak']]) {
         ctx.PLDShare[name] = (spec) => { const blob = { id: drawn.length, kind, spec: JSON.parse(JSON.stringify(spec)) }; drawn.push(blob); return Promise.resolve(blob); };
       }
       if (share) share(ctx.PLDShare, drawn);
@@ -830,13 +830,13 @@ for (const sort of ['cards', 'corners']) {
     assert.equal(p.el(`${id}Say`).textContent, '');
   }
   const alt = SLOTS.map(([id]) => p.el(`${id}Img`).alt), r = mine[0].spec.rows[0], m = mine[1].spec;
-  assert.ok(alt[0].includes('Wednesday, 30 December 2026') && alt[0].includes(r.teams) && alt[0].includes(sort === 'corners' ? r.corners : r.cards), `the day's picture is described as "${alt[0]}"`);
+  assert.ok(alt[0].includes('Wednesday 30 December 2026') && alt[0].includes(r.teams) && alt[0].includes(sort === 'corners' ? r.corners : r.cards), `the day's picture is described as "${alt[0]}"`);
   assert.ok(alt[1].includes(m.title) && alt[1].includes(`${m.cards.total} cards`) && alt[1].includes(m.sides[0].risks[0].name), `the match's picture is described as "${alt[1]}"`);
   assert.ok(alt.every((a) => a.length < 260 && !/undefined|null|\u2013|\u2014/.test(a)), alt.join('\n'));
 }
 { // The day the page shows, and nothing for a day it does not have.
   let p = open({ data: light(), now: '2026-12-30T20:01:00Z' }); await p.paint();
-  assert.deepEqual([blobOn(p, 'fcDay').spec.title, blobOn(p, 'fcDay').spec.rows.length], ['Saturday, 2 January 2027', 2], "the day's card is for another day");
+  assert.deepEqual([blobOn(p, 'fcDay').spec.title, blobOn(p, 'fcDay').spec.rows.length], ['Saturday 2 January 2027', 2], "the day's card is for another day");
   assert.match(blobOn(p, 'fcMatch').spec.when, /2 Jan/);
   p = open({ data: light(), now: '2027-01-03T10:00:00Z' }); await p.paint(); clean(p, 'no day to draw');
   assert.deepEqual([p.el('frontCards').hidden, p.drawn.length], [true, 0], 'cards for a day with no matches');
@@ -967,17 +967,30 @@ const officials = () => { const d = three(); whistle(d, 'laliga', 1, 'Ann High',
 }
 
 /* ---- 8d2. all share cards: /cards ------------------------------------------ */
-const PLACES = ['scRefs', 'scAll', 'scStrong', 'scAcca', 'scMatch', 'scPL', 'scEFLC', 'scLL', 'scSA', 'scCalendar'];
-const PARTS = ['scDay', 'scOne', 'scLeague', 'scSeason'];
+const PLACES = ['scAll', 'scRefs', 'scAcca', 'scStrong', 'scMatch', 'scSheet', 'scRound', 'scBoard', 'scRank', 'scStreak'];
+const KINDS = ['day', 'refs', 'acca', 'strongest', 'match', 'statsheet', 'sheet', 'board', 'rank', 'streak'];
+const PARTS = ['scDay', 'scWeek', 'scOne', 'scLeague', 'scPlayers'];
 const there = (p) => PLACES.filter((id) => !p.el(id).hidden);
 const parts = (p) => PARTS.filter((id) => !p.el(id).hidden);
 const pictured = (p) => PLACES.filter((id) => p.el(`${id}Img`).src && !p.el(`${id}Img`).hidden);
 const ready = (p, id) => p.el(`${id}Send`).attrs['aria-disabled'] === 'false';
 const send = async (p, id) => { p.el(`${id}Send`).listeners.click({}); await p.paint(); };
 const pick = async (p, id, value) => { const e = p.el(id); e.value = value; e.listeners.change.call(e, {}); await p.paint(); };
-const full = async (p) => { for (let i = 0; i < 6; i++) await p.paint(); };
-const said = (p) => ['scNote', 'scDayHead', 'scMatchPick', 'scTypePick', ...PLACES.flatMap((id) => [`${id}Name`, `${id}What`, `${id}Say`])].map((id) => p.el(id).innerHTML).concat(PLACES.map((id) => p.el(`${id}Img`).alt || '')).join(' | ');
+const full = async (p) => { for (let i = 0; i < 8; i++) await p.paint(); };
+const listed = (p, id) => [...p.el(id).innerHTML.matchAll(/value="([^"]+)"/g)].map((m) => m[1]);
+const said = (p) => ['scNote', 'scDayHead', 'scMatchPick', 'scLeaguePick', ...PLACES.flatMap((id) => [`${id}Name`, `${id}What`, `${id}Say`].filter((x) => markup.includes(`id="${x}"`)))].map((id) => p.el(id).innerHTML).concat(PLACES.map((id) => p.el(`${id}Img`).alt || '')).join(' | ');
 const sound = (p, why) => { assert.deepEqual(p.logged, [], `${why}: ${p.logged[0]}`); assert.ok(!/undefined|NaN|null|Infinity|\[object|\u2013|\u2014/.test(said(p)), `${why}: ${said(p)}`); };
+/* Two leagues with a booking record, and a Championship round of four. */
+const everything = () => {
+  const d = officials(), more = league('EFLC', [{ id: 7, h: 'GGG', a: 'HHH', d: '2026-12-30T19:45:00+00:00' }, ...['UV', 'WX', 'TY'].map(([h, a], i) => ({ id: 11 + i, h: h.repeat(3), a: a.repeat(3), d: '2026-12-30T20:15:00+00:00' }))]);
+  d.eflc = more;
+  for (const [key, a, b] of [['laliga', 'AAA', 'BBB'], ['seriea', 'EEE', 'FFF']]) {
+    const men = [a, b].flatMap((c) => d[key].players.filter((p) => p.c === c).slice(0, 7));
+    d[key].bookings = { rounds: 14, players: men.map((m, i) => ({ n: m.n, c: m.c, rds: Object.fromEntries(Array.from({ length: 8 - (i % 7) }, (_, r) => [r + 1, 1])) })),
+      form: Object.fromEntries(men.map((m, i) => [`${m.c}|${m.n}`, ['11011', '01110', '10000'][i % 3]])) };
+  }
+  return d;
+};
 /* The accas on record, as the database sends them. */
 const RECORD = (accas) => (u) => Promise.resolve({ ok: true, json: () => Promise.resolve(String(u).includes('/plb_accas') ? accas.map(({ legs_, ...a }) => a) : accas.flatMap((a) => a.legs_.map((l, i) => ({ acca_id: a.id, leg: i + 1, ...l })))) });
 const bet = (d, over = {}) => {
@@ -986,32 +999,26 @@ const bet = (d, over = {}) => {
   return { id: 'ALL:1', league: 'ALL', season: '2026-27', matchday: null, kickoff_first: '2026-12-30T17:00:00+00:00', legs: 3, stake: 0.5, fair_odds: 41.49, priced_odds: 34.52, status: 'open',
     legs_: [l('LL', 'laliga', 'AAA', 1), l('SA', 'seriea', 'EEE', 1), l('EFLC', 'eflc', 'GGG', 7)], ...over };
 };
-const cards = (over = {}) => { const d = over.data || officials(); return open({ path: '/cards', data: d, reply: 'reply' in over ? null : RECORD([bet(d)]), ...over }); };
+const cards = (over = {}) => { const d = over.data || everything(); return open({ path: '/cards', data: d, reply: 'reply' in over ? null : RECORD([bet(everything())]), ...over }); };
 {
   const p = cards();
   assert.equal(p.route, 'cards'); assert.match(p.title, /All share cards$/);
   assert.deepEqual(p.fetched, [], 'the page asks the network for something before it has shown anything');
   await full(p); sound(p, 'all the cards');
-  assert.deepEqual(parts(p), PARTS); assert.deepEqual(there(p), PLACES.filter((id) => id !== 'scPL'), 'a league with no match to come has a card, or a card is missing');
-  assert.deepEqual(pictured(p), there(p)); assert.ok(there(p).every((id) => ready(p, id)));
-  const kinds = there(p).map((id) => blobOn(p, id).kind);
-  assert.deepEqual(kinds, ['refs', 'day', 'strongest', 'acca', 'match', 'heat', 'heat', 'heat', 'season']);
-  for (const id of there(p)) assert.ok(p.el(`${id}Img`).alt.length > 40 && /\d/.test(p.el(`${id}Img`).alt), `${id} has no real description: ${p.el(`${id}Img`).alt}`);
-  assert.equal(new Set(there(p).map((id) => p.el(`${id}Img`).alt)).size, there(p).length, 'two pictures have one description');
+  assert.deepEqual([parts(p), there(p), pictured(p)], [PARTS, PLACES, PLACES], 'one of the ten cards is missing'); assert.ok(PLACES.every((id) => ready(p, id)));
+  assert.deepEqual(PLACES.map((id) => blobOn(p, id).kind), KINDS, 'a card is in another card\'s place');
+  assert.equal((markup.match(/<\w+[^>]* id="sc\w+Send"/g) || []).length, 10, '/cards does not hold ten cards');
+  for (const id of PLACES) assert.ok(p.el(`${id}Img`).alt.length > 40 && /\d/.test(p.el(`${id}Img`).alt), `${id} has no real description: ${p.el(`${id}Img`).alt}`);
+  assert.equal(new Set(PLACES.map((id) => p.el(`${id}Img`).alt)).size, 10, 'two pictures have one description');
   assert.equal(p.el('scNote').textContent, ''); assert.equal(text(p.el('scDayHead').innerHTML), 'The day: Wednesday 30 December');
   /* The same cards as the homepage draws for the same day and match. */
-  const home = open({ data: officials() }); await home.paint();
+  const home = open({ data: everything() }); await home.paint();
   for (const [a, b] of [['scRefs', 'fcRefs'], ['scAll', 'fcDay'], ['scMatch', 'fcMatch']]) assert.deepEqual(blobOn(p, a).spec, blobOn(home, b).spec, `${a} is not the homepage's card`);
   assert.equal(p.el('scMatchName').textContent, blobOn(p, 'scMatch').spec.title);
-  /* The numbers under the league cards are the rows' own. */
-  const heat = blobOn(p, 'scLL').spec, dayCard = blobOn(p, 'scAll').spec;
-  assert.equal(heat.fixtures.length, 4, 'the round is not whole'); assert.ok(heat.fixtures.every((f, i, all) => !i || all[i - 1].heat >= f.heat), 'the round is not in order');
-  assert.ok(dayCard.rows.some((r) => r.teams === 'AAA Town v BBB Town' && r.cards === heat.fixtures.find((f) => f.home === 'AAA' && f.away === 'BBB').heat.toFixed(1)), 'one match has two numbers');
-  const feet = [['scStrong', '2026-10-14'], ['scAcca', '2026-10-14'], ['scCalendar', '2026-10-14']];
-  for (const [id, to] of feet) assert.deepEqual([blobOn(p, id).spec.meta.resultsTo, blobOn(p, id).spec.meta.madeAt.slice(0, 10)], [to, '2026-12-30'], `${id} does not date itself`);
-  assert.ok(blobOn(p, 'scStrong').spec.rows.every((r) => /^(Wed 30 Dec|Sat 2 Jan), \d\d:\d\d$/.test(r.when)), 'a date on the strongest games card is not written as the others are');
-  assert.match(blobOn(p, 'scCalendar').spec.subtitle, /^Wed 30 Dec to Sat 2 Jan 2027$/); assert.match(blobOn(p, 'scCalendar').spec.fixtures[0].date, /^(Wed 30 Dec|Sat 2 Jan)$/);
-  assert.ok(!/hottest/i.test(JSON.stringify([blobOn(p, 'scStrong').spec, blobOn(p, 'scCalendar').spec, heat])));
+  /* Every card says when its results end and when it was made. */
+  for (const id of PLACES) { const m = blobOn(p, id).spec.meta; assert.deepEqual([m.resultsTo, m.madeAt.slice(0, 10)], ['2026-10-14', '2026-12-30'], `${id} does not date itself`); }
+  assert.ok(blobOn(p, 'scStrong').spec.rows.every((r) => /^(Wed 30 Dec|Sat 2 Jan), \d\d:\d\d$/.test(r.when)), 'a date on the week ahead card is not written as the others are');
+  assert.ok(!/hottest/i.test(JSON.stringify(PLACES.map((id) => blobOn(p, id).spec))));
   assert.equal(p.el('scRefsWhat').textContent, 'Yellow cards a game for the referees on Wednesday 30 December, each against their league\'s average.');
   /* The words of the page. */
   const page = /<section class="front" data-for="cards">[\s\S]*?(?=<section class="hero")/.exec(markup)[0];
@@ -1022,8 +1029,43 @@ const cards = (over = {}) => { const d = over.data || officials(); return open({
   assert.ok(!/lb-cards/.test(markup), 'the tab bar has a new tab');
   assert.match(/<section class="hero" data-for="home">[\s\S]*?<\/section>/.exec(markup)[0], /<a href="\/cards">/, '/matches does not lead to the cards');
 }
+{ /* One league at a time: which it opens on, what each has, and its own numbers. */
+  const p = cards(); await full(p);
+  assert.deepEqual(listed(p, 'scLeaguePick'), ['EFLC', 'LL', 'SA'], 'a league with no match to come is in the list, or one with matches is not');
+  assert.equal(p.el('scLeaguePick').value, 'EFLC');
+  const champ = blobOn(p, 'scRound').spec; assert.deepEqual([champ.title, champ.corners, champ.rows.length, champ.league], ['Championship round', false, 4, 'EFLC']);
+  assert.ok(champ.notes.includes('Championship corners: not tested'));
+  /* Whole club names, not three letters: the list on /match has them too. */
+  assert.ok(blobOn(p, 'scBoard').spec.rows.every((r) => /^[A-Z]{3} Town v [A-Z]{3} Town$/.test(r.fixture)), `a club is three letters on players to watch: ${blobOn(p, 'scBoard').spec.rows[0].fixture}`);
+  await pick(p, 'scLeaguePick', 'LL'); await full(p); sound(p, 'La Liga');
+  const round = blobOn(p, 'scRound').spec, board = blobOn(p, 'scBoard').spec, dayCard = blobOn(p, 'scAll').spec;
+  assert.deepEqual([round.title, round.corners, round.rows.length, board.league, board.rows.length], ['La Liga round', true, 4, 'LL', 10]);
+  assert.ok(dayCard.rows.some((r) => r.teams === 'AAA Town v BBB Town' && r.cards === round.rows.find((x) => x.home.code === 'AAA' && x.away.code === 'BBB').cards), 'one match has two numbers');
+  assert.ok(p.el('scRoundImg').alt.includes('La Liga') && p.el('scBoardWhat').textContent.includes('La Liga'), 'the words are still another league\'s');
+  await send(p, 'scBoard'); assert.equal(p.saved.at(-1).blob, blobOn(p, 'scBoard'), 'the button sends the league picked before');
+  /* One match is not a round, and its players can still be booked. */
+  await pick(p, 'scLeaguePick', 'SA'); await full(p); sound(p, 'Serie A');
+  assert.deepEqual([p.el('scRound').hidden, p.el('scBoard').hidden, blobOn(p, 'scBoard').spec.league], [true, false, 'SA']);
+  await pick(p, 'scLeaguePick', 'EFLC'); await full(p); assert.deepEqual(blobOn(p, 'scRound').spec.rows, champ.rows, 'a league is not the same the second time');
+  /* A match called off is on neither card, and no referee makes no card. */
+  const d = everything(); d.laliga.fixtures.find((f) => f.id === 1 && f.st === 'NS').st = 'PST';
+  const q = cards({ data: d }); await full(q); await pick(q, 'scLeaguePick', 'LL'); await full(q);
+  assert.equal(blobOn(q, 'scRound').spec.rows.length, 3); assert.ok(!/AAA Town v BBB Town/.test(JSON.stringify([blobOn(q, 'scRound').spec, blobOn(q, 'scBoard').spec])), 'a match called off is on a league card');
+  /* Nothing to open on in the first league: the next one is shown. */
+  const none = cards({ data: { ...everything(), eflc: {} } }); await full(none); assert.deepEqual([none.el('scLeaguePick').value, none.el('scRound').hidden], ['LL', false]);
+}
+{ /* The players' cards. */
+  const p = cards(); await full(p); const rank = blobOn(p, 'scRank').spec, streak = blobOn(p, 'scStreak').spec;
+  assert.deepEqual(rank.panels.map((x) => [x.code, x.title, x.rows[0].v]), [['LL', 'La Liga', 8], ['SA', 'Serie A', 8]]);
+  assert.ok(rank.panels.every((x) => x.rows.every((r, i, all) => !i || all[i - 1].v >= r.v)), 'not most cards first');
+  assert.ok(streak.rows.length > 3 && streak.rows.every((r) => Number(r.hit[0]) >= 3), 'a player without a streak is on the streaks card');
+  assert.match(p.el('scStreakImg').alt, /4\/5/);
+  const calm = everything(); for (const k of ['laliga', 'seriea']) for (const id in calm[k].bookings.form) calm[k].bookings.form[id] = '10000';
+  const c = cards({ data: calm }); await full(c); assert.deepEqual([c.el('scRank').hidden, c.el('scStreak').hidden], [false, true], 'an empty card of streaks');
+  const q = cards({ data: officials() }); await full(q); assert.deepEqual([q.el('scPlayers').hidden, there(q).includes('scAll')], [true, true], 'cards of a booking record there is not');
+}
 { /* Only what is near the screen is drawn, and one at a time. */
-  const jobs = [], kinds = ['dayRefsCard', 'matchdayCard', 'strongestCard', 'accaCard', 'jointMatchCard', 'roundCard', 'calendarCard'];
+  const jobs = [], kinds = ['dayRefsCard', 'matchdayCard', 'strongestCard', 'accaCard', 'jointMatchCard', 'statSheetCard'];
   const p = cards({ near: true, share: (S) => { for (const n of kinds) { const was = S[n]; S[n] = (x) => { const b = was(x); return new Promise((ok) => jobs.push(() => b.then(ok))); }; } } });
   await full(p); assert.equal(p.drawn.length, 0, 'a picture is drawn before it is near the screen');
   p.look('scStrong'); p.look('scRefs'); await full(p); assert.deepEqual(p.drawn.map((b) => b.kind), ['strongest'], 'two pictures are drawn at once');
@@ -1035,108 +1077,96 @@ const cards = (over = {}) => { const d = over.data || officials(); return open({
   jobs.shift()(); await full(p); assert.ok(p.drawn.indexOf(blobOn(p, 'scMatch')) > first); assert.equal(p.el('scMatchName').textContent, 'EEE Town v FFF Town'); assert.ok(p.el('scMatchImg').alt.includes('EEE Town v FFF Town'));
   sound(p, 'near the screen');
 }
-{ /* The lists. */
+{ /* The list of matches, and both cards that follow it. */
   const p = cards(); await full(p);
-  const options = [...p.el('scMatchPick').innerHTML.matchAll(/value="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(options.slice().sort(), ['EFLC|7', 'LL|1', 'LL|2', 'LL|3', 'LL|4', 'SA|1']); assert.equal(p.el('scMatchPick').value, /lg=([A-Z]+)&amp;id=(\d+)/.exec(picks(open({ data: officials() })).cards).slice(1).join('|'), 'the list does not open on the match with the most cards expected');
+  assert.deepEqual(listed(p, 'scMatchPick').sort(), ['EFLC|11', 'EFLC|12', 'EFLC|13', 'EFLC|7', 'LL|1', 'LL|2', 'LL|3', 'LL|4', 'SA|1']); assert.equal(p.el('scMatchPick').value, /lg=([A-Z]+)&amp;id=(\d+)/.exec(picks(open({ data: everything() })).cards).slice(1).join('|'), 'the list does not open on the match with the most cards expected');
   assert.deepEqual([...p.el('scMatchPick').innerHTML.matchAll(/optgroup label="([^"]+)"/g)].map((m) => m[1]), ['Wednesday 30 December', 'Saturday 2 January']);
-  await pick(p, 'scMatchPick', 'LL|3'); assert.equal(p.drawn.at(-1).spec.title, 'AAA Town v CCC Town'); await send(p, 'scMatch'); assert.equal(p.saved.at(-1).blob, p.drawn.at(-1), 'the button sends the match picked before');
-  const types = [...p.el('scTypePick').innerHTML.matchAll(/value="([^"]+)"/g)].map((m) => m[1]);
-  for (const [t, kind] of [['board', 'board'], ['refs', 'roundRefs'], ['heat', 'heat'], ['refs', 'roundRefs']]) {
-    assert.ok(types.includes(t), `${t} is not in the list`); await pick(p, 'scTypePick', t); await full(p); sound(p, t);
-    const now = ['scPL', 'scEFLC', 'scLL', 'scSA'].filter((id) => !p.el(id).hidden);
-    assert.deepEqual(now, t === 'refs' ? ['scLL', 'scSA'] : ['scEFLC', 'scLL', 'scSA'], `${t}: a league with nothing to draw is there, or one that has is not`);
-    for (const id of now) {
-      assert.equal(blobOn(p, id).kind, kind); const m = blobOn(p, id).spec.meta;
-      assert.deepEqual([m && m.resultsTo, m && m.madeAt.slice(0, 10)], ['2026-10-14', '2026-12-30'], `${t}: the league card does not date itself`);
-    }
-  }
-  /* Yellow cards, under the picture and in its description. */
-  assert.equal(p.el('scLLWhat').textContent, 'Matchday 18, the referees named so far, by yellows a game.'); assert.match(p.el('scLLImg').alt, /First, Dee Later: 7\.00 yellows a game\.$/);
+  await pick(p, 'scMatchPick', 'LL|3'); await full(p);
+  assert.equal(blobOn(p, 'scMatch').spec.title, 'AAA Town v CCC Town'); assert.deepEqual([blobOn(p, 'scSheet').spec.home.short, blobOn(p, 'scSheet').spec.away.short], ['AAA', 'CCC'], 'the stat sheet is for the match picked before');
+  assert.ok(p.el('scSheetImg').alt.includes('AAA Town v CCC Town'));
+  { const s = blobOn(p, 'scMatch').spec, of = (c) => everything().laliga.players.filter((x) => x.c === c).map((x) => x.n);
+    for (const [side, club] of [[0, 'AAA'], [1, 'CCC']]) assert.ok(s.sides[side].risks.length && s.sides[side].risks.every((x) => of(club).includes(x.name)), `the match card gives ${club} the other club's players`); }
+  for (const id of ['scMatch', 'scSheet']) { await send(p, id); assert.equal(p.saved.at(-1).blob, blobOn(p, id), 'the button sends the match picked before'); }
   { /* The name the match gives him, on the day's card, the league's and the match's. */
-    const d = officials(); whistle(d, 'eflc', 7, 'E Bell', 6); d.eflc.fixtures.find((f) => f.id === 7).ref = 'Elliot Bell';
-    const b = cards({ data: d }); await full(b); await pick(b, 'scTypePick', 'refs'); await full(b); await pick(b, 'scMatchPick', 'EFLC|7'); await full(b);
-    assert.deepEqual([blobOn(b, 'scRefs').spec.groups[0].rows[0].name, blobOn(b, 'scEFLC').spec.rows[0].name, blobOn(b, 'scMatch').spec.ref.name], ['Elliot Bell', 'Elliot Bell', 'Referee: Elliot Bell']);
-    assert.ok(blobOn(b, 'scStrong').spec.rows.some((r) => r.ref === 'Elliot Bell'));
+    const d = everything(); whistle(d, 'eflc', 7, 'E Bell', 6); d.eflc.fixtures.find((f) => f.id === 7).ref = 'Elliot Bell';
+    const b = cards({ data: d }); await full(b); await pick(b, 'scMatchPick', 'EFLC|7'); await full(b);
+    assert.deepEqual([blobOn(b, 'scRefs').spec.groups[0].rows[0].name, blobOn(b, 'scMatch').spec.ref.name], ['Elliot Bell', 'Referee: Elliot Bell']);
+    assert.ok(blobOn(b, 'scStrong').spec.rows.some((r) => r.ref === 'Elliot Bell')); assert.ok(blobOn(b, 'scRound').spec.rows.some((r) => r.line.endsWith('Referee: Elliot Bell'))); assert.ok(JSON.stringify(blobOn(b, 'scSheet').spec.ref).includes('Elliot Bell'));
   }
-  { /* The list is filled without working out every card of every league: a slow
-       phone stood still for seconds. Only the type on show is worked out. */
-    const calls = {}, count = (S) => { for (const n of ['deskRoundSpec', 'deskBoardSpec', 'deskRefsSpec', 'cheatSheetSpec']) { const was = S[n]; S[n] = (...a) => { calls[n] = (calls[n] || 0) + 1; return was(...a); }; } };
-    const b = cards({ share: count }); await full(b); assert.deepEqual(calls, { deskRoundSpec: 3 }, 'cards nobody has picked are worked out');
-    await pick(b, 'scTypePick', 'board'); assert.deepEqual(calls, { deskRoundSpec: 3, deskBoardSpec: 3 });
+  { /* Only the league on show is worked out: a slow phone stood still for seconds. */
+    const calls = {}, count = (S) => { for (const n of ['deskBoardSpec', 'leagueRoundSpec']) { const was = S[n]; S[n] = (...a) => { calls[n] = (calls[n] || 0) + 1; return was(...a); }; } };
+    const b = cards({ share: count }); await full(b); assert.deepEqual(calls, { leagueRoundSpec: 1, deskBoardSpec: 1 }, 'cards nobody has picked are worked out');
+    await pick(b, 'scLeaguePick', 'LL'); assert.deepEqual(calls, { leagueRoundSpec: 2, deskBoardSpec: 2 });
   }
-  { /* One league, or one group of cards, at a time: the phone gets its turn back in between. */
-    const at = { price: new Set(), refs: new Set(), heat: new Set() }, dates = []; let b = null;
+  { /* One league, or one card, at a time: the phone gets its turn back in between. */
+    const at = { price: new Set(), refs: new Set(), round: new Set() }, dates = []; let b = null;
     const mark = (k, f) => (...a) => { if (b) at[k].add(b.turn.n); return f(...a); };
     b = cards({ late: ['nothing'],
       core: (c) => { c.teamCardMarkets = mark('price', c.teamCardMarkets); const was = c.strongestGames; c.strongestGames = (rows, o) => { dates.push(...rows.map((r) => typeof Object.getOwnPropertyDescriptor(r, 'when').get)); return was(rows, o); }; },
-      share: (S) => { S.dayRefsSpec = mark('refs', S.dayRefsSpec); S.deskRoundSpec = mark('heat', S.deskRoundSpec); } });
+      share: (S) => { S.dayRefsSpec = mark('refs', S.dayRefsSpec); S.leagueRoundSpec = mark('round', S.leagueRoundSpec); } });
     assert.ok('data-wait' in b.el('scNote').attrs, 'nothing holds the place of the cards, so the foot of the page jumps');
     b.run(100); await full(b); assert.ok(!('data-wait' in b.el('scNote').attrs)); assert.ok(pictured(b).length > 5, 'the cards do not come when the work is split up');
     assert.equal(at.price.size, 4, 'the four leagues are not worked out one at a time');
-    assert.ok(![...at.refs, ...at.heat].some((n) => at.price.has(n)) && ![...at.refs].some((n) => at.heat.has(n)), 'the cards are worked out in one go with the numbers');
+    assert.ok(![...at.refs, ...at.round].some((n) => at.price.has(n)) && ![...at.refs].some((n) => at.round.has(n)), 'the cards are worked out in one go with the numbers');
     assert.ok(dates.length && dates.every((t) => t === 'function'), 'the date is written out for every match of the season');
   }
-  { /* A type that turns out to have no card says so, and the list still works. */
-    const b = cards({ share: (S) => { S.deskBoardSpec = () => { throw new Error('planted'); }; } }); await full(b); await pick(b, 'scTypePick', 'board'); await full(b);
-    assert.deepEqual([b.el('scTypeSay').textContent, b.el('scLeague').hidden, there(b).filter((id) => /PL|EFLC|LL|SA/.test(id))], ['There is no card of this type yet.', false, []]);
-    await pick(b, 'scTypePick', 'heat'); await full(b); assert.equal(b.el('scTypeSay').textContent, ''); assert.equal(b.el('scLL').hidden, false);
-  }
-  /* No referee named anywhere: no such type, and no card for the day. */
-  const q = cards({ data: light() }); await full(q); assert.ok(!/value="refs"/.test(q.el('scTypePick').innerHTML)); assert.ok(!there(q).includes('scRefs') && there(q).includes('scAll'));
+  /* No referee named anywhere: no card of them for the day. */
+  const q = cards({ data: light() }); await full(q); assert.ok(!there(q).includes('scRefs') && there(q).includes('scAll'));
   /* The likeliest man of a side is out: he is on no league card. */
-  const d = officials(); const out = star(d, 'laliga', 'AAA', {}); d.laliga.injuries = [];
+  const d = everything(); const out = star(d, 'laliga', 'AAA', {}); d.laliga.injuries = [];
   const r = cards({ data: d, core: (c) => { const was = c.unavailable; c.unavailable = (n, club, list, id) => (n === out.n ? { out: true } : was(n, club, list, id)); c.availabilityLabel = (u) => (u && u.out ? { out: true, text: 'OUT', title: '' } : null); } });
-  await full(r); await pick(r, 'scTypePick', 'board'); await full(r); assert.ok(!JSON.stringify(blobOn(r, 'scLL').spec).includes(out.n), 'a player who is out is on the booking board');
+  await full(r); await pick(r, 'scLeaguePick', 'LL'); await full(r); assert.ok(!JSON.stringify(blobOn(r, 'scBoard').spec).includes(out.n), 'a player who is out is one to watch');
   assert.ok(!there(r).includes('scAcca'), 'an acca with a player who is out is still recommended');
 }
 { /* The acca: which one, and what it says. */
-  const d = officials(), see = async (accas, over = {}) => { const p = cards({ data: d, reply: RECORD(accas), ...over }); await full(p); sound(p, 'acca'); return p; };
+  const d = everything(), see = async (accas, over = {}) => { const p = cards({ data: d, reply: RECORD(accas), ...over }); await full(p); sound(p, 'acca'); return p; };
   let p = await see([bet(d)]); const what = p.el('scAccaWhat').textContent;
   assert.match(what, /^3 players to be booked\. Our numbers make the chance 2\.41%, so it is more likely to lose than win\.$/);
   assert.ok(p.el('scAccaImg').alt.includes('2.41%')); assert.equal(blobOn(p, 'scAcca').spec.fairOdds, 41.49);
   p = await see([bet(d, { fair_odds: 1.6 })]); assert.match(p.el('scAccaWhat').textContent, /Our numbers make the chance 62\.50%\. It can still lose\.$/);
   p = await see([bet(d, { fair_odds: 2.01 })]); assert.match(p.el('scAccaWhat').textContent, /make the chance 49\.75%, so it is more likely to lose/);
   const league = bet(d, { id: 'LL:1', league: 'LL', matchday: 18, kickoff_first: '2026-12-30T16:00:00+00:00' });
-  p = await see([league, bet(d)]); assert.equal(blobOn(p, 'scAcca').spec.title, 'Across the leagues');
-  p = await see([league]); assert.equal(blobOn(p, 'scAcca').spec.title, 'Matchday 18');
+  p = await see([league, bet(d)]); assert.equal(blobOn(p, 'scAcca').spec.league, 'ALL', 'the acca across the leagues does not come first');
+  p = await see([league]); assert.match(blobOn(p, 'scAcca').spec.subtitle, /Matchday 18/);
   for (const [why, accas] of [['settled', [bet(d, { status: 'lost' })]], ['started', [bet(d, { kickoff_first: '2026-12-30T09:00:00+00:00' })]], ['short of a leg', [bet(d, { legs: 4 })]], ['without a price', [bet(d, { fair_odds: null })]],
     ['on a match nobody knows', [bet(d, { legs_: bet(d).legs_.map((l) => ({ ...l, fixture_id: 555 })) })]], ['not there', []]]) {
     p = await see(accas); assert.ok(!there(p).includes('scAcca'), `an acca ${why} is on the page`); assert.ok(there(p).includes('scAll'));
   }
-  const off = officials(); off.seriea.fixtures.find((f) => f.id === 1 && f.st === 'NS').st = 'PST'; p = cards({ data: off }); await full(p); assert.ok(!there(p).includes('scAcca'), 'an acca on a called off match is on the page');
-  for (const reply of [() => Promise.reject(new Error('offline')), () => Promise.resolve({ ok: false })]) { p = cards({ reply }); await full(p); sound(p, 'no record'); assert.ok(!there(p).includes('scAcca') && there(p).length > 5); }
+  const off = everything(); off.seriea.fixtures.find((f) => f.id === 1 && f.st === 'NS').st = 'PST'; p = cards({ data: off }); await full(p); assert.ok(!there(p).includes('scAcca'), 'an acca on a called off match is on the page');
+  for (const reply of [() => Promise.reject(new Error('offline')), () => Promise.resolve({ ok: false })]) { p = cards({ reply }); await full(p); sound(p, 'no record'); assert.ok(!there(p).includes('scAcca') && there(p).length === 9); }
 }
 { /* What cannot be drawn is left out, and its part of the page with it. */
   const no = (n) => (S) => { S[n] = () => Promise.reject(new Error('planted')); };
-  let p = cards({ share: no('calendarCard') }); await full(p); assert.deepEqual([p.el('scCalendar').hidden, p.el('scSeason').hidden, pictured(p).length], [true, true, 8], 'a card that will not draw keeps its place');
+  let p = cards({ share: no('strongestCard') }); await full(p); assert.deepEqual([p.el('scStrong').hidden, p.el('scWeek').hidden, pictured(p).length], [true, true, 9], 'a card that will not draw keeps its place');
+  /* The two lists stay, so another league or match can be tried. */
+  p = cards({ share: (S) => { no('cheatSheetCard')(S); no('bookingBoardCard')(S); } }); await full(p); assert.deepEqual([p.el('scRound').hidden, p.el('scBoard').hidden, p.el('scLeague').hidden], [true, true, false]);
   { /* Tried once. */
     let tries = 0; p = cards({ share: (S) => { S.strongestCard = () => { tries++; return Promise.reject(new Error('planted')); }; } }); await full(p); assert.equal(tries, 1, 'a card that will not draw is tried again');
   }
   { /* A drawing that never finishes: the rest wait for it, and then carry on. */
-    p = cards({ share: (S) => { S.dayRefsCard = () => new Promise(() => {}); } }); await full(p); assert.deepEqual(pictured(p), []);
-    p.run(5000); await full(p); assert.deepEqual([pictured(p), p.el('scRefs').hidden], [[], false], 'a slow phone is not given time to draw');
-    for (let i = 0; i < 20; i++) { p.run(1000); await full(p); } assert.deepEqual([pictured(p).length, p.el('scRefs').hidden], [8, true], 'a drawing that never finishes blocks the rest');
+    p = cards({ share: (S) => { S.matchdayCard = () => new Promise(() => {}); } }); await full(p); assert.deepEqual(pictured(p), []);
+    p.run(5000); await full(p); assert.deepEqual([pictured(p), p.el('scAll').hidden], [[], false], 'a slow phone is not given time to draw');
+    for (let i = 0; i < 20; i++) { p.run(1000); await full(p); } assert.deepEqual([pictured(p).length, p.el('scAll').hidden], [9, true], 'a drawing that never finishes blocks the rest');
     p = open({ data: officials(), share: (S) => { S.matchdayCard = () => new Promise(() => {}); } }); await p.paint(); assert.deepEqual(shownCards(p), []);
     for (let i = 0; i < 20; i++) { p.run(1000); await p.paint(); } assert.deepEqual([shownCards(p), p.el('fcDay').hidden, !!p.el('fcRefsImg').src], [['match'], true, true], 'on the homepage, a drawing that never finishes blocks the rest');
     /* A page put away in the middle: the time away does not count. */
     let land; p = cards({ share: (S) => { const was = S.dayRefsCard; S.dayRefsCard = (x) => { const b = was(x); return new Promise((ok) => { land = () => b.then(ok); }); }; } }); await full(p);
     p.run(2000); p.resume('2026-12-30T10:08:00Z'); p.run(1000); await full(p); land(); await full(p); assert.ok(pictured(p).includes('scRefs'), 'a card is given up on because the phone was put away');
   }
-  p = cards({ share: (S) => { S.deskRoundSpec = () => { throw new Error('planted'); }; } }); await full(p); assert.ok(!/value="heat"/.test(p.el('scTypePick').innerHTML) && p.el('scTypePick').value === 'board');
-  for (const lose of ['dayRefsSpec', 'jointMatchSpec', 'strongestCard', 'accaRowSpec', 'deskBoardSpec', 'calendarCard', 'cheatSheetSpec']) { p = cards({ share: (S) => { delete S[lose]; } }); await full(p); sound(p, `an older share.js without ${lose}`); assert.ok(pictured(p).length >= 7); }
-  p = cards({ now: '2027-01-03T10:00:00Z' }); await full(p); sound(p, 'no matches to come'); assert.deepEqual([parts(p), p.el('scNote').textContent], [[], 'There are no cards to share yet.']);
-  p = cards({ data: {}, reply: null }); await full(p); assert.deepEqual([parts(p), p.el('scNote').textContent], [[], 'The match data could not be loaded. Reload the page to try again.']);
-  const { seriea, ...rest } = officials(); p = cards({ data: rest, reply: null }); await full(p); assert.match(p.el('scNote').textContent, /^The Serie A data could not be loaded, so these cards do not cover it\.$/);
-  /* A slow league is waited for, and what was picked stays. */
-  const d = officials(); p = open({ path: '/cards', late: ['seriea'], data: { ...d, seriea: {} } }); p.run(5000); await p.paint(); assert.deepEqual(parts(p), []); assert.equal(p.el('scNote').innerHTML, '');
-  p.run(16000); await full(p); assert.match(p.el('scNote').textContent, /Still loading: Serie A\./); await pick(p, 'scTypePick', 'board'); await pick(p, 'scMatchPick', 'LL|3');
-  p.arrive('seriea', d.seriea); p.run(1100); await full(p); assert.deepEqual([p.el('scTypePick').value, p.el('scMatchPick').value, p.el('scMatchName').textContent, p.el('scSA').hidden, p.el('scNote').textContent], ['board', 'LL|3', 'AAA Town v CCC Town', false, '']);
-  /* The leagues that were there first are still there, with their own numbers. */
-  for (const t of ['heat', 'board', 'refs']) {
-    await pick(p, 'scTypePick', t); await full(p);
-    assert.deepEqual(['scEFLC', 'scLL', 'scSA'].filter((id) => !p.el(id).hidden), t === 'refs' ? ['scLL', 'scSA'] : ['scEFLC', 'scLL', 'scSA'], `${t}: a league that was here before the slow one came in has gone`);
+  for (const lose of ['dayRefsSpec', 'jointMatchSpec', 'strongestCard', 'accaRowSpec', 'deskBoardSpec', 'leagueRoundSpec', 'rankCard', 'weekSpec', 'deskStatSheetSpec', 'cheatSheetSpec']) {
+    p = cards({ share: (S) => { delete S[lose]; } }); await full(p); assert.ok(!/undefined|NaN|null/.test(said(p)), lose); assert.ok(pictured(p).length >= 7, `an older share.js without ${lose} loses the other cards`);
   }
+  p = cards({ now: '2027-01-03T10:00:00Z' }); await full(p); sound(p, 'no matches to come'); assert.deepEqual([parts(p), p.el('scNote').textContent], [['scPlayers'], ''], 'only the players\' cards need no match to come');
+  p = cards({ data: officials(), now: '2027-01-03T10:00:00Z' }); await full(p); assert.deepEqual([parts(p), p.el('scNote').textContent], [[], 'There are no cards to share yet.']);
+  p = cards({ data: {}, reply: null }); await full(p); assert.deepEqual([parts(p), p.el('scNote').textContent], [[], 'The match data could not be loaded. Reload the page to try again.']);
+  const { seriea, ...rest } = everything(); p = cards({ data: rest, reply: null }); await full(p); assert.match(p.el('scNote').textContent, /^The Serie A data could not be loaded, so these cards do not cover it\.$/);
+  /* A slow league is waited for, and what was picked stays. */
+  const d = everything(); p = open({ path: '/cards', late: ['seriea'], data: { ...d, seriea: {} } }); p.run(5000); await p.paint(); assert.deepEqual(parts(p), []); assert.equal(p.el('scNote').innerHTML, '');
+  p.run(16000); await full(p); assert.match(p.el('scNote').textContent, /Still loading: Serie A\./); assert.deepEqual(listed(p, 'scLeaguePick'), ['EFLC', 'LL']); await pick(p, 'scLeaguePick', 'LL'); await pick(p, 'scMatchPick', 'LL|3');
+  p.arrive('seriea', d.seriea); p.run(1100); await full(p);
+  assert.deepEqual([p.el('scLeaguePick').value, blobOn(p, 'scRound').spec.league, p.el('scMatchPick').value, p.el('scMatchName').textContent, blobOn(p, 'scSheet').spec.away.short, listed(p, 'scLeaguePick'), p.el('scNote').textContent], ['LL', 'LL', 'LL|3', 'AAA Town v CCC Town', 'CCC', ['EFLC', 'LL', 'SA'], '']);
+  /* The leagues that were there first are still there, with their own numbers and names. */
+  for (const [code, n] of [['EFLC', 4], ['LL', 4]]) { await pick(p, 'scLeaguePick', code); await full(p); assert.equal(blobOn(p, 'scRound').spec.rows.length, n); assert.match(blobOn(p, 'scBoard').spec.rows[0].fixture, / Town v /, `${code}: names are lost when a slow league comes in`); }
 }
 { /* Share or save. */
   const asks = [], nav = { canShare: () => true, share: ({ files }) => new Promise((ok, no) => asks.push({ file: files[0], ok, no })) };
@@ -1147,7 +1177,7 @@ const cards = (over = {}) => { const d = over.data || officials(); return open({
   p.resume('2026-12-30T17:00:30Z'); assert.deepEqual(p.went, [], 'the page loads again in the middle of a share');
   asks[0].ok(); await p.paint(); assert.deepEqual([p.went, p.el('scAllSay').textContent], [[['reload']], 'Shared.']);
   p = cards({ nav }); await full(p); await send(p, 'scAcca'); asks.pop().no(Object.assign(new Error('x'), { name: 'AbortError' })); await p.paint(); assert.deepEqual([p.saved.length, p.el('scAccaSay').textContent, ready(p, 'scAcca')], [0, 'Not shared.', true]);
-  p = cards(); await full(p); p.ctx.PLDSave.file = () => { throw new Error('planted'); }; await send(p, 'scCalendar'); assert.deepEqual([p.el('scCalendarSay').textContent, ready(p, 'scCalendar')], ['The card could not be shared or saved. Try again.', true]);
+  p = cards(); await full(p); p.ctx.PLDSave.file = () => { throw new Error('planted'); }; await send(p, 'scStreak'); assert.deepEqual([p.el('scStreakSay').textContent, ready(p, 'scStreak')], ['The card could not be shared or saved. Try again.', true]);
   /* Seen again. */
   for (const [when, want] of [['2026-12-30T10:20:00Z', 0], ['2026-12-30T11:10:00Z', 1], ['2026-12-31T00:01:00Z', 1]]) { p = cards(); await full(p); p.resume(when); assert.equal(p.went.length, want, `seen again at ${when}`); }
   /* The homepage's own rule: over ten minutes old, with a match inside ninety minutes and no team sheets. */

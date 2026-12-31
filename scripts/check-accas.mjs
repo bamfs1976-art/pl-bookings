@@ -572,12 +572,7 @@ group('the accas as a destination: routed, and dated');
   const kr = fn('koRange');
   assert.ok(/picks\|\|\[\]\)\.map\(o=>o\.ko\)/.test(kr),
     'koRange no longer reads the kick-offs off the picks it was given');
-  /* And the share card must carry them too — it outlives the page it came
-     from, so "Gameweek 1" alone leaves a reader unable to tell which round. */
-  const sh = page.slice(page.indexOf('function shareRoundAcca('));
-  assert.ok(/koRange\(a\.picks\)[\s\S]{0,600}rng&&rng\.text/.test(sh),
-    'the share card subtitle no longer carries the dates the acca is for');
-  ok('the round acca dates itself, per leg and as a range, on the page and the card');
+  ok('the round acca dates itself, per leg and as a range');
 }
 
 {
@@ -669,15 +664,7 @@ const tfn = (name) => {
   assert.ok(/if \(!got\) \{ card\.hidden = true;[^}]*return; \}/.test(body),
     'renderNine no longer hides the card when nine distinct matches cannot be found — ' +
     'a six-fold under a "nine-fold" heading is the page lying about what it shows');
-  /* And the held acca must be dropped on the same path, or the share button
-     goes on offering last week's nine legs behind a hidden card. */
-  /* Matched loosely enough to survive the explainer being added to the same
-     path, tightly enough that removing the clearing fails: hide and clear must
-     both happen before the return, in that statement. */
-  assert.ok(/if \(!got\) \{ card\.hidden = true; NINE_BUILT = null;[^}]*return; \}/.test(body),
-    'the hidden card leaves NINE_BUILT behind — the share button would draw a ' +
-    'nine-fold the page is no longer showing');
-  ok('nine or nothing: an unfillable week hides the card and drops the held acca');
+  ok('nine or nothing: an unfillable week hides the card');
 }
 
 {

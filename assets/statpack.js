@@ -1,13 +1,10 @@
 /* PLDStatPack — the weekly stat pack panel, shared by all four desks.
  *
  * The desk builds the pack (PLDCore.statPack, from its own priced rows) and
- * hands it here. This file only shows it: the image cards, a Reddit block and
+ * hands it here. This file only shows it: a Reddit block and
  * a Discord block, each with a copy button, and the text itself in a
  * read-only box so a phone that blocks the clipboard can still long-press it.
  * It formats no numbers of its own — every string comes from PLDCore.
- *
- * Previews are data: URLs, not blob: URLs, because the site's CSP allows
- * img-src 'self' data: and nothing else local.
  */
 (function (root) {
   'use strict';
@@ -19,9 +16,7 @@
     + '.spk-in{padding:18px 16px 16px;max-height:92vh;overflow:auto;box-sizing:border-box}'
     + '.spk h2{font-size:19px;margin:0 0 6px}'
     + '.spk-note{font-size:13px;color:#586275;margin:0 0 12px;line-height:1.45}'
-    + '.spk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}'
-    + '.spk-card img{width:100%;height:auto;border-radius:8px;border:1px solid #e2e6ee;display:block}'
-    + '.spk-card button,.spk-row button{margin-top:6px;width:100%}'
+    + '.spk-row button{margin-top:6px;width:100%}'
     + '.spk-tabs{display:flex;gap:8px;margin:4px 0 8px}'
     + '.spk-tabs button[aria-pressed="true"]{outline:2px solid currentColor}'
     + '.spk-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}'
@@ -47,15 +42,6 @@
     return e;
   }
 
-  function toDataUrl(blob) {
-    return new Promise(function (res, rej) {
-      var r = new FileReader();
-      r.onload = function () { res(r.result); };
-      r.onerror = rej;
-      r.readAsDataURL(blob);
-    });
-  }
-
   /* The clipboard API where the browser allows it; otherwise select the text
      in the box and use the old command; otherwise leave it selected and say
      so, which is what a long-press on a phone needs anyway. */
@@ -71,16 +57,15 @@
     } else fallback();
   }
 
-  /* opts = { pack, C (PLDCore), S (PLDShare), palette } */
+  /* opts = { pack, C (PLDCore) } */
   function open(opts) {
-    var doc = document, C = opts.C, S = opts.S, pack = opts.pack;
+    var doc = document, C = opts.C, pack = opts.pack;
     injectCss(doc);
     var old = doc.getElementById('spkDialog');
     if (old) old.remove();
 
     var reddit = C.statPackMarkdown(pack);
     var discord = C.statPackDiscord(pack);
-    var specs = S.statPackSpecs(pack, C, { palette: opts.palette });
 
     var dlg = el(doc, 'dialog', { id: 'spkDialog', class: 'spk', 'aria-labelledby': 'spkTitle' });
     var box = el(doc, 'div', { class: 'spk-in' });
@@ -93,9 +78,6 @@
       '18+ research, not advice. Every price is this desk’s own; the averages are per game, '
       + 'for and against, over this season’s finished matches'
       + (pack.dataTo ? ' to ' + pack.dataTo : '') + '. A dash means no data, not zero.'));
-
-    var cards = el(doc, 'div', { class: 'spk-cards', 'aria-live': 'polite' });
-    box.appendChild(cards);
 
     var tabs = el(doc, 'div', { class: 'spk-tabs', role: 'group', 'aria-label': 'Text format' });
     var tR = el(doc, 'button', { type: 'button', class: 'btn', 'aria-pressed': 'true' }, 'Reddit');
@@ -137,26 +119,6 @@
     doc.body.appendChild(dlg);
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
 
-    /* Cards draw after the dialog is up, one at a time, so a slow phone shows
-       the text straight away rather than a blank panel. */
-    specs.reduce(function (p, spec) {
-      return p.then(function () {
-        return S.statPackCard(spec).then(function (blob) {
-          return toDataUrl(blob).then(function (url) {
-            var c = el(doc, 'div', { class: 'spk-card' });
-            c.appendChild(el(doc, 'img', { src: url,
-              alt: 'Stats pack card ' + spec.page + ' of ' + spec.pages }));
-            var b = el(doc, 'button', { type: 'button', class: 'btn' },
-              specs.length > 1 ? 'Save card ' + spec.page : 'Save card');
-            b.addEventListener('click', function () { S.download(blob, spec.filename); });
-            c.appendChild(b);
-            cards.appendChild(c);
-          });
-        });
-      });
-    }, Promise.resolve()).catch(function (e) {
-      console.error(e); say('The image could not be drawn; the text above is complete.');
-    });
     return dlg;
   }
 

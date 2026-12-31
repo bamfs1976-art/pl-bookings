@@ -142,18 +142,17 @@ function FROZEN_START() { return '/'; }
   vm.runInContext(read('assets/share.js'), box);
   const T = box.PLDShare.THEMES;
   const want = {
-    PL: ['PREMIER LEAGUE', 'PL BOOKINGS', 'flag-and-card-pl'],
-    EFLC: ['EFL CHAMPIONSHIP', 'CHAMPIONSHIP BOOKINGS', 'flag-and-card-eflc'],
-    LL: ['LA LIGA', 'LA LIGA BOOKINGS', 'flag-and-card-laliga'],
-    SA: ['SERIE A', 'SERIE A BOOKINGS', 'flag-and-card-seriea'],
-    ALL: ['ALL LEAGUES', 'FLAG & CARD', 'flag-and-card'],
-    UCL: ['CHAMPIONS LEAGUE', 'CHAMPIONS LEAGUE', 'flag-and-card-ucl'],
+    PL: ['PREMIER LEAGUE', 'flag-and-card-pl'],
+    EFLC: ['EFL CHAMPIONSHIP', 'flag-and-card-eflc'],
+    LL: ['LA LIGA', 'flag-and-card-laliga'],
+    SA: ['SERIE A', 'flag-and-card-seriea'],
+    ALL: ['ALL LEAGUES', 'flag-and-card'],
+    UCL: ['CHAMPIONS LEAGUE', 'flag-and-card-ucl'],
   };
   ok(T && Object.keys(T).sort().join() === Object.keys(want).sort().join(), 'share.js: the set of card themes changed');
-  for (const [k, [lg, mark, slug]] of Object.entries(want)) {
+  for (const [k, [lg, slug]] of Object.entries(want)) {
     const t = (T && T[k]) || {};
     ok(t.strap === `FLAG & CARD · ${lg}`, `share.js ${k}: the strap is "${t.strap}"`);
-    ok(t.mark === mark, `share.js ${k}: the wordmark is "${t.mark}"`);
     ok(t.slug === slug, `share.js ${k}: the file name starts "${t.slug}"`);
   }
   /* The mark itself: a card on a pole, cut by three rising bars. Its corners
@@ -182,50 +181,17 @@ function FROZEN_START() { return '/'; }
     }
   }
   ok(box.PLDShare.SITE === ADDRESS, `share.js: cards print the address "${box.PLDShare.SITE}"`);
-  ok((read('index.html').match(/"FLAG & CARD · PREMIER LEAGUE"/g) || []).length === 2, 'index.html: its two card headings do not carry the name');
-  ok(!/fanned/.test(read('index.html')), 'index.html: its own cards still draw the fanned cards, the logo before last');
-  /* The five cards index.html draws itself. A long title must stop before the
-     mark, and the footer, which carries the 18+ line, before the wordmark. */
-  {
-    const html = read('index.html');
-    const src = ['shareBrandBand', 'shareFooter'].map((n) => (html.match(new RegExp('\\nfunction ' + n + '\\([\\s\\S]*?\\n}\\n')) || [''])[0]).join('');
-    const drawn = []; let wide = 0.56; const px = (f) => +(/([\d.]+)px/.exec(f) || [0, 0])[1];
-    const x = { font: '', textAlign: 'left', createLinearGradient: () => ({ addColorStop() {} }), fillRect() {},
-      measureText(t) { return { width: String(t).length * px(this.font) * wide }; },
-      fillText(t, a, y) { const w = this.measureText(t).width; drawn.push({ t, y, l: this.textAlign === 'right' ? a - w : a, r: this.textAlign === 'right' ? a : a + w }); } };
-    const c = vm.createContext({ x, drawCardsMark() {}, note: '' });
-    vm.runInContext(src, c);
-    for (wide of [0.5, 0.53, 0.56, 0.6, 0.64]) {
-      drawn.length = 0;
-      vm.runInContext('shareBrandBand(x,1080,64,"b","d","Wolverhampton Wanderers v Brighton & Hove Albion","s")', c);
-      const title = drawn.find((d) => d.y === 126);
-      ok(title && title.t.startsWith('Wolverhampton Wanderers v ') && title.r <= 940, `index.html: a long card title runs to ${title && Math.round(title.r)}, into the mark at 955`);
-    }
-    wide = 0.56;
-    const notes = [...html.matchAll(/shareFooter\(x,W,P,H,body,disp,"([^"]+)"(?:,cardMeta\(\))?\)/g)].map((m) => m[1]);
-    ok(notes.length === 4, `index.html: expected four cards with the shared footer, found ${notes.length}`);
-    /* The three beside the other leagues' cards on /cards take the shared foot. */
-    ok((html.match(/,cardMeta\(\)\);/g) || []).length === 3, 'index.html: the booking heat, booking board and refs cards have not all got the shared foot');
-    { const given = []; c.PLDShare = { cardFoot: (...a) => given.push(a) }; c.window = c; drawn.length = 0;
-      vm.runInContext('shareFooter(x,1080,64,1350,"b","d","n",{resultsTo:"2026-12-29"})', c);
-      ok(given.length === 1 && given[0][1] === 'PL' && given[0][2].resultsTo === '2026-12-29' && given[0][3] === 'n' && !drawn.length, 'index.html: the shared foot is not drawn, or both are');
-      delete c.PLDShare; }
-    for (const n of ['exportGameweekPNG', 'exportBookingBoardPNG', 'exportRefsToWatchPNG']) {
-      const body = (html.match(new RegExp('\\nasync function ' + n + '\\([\\s\\S]*?\\n}\\n')) || [''])[0].replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').replace(/toast\([^\n]*/g, '');
-      ok(body && !/[\u2013\u2014]|hottest/i.test(body), `index.html: ${n} has a dash or "hottest" in its words`);
-    }
-    for (const n of notes) {
-      drawn.length = 0; c.note = n; vm.runInContext('shareFooter(x,1080,64,1350,"b","d",note)', c);
-      const mark = drawn.find((d) => d.t === 'PL BOOKINGS'), foot = drawn.find((d) => /^18\+/.test(d.t));
-      ok(mark && foot && /begambleaware\.org/.test(foot.t) && foot.t.includes(n) && foot.r < mark.l, `index.html: the footer "${n.slice(0, 30)}..." runs under the wordmark`);
-    }
+  /* The Premier League page once drew five cards itself, with its own heading,
+     foot and logo. It hands them all to share.js now, like the other pages. */
+  for (const f of ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html', 'corners.html']) {
+    ok(!/getContext\(|\.toBlob\(|shareBrandBand|shareFooter/.test(read(f)), `${f}: draws a card of its own, with none of the shared heading, foot or mark`);
   }
   /* Every card's file name. A literal or template ending .png that is handed
      to a download has to start with the name. */
   let names = 0;
   for (const f of ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'seriea.html', 'corners.html', 'assets/share.js']) {
     read(f).split('\n').forEach((l, i) => {
-      if (!/\.png[`'"]/.test(l) || !/dlBlob\(|download\(|building\(|filename:/.test(l)) return;
+      if (!/\.png[`'"]/.test(l) || !/download\(|file: |filename:/.test(l)) return;
       names++;
       ok(/['"`]flag-and-card|filename: \(?(base|th\.slug|theme\()/.test(l), `${f}:${i + 1}: a card saved without the name: ${l.trim().slice(0, 110)}`);
     });

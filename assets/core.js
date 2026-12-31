@@ -2929,35 +2929,6 @@
   }
   const packFA = (a, b) => `${packN1(a)} / ${packN1(b)}`;
 
-  /* The image card's text, line for line. Built here so the card draws only
-     strings that came out of the same pack and the same formatting as the two
-     text blocks, and so the guard can check the card without a canvas. */
-  function statPackCardRows(pack) {
-    const side = (code, t) => `${code}  yellows ${packFA(t.yellowsFor, t.yellowsAgainst)}`
-      + ` · fouls ${packFA(t.foulsFor, t.foulsAgainst)}`
-      + ` · corners ${packFA(t.cornersFor, t.cornersAgainst)}  (${t.played} games)`;
-    return (pack.fixtures || []).map((f) => {
-      const r = f.referee, m = f.model || {};
-      return {
-        home: f.home, away: f.away, homeName: f.homeName, awayName: f.awayName,
-        kickoff: packKickoff(f.kickoff),
-        ref: !r ? 'Referee not yet appointed'
-          : r.yellowsPerGame == null ? `Ref ${r.name} · no card record yet`
-            : `Ref ${r.name} · ${packN2(r.yellowsPerGame)} yellows a game`
-              + (r.matches != null ? ` (${r.matches})` : '')
-              + (r.factor != null ? ` · ×${packN2(r.factor)}` : ''),
-        homeLine: side(f.home, f.teams.home),
-        awayLine: side(f.away, f.teams.away),
-        expected: packN1(m.expectedCards),
-        model: `Over 3.5 cards ${packPct(m.over35)} · both carded ${packPct(m.bothCarded)}`,
-        top: f.top && f.top.length
-          ? f.top.map((t) => `${t.name} (${t.club}) ${packPct(t.prob)}`).join(' · ')
-          : 'No priced players',
-      };
-    });
-  }
-  const PACK_PER_CARD = 5;
-
   /* Reddit: one table per fixture. */
   function statPackMarkdown(pack) {
     const out = [`## ${packTitle(pack)}`, '', packAvgLine(pack), ''];
@@ -3555,7 +3526,7 @@
     matchLegOptions, simLegOptions, accaAllocate, accaPrice,
     bookedForm, bookedFormHtml, foulForm, FORM_MIN, refSeason,
     statPack, packTeamForm, packLeagueAvg, statPackMarkdown, statPackDiscord, packKickoff,
-    statPackCardRows, packAvgLine, packTitle, PACK_PER_CARD, PACK_TOP, DISCORD_LIMIT, PACK_FOOTER, SITE,
+    packAvgLine, packTitle, PACK_TOP, DISCORD_LIMIT, PACK_FOOTER, SITE,
     lineEntry, settleLine, lineSummary, LINE_STATUSES,
     cardClock, clockShare, inPlayChance, inPlayStates, inPlayFixture, CLOCK_MIN_CARDS,
     priceSteps,

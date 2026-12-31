@@ -5,7 +5,7 @@
 // are the feed's per-fixture counts divided by the games they cover. This
 // builds a pack for the next round of all four divisions from the committed
 // data, through the same primitives scripts/accas.mjs prices with, and checks
-// the pack, its image-card text and both text formats against an independent
+// the pack and both text formats against an independent
 // recount. It also holds the wording: research, 18+, no tipping language.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -88,17 +88,15 @@ for (const L of A.LEAGUES) {
     }
   }
 
-  /* 3. The three outputs print the pack's own numbers, and only research language. */
-  const md = C.statPackMarkdown(pack), discord = C.statPackDiscord(pack), cards = C.statPackCardRows(pack);
+  /* 3. Both outputs print the pack's own numbers, and only research language. */
+  const md = C.statPackMarkdown(pack), discord = C.statPackDiscord(pack);
   for (const pf of pack.fixtures) {
     const exp = pf.model.expectedCards == null ? '—' : pf.model.expectedCards.toFixed(1);
     assert.ok(md.includes(`Model: ${exp} expected cards`), `${L.code} ${pf.id}: Reddit block lost the expected cards`);
     assert.ok(discord.join('\n').includes(`Model: ${exp} expected cards`), `${L.code} ${pf.id}: Discord lost the expected cards`);
-    const card = cards.find((c) => c.home === pf.home && c.away === pf.away);
-    assert.equal(card.expected, exp, `${L.code} ${pf.id}: the image card prints a different expected-cards figure`);
     for (const t of pf.top) {
       const s = `${t.name} (${t.club}) ${(t.prob * 100).toFixed(1)}%`;
-      assert.ok(md.includes(s) && card.top.includes(s), `${L.code}: ${s} missing from an output`);
+      assert.ok(md.includes(s) && discord.join('\n').includes(s), `${L.code}: ${s} missing from an output`);
     }
   }
   for (const part of discord) {
@@ -106,8 +104,7 @@ for (const L of A.LEAGUES) {
     assert.ok(part.includes('18+ only'), `${L.code}: a Discord part has no 18+ line`);
   }
   assert.ok(md.includes('18+ only') && md.includes('Research, not advice'), `${L.code}: Reddit block lost the footer`);
-  for (const [name, text] of [['Reddit', md], ['Discord', discord.join('\n')],
-    ['card', JSON.stringify(cards)]]) {
+  for (const [name, text] of [['Reddit', md], ['Discord', discord.join('\n')]]) {
     assert.ok(!/&(apos|#39|quot|amp|lt|gt);/.test(text), `${L.code}: the ${name} output prints an HTML code instead of a character`);
     const hit = BANNED.exec(text.replace(/flagandcard\.netlify\.app/g, ''));
     assert.ok(!hit, `${L.code}: the ${name} output says "${hit && hit[0]}", which is tipping language`);
@@ -116,7 +113,7 @@ for (const L of A.LEAGUES) {
 assert.ok(packs >= 2, `only ${packs} division(s) produced a pack`);
 
 /* 4. Every desk offers the pack, builds it through PLDCore.statPack with its
-   own fixture stats, and loads the panel; the panel and card add no wording
+   own fixture stats, and loads the panel; the panel adds no wording
    of their own that breaks the rules above. */
 const DESKS = [['index.html', 'PL_FXSTATS'], ['eflc.html', 'EFLC_FXSTATS'],
   ['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SERIEA_FXSTATS']];
@@ -129,10 +126,10 @@ for (const [page, fxv] of DESKS) {
 const panel = read('assets/statpack.js');
 assert.ok(/18\+ research, not advice/.test(panel), 'the stats pack panel lost its 18+ research line');
 assert.ok(!BANNED.test(panel.replace(/\/\*[\s\S]*?\*\//g, '')), 'the stats pack panel uses tipping language');
-assert.ok(!/blob:|createObjectURL/.test(panel.replace(/\/\*[\s\S]*?\*\//g, '')),
-  'the panel previews through blob: URLs, which the CSP (img-src self data:) blocks');
+assert.ok(!/<img|canvas|createObjectURL|PLDShare/.test(panel.replace(/\/\*[\s\S]*?\*\//g, '')),
+  'the stats pack panel makes pictures again: it is text for Reddit and Discord only');
 
 console.log(`check-statpack OK: ${packs} division packs, ${fixturesSeen} fixtures — prices pass through `
-  + 'untouched, every average equals a recount of the feed’s counts, the card, Reddit and Discord '
+  + 'untouched, every average equals a recount of the feed’s counts, the Reddit and Discord '
   + 'outputs print the same numbers, Discord parts stay under 2,000 characters, every output carries '
   + 'the 18+ research line, and none uses tipping language');

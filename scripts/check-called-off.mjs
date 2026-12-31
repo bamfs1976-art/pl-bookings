@@ -51,7 +51,7 @@ function fnSource(src, name, page) {
 const today = read('today.html');
 const DAY = '2026-12-30';
 const NAMES = ['calledOff', 'playable', 'rowsFor', 'dayLegs', 'weekPool', 'mix', 'windowCounts', 'renderCombos',
-  'dayGroupHTML', 'dayCardFor', 'shareDay', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'clubName', 'kickedOff', 'shareCalendar', 'calendarCardFor', 'cardDay', 'resultsTo', 'candidates', 'cardName', 'rowList', 'legList', 'riskList', 'playerStatus', 'rolesFor', 'injuryMark', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
+  'dayGroupHTML', 'dayCardFor', 'shareDay', 'dayOrder', 'dayRow', 'dayShares', 'clubName', 'kickedOff', 'cardDay', 'resultsTo', 'candidates', 'cardName', 'rowList', 'legList', 'riskList', 'playerStatus', 'rolesFor', 'injuryMark', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
   'selected', 'leaguesOn', 'dayKey', 'n1', 'esc', 'pct'];
 
 /* Four matches on one day. The called-off one, OFA v OFB, has the most cards
@@ -68,7 +68,7 @@ function rowsWith(st) {
   L.fixtures = rows.map((r) => r.fx);
   return rows;
 }
-function page(st, { corners = true, only = null, accas = A, oldShare = false } = {}) {
+function page(st, { corners = true, only = null, accas = A } = {}) {
   const els = {}, specs = {};
   const el = (sel) => (els[sel] = els[sel] || { value: DAY, checked: false, textContent: '', innerHTML: '', hidden: false });
   const rows = rowsWith(st).filter((r) => !only || r.fx.id === only);
@@ -77,13 +77,12 @@ function page(st, { corners = true, only = null, accas = A, oldShare = false } =
     C, PLDCore: C, ...(accas && { PLDAccas: accas }), CC: corners ? CC : null, CV: corners ? CV : null, WEEK_DAYS: 7, XI_SHEETS: null, ALL: rows, DAYS: { [DAY]: rows }, DAYKEYS: [DAY],
     LEAGUES: [rows[0].L], ROUTE: 'accas', showPast: true, SORT: 'cards', $: el, document: { querySelectorAll: () => [] }, console,
     PLDProfile: { crest: () => '' }, CORNER_CACHE: {},
-    S: { slug: String, statSheetCard() {}, ukTime: () => '19:00', matchdaySpec: (rows, meta) => ({ rows, ...meta }), matchdayCard: (s) => { specs.day = s; }, roundCard(s) { if (!oldShare) assert.fail('the old day card'); specs.old = s; }, calendarCard: (s) => { specs.season = s; } },
+    S: { slug: String, statSheetCard() {}, ukTime: () => '19:00', matchdaySpec: (rows, meta) => ({ rows, ...meta }), matchdayCard: (s) => { specs.day = s; } },
     onRoute: () => true, sortKey: () => 'cards', sortCopy() {}, cornersOf: () => null, over25: () => 0.8, building() {},
     calendarKeys: () => [DAY], fmtDay: String, shortDay: String, fmtTime: () => '19:00', isFallbackDay: () => false,
     comboBlock: (title, _n, legs) => title + legs.map((l) => ` ${l.p.n}`).join(), refAbbr: String, candHTML: (_p, t) => t.p.n, cornersLine: () => '',
     pipMeter: () => '', band: () => ['', '']
   };
-  if (oldShare) delete ctx.S.matchdayCard;
   ctx.window = { CornersCore: CC };
   vm.createContext(ctx);
   /* A helper the page keeps that this file does not stub is an empty string. */
@@ -128,18 +127,6 @@ for (const st of OFF) for (const corners of [true, false]) for (const [have, acc
     assert.match(els['#comboSub'].textContent, /^Built from 3 matches/);
   });
   check(`${at}, the day's share card`, () => { run('shareDay("2026-12-30")'); clean(names(specs.day), 'the card'); assert.equal(specs.day.rows.length, 3); assert.equal(specs.day.total, 3, 'the card counts a match that will not be played'); });
-  check(`${at}, the older day card`, () => {
-    const was = page(st, { corners, accas, oldShare: true });
-    was.run('shareDay("2026-12-30")');
-    const { fixtures, legs } = was.specs.old;
-    assert.deepEqual([...fixtures].map((f) => f.home), ['AAA', 'CCC', 'EEE']);
-    clean(names(fixtures), 'the older card'); clean(names(legs), "the older card's acca"); assert.equal(legs.length, 3);
-    assert.equal(was.specs.day, undefined);
-  });
-  check(`${at}, the season's share card`, () => {
-    run('shareCalendar()'); clean(names(specs.season), 'the card');
-    assert.equal(specs.season.coverage.matches, 3, 'the card counts a match that will not be played');
-  });
   check(`${at}, the calendar`, () => {
     const html = run('dayGroupHTML("2026-12-30")');
     assert.match(html, /12\.0 cards expected/, 'the total is not the three matches being played');
@@ -171,17 +158,16 @@ for (const st of OFF) for (const corners of [true, false]) for (const [have, acc
   });
 }
 /* A leg is priced as if the player is on the pitch, so a named substitute, who
-   has the best price here, is in no double, treble or card. He stays in the row. */
+   has the best price here, is in no double or treble, nor in the players a
+   league's card is made from. He stays in the row. */
 check('today.html, a substitute is not a leg', () => {
-  const { run, ctx, els, specs, rows } = page('NS'), xi = Array.from({ length: 11 }, (_, i) => `Xi ${'abcdefghijk'[i]}son`);
+  const { run, ctx, els, rows } = page('NS'), xi = Array.from({ length: 11 }, (_, i) => `Xi ${'abcdefghijk'[i]}son`);
   rows[0].home.top[0].p.n = 'Di Bench'; rows[0].home.top[1].p.n = 'Al Start';
   rows[0].L.players = ['Di Bench', 'Al Start', ...xi].map((n) => ({ c: 'OFA', n, p: 'MF' }));
   ctx.XI_SHEETS = { 9: { OFA: { start: ['Al Start', ...xi.slice(0, 10)], sub: ['Di Bench', 'Xi kson'] } } };
-  run('renderCombos(); shareCalendar()');
-  const day = run('oldDaySpec("2026-12-30")');
+  run('renderCombos()');
   assert.match(run('rowHTML(ALL[0])'), /Di Bench/, 'he has left the row');
-  assert.match(day.fixtures[0].top.name, /^Di Bench \(SUB\)$/);
-  for (const [what, legs] of [['the combos', els['#comboBody'].innerHTML], ['the older day card', names(day.legs)], ['the season card', names(specs.season.legs)]]) {
+  for (const [what, legs] of [['the combos', els['#comboBody'].innerHTML], ['players to watch', names(run('legList(ALL[0], "home")').map((t) => t.p.n))]]) {
     assert.ok(!/Di Bench/.test(legs), `${what}: a substitute is a leg`);
     assert.match(legs, /Al Start/, `${what}: the next player did not move up`);
   }
@@ -195,45 +181,52 @@ check('assets/accas.js', () => {
   for (const st of ['NS', 'TBD', 'FT', '1H', undefined]) assert.equal(A.calledOff({ st }), false, `calledOff() stops ${st}`);
 });
 const LABEL = { PST: 'Postponed', CANC: 'Cancelled', ABD: 'Abandoned', AWD: 'Awarded without play', WO: 'Walkover' };
-const BUTTONS = ['#fxShareBtn', '#fxBoardBtn', '#fxRefsBtn', '#fxPackBtn', '#mdShareBtn', '#mdPackBtn'];
+/* The referee button is dimmed, not disabled, and a press says why. */
+const BUTTONS = ['#fxShareBtn', '#fxBoardBtn', '#fxPackBtn', '#mdShareBtn', '#mdPackBtn'];
 function deskPage(desk, rows, accas) {
-  const src = read(desk), got = {}, foot = {}, els = {};
+  const src = read(desk), got = {}, els = {};
+  rows.forEach((r) => { r.fx.ref = `Ref ${r.fx.h}`; });
   const $ = (sel) => (els[sel] = els[sel] || { value: '18', innerHTML: '', textContent: '', disabled: false, style: {}, dataset: {}, addEventListener() {} });
   const ctx = {
-    ...(accas && { PLDAccas: accas }), $, $$: () => [], FIXTURES: rows.map((r) => r.fx), clubBy: {}, SHARE_CTX: { clubBy: {} },
-    priceFixture: (fx) => rows.find((r) => r.fx.id === fx.id), PLDProfile: { crest: () => '' }, esc: String, n1: (x) => Number(x).toFixed(1),
-    S: { deskRoundSpec: S.deskRoundSpec, deskBoardSpec: S.deskBoardSpec, deskRefsSpec: (l, x) => { got.refs = l.map((p) => p.fx); foot.refs = x.meta; return { rows: [] }; },
-      roundCard: (x) => { got.round = x; foot.round = x.meta; return Promise.resolve(); }, bookingBoardCard: (x) => { got.board = x; foot.board = x.meta; return Promise.resolve(); }, statPackCard() {}, download() {} },
+    ...(accas && { PLDAccas: accas }), $, $$: () => [], FIXTURES: rows.map((r) => r.fx), clubBy: {},
+    /* Every match has a referee who could be on a card. */
+    priceFixture: (fx) => { const r = rows.find((x) => x.fx.id === fx.id); return r && { ...r, ref: { appointed: true, name: `Ref ${fx.h}`, ref: { n: `Ref ${fx.h}`, ypg: 5 + fx.id / 2, sl: 4, matches: 9 } } }; },
+    PLDProfile: { crest: () => '' }, esc: String, n1: (x) => Number(x).toFixed(1), S,
     PRICES: null, shareBusy() {}, toastLite() {}, console: { error() {} }, C: { ...C, statPack: (o) => o.rows.map((p) => p.fx) }
   };
-  ctx.window = { PLDStatPack: { open: (o) => { got.pack = o.pack; } } };
+  ctx.window = { CornersCore: CC, PLDStatPack: { open: (o) => { got.pack = o.pack; } } };
   /* One match already played, with its corners. It is not in the round. */
   ctx.FIXTURES.push({ id: 900, h: 'AAA', a: 'BBB', r: 1, st: 'FT', d: '2026-12-19T15:00:00+00:00' });
   for (const n of ['EFLC', 'LALIGA', 'SERIEA']) ctx[`${n}_FXSTATS`] = { 900: { AAA: { corners: 4 }, BBB: { corners: 5 } } };
   vm.createContext(ctx);
-  const names_ = ['calledOff', 'playable', 'offerCards', 'shareRound', 'shareBoard', 'shareRefs', 'cardCtx', 'openPack', 'nextRound', 'fixtureCard', 'renderMatchday', 'renderFixtures'];
+  const names_ = ['calledOff', 'playable', 'offerCards', 'openPack', 'nextRound', 'fixtureCard', 'renderMatchday', 'renderFixtures'];
   const code = names_.filter((n) => src.includes(`function ${n}(`)).map((n) => fnSource(src, n, desk)).join('\n');
   const run = (x) => vm.runInContext(x, ctx);
   run(code);
+  /* The page's own cards, on the morning of the matches. */
+  const at = (from, to) => { const i = src.indexOf(from), j = src.indexOf(to, i); assert.ok(i > 0 && j > i, `${desk} has lost ${from}`); return src.slice(i, j + to.length); };
+  const cards = `${at('var SHARE_CTX = {', '\n  };')}\n${at('var CARDS = ', ';')}\nSHARE_CTX.now = new Date('${DAY}T10:00:00Z');`;
   /* A helper this file does not stub is an empty string. One of our own is not
      stubbed: a script that did not load has to stay a script that did not load. */
   for (;;) {
-    try { run('renderMatchday(); renderFixtures();'); break; } catch (e) {
+    try { run(`${cards}\nrenderMatchday(); renderFixtures();`); break; } catch (e) {
       const miss = /^(\w+) is not defined$/.exec(e.message);
       if (!miss || miss[1] === 'PLDAccas') throw e;
       ctx[miss[1]] = miss[1] === 'refOptions' ? () => [] : () => '';
     }
   }
-  return { run, got, els, foot };
+  return { run, got, els, cards: () => run('CARDS') };
 }
 for (const desk of ['eflc.html', 'laliga.html', 'seriea.html']) {
   for (const st of OFF) for (const [have, accas] of Object.entries(SHARED)) check(`${desk}, ${st}, ${have}`, () => {
-    const { run, got, els, foot } = deskPage(desk, rowsWith(st), accas);
-    run('shareRound(18); shareBoard(18); shareRefs(18); openPack(18);');
+    const { run, got, els, cards } = deskPage(desk, rowsWith(st), accas);
+    run('openPack(18);'); for (const k of ['round', 'board', 'refs']) got[k] = cards()[k](18).spec;
     /* The three league cards date themselves by the last match with corner counts. */
-    for (const k of ['round', 'board', 'refs']) { assert.equal(foot[k] && foot[k].resultsTo, '2026-12-19', `the ${k} card has no results date`); assert.ok(Date.now() - Date.parse(foot[k].madeAt) < 60000, `the ${k} card does not say when it was made`); }
+    for (const k of ['round', 'board', 'refs']) { assert.equal(got[k] && got[k].meta.resultsTo, '2026-12-19', `the ${k} card has no results date`); assert.equal(got[k].meta.madeAt, `${DAY}T10:00:00.000Z`, `the ${k} card does not say when it was made`); }
     for (const [k, v] of Object.entries(got)) { clean(names(v), `the ${k} card`); assert.match(names(v), /AAA/); }
     assert.equal(Object.keys(got).length, 4);
+    assert.equal(got.round.rows.length, 3); assert.equal(got.refs.groups.reduce((n, g) => n + g.rows.length, 0), 3);
+    assert.equal(cards().match(rowsWith(st)[0].fx), 'This match is off.');
     const stats = els['#mdStats'].innerHTML;
     assert.match(stats, /<b>4<\/b><span>matches, 1 called off</, 'the matches figure does not say one is called off');
     assert.match(stats, /<b>12\.0<\/b><span>cards expected/, 'the total is not the three matches being played');
@@ -250,6 +243,7 @@ for (const desk of ['eflc.html', 'laliga.html', 'seriea.html']) {
     for (const id of BUTTONS) assert.ok(!els[id].disabled, `${id} is off while matches are being played`);
     const alone = deskPage(desk, rowsWith(st).slice(0, 1), accas);
     for (const id of BUTTONS) assert.equal(alone.els[id].disabled, true, `${id} does nothing and does not show it`);
+    for (const k of ['round', 'board', 'refs']) assert.equal(alone.cards()[k](18), 'No match left to play in this round.');
     assert.match(alone.els['#mdStats'].innerHTML, /<b>0\.0<\/b>/);
   });
   /* Nothing called off, nothing moves. Added in the listed order these come to

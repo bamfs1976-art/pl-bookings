@@ -138,6 +138,11 @@ for (const [code, data] of loaded) {
     near(card.over95, L.played.filter((r) => r[3] + r[4] >= 10).length / L.played.length, 'over 9.5 rate');
   }
 
+  // A page may choose the matches: then those, and only those.
+  const some = L.upcoming.filter((f) => C.priceIn(L, f, null)).slice(-2);
+  if (some.length) assert.deepEqual(C.shareCard(L, now, some).fixtures.map((f) => f.fx.id).sort(), some.map((f) => f.id).sort(), `${code}: the card is not of the matches chosen`);
+  assert.equal(C.shareCard(L, now, []), null, `${code}: no matches chosen, and a card of others`);
+
   summary.push(`${code} ${L.played.length} played, ${priced}/${L.upcoming.length} upcoming priced, ${replayed} replayed`);
 }
 
