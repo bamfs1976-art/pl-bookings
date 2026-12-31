@@ -76,7 +76,7 @@ export async function record({ league, site = 'https://' + require('../../assets
   if (!players && !matches) throw new Error(`The graded record could not be read just now. It is published at ${page}.`);
   return {
     what: 'players: every logged player forecast on each league\'s current model, graded against real team sheets '
-      + '(Brier against a base-rate baseline, reliability, top-pick hit rate). '
+      + '(Brier against a base-rate baseline, reliability, hit rate of the top 20 in each league in each round). '
       + 'matches: every fixture forecast logged before kick-off on each league\'s current model, graded against the '
       + 'real card count. In both, modelVersions lists each league\'s current model version. A league missing from '
       + 'byLeague has nothing graded on it yet, and forecasts on older versions are counted under superseded. When '

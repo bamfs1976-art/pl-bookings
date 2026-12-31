@@ -116,6 +116,14 @@ const picks = (n, league, md, carded, over = {}) => Array.from({ length: n }, (_
    over it together. */
 const SHARED = [...picks(25, 'PL', 18, (i) => i >= 20), ...picks(15, 'EFLC', 18, (i) => i < 3), ...picks(15, 'SA', 18, () => false),
   ...picks(22, 'EFLC', 19, () => true), ...picks(30, 'LL', 18, () => true, { model_version: 'retired' })];
+await t('the total is the sum of the leagues, whatever round numbers they share', async () => {
+  const d = await answer('model-calibration', SHARED);
+  assert.deepEqual(Object.fromEntries(Object.entries(d.byLeague).map(([k, x]) => [k, [x.n, x.topHits, x.topTot, x.mds]])),
+    { PL: [25, 5, 20, 1], EFLC: [37, 23, 35, 2], SA: [15, 0, 15, 1] });
+  assert.deepEqual([d.n, d.topHits, d.topTot, d.mds, d.gws], [77, 28, 70, 4, 4]);
+  assert.deepEqual(d.superseded, { retired: 30 });
+  honest(d, ['PL', 'EFLC', 'SA']);
+});
 await t('one league reads the same alone as in the total', async () => {
   const all = await answer('model-calibration', SHARED);
   for (const code of ['PL', 'EFLC', 'SA']) {

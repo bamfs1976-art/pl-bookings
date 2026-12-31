@@ -1,7 +1,7 @@
 /* Flag & Card: public model-calibration read (the calibration loop).
    Returns AGGREGATE accuracy of the logged forecasts vs actual bookings:
    sample size, observed booking rate, Brier score, log loss, a reliability
-   curve, and the top-20-per-matchday hit rate — server-verified and shared
+   curve, and the hit rate of each league's top 20 a matchday — server-verified and shared
    across everyone rather than scored in each visitor's own storage.
 
    READS plb_card_predictions, which covers ALL THREE leagues. It used to read
@@ -43,9 +43,12 @@ function score(rows) {
     brier += (p - y) * (p - y);
     logloss += -(y * Math.log(p) + (1 - y) * Math.log(1 - p));
     booked += y;
-    mds.add(r.md);
+    /* A ROUND IS ONE LEAGUE'S. Two leagues on the same round number are two
+       rounds with a top 20 each, so the total is the sum of the leagues. */
+    const md = r.league + ' ' + r.md;
+    mds.add(md);
     const b = acc[Math.min(B - 1, Math.floor(p * B))]; b.sp += p; b.sy += y; b.n++;
-    (byMd[r.md] = byMd[r.md] || []).push({ p, y });
+    (byMd[md] = byMd[md] || []).push({ p, y });
   }
   const n = rows.length;
   if (!n) return null;
