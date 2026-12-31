@@ -102,23 +102,28 @@ exports.handler = async (event) => {
      repeat every year). */
   const season = all.reduce((m, r) => (r.season > m ? r.season : m), all[0].season || '');
 
-  /* AND NEVER MIX MODELS. A forecast is only interpretable alongside others
-     from the same model: pooling a season prior with a later refit reports the
-     average of two different things as one, silently, and no later query can
-     unpick it. The rows arrive newest-first, so the first is the model in force
-     now — which is the one a reader is being asked to trust. Earlier models are
-     reported separately as history rather than folded in or thrown away. */
-  const modelVersion = all[0].model_version || null;
-  const sameModel = all.filter((r) => (r.model_version || null) === modelVersion);
+  /* AND EACH LEAGUE ON ITS OWN CURRENT MODEL. Pooling a league's old forecasts
+     with its new ones reports the average of two different things as one, so
+     within a league only one version is ever counted. Leagues change version at
+     different times (the Premier League moved alone in December 2026), and
+     holding every league to whichever moved last dropped the others from the
+     total. The rows arrive newest first, so the first one seen for a league
+     names its model. Earlier models are reported as history, not folded in. */
+  const versionOf = (r) => r.model_version || null;
+  const current = new Map();
+  for (const r of all) {
+    if ((r.season || '') === season && !current.has(r.league)) current.set(r.league, versionOf(r));
+  }
+  const isCurrent = (r) => current.has(r.league) && current.get(r.league) === versionOf(r);
 
-  const inSeason = sameModel.filter((r) => (r.season || '') === season);
+  const inSeason = all.filter((r) => (r.season || '') === season && isCurrent(r));
   const data = league ? inSeason.filter((r) => r.league === league) : inSeason;
 
-  /* What exists under older models, so the record is not quietly truncated. */
+  /* What a league has under its older models, so the record is not quietly truncated. */
   const superseded = {};
   for (const r of all) {
-    const v = r.model_version || 'unversioned';
-    if (v === modelVersion) continue;
+    if (isCurrent(r)) continue;
+    const v = versionOf(r) || 'unversioned';
     superseded[v] = (superseded[v] || 0) + 1;
   }
   const overall = score(data);
@@ -133,11 +138,19 @@ exports.handler = async (event) => {
     if (s) byLeague[code] = s;
   }
 
+  /* `modelVersion` names one model only when the headline figure rests on one.
+     Over several it is null and `mixedVersions` says why, with every league's
+     own version in `modelVersions`. */
+  const counted = new Set(data.map(versionOf));
+  const mixedVersions = counted.size > 1;
+
   return json({
     configured: true,
     season,
     league,
-    modelVersion,
+    modelVersion: mixedVersions ? null : versionOf(data[0]),
+    mixedVersions,
+    modelVersions: Object.fromEntries(current),
     superseded,
     /* `gws` kept as an alias of `mds` so an older cached page does not lose
        its sentence when this deploys. */

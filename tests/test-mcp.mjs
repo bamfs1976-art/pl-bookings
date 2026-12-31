@@ -498,6 +498,19 @@ await t('fix: the record answer is chat-sized (recent fixtures only)', async () 
     assert.ok(JSON.stringify(r).length < 20000, `record is ${JSON.stringify(r).length} characters`);
   } finally { globalThis.fetch = real; }
 });
+await t('the record answer says when its total covers more than one model', async () => {
+  const real = globalThis.fetch;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'x';
+  const row = (league, v) => ({ season: '2030-31', league, md: 1, prob: 0.2, carded: false, model_version: v, logged_at: '2030-10-01' });
+  globalThis.fetch = async (url) => ({ ok: true, json: async () => (String(url).includes('match_predictions') ? [] : [row('PL', 'v2'), row('EFLC', 'v1')]) });
+  try {
+    const all = await R.record({});
+    assert.deepEqual([all.players.n, all.players.mixedVersions, all.players.modelVersion], [2, true, null]);
+    assert.match(all.what, /players\.mixedVersions is true the total covers more than one version/);
+    const one = await R.record({ league: 'Championship' });
+    assert.deepEqual([one.players.n, one.players.mixedVersions, one.players.modelVersion], [1, false, 'v1']);
+  } finally { globalThis.fetch = real; }
+});
 await t('fix: record rejects an unknown league', async () => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'x';
   await assert.rejects(() => R.record({ league: 'xyz' }), /Unknown league/);

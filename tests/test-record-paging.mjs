@@ -62,6 +62,61 @@ await t('the player record counts every graded forecast', async () => {
   } finally { globalThis.fetch = real; }
 });
 
+/* The player record over made-up rows, newest first as the real query sorts. */
+async function playerRecord(rows, league) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => rows });
+  try {
+    delete require.cache[require.resolve('../netlify/functions/model-calibration.js')];
+    const mod = require('../netlify/functions/model-calibration.js');
+    return JSON.parse((await mod.handler({ queryStringParameters: league ? { league } : {} })).body);
+  } finally { globalThis.fetch = real; }
+}
+const batch = (n, league, md, version, carded, over = {}) => Array.from({ length: n }, () => (
+  { season: '2030-31', league, md, prob: 0.2, carded, model_version: version, logged_at: '2030-10-01T00:00:00Z', ...over }));
+
+/* The Premier League has moved to v2. The Championship is still on v1, and
+   La Liga's newest is v3, with older v1 rows of its own. */
+const MOVED = [
+  ...batch(4, 'PL', 9, 'v2', true),
+  ...batch(5, 'EFLC', 11, 'v1', false),
+  ...batch(3, 'LL', 10, 'v3', true),
+  ...batch(7, 'PL', 8, 'v1', false),
+  ...batch(6, 'LL', 7, 'v1', false),
+  ...batch(2, 'EFLC', 11, 'v1', true, { season: '2029-30' }),
+];
+await t('each league is counted on its own current model', async () => {
+  const d = await playerRecord(MOVED);
+  assert.equal(d.n, 12);
+  assert.deepEqual([d.byLeague.PL.n, d.byLeague.EFLC.n, d.byLeague.LL.n, d.byLeague.SA], [4, 5, 3, undefined]);
+  assert.deepEqual([d.topHits, d.topTot, d.mds, d.gws], [7, 12, 3, 3]);
+});
+await t('a total over several models says so, and names none as the model', async () => {
+  const d = await playerRecord(MOVED);
+  assert.equal(d.mixedVersions, true);
+  assert.equal(d.modelVersion, null);
+  assert.deepEqual(d.modelVersions, { PL: 'v2', EFLC: 'v1', LL: 'v3' });
+  assert.deepEqual(d.superseded, { v1: 13 }, 'a league\'s older forecasts are not declared, or its current ones are');
+});
+await t('one league is one model, whichever league moved last', async () => {
+  for (const [league, version, n] of [['PL', 'v2', 4], ['EFLC', 'v1', 5], ['LL', 'v3', 3]]) {
+    const d = await playerRecord(MOVED, league);
+    assert.deepEqual([d.league, d.n, d.modelVersion, d.mixedVersions], [league, n, version, false]);
+  }
+  assert.equal((await playerRecord(MOVED, 'SA')).n, 0);
+});
+await t('leagues on the same model still name it', async () => {
+  const d = await playerRecord([...batch(4, 'PL', 9, 'v2', true), ...batch(5, 'EFLC', 11, 'v2', false)]);
+  assert.deepEqual([d.n, d.modelVersion, d.mixedVersions], [9, 'v2', false]);
+});
+await t('a league moving on does not drop the others from the total', async () => {
+  const before = [...batch(20, 'PL', 9, 'v1', true), ...batch(20, 'EFLC', 11, 'v1', false)];
+  const after = [...batch(1, 'PL', 10, 'v2', true), ...before];
+  assert.equal((await playerRecord(before)).topTot, 40);
+  const d = await playerRecord(after);
+  assert.deepEqual([d.topTot, d.byLeague.EFLC.n, d.byLeague.PL.n], [21, 20, 1]);
+});
+
 console.log('match-record');
 await t('the match record counts every graded fixture', async () => {
   const s = fakeServer(1800, 1000, (i) => ({
