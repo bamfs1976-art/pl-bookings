@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-09-01",
+  "since": "2026-09-02",
   "moves": [
     {
       "n": "A. Minguez",
@@ -318,15 +318,6 @@
       "type": "Free agent"
     },
     {
-      "n": "L. Saca",
-      "from": "Barcelona",
-      "to": "CFR 1907 Cluj",
-      "fromCode": "BAR",
-      "toCode": null,
-      "date": "2026-09-05",
-      "type": "Free agent"
-    },
-    {
       "n": "Xavi",
       "from": "Levante",
       "to": "Academica",
@@ -405,96 +396,6 @@
       "fromCode": "VAL",
       "toCode": null,
       "date": "2026-09-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "Y. Neyou",
-      "from": "Getafe",
-      "to": "Volos NFC",
-      "fromCode": "GET",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Loan"
-    },
-    {
-      "n": "Rayane Belid",
-      "from": "Atletico Madrid",
-      "to": "Rayo Vallecano",
-      "fromCode": "ATM",
-      "toCode": "RAY",
-      "date": "2026-09-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "N. Celorio",
-      "from": "Racing Santander",
-      "to": "Rayo Majadahonda",
-      "fromCode": "RAC",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "Miguel Ángel Morro",
-      "from": "Rayo Vallecano",
-      "to": "Morro Miguel",
-      "fromCode": "RAY",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "Miguel Ángel Morro",
-      "from": "Rayo Vallecano",
-      "to": "Racing Ferrol",
-      "fromCode": "RAY",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "M. Prevedini",
-      "from": "Valencia",
-      "to": "Juventud Torremolinos",
-      "fromCode": "VAL",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Free agent"
-    },
-    {
-      "n": "G. Spina",
-      "from": "Atletico Madrid",
-      "to": "Jong Ajax",
-      "fromCode": "ATM",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "Carlos Álvarez",
-      "from": "Levante",
-      "to": "Club America",
-      "fromCode": "LEV",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Transfer"
-    },
-    {
-      "n": "Carlos Martín",
-      "from": "Atletico Madrid",
-      "to": "HNK Hajduk Split",
-      "fromCode": "ATM",
-      "toCode": null,
-      "date": "2026-09-01",
-      "type": "Loan"
-    },
-    {
-      "n": "C. Bakambu",
-      "from": "Real Betis",
-      "to": "San Diego",
-      "fromCode": "BET",
-      "toCode": null,
-      "date": "2026-09-01",
       "type": "Free agent"
     }
   ]
