@@ -68,6 +68,7 @@ for (const [starter, extra, why] of [
   ['J. Murphy', ['Jacob Murphy', 'Josh Murphy'], 'brothers with one initial'],
   ['I. Yarmolyuk', ['Yehor Yarmoliuk'], 'the first initials disagree'],
   ['Taras Tuterov', ['Tymur Tutierov'], 'the first names disagree'],
+  ['Junior Kroupi', ['Eli Kroupi'], 'Junior on the sheet says nothing about which Kroupi'],
   ['M. Silva', ['Silva', 'Junior Silva'], 'two squad players fit one starter'],
 ]) assert.equal(eleventh(starter, extra), null, `${starter} / ${extra}: ${why}, but the side was used`);
 for (const [starter, squad] of [
@@ -75,6 +76,14 @@ for (const [starter, squad] of [
   ['D. Kamada', 'Daniel Kamara'], ['B. Johnston', 'Brad Johnson'], ['L. Gomes', 'Luis Gomez'],
   ['P. Smyth', 'Paul Smith'], ['R. Pereyra', 'Rui Pereira'],
 ]) assert.equal(eleventh(starter, [squad]), 'unknown', `${starter} was paired with ${squad}`);
+for (const [starter, squad] of [['R. Nielson', 'Reiss Nelson'], ['M. Nielsen', 'Mads Nelsen'], ['J. Pierre', 'Jon Perre']]) {
+  assert.equal(eleventh(starter, [squad]), null, `${starter} / ${squad}: two real surnames, but the side was used`);
+}
+/* A second man of that surname in the squad, even one the sheet has placed. */
+for (const lone of ['Junior Firpo', 'Firpo']) {
+  assert.equal(C.lineupRoles({ start: [...TEN.slice(1), 'Eli Firpo', 'A. Firpo'] }, [...TEN, 'Eli Firpo', lone]), null,
+    `${lone} was given to a new man while the club has another Firpo`);
+}
 ok('brothers, shared surnames and look-alike surnames are never paired');
 
 /* One squad player, two claims. */
@@ -133,6 +142,21 @@ ok('one starter not in our list is carried, two are not, and a possible match is
   ok('the side still plays 990 minutes and he counts as an average starter');
 }
 
+/* If none of the ten is a goalkeeper, he is the goalkeeper. */
+const KEEPERS = [{ n: 'Kit Glove', c: 'ZZZ', p: 'GK', min: 1800, yc: 1 }, { n: 'Lee Save', c: 'ZZZ', p: 'GK', min: 900, yc: 0 }];
+const FIELD = TEN.map((n) => ({ n, c: 'AAA', p: 'DF', min: 900, yc: 2 }));
+{
+  const scale = (players) => C.unlistedScale(UNK, 'AAA', players);
+  near(scale([...FIELD, ...KEEPERS]), (1 / 2700) / (20 / 9000), 'he is not at the league keepers\' rate');
+  assert.equal(scale([...FIELD.slice(1), { ...FIELD[0], p: 'GK' }, ...KEEPERS]), 1, 'the side has its keeper, and he was priced as another');
+  assert.equal(scale([...FIELD.slice(1), { ...FIELD[0], p: null }, ...KEEPERS]), 1, 'a starter with no position might be the keeper');
+  assert.equal(scale(FIELD), 1, 'no keeper has a record to go by');
+  assert.equal(C.unlistedScale(roles('Sam Other', ['Sam Other']), 'AAA', [...FIELD, ...KEEPERS]), 1);
+  const list = [...Array(10).fill('start'), 'sub'];
+  near(C.fillUnknownStarter([...Array(10).fill(0.2), 0.03], list, UNK, 0.25)[11], 0.05, 'the keeper\'s rate is not used');
+}
+ok('an unlisted goalkeeper is carried at a goalkeeper\'s rate');
+
 /* ---- 3. every caller ---------------------------------------------------- */
 /* A function lifted out of a page by name, so the page's own code runs. */
 function lift(file, name) {
@@ -147,7 +171,11 @@ function lift(file, name) {
   throw new Error(`${file}: ${name} never closes`);
 }
 const SQUAD = [...TEN, 'Reece Hart', 'Sol Park'].map((n, i) => (
-  { n, c: 'AAA', min: 900, _y90: 0.1 + i / 50, prob: 0.1 + i / 50 }));
+  { n, c: 'AAA', p: 'MF', yc: 2, min: 900, _y90: 0.1 + i / 50, prob: 0.1 + i / 50 }));
+/* The league, whose keepers play for another club: the unlisted man is a keeper. */
+const LEAGUE = [...SQUAD, ...KEEPERS];
+const SCALE = C.unlistedScale(UNK, 'AAA', LEAGUE);
+assert.ok(SCALE > 0 && SCALE < 0.5);
 const SHEET = { 7: { AAA: { start: [...TEN, 'C. Ezenwata'], sub: ['Reece Hart', 'Sol Park'] } } };
 const LIST = SQUAD.map((p) => UNK[p.n] || null);
 const W = C.xiWeights(LIST, 1);
@@ -155,11 +183,11 @@ const lamWant = SQUAD.map((p, i) => C.pCardFromLambda(C.cardLambda(p._y90, W[i] 
 const mean = (ps) => ps.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
 const same = (got, want, who) => {
   assert.equal(got.length, 13, `${who}: ${got.length} chances for twelve listed players and one we do not list`);
-  [...want, mean(want)].forEach((v, i) => near(got[i], v, `${who}, chance ${i}`));
+  [...want, mean(want) * SCALE].forEach((v, i) => near(got[i], v, `${who}, chance ${i}`));
 };
 
 for (const [page, L] of [['eflc.html', 0], ['laliga.html', 0], ['seriea.html', 0], ['today.html', 1]]) {
-  const box = { C, PLAYERS: SQUAD, XI_SHEETS: SHEET, L: { players: SQUAD } };
+  const box = { C, PLAYERS: LEAGUE, XI_SHEETS: SHEET, L: { players: LEAGUE } };
   vm.createContext(box);
   vm.runInContext(lift(page, 'rolesFor') + ';' + lift(page, 'sideProbs'), box);
   const side = vm.runInContext(L ? "sideProbs(L, 'AAA', 1, rolesFor(L, { id: 7 }, 'AAA'), 1)"
@@ -169,7 +197,7 @@ for (const [page, L] of [['eflc.html', 0], ['laliga.html', 0], ['seriea.html', 0
 }
 const plWant = SQUAD.map((p, i) => p.prob * W[i]);
 {
-  const box = { PLDCore: C, PL_PLAYERS: [...SQUAD, ...SQUAD.map((p) => ({ ...p, c: 'BBB' }))], window: {},
+  const box = { PLDCore: C, PL_PLAYERS: [...LEAGUE, ...SQUAD.map((p) => ({ ...p, c: 'BBB' }))], window: {},
     XI_SHEETS: { 7: { AAA: SHEET[7].AAA, BBB: SHEET[7].AAA } } };
   box.gwCandidates = () => box.PL_PLAYERS.map((p) => ({ p, prob: p.prob }));
   vm.createContext(box);
@@ -205,17 +233,26 @@ ok('a page beside an older core.js still prices');
   const src = read('assets/plmodel.js');
   const body = src.match(/var side = function \(c, r\) \{[\s\S]*?\n {6}\};/);
   assert.ok(body, 'plmodel.board has no side()');
-  const box = { C, cands: SQUAD.map((p) => ({ p, prob: p.prob })), UNK };
+  const box = { C, PLAYERS: LEAGUE, cands: SQUAD.map((p) => ({ p, prob: p.prob })), UNK };
   vm.createContext(box);
   same(vm.runInContext(`${body[0]} side('AAA', UNK)`, box), plWant, 'plmodel.js');
 }
 {
   const { _sideChances, _starting } = await import('../netlify/lib/desk.mjs');
-  same(_sideChances(true, SQUAD.map((p) => ({ p, prob: p.prob })), UNK), plWant, 'the connector, Premier League');
+  same(_sideChances(true, SQUAD.map((p) => ({ p, prob: p.prob })), UNK, SCALE), plWant, 'the connector, Premier League');
   const sure = roles('Sam Other', ['Sam Other', 'Reece Hart'], ['Reece Hart']);
   assert.deepEqual(['Sam Other', 'Reece Hart', 'Not Named'].map((n) => _starting(sure, n)), [true, false, false]);
   assert.deepEqual([TEN[0], 'Reece Hart', 'Not Named'].map((n) => _starting(UNK, n)), [true, false, null]);
-  same(_sideChances(false, SQUAD.map((p, i) => ({ p, prob: lamWant[i] })), UNK), lamWant, 'the connector');
+  same(_sideChances(false, SQUAD.map((p, i) => ({ p, prob: lamWant[i] })), UNK, SCALE), lamWant, 'the connector');
+  assert.equal(read('netlify/lib/desk.mjs').split('C.unlistedScale(').length, 3, 'the connector\'s board does not ask whether he is the keeper');
+  /* Nobody it offers is missing from that sheet. The ordinary case is unchanged. */
+  const { _splitOut } = await import('../netlify/lib/desk.mjs');
+  const side = (starter) => ({ start: [...TEN, starter], sub: ['Reece Hart'] });
+  const squad = [...TEN, 'Reece Hart', 'Not Named'].flatMap((n) => [{ n, c: 'AAA' }, { n, c: 'BBB' }]);
+  const offered = (sheets) => _splitOut({ sheets, players: squad, injuries: [] }, { id: 7, h: 'AAA', a: 'BBB' },
+    squad.filter((p) => p.c === 'AAA').map((p) => ({ p, prob: 0.2 }))).playing.map((x) => x.p.n);
+  assert.deepEqual(offered({ 7: { AAA: side('C. Ezenwata'), BBB: side('C. Ezenwata') } }), [...TEN, 'Reece Hart']);
+  assert.ok(offered({}).includes('Not Named'), 'no team sheet, and a player is left out');
 }
 ok('the Premier League board and the connector agree');
 

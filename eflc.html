@@ -1202,7 +1202,7 @@
     });
     return {
       /* One longer than the squad when a starter is not in our list. */
-      ps: roles ? C.fillUnknownStarter(rows.map(function (r) { return r.prob; }), named, roles)
+      ps: roles ? C.fillUnknownStarter(rows.map(function (r) { return r.prob; }), named, roles, C.unlistedScale(roles, short, PLAYERS))
         : rows.map(function (r) { return r.prob; }),
       top: rows.slice().sort(function (a, b) { return b.prob - a.prob; }).slice(0, 4),
       /* Every priced player, in the order of ps: the live view lists them all. */

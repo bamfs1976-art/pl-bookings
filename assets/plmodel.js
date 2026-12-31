@@ -217,7 +217,7 @@
         var named = s.map(function (x) { return (r && r[x.p.n]) || null; });
         return r
           ? C.fillUnknownStarter(C.lambdasFromWeights(s.map(function (x) { return x.prob; }),
-              C.xiWeights(named, C.unknownStarters(r))), named, r)
+              C.xiWeights(named, C.unknownStarters(r))), named, r, C.unlistedScale(r, c, PLAYERS))
           : C.matchLambdas(s.map(function (x) { return x.prob; }),
                            s.map(function (x) { return x.p.min; }));
       };

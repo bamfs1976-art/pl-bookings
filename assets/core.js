@@ -383,14 +383,19 @@
    *   - "one letter out" makes Kamada into Kamara, Hernández into Fernández
    *     and Johnson into Johnston.
    * So a surname must be the same once spaces and two ways of writing Cyrillic
-   * (yu / iu, ie / e) are set aside, and the first names must not disagree.
+   * (yu / iu, and ie / e after the first syllable, so that Nielson is not
+   * Nelson) are set aside, and the first names must not disagree.
    * The evidence is in docs/lineup-pricing.md. */
   function nameWords(name) {
     const k = playerKeys(name);
     return k ? k.full.split(' ') : [];
   }
   function plainSpelling(word) {
-    return word.replace(/(^|[^aeiou])y(?=[aeiou])/g, '$1i').replace(/([^aeiou])ie/g, '$1e');
+    return word.replace(/(^|[^aeiou])y(?=[aeiou])/g, '$1i').replace(/([aeiou][^aeiou]+)ie/g, '$1e');
+  }
+  /* The same with every ie as e, for asking who he MIGHT be. */
+  function loosestSpelling(word) {
+    return plainSpelling(word).replace(/ie/g, 'e');
   }
   function sheetNameFits(published, squadName) {
     const a = nameWords(published), b = nameWords(squadName);
@@ -410,7 +415,7 @@
      single word can be a nickname, so there one shared first letter is enough:
      Getafe's Djené is D. Dakonam in our list. */
   function mightBe(published, squadName) {
-    const his = nameWords(published).map(plainSpelling), theirs = nameWords(squadName).map(plainSpelling);
+    const his = nameWords(published).map(loosestSpelling), theirs = nameWords(squadName).map(loosestSpelling);
     if (!theirs.length) return false;
     if ((his.length === 1 || theirs.length === 1) && his[0][0] === theirs[0][0]) return true;
     if (his[0].length > 1 && his[0] === theirs[0]) return true;
@@ -441,6 +446,11 @@
     left.forEach((p, i) => {
       if (start.indexOf(p) < 0 || fits[i].length !== 1) return;
       const only = fits[i][0];
+      /* Listed as "Junior Kroupi" or just "Catena", he has no first name to
+         check, so nobody else in the squad may have that surname. */
+      const words = nameWords(only), last = words[words.length - 1];
+      if ((words.length === 1 || words[0] === 'junior')
+        && squad.some((s) => s !== only && nameWords(s).indexOf(last) >= 0)) return;
       if (fits.filter((f) => f.indexOf(only) >= 0).length === 1) p.hit = only;
     });
 
@@ -457,13 +467,32 @@
   }
 
   /* A side's chances with that starter added at the end, as the average of the
-     ten we do list. `list` is each player's role, in the order of `ps`. Leaving
-     him out reads about 0.16 cards low every time. The average is out by about
-     0.05 either way, which is less than pricing off season minutes. */
-  function fillUnknownStarter(ps, list, roles) {
+     ten we do list, times `scale` from unlistedScale. `list` is each player's
+     role, in the order of `ps`. Leaving him out reads about 0.16 cards low every
+     time. The average misses by about 0.04 for an outfield player, and by 0.12
+     to 0.16, always too high, for a goalkeeper, which is why he has a scale. */
+  function fillUnknownStarter(ps, list, roles, scale) {
     if (!unknownStarters(roles)) return ps;
     const known = ps.filter((p, i) => list[i] === 'start' && isFinite(p));
-    return known.length ? ps.concat(known.reduce((s, p) => s + p, 0) / known.length) : ps;
+    return known.length ? ps.concat(known.reduce((s, p) => s + p, 0) / known.length * (scale == null ? 1 : scale)) : ps;
+  }
+
+  /* 1, unless none of the ten we list is a goalkeeper. Then he is the
+     goalkeeper, and this is how often this league's keepers are booked against
+     its other players, per minute. A keeper so priced misses by 0.01 to 0.02. */
+  function unlistedScale(roles, club, players) {
+    if (!unknownStarters(roles)) return 1;
+    const ten = players.filter((p) => p.c === club && roles[p.n] === 'start');
+    if (ten.some((p) => !p.p || p.p === 'GK')) return 1;
+    const rate = (keeper) => {
+      let cards = 0, mins = 0;
+      players.forEach((p) => {
+        if (p.p && (p.p === 'GK') === keeper && p.min > 0 && p.yc != null) { cards += Number(p.yc); mins += Number(p.min); }
+      });
+      return cards / mins;
+    };
+    const scale = rate(true) / rate(false);
+    return isFinite(scale) ? scale : 1;
   }
 
   /* The same starter as a row for the live view, or no rows. `ps` is what
@@ -477,7 +506,7 @@
     if (!m || !m.xi) return 'Line-ups not confirmed';
     const n = m.xiUnknown || 0;
     return 'Line-ups confirmed' + (!n ? '' : '. ' + (n === 1 ? '1 starter is' : n + ' starters are')
-      + ' not in our list, so we use an average starter\u2019s chance');
+      + ' not in our list, so we use an average chance');
   }
 
   function joinLooksRight(vendoredName, feedName) {
@@ -3347,7 +3376,7 @@
     riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, availabilityLabel, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
     per90, liveRate, joinLooksRight, foldLetters, MIN_LIVE_MINUTES,
     lineupMinutes, xiWeights, SUBS_USED, SUB_MINUTES,
-    playerKeys, matchSquadName, lineupRoles, unknownStarters, fillUnknownStarter,
+    playerKeys, matchSquadName, lineupRoles, unknownStarters, fillUnknownStarter, unlistedScale,
     unlistedStarter, lineupStatus, currentRound, isPlayed, PLAYED_STATUS,
     marketProb, marketProbDeVig, valuePoint, TYPICAL_CARD_MARGIN, TYPICAL_GOAL_MARGIN,
     cardCountDist, probOverCards, expectedCards, probBothCarded, probBothAtLeast, teamCardMarkets,

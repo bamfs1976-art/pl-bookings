@@ -4695,7 +4695,7 @@ function plBoardSides(h,a,ref,derby,fid){
     const named=s.map(x=>(roles&&roles[x.p.n])||null);
     return roles
       ? PLDCore.fillUnknownStarter(PLDCore.lambdasFromWeights(s.map(x=>x.prob),
-          PLDCore.xiWeights(named,PLDCore.unknownStarters(roles))),named,roles)
+          PLDCore.xiWeights(named,PLDCore.unknownStarters(roles))),named,roles,PLDCore.unlistedScale(roles,c,PL_PLAYERS))
       : PLDCore.matchLambdas(s.map(x=>x.prob),s.map(x=>x.p.min));
   };
   /* Computed ONCE and handed to both markets. Calling side() twice would price
