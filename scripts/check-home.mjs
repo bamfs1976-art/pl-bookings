@@ -92,7 +92,7 @@ function premier(matches = []) {
 }
 
 /* ---- the page ------------------------------------------------------------ */
-function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, disk = false, core = null, late = [], share = null, reply = null, nav = {}, store = {} }) {
+function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, disk = false, core = null, late = [], share = null, reply = null, nav = {}, store = {}, near = null }) {
   let at = Date.parse(now), queue = [];
   const went = [], logged = [], els = {}, fetched = [], frames_ = [], drawn = [], saved = [], files_ = new Map();
   class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } }
@@ -110,7 +110,7 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
   const byId = (id) => {
     if (els[id]) return els[id];
     const tag = new RegExp(`<[a-z][^>]*\\sid="${id}"[^>]*>`).exec(markup);
-    return tag ? (els[id] = make(tag[0])) : null;
+    return tag ? (els[id] = Object.assign(make(tag[0]), { id })) : null;
   };
   const frames = { 'f-pl': 'pl', 'f-eflc': 'eflc', 'f-laliga': 'laliga', 'f-seriea': 'seriea' };
   for (const [id, key] of Object.entries(frames)) {
@@ -147,6 +147,10 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
     setTimeout: (f, ms) => { if (late.length) queue.push([at + (ms || 0), f]); else f(); return 0; }, clearTimeout() {}, requestAnimationFrame(f) { frames_.push(f); },
     fetch: (u) => { fetched.push(String(u)); return reply ? reply(u) : new Promise(() => {}); } });
   ctx.window = ctx; ctx.self = ctx;
+  /* What is near the screen: nothing until `look` says so. */
+  let looking = null;
+  if (near) ctx.IntersectionObserver = class { constructor(f) { looking = f; } observe() {} unobserve() {} };
+  const look = (id) => looking([{ target: byId(id), isIntersecting: true }]);
   vm.runInContext(headScript, ctx);
   const route = html.getAttribute('data-route');
   const run = (ms) => {
@@ -171,7 +175,7 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
   const paint = async () => {
     for (let i = 0; i < 6; i++) { frames_.splice(0).forEach((f) => f(at)); if (late.length) run(0); await new Promise((ok) => setImmediate(ok)); }
   };
-  const out = { route, run, paint, drawn, saved, arrive, fail, resume, title: document.title, went, logged, fetched, marks, ctx,
+  const out = { route, run, look, paint, drawn, saved, arrive, fail, resume, title: document.title, went, logged, fetched, marks, ctx,
     el: (id) => { const e = byId(id); assert.ok(e, `today.html has no #${id}`); return e; } };
   if (went.some((w) => w[0] === 'replace')) return out;
   for (const f of files) {
@@ -184,7 +188,8 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
     /* The specs are the real ones. Only the drawing, which needs a canvas, is
        stood in for: each picture knows the spec it was made from. */
     if (f === 'assets/share.js') {
-      for (const [name, kind] of [['matchdayCard', 'day'], ['jointMatchCard', 'match']]) {
+      for (const [name, kind] of [['matchdayCard', 'day'], ['jointMatchCard', 'match'], ['dayRefsCard', 'refs'], ['strongestCard', 'strongest'], ['accaCard', 'acca'],
+        ['roundCard', 'heat'], ['bookingBoardCard', 'board'], ['refsToWatchCard', 'roundRefs'], ['cheatSheetCard', 'sheet'], ['calendarCard', 'season']]) {
         ctx.PLDShare[name] = (spec) => { const blob = { id: drawn.length, kind, spec: JSON.parse(JSON.stringify(spec)) }; drawn.push(blob); return Promise.resolve(blob); };
       }
       if (share) share(ctx.PLDShare, drawn);
@@ -198,21 +203,21 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
 const stamped = (path) => open({ path, data: {} });
 for (const [path, want] of [['/', 'front'], ['/matches', 'home'], ['/matches/', 'home'], ['/today', 'season'], ['/season', 'season'],
   ['/accas', 'accas'], ['/record', 'record'], ['/booked', 'booked'], ['/derbies', 'derbies'], ['/europe', 'europe'],
-  ['/match', 'match'], ['/anything-else', 'home']]) {
+  ['/match', 'match'], ['/cards', 'cards'], ['/cards.html', 'cards'], ['/anything-else', 'home']]) {
   const p = stamped(path);
   assert.equal(p.route, want, `${path} is stamped "${p.route}", not "${want}"`);
 }
 const titles = ['/', '/matches'].map((p) => stamped(p).title);
 assert.notEqual(titles[0], titles[1], 'the homepage and the match list share a tab title');
 assert.match(titles[1], /Today's matches$/, 'the match list lost its tab title');
-for (const [path, mark] of [['/', '.lb-home'], ['/matches', '.lb-today']]) {
+for (const [path, mark] of [['/', '.lb-home'], ['/matches', '.lb-today'], ['/cards', '.lb-home']]) {
   const p = open({ path, data: { laliga: league('LL', [{ id: 1, h: 'AAA', a: 'BBB', d: '2026-12-30T20:00:00+00:00' }]) } });
   assert.deepEqual(Object.keys(p.marks).filter((m) => p.marks[m].getAttribute('aria-current')), [mark], `${path} does not mark ${mark} as the page you are on`);
 }
 
 /* A slash on the end makes every relative file on the page the wrong address, so
    the page moves to the address without it. `/` is not one of those. */
-for (const path of ['/matches', '/today', '/season', '/accas', '/derbies', '/record', '/booked', '/europe', '/match']) {
+for (const path of ['/matches', '/today', '/season', '/accas', '/derbies', '/record', '/booked', '/europe', '/match', '/cards']) {
   assert.deepEqual(open({ path: `${path}/`, search: '?a=1', hash: '#d=2026-12-31' }).went, [['replace', `${path}?a=1#d=2026-12-31`]], `${path}/ stays where none of its files load`);
 }
 assert.deepEqual([open({ path: '/' }).went, open({ path: '/matches//' }).went], [[], [['replace', '/matches']]]);
@@ -908,6 +913,179 @@ for (const stage of ['the day is being drawn', 'the match is being drawn', 'both
   p = open({ data: light() }); await p.paint(); p.ctx.PLDSave.anchor = p.ctx.PLDSave.file = () => { throw new Error('planted'); };
   await tap(p, 'fcMatchSave'); assert.match(p.el('fcMatchSay').textContent, /could not be saved\. Try again\.$/);
   await tap(p, 'fcDayShare'); assert.match(p.el('fcDaySay').textContent, /could not be shared\. Try again\.$/); assert.deepEqual(canTap(p, 'fcMatch'), [true, true], 'a card that failed to send cannot be tried again');
+}
+
+/* The third card: the day's referees, each against his own league. */
+const whistle = (d, key, id, n, ypg, over) => {
+  const sl = { laliga: 4.5, seriea: 3.3, eflc: 3.8, pl: 4.1 }[key];
+  d[key].REFS.push({ n, region: '', matches: 9, ypg, red: 0.1, pen: 0.2, fpg: 21, cpf: ypg / 21, sy: Math.round(ypg * 9), sl, lmatches: 8, lypg: sl, lred: 0, lfpg: 21, lcpf: sl / 21, ...over });
+  d[key].fixtures.find((f) => f.id === id).ref = n;
+};
+const officials = () => { const d = three(); whistle(d, 'laliga', 1, 'Ann High', 5.5); whistle(d, 'laliga', 2, 'Bea Low', 3.5); whistle(d, 'seriea', 1, 'Cal High', 4); whistle(d, 'laliga', 3, 'Dee Later', 7); return d; };
+{
+  let p = open({ data: light() }); await p.paint();
+  assert.equal(p.el('fcRefs').hidden, true, 'a place is held for a referee card there is not'); assert.ok(!/referee/i.test(p.el('fcRefsSay').textContent));
+  const h = { jobs: [] }; p = open({ data: officials(), share: (S) => { const was = S.dayRefsCard; S.dayRefsCard = (x) => { const b = was(x); return new Promise((ok) => h.jobs.push(() => b.then(ok))); }; } });
+  assert.equal(p.el('fcRefs').hidden, false, 'the place of the third card is not held'); await p.paint(); clean(p, 'the third card');
+  assert.deepEqual([p.drawn.map((b) => b.kind), canTap(p, 'fcRefs'), shownCards(p)], [['day', 'match', 'refs'], [false, false], ['day', 'match']]); h.jobs.shift()(); await p.paint();
+  const b = blobOn(p, 'fcRefs');
+  assert.match(b.spec.subtitle, /^Wednesday 30 December 2026/, 'the referees are for another day than the picks');
+  assert.deepEqual(b.spec.groups.map((g) => g.rows.map((x) => x.name)), [['Ann High', 'Cal High'], ['Bea Low']]);
+  assert.deepEqual([b.spec.groups[0].rows[0].fixture, b.spec.groups[0].rows[0].when, b.spec.meta.resultsTo], ['AAA Town v BBB Town', '17:00 \u00b7 9 matches this season', '2026-10-14']);
+  assert.match(p.el('fcRefsImg').alt, /Ann High 5\.50 .*Bea Low 3\.50/); assert.ok(!/undefined|null|\u2013|\u2014/.test(p.el('fcRefsImg').alt));
+  assert.deepEqual(canTap(p, 'fcRefs'), [true, true]); await tap(p, 'fcRefsSave'); assert.deepEqual([p.saved[0].blob, p.saved[0].name], [b, 'flag-and-card-refs-2026-12-30.png']);
+  await tap(p, 'fcRefsShare'); assert.match(p.el('fcRefsSay').textContent, /so it was saved\.$/); assert.equal(p.el('fcDaySay').textContent, '');
+  /* One league further behind than another: the older date, which both have. */
+  const d = officials(); d.seriea.fixtures = d.seriea.fixtures.filter((f) => f.st !== 'FT' || f.r < 13); p = open({ data: d }); await p.paint();
+  assert.equal(blobOn(p, 'fcRefs').spec.meta.resultsTo, '2026-10-12', 'the card says it has results that one of its leagues has not');
+  /* It fails, or share.js or core.js is five minutes old: the other two stay. */
+  for (const [why, over] of [['fails', { share: (S) => { S.dayRefsCard = () => Promise.reject(new Error('planted')); } }], ['throws', { share: (S) => { S.dayRefsSpec = () => { throw new Error('planted'); }; } }],
+    ['has an older share.js', { share: (S) => { delete S.dayRefsSpec; } }], ['has an older core.js', { core: (c) => { delete c.dayReferees; } }]]) {
+    p = open({ data: officials(), ...over }); await p.paint();
+    assert.deepEqual([p.el('fcRefs').hidden, shownCards(p), Object.keys(picks(p)).length], [true, ['day', 'match'], 4], `the referee card ${why}, and more than it goes`);
+  }
+  /* A share of it holds the page as the others do. */
+  const asks = [], nav = { canShare: () => true, share: () => new Promise((ok) => asks.push(ok)) };
+  p = open({ data: officials(), nav }); await p.paint(); await tap(p, 'fcRefsShare');
+  p.resume('2026-12-30T10:01:00Z'); p.resume('2026-12-30T10:02:00Z'); assert.deepEqual([asks.length, p.went], [1, []]);
+  p = open({ data: officials(), nav, now: '2026-12-30T16:59:00Z' }); await p.paint(); await tap(p, 'fcRefsShare');
+  p.resume('2026-12-30T17:00:30Z'); assert.deepEqual(p.went, [], 'the page loads again in the middle of sharing the third card');
+  asks.pop()(); await p.paint(); assert.deepEqual(p.went, [['reload']], 'and never afterwards');
+  assert.match(/<section id="frontCards"[\s\S]*?<\/section>/.exec(markup)[0], /<a[^>]*href="\/cards"[^>]*>See all share cards<\/a>/, 'the homepage does not lead to the rest of the cards');
+}
+
+/* ---- 8d2. all share cards: /cards ------------------------------------------ */
+const PLACES = ['scRefs', 'scAll', 'scStrong', 'scAcca', 'scMatch', 'scPL', 'scEFLC', 'scLL', 'scSA', 'scCalendar'];
+const PARTS = ['scDay', 'scOne', 'scLeague', 'scSeason'];
+const there = (p) => PLACES.filter((id) => !p.el(id).hidden);
+const parts = (p) => PARTS.filter((id) => !p.el(id).hidden);
+const pictured = (p) => PLACES.filter((id) => p.el(`${id}Img`).src && !p.el(`${id}Img`).hidden);
+const ready = (p, id) => p.el(`${id}Send`).attrs['aria-disabled'] === 'false';
+const send = async (p, id) => { p.el(`${id}Send`).listeners.click({}); await p.paint(); };
+const pick = async (p, id, value) => { const e = p.el(id); e.value = value; e.listeners.change.call(e, {}); await p.paint(); };
+const full = async (p) => { for (let i = 0; i < 6; i++) await p.paint(); };
+const said = (p) => ['scNote', 'scDayHead', 'scMatchPick', 'scTypePick', ...PLACES.flatMap((id) => [`${id}Name`, `${id}What`, `${id}Say`])].map((id) => p.el(id).innerHTML).concat(PLACES.map((id) => p.el(`${id}Img`).alt || '')).join(' | ');
+const sound = (p, why) => { assert.deepEqual(p.logged, [], `${why}: ${p.logged[0]}`); assert.ok(!/undefined|NaN|null|Infinity|\[object|\u2013|\u2014/.test(said(p)), `${why}: ${said(p)}`); };
+/* The accas on record, as the database sends them. */
+const RECORD = (accas) => (u) => Promise.resolve({ ok: true, json: () => Promise.resolve(String(u).includes('/plb_accas') ? accas.map(({ legs_, ...a }) => a) : accas.flatMap((a) => a.legs_.map((l, i) => ({ acca_id: a.id, leg: i + 1, ...l })))) });
+const bet = (d, over = {}) => {
+  const man = (key, club) => d[key].players.find((x) => x.c === club).n;
+  const l = (league, key, club, fixture_id) => ({ league, player: man(key, club), club, fixture_id, prob: 0.3, priced_odds: 3.1, kickoff: '2026-12-30T17:00:00+00:00' });
+  return { id: 'ALL:1', league: 'ALL', season: '2026-27', matchday: null, kickoff_first: '2026-12-30T17:00:00+00:00', legs: 3, stake: 0.5, fair_odds: 41.49, priced_odds: 34.52, status: 'open',
+    legs_: [l('LL', 'laliga', 'AAA', 1), l('SA', 'seriea', 'EEE', 1), l('EFLC', 'eflc', 'GGG', 7)], ...over };
+};
+const cards = (over = {}) => { const d = over.data || officials(); return open({ path: '/cards', data: d, reply: 'reply' in over ? null : RECORD([bet(d)]), ...over }); };
+{
+  const p = cards();
+  assert.equal(p.route, 'cards'); assert.match(p.title, /All share cards$/);
+  assert.deepEqual(p.fetched, [], 'the page asks the network for something before it has shown anything');
+  await full(p); sound(p, 'all the cards');
+  assert.deepEqual(parts(p), PARTS); assert.deepEqual(there(p), PLACES.filter((id) => id !== 'scPL'), 'a league with no match to come has a card, or a card is missing');
+  assert.deepEqual(pictured(p), there(p)); assert.ok(there(p).every((id) => ready(p, id)));
+  const kinds = there(p).map((id) => blobOn(p, id).kind);
+  assert.deepEqual(kinds, ['refs', 'day', 'strongest', 'acca', 'match', 'heat', 'heat', 'heat', 'season']);
+  for (const id of there(p)) assert.ok(p.el(`${id}Img`).alt.length > 40 && /\d/.test(p.el(`${id}Img`).alt), `${id} has no real description: ${p.el(`${id}Img`).alt}`);
+  assert.equal(new Set(there(p).map((id) => p.el(`${id}Img`).alt)).size, there(p).length, 'two pictures have one description');
+  assert.equal(p.el('scNote').textContent, ''); assert.equal(text(p.el('scDayHead').innerHTML), 'The day: Wednesday 30 December');
+  /* The same cards as the homepage draws for the same day and match. */
+  const home = open({ data: officials() }); await home.paint();
+  for (const [a, b] of [['scRefs', 'fcRefs'], ['scAll', 'fcDay'], ['scMatch', 'fcMatch']]) assert.deepEqual(blobOn(p, a).spec, blobOn(home, b).spec, `${a} is not the homepage's card`);
+  assert.equal(p.el('scMatchName').textContent, blobOn(p, 'scMatch').spec.title);
+  /* The numbers under the league cards are the rows' own. */
+  const heat = blobOn(p, 'scLL').spec, dayCard = blobOn(p, 'scAll').spec;
+  assert.equal(heat.fixtures.length, 4, 'the round is not whole'); assert.ok(heat.fixtures.every((f, i, all) => !i || all[i - 1].heat >= f.heat), 'the round is not in order');
+  assert.ok(dayCard.rows.some((r) => r.teams === 'AAA Town v BBB Town' && r.cards === heat.fixtures.find((f) => f.home === 'AAA' && f.away === 'BBB').heat.toFixed(1)), 'one match has two numbers');
+  const feet = [['scStrong', '2026-10-14'], ['scAcca', '2026-10-14'], ['scCalendar', '2026-10-14']];
+  for (const [id, to] of feet) assert.deepEqual([blobOn(p, id).spec.meta.resultsTo, blobOn(p, id).spec.meta.madeAt.slice(0, 10)], [to, '2026-12-30'], `${id} does not date itself`);
+  assert.ok(blobOn(p, 'scStrong').spec.rows.every((r) => /^(Wed 30 Dec|Sat 2 Jan), \d\d:\d\d$/.test(r.when)), 'a date on the strongest games card is not written as the others are');
+  assert.match(blobOn(p, 'scCalendar').spec.subtitle, /^Wed 30 Dec to Sat 2 Jan 2027$/); assert.match(blobOn(p, 'scCalendar').spec.fixtures[0].date, /^(Wed 30 Dec|Sat 2 Jan)$/);
+  assert.ok(!/hottest/i.test(JSON.stringify([blobOn(p, 'scStrong').spec, blobOn(p, 'scCalendar').spec])));
+  /* The words of the page. */
+  const page = /<section class="front" data-for="cards">[\s\S]*?(?=<section class="hero")/.exec(markup)[0];
+  assert.ok(text(page).includes('Pick a card, then share it or save it. Every card uses the latest numbers.'));
+  assert.ok(/18\+/.test(page) && /href="https:\/\/www\.begambleaware\.org\/"/.test(page), 'the page has lost its 18+ line');
+  assert.ok(!/\btips?\b|sure thing|guaranteed|banker|hottest/i.test(text(page) + said(p)), 'the page sells');
+  for (const id of PLACES) assert.match(page, new RegExp(`id="${id}Say" role="status"`), `${id} does not say what happened`);
+  assert.ok(!/lb-cards/.test(markup), 'the tab bar has a new tab');
+  assert.match(/<section class="hero" data-for="home">[\s\S]*?<\/section>/.exec(markup)[0], /<a href="\/cards">/, '/matches does not lead to the cards');
+}
+{ /* Only what is near the screen is drawn, and one at a time. */
+  const jobs = [], kinds = ['dayRefsCard', 'matchdayCard', 'strongestCard', 'accaCard', 'jointMatchCard', 'roundCard', 'calendarCard'];
+  const p = cards({ near: true, share: (S) => { for (const n of kinds) { const was = S[n]; S[n] = (x) => { const b = was(x); return new Promise((ok) => jobs.push(() => b.then(ok))); }; } } });
+  await full(p); assert.equal(p.drawn.length, 0, 'a picture is drawn before it is near the screen');
+  p.look('scStrong'); p.look('scRefs'); await full(p); assert.deepEqual(p.drawn.map((b) => b.kind), ['strongest'], 'two pictures are drawn at once');
+  jobs.shift()(); await full(p); assert.deepEqual(p.drawn.map((b) => b.kind), ['strongest', 'refs']); jobs.shift()(); await full(p);
+  assert.deepEqual([pictured(p), p.drawn.length], [['scRefs', 'scStrong'], 2], 'pictures nowhere near the screen are drawn');
+  /* Another match while the first is being drawn: the first never lands. */
+  p.look('scMatch'); await full(p); const first = p.drawn.length - 1; await pick(p, 'scMatchPick', 'SA|1'); jobs.shift()(); await full(p);
+  assert.deepEqual([pictured(p).includes('scMatch'), ready(p, 'scMatch')], [false, false], 'the match picked before is shown under the name of the new one');
+  jobs.shift()(); await full(p); assert.ok(p.drawn.indexOf(blobOn(p, 'scMatch')) > first); assert.equal(p.el('scMatchName').textContent, 'EEE Town v FFF Town'); assert.ok(p.el('scMatchImg').alt.includes('EEE Town v FFF Town'));
+  sound(p, 'near the screen');
+}
+{ /* The lists. */
+  const p = cards(); await full(p);
+  const options = [...p.el('scMatchPick').innerHTML.matchAll(/value="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(options.slice().sort(), ['EFLC|7', 'LL|1', 'LL|2', 'LL|3', 'LL|4', 'SA|1']); assert.equal(p.el('scMatchPick').value, /lg=([A-Z]+)&amp;id=(\d+)/.exec(picks(open({ data: officials() })).cards).slice(1).join('|'), 'the list does not open on the match with the most cards expected');
+  assert.deepEqual([...p.el('scMatchPick').innerHTML.matchAll(/optgroup label="([^"]+)"/g)].map((m) => m[1]), ['Wednesday 30 December', 'Saturday 2 January']);
+  await pick(p, 'scMatchPick', 'LL|3'); assert.equal(p.drawn.at(-1).spec.title, 'AAA Town v CCC Town'); await send(p, 'scMatch'); assert.equal(p.saved.at(-1).blob, p.drawn.at(-1), 'the button sends the match picked before');
+  const types = [...p.el('scTypePick').innerHTML.matchAll(/value="([^"]+)"/g)].map((m) => m[1]);
+  for (const [t, kind] of [['board', 'board'], ['refs', 'roundRefs'], ['heat', 'heat']]) {
+    assert.ok(types.includes(t), `${t} is not in the list`); await pick(p, 'scTypePick', t); await full(p); sound(p, t);
+    const now = ['scPL', 'scEFLC', 'scLL', 'scSA'].filter((id) => !p.el(id).hidden);
+    assert.deepEqual(now, t === 'refs' ? ['scLL', 'scSA'] : ['scEFLC', 'scLL', 'scSA'], `${t}: a league with nothing to draw is there, or one that has is not`);
+    for (const id of now) assert.equal(blobOn(p, id).kind, kind);
+  }
+  /* No referee named anywhere: no such type, and no card for the day. */
+  const q = cards({ data: light() }); await full(q); assert.ok(!/value="refs"/.test(q.el('scTypePick').innerHTML)); assert.ok(!there(q).includes('scRefs') && there(q).includes('scAll'));
+  /* The likeliest man of a side is out: he is on no league card. */
+  const d = officials(); const out = star(d, 'laliga', 'AAA', {}); d.laliga.injuries = [];
+  const r = cards({ data: d, core: (c) => { const was = c.unavailable; c.unavailable = (n, club, list, id) => (n === out.n ? { out: true } : was(n, club, list, id)); c.availabilityLabel = (u) => (u && u.out ? { out: true, text: 'OUT', title: '' } : null); } });
+  await full(r); await pick(r, 'scTypePick', 'board'); await full(r); assert.ok(!JSON.stringify(blobOn(r, 'scLL').spec).includes(out.n), 'a player who is out is on the booking board');
+  assert.ok(!there(r).includes('scAcca'), 'an acca with a player who is out is still recommended');
+}
+{ /* The acca: which one, and what it says. */
+  const d = officials(), see = async (accas, over = {}) => { const p = cards({ data: d, reply: RECORD(accas), ...over }); await full(p); sound(p, 'acca'); return p; };
+  let p = await see([bet(d)]); const what = p.el('scAccaWhat').textContent;
+  assert.match(what, /^3 players to be booked\. Our numbers give it a 2\.41% chance, so it is more likely to lose than win\.$/);
+  assert.ok(p.el('scAccaImg').alt.includes('2.41%')); assert.equal(blobOn(p, 'scAcca').spec.fairOdds, 41.49);
+  p = await see([bet(d, { fair_odds: 1.6 })]); assert.match(p.el('scAccaWhat').textContent, /62\.50% chance\. It can still lose\.$/);
+  p = await see([bet(d, { fair_odds: 2.01 })]); assert.match(p.el('scAccaWhat').textContent, /49\.75% chance, so it is more likely to lose/);
+  const league = bet(d, { id: 'LL:1', league: 'LL', matchday: 18, kickoff_first: '2026-12-30T16:00:00+00:00' });
+  p = await see([league, bet(d)]); assert.equal(blobOn(p, 'scAcca').spec.title, 'Across the leagues');
+  p = await see([league]); assert.equal(blobOn(p, 'scAcca').spec.title, 'Matchday 18');
+  for (const [why, accas] of [['settled', [bet(d, { status: 'lost' })]], ['started', [bet(d, { kickoff_first: '2026-12-30T09:00:00+00:00' })]], ['short of a leg', [bet(d, { legs: 4 })]], ['without a price', [bet(d, { fair_odds: null })]],
+    ['on a match nobody knows', [bet(d, { legs_: bet(d).legs_.map((l) => ({ ...l, fixture_id: 555 })) })]], ['not there', []]]) {
+    p = await see(accas); assert.ok(!there(p).includes('scAcca'), `an acca ${why} is on the page`); assert.ok(there(p).includes('scAll'));
+  }
+  const off = officials(); off.seriea.fixtures.find((f) => f.id === 1 && f.st === 'NS').st = 'PST'; p = cards({ data: off }); await full(p); assert.ok(!there(p).includes('scAcca'), 'an acca on a called off match is on the page');
+  for (const reply of [() => Promise.reject(new Error('offline')), () => Promise.resolve({ ok: false })]) { p = cards({ reply }); await full(p); sound(p, 'no record'); assert.ok(!there(p).includes('scAcca') && there(p).length > 5); }
+}
+{ /* What cannot be drawn is left out, and its part of the page with it. */
+  const no = (n) => (S) => { S[n] = () => Promise.reject(new Error('planted')); };
+  let p = cards({ share: no('calendarCard') }); await full(p); assert.deepEqual([p.el('scCalendar').hidden, p.el('scSeason').hidden, pictured(p).length], [true, true, 8], 'a card that will not draw keeps its place');
+  p = cards({ share: (S) => { S.deskRoundSpec = () => { throw new Error('planted'); }; } }); await full(p); assert.ok(!/value="heat"/.test(p.el('scTypePick').innerHTML) && p.el('scTypePick').value === 'board');
+  for (const lose of ['dayRefsSpec', 'jointMatchSpec', 'strongestCard', 'accaRowSpec', 'deskBoardSpec', 'calendarCard', 'cheatSheetSpec']) { p = cards({ share: (S) => { delete S[lose]; } }); await full(p); sound(p, `an older share.js without ${lose}`); assert.ok(pictured(p).length >= 7); }
+  p = cards({ now: '2027-01-03T10:00:00Z' }); await full(p); sound(p, 'no matches to come'); assert.deepEqual([parts(p), p.el('scNote').textContent], [[], 'There are no cards to share yet.']);
+  p = cards({ data: {}, reply: null }); await full(p); assert.deepEqual([parts(p), p.el('scNote').textContent], [[], 'The match data could not be loaded. Reload the page to try again.']);
+  const { seriea, ...rest } = officials(); p = cards({ data: rest, reply: null }); await full(p); assert.match(p.el('scNote').textContent, /^The Serie A data could not be loaded, so these cards do not cover it\.$/);
+  /* A slow league is waited for, and what was picked stays. */
+  const d = officials(); p = open({ path: '/cards', late: ['seriea'], data: { ...d, seriea: {} } }); p.run(5000); await p.paint(); assert.deepEqual(parts(p), []); assert.equal(p.el('scNote').innerHTML, '');
+  p.run(16000); await full(p); assert.match(p.el('scNote').textContent, /Still loading: Serie A\./); await pick(p, 'scTypePick', 'board'); await pick(p, 'scMatchPick', 'LL|3');
+  p.arrive('seriea', d.seriea); p.run(1100); await full(p); assert.deepEqual([p.el('scTypePick').value, p.el('scMatchPick').value, p.el('scMatchName').textContent, p.el('scSA').hidden, p.el('scNote').textContent], ['board', 'LL|3', 'AAA Town v CCC Town', false, '']);
+}
+{ /* Share or save. */
+  const asks = [], nav = { canShare: () => true, share: ({ files }) => new Promise((ok, no) => asks.push({ file: files[0], ok, no })) };
+  let p = cards(); await full(p); await send(p, 'scRefs');
+  assert.deepEqual([p.saved.length, p.saved[0].blob, p.el('scRefsSay').textContent, p.el('scAllSay').textContent], [1, blobOn(p, 'scRefs'), 'Saved to your device.', '']);
+  p = cards({ nav, now: '2026-12-30T16:59:00Z' }); await full(p); p.el('scAllSend').listeners.click({}); assert.equal(asks.length, 1, 'the picture is not shared inside the tap'); await p.paint();
+  assert.equal(asks[0].file.blob, blobOn(p, 'scAll')); assert.deepEqual([ready(p, 'scAll'), ready(p, 'scRefs')], [false, true]); await send(p, 'scAll'); assert.equal(asks.length, 1, 'one card is sent twice');
+  p.resume('2026-12-30T17:00:30Z'); assert.deepEqual(p.went, [], 'the page loads again in the middle of a share');
+  asks[0].ok(); await p.paint(); assert.deepEqual([p.went, p.el('scAllSay').textContent], [[['reload']], 'Shared.']);
+  p = cards({ nav }); await full(p); await send(p, 'scAcca'); asks.pop().no(Object.assign(new Error('x'), { name: 'AbortError' })); await p.paint(); assert.deepEqual([p.saved.length, p.el('scAccaSay').textContent, ready(p, 'scAcca')], [0, 'Not shared.', true]);
+  p = cards(); await full(p); p.ctx.PLDSave.file = () => { throw new Error('planted'); }; await send(p, 'scCalendar'); assert.deepEqual([p.el('scCalendarSay').textContent, ready(p, 'scCalendar')], ['The card could not be shared or saved. Try again.', true]);
+  /* Seen again. */
+  for (const [when, want] of [['2026-12-30T10:20:00Z', 0], ['2026-12-30T11:10:00Z', 1], ['2026-12-31T00:01:00Z', 1]]) { p = cards(); await full(p); p.resume(when); assert.equal(p.went.length, want, `seen again at ${when}`); }
+  p = cards({ now: '2026-12-30T16:50:00Z' }); await full(p); p.resume('2026-12-30T17:01:00Z'); assert.deepEqual(p.went, [['reload']], 'a match that has started is still offered');
 }
 
 /* ---- 8e. how we are doing --------------------------------------------------- */

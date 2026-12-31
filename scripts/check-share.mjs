@@ -1283,7 +1283,10 @@ assert.ok(/#list'\)\.addEventListener\(\s*'click'/.test(todayCode),
 /* ---- the calendar card is wired to the calendar it describes ------------- */
 assert.equal((todayCode.match(/S\.calendarCard\(/g) || []).length, 1,
   'today.html must build the calendar card in exactly one place');
-const cardFn = body('shareCalendar');
+/* The button and /cards both draw what calendarCardFor() makes. */
+assert.ok(/calendarCardFor\(\)/.test(body('shareCalendar')), 'shareCalendar() builds a card of its own');
+assert.ok(/calendarCardFor\(\)/.test(body('scCalendar')), '/cards builds a season card of its own');
+const cardFn = body('calendarCardFor');
 /* It must summarise WHAT IS ON SCREEN. Building it from DAYKEYS instead of
    calendarKeys() would export the whole season while the reader is looking at
    a filtered calendar — a card that quietly disagrees with the page that

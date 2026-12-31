@@ -89,6 +89,10 @@
 # with the code the Today row uses.
 /match        /today.html   200
 
+# Every share card in one place. The same file, because the cards are drawn from
+# the same rows by the same code.
+/cards        /today.html   200
+
 # The Premier League desk, moved off `/`. Its own internal routing is entirely
 # hash-based (#panel-...), so nothing inside it cares which path it is served
 # from — only the league bar's self-link had to change.

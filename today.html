@@ -65,6 +65,7 @@
       : p === '/booked' || p === '/booked.html' ? 'booked'
       : p === '/europe' || p === '/europe.html' ? 'europe'
       : p === '/match' || p === '/match.html' ? 'match'
+      : p === '/cards' || p === '/cards.html' ? 'cards'
       : (p === '/today' || p === '/season' || p === '/today.html') ? 'season'
       : 'home';
     document.documentElement.setAttribute('data-route', route);
@@ -82,6 +83,8 @@
       ? 'Flag & Card · Most booked: every league, every club'
       : route === 'match'
       ? 'Flag & Card · Match'
+      : route === 'cards'
+      ? 'Flag & Card · All share cards'
       : route === 'season'
       ? 'Flag & Card · Every date, all season'
       : "Flag & Card · Today's matches";
@@ -167,7 +170,8 @@
   /* The first rule is in tw.css with the other routes. It is here as well
      because that file can be five minutes older than this one, and without it
      every other view's heading would show on the homepage. */
-  [data-route="front"] [data-for]:not([data-for~="front"]){display:none}
+  [data-route="front"] [data-for]:not([data-for~="front"]),
+  [data-route="cards"] [data-for]:not([data-for~="cards"]){display:none}
   /* The picks are filled in above whatever a returning reader was looking at.
      Without this the browser holds on to what is below them and scrolls away. */
   [data-route="front"]{overflow-anchor:none}
@@ -243,6 +247,18 @@
     #frontRecWhy{min-height:2.9em}
   }
   @media (min-width:1160px){ #frontRecWhy{min-height:1.45em} }
+
+  /* ---- all share cards: /cards ------------------------------------------ */
+  .sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,244px),1fr));gap:22px 16px;align-items:start}
+  .sc{min-width:0;max-width:400px}
+  .sc h3{margin:10px 0 0;font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+  .sc-what{margin:2px 0 10px;font-size:15px;line-height:1.45;color:var(--text-2)}
+  .sc .btn{width:100%;justify-content:center;min-height:44px;font-size:15.5px;font-weight:700;border-radius:12px}
+  .sc [aria-disabled="true"]{opacity:.55;cursor:default}
+  .sc .btn:focus-visible,.sc-pick select:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+  .sc-tall .fc-pic{aspect-ratio:9/16}
+  .sc-pick{display:block;max-width:400px;margin:0 0 14px;font-size:14.5px;font-weight:600;color:var(--text-2)}
+  .sc-pick select{display:block;width:100%;min-height:44px;margin-top:4px;font-size:16px}
 
   /* ---- iPhone ---------------------------------------------------------- */
   /* The viewport is declared viewport-fit=cover, which extends the page under
@@ -341,7 +357,16 @@
           </div>
           <p class="fc-say" id="fcMatchSay" role="status"></p>
         </div>
+        <div class="fc" id="fcRefs">
+          <div class="fc-pic"><img id="fcRefsImg" alt="" hidden></div>
+          <div class="fc-btns">
+            <button class="btn primary" id="fcRefsShare" type="button" aria-disabled="true" aria-label="Share the card for the referees">Share</button>
+            <button class="btn" id="fcRefsSave" type="button" aria-disabled="true" aria-label="Save the card for the referees">Save</button>
+          </div>
+          <p class="fc-say" id="fcRefsSay" role="status"></p>
+        </div>
       </div>
+      <p class="fr-name fr-go"><a href="/cards">See all share cards</a></p>
     </section>
     <section id="frontRecord" aria-labelledby="fcRec" hidden>
       <h2 id="fcRec">How we are doing</h2>
@@ -370,6 +395,107 @@
   </section>
   <!-- END OF THE HOMEPAGE -->
 
+  <!-- ALL SHARE CARDS, /cards. A place for each card, shown when there is one to
+       draw. See scStart(). -->
+  <section class="front" data-for="cards">
+    <h1>All share cards</h1>
+    <p class="fr-intro">Pick a card, then share it or save it. Every card uses the latest numbers.</p>
+    <p class="fr-note" id="scNote" role="status">Working out the numbers.</p>
+    <section id="scDay" aria-labelledby="scDayHead" hidden>
+      <h2 id="scDayHead">The day</h2>
+      <div class="sc-grid">
+        <div class="sc" id="scRefs" hidden>
+          <div class="fc-pic"><img id="scRefsImg" alt="" hidden></div>
+          <h3 id="scRefsName">Refs to Watch</h3>
+          <p class="sc-what" id="scRefsWhat"></p>
+          <button class="btn primary" id="scRefsSend" type="button" aria-disabled="true" aria-describedby="scRefsName">Share or save</button>
+          <p class="fc-say" id="scRefsSay" role="status"></p>
+        </div>
+        <div class="sc" id="scAll" hidden>
+          <div class="fc-pic"><img id="scAllImg" alt="" hidden></div>
+          <h3 id="scAllName">The day&rsquo;s matches</h3>
+          <p class="sc-what" id="scAllWhat"></p>
+          <button class="btn primary" id="scAllSend" type="button" aria-disabled="true" aria-describedby="scAllName">Share or save</button>
+          <p class="fc-say" id="scAllSay" role="status"></p>
+        </div>
+        <div class="sc" id="scStrong" hidden>
+          <div class="fc-pic"><img id="scStrongImg" alt="" hidden></div>
+          <h3 id="scStrongName">Strongest card games</h3>
+          <p class="sc-what" id="scStrongWhat"></p>
+          <button class="btn primary" id="scStrongSend" type="button" aria-disabled="true" aria-describedby="scStrongName">Share or save</button>
+          <p class="fc-say" id="scStrongSay" role="status"></p>
+        </div>
+        <div class="sc" id="scAcca" hidden>
+          <div class="fc-pic"><img id="scAccaImg" alt="" hidden></div>
+          <h3 id="scAccaName">Recommended acca</h3>
+          <p class="sc-what" id="scAccaWhat"></p>
+          <button class="btn primary" id="scAccaSend" type="button" aria-disabled="true" aria-describedby="scAccaName">Share or save</button>
+          <p class="fc-say" id="scAccaSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section id="scOne" aria-labelledby="scOneHead" hidden>
+      <h2 id="scOneHead">One match</h2>
+      <label class="sc-pick">Match<select id="scMatchPick"></select></label>
+      <div class="sc-grid">
+        <div class="sc" id="scMatch" hidden>
+          <div class="fc-pic"><img id="scMatchImg" alt="" hidden></div>
+          <h3 id="scMatchName">Match card</h3>
+          <p class="sc-what" id="scMatchWhat"></p>
+          <button class="btn primary" id="scMatchSend" type="button" aria-disabled="true" aria-describedby="scMatchName">Share or save</button>
+          <p class="fc-say" id="scMatchSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section id="scLeague" aria-labelledby="scLeagueHead" hidden>
+      <h2 id="scLeagueHead">One league</h2>
+      <label class="sc-pick">Type of card<select id="scTypePick"></select></label>
+      <div class="sc-grid">
+        <div class="sc" id="scPL" hidden>
+          <div class="fc-pic"><img id="scPLImg" alt="" hidden></div>
+          <h3 id="scPLName">Premier League</h3>
+          <p class="sc-what" id="scPLWhat"></p>
+          <button class="btn primary" id="scPLSend" type="button" aria-disabled="true" aria-describedby="scPLName">Share or save</button>
+          <p class="fc-say" id="scPLSay" role="status"></p>
+        </div>
+        <div class="sc" id="scEFLC" hidden>
+          <div class="fc-pic"><img id="scEFLCImg" alt="" hidden></div>
+          <h3 id="scEFLCName">Championship</h3>
+          <p class="sc-what" id="scEFLCWhat"></p>
+          <button class="btn primary" id="scEFLCSend" type="button" aria-disabled="true" aria-describedby="scEFLCName">Share or save</button>
+          <p class="fc-say" id="scEFLCSay" role="status"></p>
+        </div>
+        <div class="sc" id="scLL" hidden>
+          <div class="fc-pic"><img id="scLLImg" alt="" hidden></div>
+          <h3 id="scLLName">La Liga</h3>
+          <p class="sc-what" id="scLLWhat"></p>
+          <button class="btn primary" id="scLLSend" type="button" aria-disabled="true" aria-describedby="scLLName">Share or save</button>
+          <p class="fc-say" id="scLLSay" role="status"></p>
+        </div>
+        <div class="sc" id="scSA" hidden>
+          <div class="fc-pic"><img id="scSAImg" alt="" hidden></div>
+          <h3 id="scSAName">Serie A</h3>
+          <p class="sc-what" id="scSAWhat"></p>
+          <button class="btn primary" id="scSASend" type="button" aria-disabled="true" aria-describedby="scSAName">Share or save</button>
+          <p class="fc-say" id="scSASay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section id="scSeason" aria-labelledby="scSeasonHead" hidden>
+      <h2 id="scSeasonHead">The season</h2>
+      <div class="sc-grid">
+        <div class="sc" id="scCalendar" hidden>
+          <div class="fc-pic"><img id="scCalendarImg" alt="" hidden></div>
+          <h3 id="scCalendarName">Season calendar</h3>
+          <p class="sc-what" id="scCalendarWhat"></p>
+          <button class="btn primary" id="scCalendarSend" type="button" aria-disabled="true" aria-describedby="scCalendarName">Share or save</button>
+          <p class="fc-say" id="scCalendarSay" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <p class="fr-18">18+ only. Research, not betting advice. <a href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer">BeGambleAware.org</a></p>
+  </section>
+
   <!-- TWO HEROES, one shown per route by CSS on <html data-route>. Both are in
        the markup rather than written by JS so the page has real headings for a
        reader, a crawler and a screen reader before any script has run. -->
@@ -383,6 +509,7 @@
       legs are close to genuinely independent. Priced with the bookmaker&rsquo;s margin left in.
       For every other date, see the <a href="/today">season calendar</a>.
     </p>
+    <p class="fr-name fr-go"><a href="/cards">See all share cards</a></p>
     <div class="stats" id="stats"></div>
   </section>
 
@@ -2051,11 +2178,13 @@
      lose a share and never say how it ended, so after three minutes it no longer
      counts. */
   var BUSY_FOR = 180000;
-  var CARDS = { turn: 0, day: cardSlot('fcDay'), match: cardSlot('fcMatch') };
+  var CARDS = { turn: 0, day: cardSlot('fcDay'), match: cardSlot('fcMatch'), refs: cardSlot('fcRefs') };
+  var FC = [CARDS.day, CARDS.match, CARDS.refs];
   function cardSlot(id) { return { id: id, blob: null, name: '', busy: 0 }; }
   function cardBusy(c) { return !!c.busy && Date.now() - c.busy < BUSY_FOR; }
   function cardReady(c) {
-    ['Share', 'Save'].forEach(function (b) {
+    /* /cards has one button to a card. */
+    (ROUTE === 'cards' ? ['Send'] : ['Share', 'Save']).forEach(function (b) {
       /* Not `disabled`, which would drop the focus of whoever just pressed it. */
       $('#' + c.id + b).setAttribute('aria-disabled', String(!c.blob || cardBusy(c)));
     });
@@ -2070,8 +2199,11 @@
       if (what.match) {
         jobs.push({ c: CARDS.match, alt: matchAlt, make: function () { return matchCardFor(what.match.id, what.match.league); } });
       }
+      /* Worked out now, because no card means no place held for one. */
+      var refs = attempt(function () { return refsCardFor(what.key); });
+      if (refs) jobs.push({ c: CARDS.refs, alt: refsAlt, make: function () { return refs; } });
     }
-    [CARDS.day, CARDS.match].forEach(function (c) {
+    FC.forEach(function (c) {
       var img = $('#' + c.id + 'Img');
       c.blob = null; img.hidden = true; img.removeAttribute('src'); img.alt = '';
       cardSay(c, ''); cardReady(c);
@@ -2100,11 +2232,18 @@
       if (turn !== CARDS.turn) return;
       if (window.console && console.error) console.error(e);
       $('#' + c.id).hidden = true;
-      $('#frontCards').hidden = $('#fcDay').hidden && $('#fcMatch').hidden;
+      $('#frontCards').hidden = FC.every(function (o) { return $('#' + o.id).hidden; });
     }).then(function () { setTimeout(function () { cardsNext(turn, jobs); }, 0); });
   }
   /* A data address, because the page's security policy does not allow blob
      ones. There is then nothing to release. */
+  /* A card that cannot be worked out is left out, and says so in the console. */
+  function attempt(make) {
+    try { return make() || null; } catch (e) {
+      if (window.console && console.error) console.error(e);
+      return null;
+    }
+  }
   function pictureURL(blob) {
     return new Promise(function (ok, no) {
       var r = new FileReader();
@@ -2120,6 +2259,28 @@
     var said = [has(cards) ? cards + ' cards' : '', has(corners) ? corners + ' corners' : ''].filter(Boolean);
     return said.length ? said.join(' and ') + ' expected' : 'no numbers yet';
   }
+  /* The oldest results date among some leagues, which every one of them has. */
+  function resultsTo(codes) {
+    return LEAGUES.reduce(function (to, L) {
+      if (codes.indexOf(L.code) < 0) return to;
+      var played = (L.corners && L.corners.played) || [], last = played.length ? played[played.length - 1][0] : null;
+      return last && (!to || last < to) ? last : to;
+    }, null);
+  }
+  function refsCardFor(key) {
+    if (!S || !S.dayRefsSpec || !S.dayRefsCard) return null;
+    var rows = playable(DAYS[key] || []).slice().sort(function (a, b) { return Date.parse(a.fx.d) - Date.parse(b.fx.d); });
+    var spec = S.dayRefsSpec(rows.map(function (p) {
+      var d = dayRow(p);
+      return { ref: p.ref && p.ref.ref, league: p.L.code, home: d.home, away: d.away, time: d.time };
+    }), { key: key, resultsTo: resultsTo, madeAt: new Date().toISOString() }, C);
+    return spec && { spec: spec, file: spec.filename, draw: function () { return S.dayRefsCard(spec); } };
+  }
+  function refsAlt(spec) {
+    return 'Card for ' + spec.title + ', ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.groups.map(function (g) {
+      return g.title + ': ' + g.rows.map(function (r) { return r.name + ' ' + r.rate + ' a game (' + r.diff + ')'; }).join(', ') + '.';
+    }).join(' ');
+  }
   function dayAlt(spec) {
     var r = spec.rows[0], n = spec.rows.length;
     return 'Card for ' + spec.title + '. ' + (spec.count || n + (n === 1 ? ' match' : ' matches')) + '. ' + spec.subtitle + '. '
@@ -2133,20 +2294,22 @@
       + (top ? ' Most likely to be booked: ' + top.name + ', ' + Math.round(top.prob * 100) + '%.' : '');
   }
   /* Called in the tap itself, because a phone shares nothing after it. */
-  function cardSend(c, share) {
+  /* `either` is /cards, whose one button does whichever the device can. */
+  function cardSend(c, share, either) {
     if (!c.blob || cardBusy(c)) return;
-    var turn = CARDS.turn, began = Date.now();
+    var blob = c.blob, began = Date.now();
     /* Only for the drawing it was sent from, and not once a newer one began. */
-    var say = function (text) { if (turn === CARDS.turn && c.busy === began) cardSay(c, text); };
+    var say = function (text) { if (blob === c.blob && c.busy === began) cardSay(c, text); };
     c.busy = began; cardReady(c); say('');
     setTimeout(function () { cardReady(c); }, BUSY_FOR);
     sendPicture(c.blob, c.name, share).then(function (how) {
-      if (share && how !== 'share' && how !== 'cancelled') say('This browser could not share the card, so it was saved.');
-    }).catch(function () { say('The card could not be ' + (share ? 'shared' : 'saved') + '. Try again.'); })
+      if (either) say(how === 'share' ? 'Shared.' : how === 'cancelled' ? 'Not shared.' : 'Saved to your device.');
+      else if (share && how !== 'share' && how !== 'cancelled') say('This browser could not share the card, so it was saved.');
+    }).catch(function () { say('The card could not be ' + (either ? 'shared or saved' : share ? 'shared' : 'saved') + '. Try again.'); })
       .then(function () {
         if (c.busy !== began) return;
         c.busy = 0; cardReady(c);
-        if (FRONT.missed && !cardBusy(CARDS.day) && !cardBusy(CARDS.match)) { FRONT.missed = false; frontFresh(); }
+        if (FRONT.missed && !(ROUTE === 'cards' ? SC.all : FC).some(cardBusy)) { FRONT.missed = false; (ROUTE === 'cards' ? scFresh : frontFresh)(); }
       });
   }
 
@@ -2208,7 +2371,7 @@
      again when it is done. */
   function frontFresh() {
     if (document.visibilityState !== 'visible' || FRONT.leaving) return;
-    if (cardBusy(CARDS.day) || cardBusy(CARDS.match)) { FRONT.missed = true; return; }
+    if (FC.some(cardBusy)) { FRONT.missed = true; return; }
     var now = Date.now(), old = now - FRONT.from > SHEETS_OLD;
     if (sheetDay(now) === sheetDay(FRONT.from) && FRONT.open.every(toStart)
         && !(old && FRONT.open.some(function (p) { return sheetsDue(p, now); }))) return;
@@ -2225,7 +2388,7 @@
     if (window.PLDLeagueBar) window.PLDLeagueBar.center();
     document.addEventListener('visibilitychange', frontFresh);
     window.addEventListener('pageshow', frontFresh);
-    [CARDS.day, CARDS.match].forEach(function (c) {
+    FC.forEach(function (c) {
       $('#' + c.id + 'Share').addEventListener('click', function () { cardSend(c, true); });
       $('#' + c.id + 'Save').addEventListener('click', function () { cardSend(c, false); });
     });
@@ -3946,7 +4109,7 @@
      add a route here is silent: the head stamps data-route correctly, the CSS
      shows the right blocks, and the SCRIPT quietly builds the home page
      underneath them. It cost this route a debugging session. */
-  if (['front', 'season', 'accas', 'derbies', 'record', 'booked', 'europe', 'match'].indexOf(ROUTE) < 0) ROUTE = 'home';
+  if (['front', 'season', 'accas', 'derbies', 'record', 'booked', 'europe', 'match', 'cards'].indexOf(ROUTE) < 0) ROUTE = 'home';
   /* The accas and derbies routes show no fixture list, so which LIST they
      would have shown is not a question they ask. Both index and price exactly
      as the other two do — the slips and the derby heat are built off the same
@@ -3968,7 +4131,8 @@
        is marked here rather than in the markup, because one file is two pages
        and only one of them is current at a time. */
     var cur = document.querySelector(
-      ROUTE === 'front' ? '.lb-home'
+      /* /cards has no tab of its own. The homepage leads to it. */
+      ROUTE === 'front' || ROUTE === 'cards' ? '.lb-home'
       : ROUTE === 'season' ? '.lb-season'
       : ROUTE === 'accas' ? '.lb-accas'
       : ROUTE === 'derbies' ? '.lb-derbies'
@@ -4309,6 +4473,12 @@
      shareable card. PLDCore.strongestGames does the choosing; every number it
      is given is this page's own price for the fixture, so the card and the
      rows on screen cannot disagree. Exposed for scripts/check-strongest.mjs. */
+  /* "Sun 4 Apr", as every card writes a day, whatever the reader's own style. */
+  function cardDay(at, year) {
+    var o = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' };
+    if (year) o.year = 'numeric';
+    return new Date(at).toLocaleDateString('en-GB', o).replace(',', '');
+  }
   function strongestRows() {
     var tbc = {};
     LEAGUES.forEach(function (L) { tbc[L.code] = C.kickoffTbc(L.fixtures); });
@@ -4320,8 +4490,8 @@
         finished: !(st === 'NS' || st === 'TBD'),
         home: p.fx.h, away: p.fx.a, homeName: club(p.fx.h), awayName: club(p.fx.a),
         when: tbc[p.L.code] && tbc[p.L.code].has(String(p.fx.id))
-          ? new Date(p.fx.d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · time TBC'
-          : fmtWhen(p.fx.d),
+          ? cardDay(p.fx.d) + ' · time TBC'
+          : cardDay(p.fx.d) + ', ' + S.ukTime(new Date(p.fx.d)),
         ref: p.ref && p.ref.ref ? p.ref.ref.n : (p.ref && p.ref.name) || null,
         refFactor: p.factor,
         exp: p.m.expected, o35: p.m.over ? p.m.over[3.5] : null,
@@ -4336,6 +4506,7 @@
       title: 'Strongest card games',
       subtitle: 'Next ' + C.STRONGEST_DAYS + ' days · every league · most cards expected first',
       rows: rows,
+      meta: { resultsTo: resultsTo(rows.map(function (r) { return r.code; })), madeAt: new Date().toISOString() },
       note: rows.some(function (r) { return r.refDriven; })
         ? 'Referee-driven: adjustment ×' + C.STRONGEST_REF_FLAG.toFixed(2)
           + '+, which our test found barely predicts bookings'
@@ -4384,10 +4555,14 @@
 
   function shareCalendar() {
     if (!S || !S.calendarCard) return;
+    var made = calendarCardFor();
+    if (made) building($('#calBtn'), made.draw(), made.file);
+  }
+  function calendarCardFor() {
     var keys = calendarKeys();
-    if (!keys.length) return;
+    if (!keys.length) return null;
 
-    /* Every fixture in the calendar as it is currently filtered, hottest
+    /* Every fixture in the calendar as it is currently filtered, most cards
        first. Ranked as FIXTURES rather than as dates: a date's total is
        dominated by how many matches happen to be scheduled on it, so ranking
        dates sorts the fixture list rather than the football. */
@@ -4418,20 +4593,21 @@
     var multi = keys.filter(function (k) { return leaguesOn(k).length > 1; }).length;
     var three = keys.filter(function (k) { return leaguesOn(k).length > 2; }).length;
 
+    var noon = function (k) { return k + 'T12:00:00Z'; };
     var spec = {
       league: 'ALL',
-      title: 'The season\'s hottest cards',
-      subtitle: shortDay(keys[0]) + ' – ' + fmtDay(keys[keys.length - 1]),
+      title: 'Most cards expected this season',
+      subtitle: cardDay(noon(keys[0])) + ' to ' + cardDay(noon(keys[keys.length - 1]), true),
       stats: [
         { value: keys.length, label: 'match dates' },
         { value: all.length, label: 'fixtures priced' },
         { value: multi, label: '2+ leagues' },
-        { value: three, label: 'all three' }
+        { value: three, label: '3+ leagues' }
       ],
       fixtures: top.map(function (r) {
         var t = candidates(r.p)[0];
         return {
-          date: shortDay(r.k), home: r.p.fx.h, away: r.p.fx.a, tag: r.p.L.code,
+          date: cardDay(noon(r.k)), home: r.p.fx.h, away: r.p.fx.a, tag: r.p.L.code,
           heat: r.p.m.expected,
           top: t ? { name: t.name, prob: t.prob } : null
         };
@@ -4450,9 +4626,12 @@
               + ($('#multiChk').checked ? 'multi-league dates only'
                 : (showPast ? 'whole season' : 'from today'))
       },
-      note: 'Legs on different days · research, not a guarantee'
+      note: 'Legs on different days · research, not a guarantee',
+      meta: {
+        resultsTo: resultsTo(top.map(function (r) { return r.p.L.code; })), madeAt: new Date().toISOString()
+      }
     };
-    building($('#calBtn'), S.calendarCard(spec), 'flag-and-card-calendar.png');
+    return { spec: spec, file: 'flag-and-card-calendar.png', draw: function () { return S.calendarCard(spec); } };
   }
 
   /* ---- the acca record -------------------------------------------------
@@ -4478,10 +4657,13 @@
      the row above it. */
   var TRACK = { by: {}, legs: {} };
 
+  function accaMeta(row, legs) {
+    return { resultsTo: resultsTo(legs.map(function (l) { return l.league || row.league; })), madeAt: new Date().toISOString() };
+  }
   function shareAcca(id, btn) {
     var row = TRACK.by[id];
     if (!row || !S) return;
-    var spec = S.accaRowSpec(row, TRACK.legs[id] || []);
+    var legs = TRACK.legs[id] || [], spec = S.accaRowSpec(row, legs, accaMeta(row, legs));
     btn.dataset.label = btn.dataset.label || btn.textContent;
     btn.disabled = true; btn.textContent = 'Building…';
     S.accaCard(spec)
@@ -4586,22 +4768,26 @@
     if (b) shareAcca(b.dataset.shareAcca, b);
   });
 
-  function loadTrack() {
+  /* The logged accas and their legs, or null when there are none. */
+  function trackRows() {
     var h = { apikey: SUPA.key, Authorization: 'Bearer ' + SUPA.key };
     var q = '?select=*&order=kickoff_first.desc&limit=40';
-    fetch(SUPA.url + '/rest/v1/plb_accas' + q, { headers: h })
+    return fetch(SUPA.url + '/rest/v1/plb_accas' + q, { headers: h })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (accas) {
-        if (!accas.length) return;
+        if (!accas.length) return null;
         var ids = accas.map(function (a) { return '"' + a.id + '"'; }).join(',');
         return fetch(SUPA.url + '/rest/v1/plb_acca_legs?select=*&order=leg.asc&acca_id=in.(' + ids + ')', { headers: h })
           .then(function (r) { return r.ok ? r.json() : []; })
           .then(function (legs) {
             var by = {};
             legs.forEach(function (l) { (by[l.acca_id] = by[l.acca_id] || []).push(l); });
-            renderTrack(accas, by);
+            return { accas: accas, by: by };
           });
-      })
+      });
+  }
+  function loadTrack() {
+    trackRows().then(function (t) { if (t) renderTrack(t.accas, t.by); })
       /* A tracker that cannot load is hidden, not shown empty: an empty record
          reads as "nothing was ever recommended", which is a different and
          flattering claim. */
@@ -4790,6 +4976,315 @@
       });
   }
 
+  /* ---- all share cards: /cards --------------------------------------------
+   * Every card the site can draw from what this page already holds. Each comes
+   * from the function its own button uses, so a card here and the same card
+   * there cannot differ.
+   *
+   * What each card says is worked out at once, because a card with nothing to
+   * draw has no place on the page. The picture is drawn as its place comes near
+   * the screen, one at a time. */
+  var SC = { all: [], by: {}, drawing: false, league: {}, asked: false, track: null, note: '', match: null, type: null };
+  var SC_PARTS = { scDay: ['scRefs', 'scAll', 'scStrong', 'scAcca'], scOne: ['scMatch'], scLeague: ['scPL', 'scEFLC', 'scLL', 'scSA'], scSeason: ['scCalendar'] };
+  var SC_NAMES = { PL: 'Premier League', EFLC: 'Championship', LL: 'La Liga', SA: 'Serie A' };
+  Object.keys(SC_PARTS).forEach(function (part) {
+    SC_PARTS[part].forEach(function (id) {
+      var c = cardSlot(id);
+      c.made = null; c.turn = 0; c.near = false;
+      SC.by[id] = c; SC.all.push(c);
+    });
+  });
+
+  /* made = { spec, file, draw, alt, what, name }, or null to leave it out. */
+  function scPut(id, made) {
+    var c = SC.by[id], img = $('#' + id + 'Img');
+    c.made = made; c.turn++; c.blob = null;
+    /* The old picture is let go of here, so changing cards does not pile up. */
+    img.hidden = true; img.removeAttribute('src'); img.alt = '';
+    cardSay(c, ''); cardReady(c);
+    $('#' + id).hidden = !made;
+    if (made) {
+      if (made.name) $('#' + id + 'Name').textContent = made.name;
+      $('#' + id + 'What').textContent = made.what;
+    }
+    scParts();
+  }
+  /* A part of the page with no cards left goes too, unless it has another match
+     or another type to pick. */
+  var SC_PICKS = { scOne: 'scMatchPick', scLeague: 'scTypePick' };
+  function scParts() {
+    Object.keys(SC_PARTS).forEach(function (part) {
+      var pick = SC_PICKS[part];
+      $('#' + part).hidden = !(pick && $('#' + pick).innerHTML) && SC_PARTS[part].every(function (id) { return !SC.by[id].made; });
+    });
+    var none = SC.all.every(function (c) { return !c.made; });
+    $('#scNote').textContent = SC.note || (none ? 'There are no cards to share yet.' : '');
+  }
+  function scNext() {
+    if (SC.drawing) return;
+    var c = SC.all.filter(function (o) { return o.made && o.near && !o.blob; })[0];
+    if (!c) return;
+    var made = c.made, turn = c.turn;
+    SC.drawing = true;
+    Promise.resolve().then(function () { return made.draw(); }).then(function (blob) {
+      if (!blob) throw new Error('no picture');
+      return pictureURL(blob).then(function (url) {
+        /* Another match or another type was picked while this was drawn. */
+        if (turn !== c.turn) return;
+        var img = $('#' + c.id + 'Img');
+        img.src = url; img.alt = made.alt(made.spec); img.hidden = false;
+        c.blob = blob; c.name = made.file;
+        cardReady(c);
+      });
+    }).catch(function (e) {
+      if (window.console && console.error) console.error(e);
+      if (turn === c.turn) scPut(c.id, null);
+    }).then(function () {
+      SC.drawing = false;
+      setTimeout(scNext, 0);
+    });
+  }
+
+  /* ---- what each card is ---- */
+  function scDayOf(key, opts) {
+    return new Date(key + 'T12:00:00Z').toLocaleDateString('en-GB', opts || { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  }
+  function scRefs(key) {
+    var made = refsCardFor(key);
+    return made && Object.assign(made, { alt: refsAlt, what: 'Referees on ' + scDayOf(key) + ', each against their league\u2019s average.' });
+  }
+  function scAll(key) {
+    var made = S.matchdaySpec && S.matchdayCard ? dayCardFor(key) : null;
+    return made && Object.assign(made, { alt: dayAlt, what: 'Expected cards and corners for ' + scDayOf(key) + '.' });
+  }
+  function scStrong() {
+    var spec = S.strongestCard ? strongestSpec() : null, r = spec && spec.rows[0];
+    return r ? {
+      spec: spec, file: 'flag-and-card-strongest-games.png', draw: function () { return S.strongestCard(spec); },
+      what: 'The matches with the most cards expected in the next ' + C.STRONGEST_DAYS + ' days.',
+      alt: function () {
+        return 'Card for the strongest card games, next ' + C.STRONGEST_DAYS + ' days. First, ' + r.homeName + ' v ' + r.awayName + ', ' + r.when + ': '
+          + Number(r.exp).toFixed(2) + ' cards expected.';
+      }
+    } : null;
+  }
+  /* The logged acca to share: open, whole, and with every match still to start.
+     The one across the leagues comes first, then the soonest. */
+  function scAccaPick(track) {
+    var now = Date.now();
+    return track.accas.filter(function (a) {
+      var legs = track.by[a.id] || [];
+      return a.status === 'open' && Date.parse(a.kickoff_first) > now && legs.length > 1 && legs.length === Number(a.legs)
+        && Number(a.fair_odds) > 1 && Number(a.priced_odds) > 1 && legs.every(function (l) {
+          var p = pricedFor(l.fixture_id, l.league || a.league);
+          if (!p || !toStart(p)) return false;
+          /* Nobody is recommended once he is known to be out. */
+          var him = p.L.players.filter(function (q) { return q.n === l.player && q.c === l.club; })[0];
+          var is = him && playerStatus(p.L, p.fx, l.club)(him);
+          return !is || (is.listed && !(is.mark && is.mark.text !== 'DOUBT'));
+        });
+    }).sort(function (a, b) {
+      return (a.matchday == null ? 0 : 1) - (b.matchday == null ? 0 : 1) || Date.parse(a.kickoff_first) - Date.parse(b.kickoff_first);
+    })[0] || null;
+  }
+  function scAcca(track) {
+    var row = track && S.accaCard && S.accaRowSpec ? scAccaPick(track) : null;
+    if (!row) return null;
+    var legs = track.by[row.id], spec = S.accaRowSpec(row, legs, accaMeta(row, legs));
+    /* The chance the card prints. */
+    var p = 1 / Number(row.fair_odds), chance = (p * 100).toFixed(2) + '%';
+    return {
+      spec: spec, file: spec.filename, draw: function () { return S.accaCard(spec); },
+      what: legs.length + ' players to be booked. Our numbers give it a ' + chance + ' chance'
+        + (p < 0.5 ? ', so it is more likely to lose than win.' : '. It can still lose.'),
+      alt: function () {
+        return 'Card for an acca, ' + spec.title + ', ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.legs.map(function (l) {
+          return l.player + ' ' + Math.round(l.prob * 100) + '%';
+        }).join(', ') + '. Chance of all of them: ' + chance + '.';
+      }
+    };
+  }
+  function scMatch(value) {
+    var at = String(value).split('|'), made = S.jointMatchSpec && S.jointMatchCard ? matchCardFor(at[1], at[0]) : null;
+    return made && Object.assign(made, { alt: matchAlt, name: made.spec.title, what: 'Cards, corners and the players most likely to be booked.' });
+  }
+  function scCalendar() {
+    var made = S.calendarCard ? calendarCardFor() : null, spec = made && made.spec, f = spec && spec.fixtures[0];
+    return f ? Object.assign(made, {
+      what: 'The matches with the most cards expected from today to the end of the season.',
+      alt: function () {
+        return 'Card for the season calendar, ' + spec.subtitle + '. First, ' + f.home + ' v ' + f.away + ', ' + f.date + ': ' + f.heat.toFixed(1) + ' cards expected.';
+      }
+    }) : null;
+  }
+
+  /* ONE LEAGUE, ONE ROUND. The specs are the league pages' own, from
+     assets/share.js. The players are the ones this page lists, so nobody marked
+     OUT leads a card here. */
+  function scRound(L) {
+    if (!SC.league[L.code]) {
+      var round = C.currentRound(L.fixtures);
+      SC.league[L.code] = { round: round, list: ALL.filter(function (p) { return p.L === L && p.fx.r === round && !calledOff(p.fx); }) };
+    }
+    return SC.league[L.code];
+  }
+  function scDesk(L, spec, card) {
+    var now = scRound(L), meta = SHARE_META[L.code] || {};
+    if (!S[spec] || !S[card] || !now.list.some(toStart)) return null;
+    var list = now.list.slice().sort(function (a, b) { return b.m.expected - a.m.expected; })
+      .map(function (p) { return forCard(p, legList(p, 'home'), legList(p, 'away')); });
+    var out = S[spec](list, {
+      league: L.code, round: now.round, roundWord: meta.roundWord || 'Matchday', seasonLabel: meta.seasonLabel || L.name,
+      clubBy: L.clubBy, palette: paletteFor(L.code), formOf: function (p) { return L.bookings ? C.bookedForm(L.bookings, p.c, p.n) : null; }
+    });
+    return { spec: out, file: out.filename, round: (meta.roundWord || 'Matchday') + ' ' + now.round, draw: function () { return S[card](out); } };
+  }
+  var SC_TYPES = [
+    { key: 'heat', label: 'Booking heat', make: function (L) {
+      var made = scDesk(L, 'deskRoundSpec', 'roundCard'), f = made && made.spec.fixtures[0];
+      return f ? Object.assign(made, { what: made.round + ', matches with the most cards expected first.', alt: function () {
+        return 'Booking heat card for the ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + f.home + ' v ' + f.away + ': ' + f.heat.toFixed(1) + ' cards expected.';
+      } }) : null;
+    } },
+    { key: 'board', label: 'Booking board', make: function (L) {
+      var made = scDesk(L, 'deskBoardSpec', 'bookingBoardCard'), r = made && made.spec.rows[0];
+      return r ? Object.assign(made, { what: made.round + ', the players most likely to be booked.', alt: function () {
+        return 'Booking board card for the ' + SC_NAMES[L.code] + ', ' + made.round + '. Most likely to be booked: ' + r.name + ', ' + Math.round(r.prob * 100) + '%.';
+      } }) : null;
+    } },
+    { key: 'refs', label: 'Refs to watch', make: function (L) {
+      var made = scDesk(L, 'deskRefsSpec', 'refsToWatchCard'), r = made && made.spec.rows[0];
+      return r ? Object.assign(made, { what: made.round + ', the referees named so far, by cards a game.', alt: function () {
+        return 'Refs to Watch card for the ' + SC_NAMES[L.code] + ', ' + made.round + '. First, ' + r.name + ': ' + Number(r.ypg).toFixed(2) + ' cards a game.';
+      } }) : null;
+    } },
+    { key: 'sheet', label: 'Cheat sheet', tall: true, make: function (L) {
+      if (!SHEET_LEAGUES[L.code] || !S.cheatSheetSpec || !S.cheatSheetCard || !CC || !CC.shareCard || !L.corners) return null;
+      var spec = sheetSpec(L);
+      if (typeof spec === 'string') return null;
+      var f = spec.rows[0];
+      return { spec: spec, file: spec.filename, draw: function () { return S.cheatSheetCard(spec); },
+        what: 'Cards and corners for the next round, on one tall picture.', alt: function () {
+          return spec.title + ', ' + spec.subtitle + '. First, ' + f.home.name + ' v ' + f.away.name + ': ' + expectedText(f.cards, f.corners) + '.';
+        } };
+    } }
+  ];
+  function scType(key) {
+    var type = SC_TYPES.filter(function (t) { return t.key === key; })[0];
+    SC_PARTS.scLeague.forEach(function (id) {
+      var L = LEAGUES.filter(function (l) { return 'sc' + l.code === id; })[0];
+      scPut(id, L && type ? attempt(function () { return type.make(L); }) : null);
+      $('#' + id).className = 'sc' + (type && type.tall ? ' sc-tall' : '');
+    });
+  }
+
+  /* ---- the page ---- */
+  function scMatches(key) {
+    var end = Date.now() + 7 * 86400000, days = {};
+    ALL.filter(function (p) { return toStart(p) && Date.parse(p.fx.d) <= end; })
+      .sort(function (a, b) { return Date.parse(a.fx.d) - Date.parse(b.fx.d); })
+      .forEach(function (p) { var k = sheetDay(p.fx.d); (days[k] = days[k] || []).push(p); });
+    /* The day the page is about is there even when it is more than a week off. */
+    if (key && !days[key]) days[key] = DAYS[key].filter(toStart);
+    var most = key && rowsFor(key, 'cards').filter(toStart)[0];
+    $('#scMatchPick').innerHTML = Object.keys(days).sort().map(function (k) {
+      return '<optgroup label="' + esc(scDayOf(k)) + '">' + days[k].map(function (p) {
+        return '<option value="' + p.L.code + '|' + esc(p.fx.id) + '">' + esc(clubName(p.L, p.fx.h) + ' v ' + clubName(p.L, p.fx.a)) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    /* A league that comes in late draws the page again. What was picked stays. */
+    var value = SC.match || (most ? most.L.code + '|' + most.fx.id : '');
+    $('#scMatchPick').value = value;
+    return value;
+  }
+  function scDraw() {
+    frontLoad();
+    SC.league = {};
+    var coming = FRONT.waiting.map(function (s) { return s.name; });
+    var missing = SOURCES.filter(function (s) {
+      return coming.indexOf(s.name) < 0 && !LEAGUES.some(function (L) { return L.code === s.code; });
+    }).map(function (s) { return s.name; });
+    SC.note = !LEAGUES.length && !coming.length ? 'The match data could not be loaded. Reload the page to try again.'
+      : [missing.length ? 'The ' + names(missing) + ' data could not be loaded, so these cards do not cover ' + (missing.length > 1 ? 'them.' : 'it.') : '',
+        coming.length ? 'Still loading: ' + names(coming) + '.' : ''].filter(Boolean).join(' ');
+    if (!S || !S.download) {
+      SC.note = 'The cards could not be loaded. Reload the page to try again.';
+      scParts();
+      return;
+    }
+    var key = frontDay(), put = function (id, make) { scPut(id, attempt(make)); };
+    $('#scDayHead').textContent = key ? 'The day: ' + scDayOf(key) : 'The day';
+    put('scRefs', function () { return key && scRefs(key); });
+    put('scAll', function () { return key && scAll(key); });
+    put('scStrong', scStrong);
+    put('scAcca', function () { return scAcca(SC.track); });
+    var match = scMatches(key);
+    put('scMatch', function () { return match && scMatch(match); });
+    /* Only the types that some league has a card for. */
+    var types = SC_TYPES.filter(function (t) { return LEAGUES.some(function (L) { return attempt(function () { return t.make(L); }); }); });
+    $('#scTypePick').innerHTML = types.map(function (t) { return '<option value="' + t.key + '">' + t.label + '</option>'; }).join('');
+    var type = SC.type || (types.length ? types[0].key : '');
+    $('#scTypePick').value = type;
+    scType(type);
+    put('scCalendar', scCalendar);
+    afterPaint(scNext);
+    if (!SC.asked) {
+      SC.asked = true;
+      afterPaint(function () {
+        trackRows().then(function (track) {
+          SC.track = track;
+          scPut('scAcca', attempt(function () { return scAcca(track); }));
+          scNext();
+        }).catch(function () { /* No record, no acca card. */ });
+      });
+    }
+  }
+  function scWait() {
+    var waiting = SOURCES.filter(function (s) { return frameState(s) === 'loading'; });
+    var late = Date.now() - FRONT.from >= FRONT_WAIT;
+    if ((!waiting.length || late) && (FRONT.waiting === null || waiting.length !== FRONT.waiting.length)) {
+      FRONT.waiting = waiting;
+      try { scDraw(); } catch (err) {
+        bootFailed(err);
+        if (window.console && console.error) console.error('today boot failed', err);
+      }
+    }
+    if (waiting.length) setTimeout(scWait, late ? 1000 : 50);
+  }
+  /* Seen again: a card must not offer a match that has started, or yesterday. */
+  function scFresh() {
+    if (document.visibilityState !== 'visible' || FRONT.leaving || FRONT.waiting === null) return;
+    if (SC.all.some(cardBusy)) { FRONT.missed = true; return; }
+    var now = Date.now(), due = ALL.some(function (p) {
+      var t = Date.parse(p.fx.d);
+      return t > FRONT.from && t <= now && !calledOff(p.fx);
+    });
+    if (sheetDay(now) === sheetDay(FRONT.from) && !due && now - FRONT.from < 3600000) return;
+    FRONT.leaving = true;
+    location.reload();
+  }
+  function scStart() {
+    markRoute();
+    if (window.PLDLeagueBar) window.PLDLeagueBar.center();
+    document.addEventListener('visibilitychange', scFresh);
+    window.addEventListener('pageshow', scFresh);
+    var eye = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (seen) {
+      seen.forEach(function (e) { SC.by[e.target.id].near = e.isIntersecting; });
+      scNext();
+    }, { rootMargin: '400px 0px' }) : null;
+    SC.all.forEach(function (c) {
+      $('#' + c.id + 'Send').addEventListener('click', function () { cardSend(c, true, true); });
+      if (eye) eye.observe($('#' + c.id)); else c.near = true;
+    });
+    $('#scMatchPick').addEventListener('change', function () {
+      var v = SC.match = this.value;
+      scPut('scMatch', attempt(function () { return scMatch(v); }));
+      scNext();
+    });
+    $('#scTypePick').addEventListener('change', function () { SC.type = this.value; scType(SC.type); scNext(); });
+    scWait();
+  }
+
   /* ---- boot ------------------------------------------------------------ */
   /* WHY THIS IS WRAPPED. Reported from an iPad: the page rendered its heading
      and controls, the date picker offered "No Options", and there were no
@@ -4802,6 +5297,10 @@
      is made to announce itself. A blank page tells nobody anything; a blank
      page that names the error can be read out over a phone. */
   function bootFailed(err) {
+    if (ROUTE === 'cards') {
+      $('#scNote').textContent = 'The cards could not be worked out. Reload the page to try again.';
+      return;
+    }
     if (ROUTE === 'front') {
       $('#frontPicks').innerHTML = '';
       $('#frontIntro').textContent = 'The standouts could not be worked out. Reload the page to try again, or use the links below.';
@@ -4828,6 +5327,7 @@
   /* The homepage has none of the controls below, writes nothing to its address,
      and waits for its leagues in its own way. */
   if (ROUTE === 'front') { frontStart(); return; }
+  if (ROUTE === 'cards') { scStart(); return; }
   whenReady(function () {
   try {
   /* BEFORE ANYTHING RENDERS. The crest fallback is a delegated `error`

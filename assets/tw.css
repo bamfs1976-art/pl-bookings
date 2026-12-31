@@ -198,7 +198,7 @@ html[data-theme="dark"].lg-corners{--accent:var(--corners);--ring:var(--accent)}
    season calendar), /accas (every combination), /derbies (every derby, all
    three divisions), /record (what the desk rated against what turned up),
    /booked (the cards actually shown), /europe (the Champions League ties
-   both desks hold) and /match (one match); an early script in its head stamps <html data-route>.
+   both desks hold), /match (one match) and /cards (all share cards); an early script in its head stamps <html data-route>.
    Anything marked data-for shows only on its own route. Every block is in the
    markup so the page has real headings before any script has run — the
    selection is presentational, not a rebuild.
@@ -221,6 +221,7 @@ html[data-theme="dark"].lg-corners{--accent:var(--corners);--ring:var(--accent)}
 [data-route="booked"] [data-for]:not([data-for~="booked"]),
 [data-route="europe"] [data-for]:not([data-for~="europe"]),
 [data-route="match"] [data-for]:not([data-for~="match"]),
+[data-route="cards"] [data-for]:not([data-for~="cards"]),
 /* corners.html, which stamps `accas` too for its own accas tab. */
 [data-route="corners"] [data-for]:not([data-for~="corners"]),
 [data-route="clubs"] [data-for]:not([data-for~="clubs"]),

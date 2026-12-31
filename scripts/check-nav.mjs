@@ -79,8 +79,9 @@ const CHILD_ROUTES = {
 };
 /* ROUTES WITH NO ITEM OF THEIR OWN, BY NAME. One match is a page inside Today,
    reached from its row, so it marks Today's item. Only the routes named here
-   may share a mark, and only with the item they are named with. */
-const SHARED_MARKS = { match: '.lb-today' };
+   may share a mark, and only with the item they are named with. The share
+   cards page marks Home, which leads to it. */
+const SHARED_MARKS = { match: '.lb-today', cards: '.lb-home' };
 /* The distinct files, for the per-page checks. */
 const DESKS = LINKS.filter((d, i) => LINKS.findIndex((x) => x.file === d.file) === i);
 

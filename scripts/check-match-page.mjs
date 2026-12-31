@@ -295,11 +295,11 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
       rowsFor: () => ALL, building() {}, pricedFor: (id) => ALL.find((p) => String(p.fx.id) === String(id)),
       $: (sel) => (els[sel] = els[sel] || { value: '2026-12-30', hidden: false, innerHTML: '', textContent: '' }),
       /* A share.js from before the joint card, and the two adapters as they are. */
-      S: { slug: String, download() {}, deskMatchSpec: REAL.deskMatchSpec, deskStatSheetSpec: REAL.deskStatSheetSpec,
+      S: { slug: String, ukTime: REAL.ukTime, download() {}, deskMatchSpec: REAL.deskMatchSpec, deskStatSheetSpec: REAL.deskStatSheetSpec,
         matchCard: async (x) => { specs.match = x; }, statSheetCard: async (x) => { specs.sheet = x; }, calendarCard: (x) => { specs.season = x; } }
     };
     vm.createContext(box);
-    const names = [...PAGE, 'playable', 'hottest', 'comboLegHTML', 'comboBlock', 'renderCombos', 'strongestRows', 'oldDaySpec', 'shareSheet', 'shareCalendar'];
+    const names = [...PAGE, 'playable', 'hottest', 'comboLegHTML', 'comboBlock', 'renderCombos', 'strongestRows', 'oldDaySpec', 'shareSheet', 'shareCalendar', 'calendarCardFor', 'cardDay', 'resultsTo'];
     vm.runInContext(names.map(fnSource).join('\n'), box);
     const before = JSON.stringify(ALL.map((p) => [p.home, p.away, p.m]));
     const run = (code) => vm.runInContext(code, box);
