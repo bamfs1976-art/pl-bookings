@@ -36,6 +36,16 @@ Before you add an eleventh, say which question it answers that these do not.
 - A name is never cut with dots. It wraps or shrinks.
 - A percentage says what it is. A Premier League player's chance is "if he plays the
   full match". The other leagues allow for his likely minutes. A card with both says so.
+  The acca card is the exception. `scripts/accas.mjs` prices every leg on likely minutes,
+  a Premier League player's too, so it always says "allowing for his likely minutes".
+- Who is out, a doubt or on the bench comes from `PLDCore.squadStatus` on every card: the
+  team sheet first, then `data/<league>_injuries.js`. The league pages do not load that
+  file. `share.js` loads it when a card with players on it is made. If it will not load
+  there is no card, and the page says so.
+- A browser keeps `core.js` and `share.js` for five minutes, so a new page can meet the
+  last release's. Then no card is offered and `/cards` says to reload in five minutes. The
+  rest of the page works. A new function that a page calls outside the cards needs its
+  own guard.
 - A double or treble is on the acca card only.
 - An appointed referee is named as the match names him.
 - A canvas does not make a browser fetch a font, so `ready()` asks for every weight the
@@ -52,8 +62,8 @@ the card needs three referees. Otherwise there is no card. The same design does 
 one league's round. The choice of referees is `PLDCore.dayReferees`.
 
 **Match card.** Cards and corners side by side, and three players a side. On `/match` the
-players and their OUT, DOUBT or SUB marks are the ones the page lists. The league pages
-know only the injuries in their own data. A match that has kicked off says so. A finished
+players and their OUT, DOUBT or SUB marks are the ones the page lists, and a league page's
+card names the same players with the same marks. A match that has kicked off says so. A finished
 or called off match has no card. European ties use this design from `uclMatchSpec`.
 
 **League round.** The Premier League, La Liga and Serie A show expected cards and corners,
