@@ -1002,13 +1002,12 @@
        core.js — which is also what excludes an official BORROWED from another
        division, whose matches belong to that league's baseline and not this
        one's. See data/cross_refs.py. */
-    L.leagueYpg = C.leagueRates(L.refs).avgYpg;
+    L.leagueRates = C.leagueRates(L.refs);
   }
 
-  function refFactor(L, ref) {
-    if (!ref || !L.leagueYpg || ref.ypg == null) return 1;
-    return Math.max(0.75, Math.min(1.30, ref.ypg / L.leagueYpg));
-  }
+  /* The one rule every page uses, so a match has one total wherever it is
+     shown: this season's record, pulled towards the league's average. */
+  function refFactor(L, ref) { return ref ? C.refCardFactor(ref, L.leagueRates, {}) : 1; }
 
   /* The confirmed team sheets, when a harvest has landed one. Absent is the
      ordinary state — sheets publish about an hour before kick-off — and an
@@ -1099,7 +1098,10 @@
     var ref = L.refFor(fx.ref);
     var factor = refFactor(L, ref);
     var mh = magnetFor(L, fx, fx.a), ma = magnetFor(L, fx, fx.h);
-    var home = sideProbs(L, fx.h, factor, rh, mh), away = sideProbs(L, fx.a, factor, ra, ma);
+    /* The league pages' derby increase. Kept out of `factor`, which is shown
+       as the referee's own figure. */
+    var priced = factor * (C.isDerby(fx.h, fx.a, L.code) ? 1.08 : 1);
+    var home = sideProbs(L, fx.h, priced, rh, mh), away = sideProbs(L, fx.a, priced, ra, ma);
     if (!home || !away) return null;
     var m = C.teamCardMarkets(home.ps, away.ps, [3.5, 4.5, 5.5]);
     /* Whether a harvested team sheet was actually used, so a shared card can
@@ -2957,8 +2959,8 @@
     $('#derbySub').innerHTML = rows.length + ' derby fixture'
       + (rows.length === 1 ? '' : 's') + ' &nbsp;' + chips;
     $('#derbyNote').textContent = 'A derby is carded more than the same two clubs '
-      + 'otherwise would be, so the heat shown already carries each desk’s derby '
-      + 'boost — ×1.15 on the Premier League, ×1.08 on the other two. '
+      + 'otherwise would be, so the heat shown already carries a derby '
+      + 'boost of ×1.08 on every player’s chance, in all four leagues. '
       + 'The pairs are editorial: no feed carries which clubs are rivals, so they are '
       + 'written down, and a pair only counts while both clubs are in that division.';
   }

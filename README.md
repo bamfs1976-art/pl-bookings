@@ -133,8 +133,8 @@ the comments above each step in `ci.yml` carry the longer story. More in
 
 A player's booking chance is a Poisson hazard, `1 - exp(-rate)`, over his
 yellow rate per 90 shrunk toward a positional prior, scaled by his share of his
-side's minutes, the venue, the appointed referee (yellows per game blended with
-cards per foul, at the 3.71 pivot when the official has too thin a record), a
+side's minutes, the venue, the appointed referee (his yellows a game
+this season, pulled towards the league average), a
 derby boost and the game-state factor from a vendored Dixon-Coles match model.
 The four desks price through the same function, `PLDCore.pCardSeason`, and
 `scripts/check-models.mjs` holds each within a tenth of its division's real
