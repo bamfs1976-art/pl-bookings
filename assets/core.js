@@ -262,6 +262,59 @@
     };
   }
 
+  /* WHO IS LISTED FOR ONE SIDE OF A MATCH, and the mark beside each name.
+   * o = { squad (the club's names as we spell them), club, sheet (the club's team
+   * sheet, or nothing), injuries (the feed's list), fxId }. Gives a function from
+   * a name to { listed, mark: { text, title } or null, canStart, unnamed }.
+   *
+   * A team sheet that is out beats the injury feed, which has had men OUT who
+   * were starting. A man certainly not on it is not listed. Where we cannot be
+   * sure it is not him, he stays and the feed speaks for him.
+   *
+   * One rule for every page and every share card, so they name the same men. */
+  function squadStatus(o) {
+    const said = (name) => {
+      const lab = availabilityLabel(unavailable(name, o.club, o.injuries, o.fxId));
+      return lab && { text: lab.text, title: lab.title };
+    };
+    const roles = o.sheet ? lineupRoles(o.sheet, o.squad) : null;
+    const feed = (name) => ({ listed: true, mark: said(name), canStart: !roles });
+    if (!roles) return feed;
+    const start = o.sheet.start, bench = o.sheet.sub || [], on = start.concat(bench);
+    const parts = (n) => ((playerKeys(n) || {}).full || '').split(' ');
+    const taken = {}, unknown = unknownStarters(roles);
+    let unplaced = null;
+    const maybeHim = (name) => {
+      const his = parts(name);
+      unplaced = unplaced || on.filter((n, i) => {
+        const hit = matchSquadName(n, o.squad), fresh = hit && !taken[hit];
+        if (hit) taken[hit] = true;
+        return !fresh && i >= start.length;
+      }).map(parts);
+      return !bench.length
+        || on.some((n) => matchSquadName(n, [name]))
+        || unplaced.some((theirs) => his.length < 2 || theirs.length < 2
+          || (his[0][0] === theirs[0][0] && his[1][0] === theirs[1][0])
+          || theirs.some((w) => w.length > 1 && his.indexOf(w) >= 0));
+    };
+    return (name) => {
+      const role = roles[name];
+      if (role === 'start') {
+        const was = unknown ? said(name) : null;
+        return { listed: true, mark: null, canStart: !(was && was.text === 'OUT') };
+      }
+      if (role === 'sub') {
+        return { listed: true, mark: { text: 'SUB', title: 'Named as a substitute. This does not change the card price.' } };
+      }
+      if (unknown) {
+        const hurt = said(name);
+        return { listed: true, unnamed: true, canStart: false, mark: maybeHim(name) || (hurt && hurt.text === 'OUT') ? hurt
+          : { text: 'NOT IN', title: 'Not on the team sheet we have.' } };
+      }
+      return maybeHim(name) ? feed(name) : { listed: false, mark: null };
+    };
+  }
+
   /* One club's sheet as a squad-name -> role map, or NULL.
    *
    * ALL ELEVEN OR NONE, and this is the rule that stops the conservation above
@@ -3502,7 +3555,7 @@
     rotationRisk, rotationBand,
     restDays, restBucket, previousMatch, euroAway72h,
     isDerby, derbyName, derbyPairs, DERBIES, DERBIES_BY_LEAGUE,
-    riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, availabilityLabel, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
+    riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, availabilityLabel, squadStatus, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
     per90, liveRate, joinLooksRight, foldLetters, MIN_LIVE_MINUTES,
     lineupMinutes, xiWeights, SUBS_USED, SUB_MINUTES,
     playerKeys, matchSquadName, lineupRoles, unknownStarters, fillUnknownStarter, unlistedScale,

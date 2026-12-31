@@ -98,13 +98,13 @@ function stuck(path) {
   console.error(`check-home FAILED: ${path} never stops. A card that cannot be drawn is being tried again and again.`);
   process.exit(1);
 }
-function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, disk = false, core = null, late = [], share = null, reply = null, nav = {}, store = {}, near = null }) {
+function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z', data = {}, sheets = null, stale = false, disk = false, core = null, late = [], share = null, reply = null, nav = {}, store = {}, near = null, ties = null }) {
   let at = Date.parse(now), queue = [];
   const went = [], logged = [], els = {}, fetched = [], frames_ = [], drawn = [], saved = [], files_ = new Map();
   class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } }
   const make = (tag) => ({ tag, attrs: Object.fromEntries([...tag.matchAll(/ (data-[\w-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? ''])), style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     innerHTML: '', get textContent() { return text(this.innerHTML); },
-    set textContent(v) { this.innerHTML = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }, value: '', hidden: / hidden(?=[\s>=]|$)/.test(tag), disabled: false, listeners: {},
+    set textContent(v) { this.innerHTML = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }, options: [], value: '', hidden: / hidden(?=[\s>=]|$)/.test(tag), disabled: false, listeners: {},
     setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; }, removeAttribute(k) { delete this.attrs[k]; if (k === 'src') delete this.src; },
     click() { if (this.download) saved.push({ blob: files_.get(this.href), name: this.download }); },
     addEventListener(k, f) { this.listeners[k] = f; }, appendChild() {}, focus() {}, contains: () => false, querySelector: () => null,
@@ -188,6 +188,7 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
   if (went.some((w) => w[0] === 'replace')) return out;
   for (const f of files) {
     if (f === 'data/lineups.js') { if (sheets) ctx.LINEUP_SHEETS = sheets; continue; }
+    if (f === 'data/ucl_ties.js' && ties) { ctx.UCL_TIES = ties; continue; }
     /* The other data files are the site's own too: only section 4 reads them. */
     if (f.startsWith('data/') && !disk) continue;
     if (existsSync(join(root, f))) vm.runInContext(read(f), ctx, { filename: f });
@@ -210,7 +211,7 @@ function open({ path = '/', hash = '', search = '', now = '2026-12-30T10:00:00Z'
 /* ---- 1. which page each address opens ------------------------------------ */
 const stamped = (path) => open({ path, data: {} });
 for (const [path, want] of [['/', 'front'], ['/matches', 'home'], ['/matches/', 'home'], ['/today', 'season'], ['/season', 'season'],
-  ['/accas', 'accas'], ['/record', 'record'], ['/booked', 'booked'], ['/derbies', 'derbies'], ['/europe', 'europe'],
+  ['/accas', 'accas'], ['/accas.html', 'accas'], ['/record', 'record'], ['/booked', 'booked'], ['/derbies', 'derbies'], ['/europe', 'europe'],
   ['/match', 'match'], ['/cards', 'cards'], ['/cards.html', 'cards'], ['/anything-else', 'home']]) {
   const p = stamped(path);
   assert.equal(p.route, want, `${path} is stamped "${p.route}", not "${want}"`);
@@ -1128,6 +1129,15 @@ const cards = (over = {}) => { const d = over.data || everything(); return open(
   const league = bet(d, { id: 'LL:1', league: 'LL', matchday: 18, kickoff_first: '2026-12-30T16:00:00+00:00' });
   p = await see([league, bet(d)]); assert.equal(blobOn(p, 'scAcca').spec.league, 'ALL', 'the acca across the leagues does not come first');
   p = await see([league]); assert.match(blobOn(p, 'scAcca').spec.subtitle, /Matchday 18/);
+  /* The record prices every leg on likely minutes, a Premier League player's too,
+     so the picture, its description and the line under it never say otherwise. */
+  {
+    const legs_ = bet(d).legs_, pl = [{ ...legs_[0], league: 'PL' }, ...legs_.slice(1)], price = 'A player\u2019s % is his chance of a card, allowing for his likely minutes.';
+    const q = everything(); q.pl.players.push({ ...q.pl.players[0], n: pl[0].player, c: 'AAA' }); q.pl.fixtures.push({ ...q.laliga.fixtures.find((f) => f.id === 1 && f.st === 'NS'), id: 901 }); pl[0].fixture_id = 901;
+    const v = cards({ data: q, reply: RECORD([bet(d, { legs_: pl })]) }); await full(v);
+    const said_ = [blobOn(v, 'scAcca').spec.chance, v.el('scAccaImg').alt, v.el('scAccaWhat').textContent];
+    assert.equal(said_[0], price); assert.ok(said_[1].includes(price), said_[1]); assert.ok(!/full match/.test(said_.join(' ')), said_.join(' | '));
+  }
   for (const [why, accas] of [['settled', [bet(d, { status: 'lost' })]], ['started', [bet(d, { kickoff_first: '2026-12-30T09:00:00+00:00' })]], ['short of a leg', [bet(d, { legs: 4 })]], ['without a price', [bet(d, { fair_odds: null })]],
     ['on a match nobody knows', [bet(d, { legs_: bet(d).legs_.map((l) => ({ ...l, fixture_id: 555 })) })]], ['not there', []]]) {
     p = await see(accas); assert.ok(!there(p).includes('scAcca'), `an acca ${why} is on the page`); assert.ok(there(p).includes('scAll'));
@@ -1197,7 +1207,38 @@ const cards = (over = {}) => { const d = over.data || everything(); return open(
 { /* The address with .html on it, which people type, and the plain one. */
   const rules = read('_redirects').split('\n').map((l) => l.trim().split(/\s+/)).filter((r) => r[0].startsWith('/'));
   const goes = (path) => { const r = rules.find(([a]) => a === path || (a.endsWith('/*') && path.startsWith(a.slice(0, -1)))); return r.slice(1); };
-  for (const path of ['/cards', '/cards.html']) assert.deepEqual(goes(path), ['/today.html', '200'], `${path} opens another page`);
+  for (const path of ['/cards', '/cards.html', '/accas', '/accas.html']) assert.deepEqual(goes(path), ['/today.html', '200'], `${path} opens another page`);
+}
+{ /* THE FIVE MINUTES AFTER A RELEASE. A browser keeps core.js and share.js for five
+     minutes, so a new page can meet the old ones. The names below came in with
+     the ten cards. Without them every page still shows its data, offers no
+     card, and /cards says when to come back. */
+  const old = { core: (c) => { for (const n of ['resultsTo', 'roundsPlayed', 'roundsText', 'dayReferees', 'squadStatus']) delete c[n]; },
+    share: (S) => { for (const n of ['weekSpec', 'dayRefsSpec', 'dayRefsCard', 'leagueRoundSpec', 'kickoffUK', 'leagueCards']) delete S[n]; } };
+  const SHOWS = { '/booked': ['bookedLeagues', 'bookedRecent', 'bookedClubs'], '/': ['frontPicks'], '/matches': ['list'], '/season': ['list'], '/match': ['matchBody'] };
+  const ties = [{ id: 1, d: '2027-01-20T20:00:00+00:00', r: 'League Stage - 7', h: 'AAA', hl: 'LL', a: 'EEE', al: 'SA', ref: null, st: 'NS' }];
+  for (const [why, hooks] of [['an old core.js', { core: old.core }], ['an old share.js', { share: old.share }], ['both old', old]]) {
+    for (const [path, ids] of Object.entries(SHOWS)) {
+      const search = path === '/match' ? '?lg=LL&id=1' : '', over = { path, search, data: everything(), ties };
+      const p = open({ ...over, ...hooks }), fresh = open(over); await p.paint(); await fresh.paint();
+      assert.deepEqual(p.logged, [], `${path} with ${why}: ${p.logged[0]}`);
+      for (const id of ids) {
+        const size = (x) => text(x.el(id).innerHTML.replace(/<button[\s\S]*?<\/button>/g, '')).length;
+        assert.ok(size(fresh) > 60 && size(p) > size(fresh) * 0.9, `${path} with ${why} loses #${id}: ${size(p)} letters of ${size(fresh)}`);
+        assert.ok(/data-(share|sheet)/.test(fresh.el(id).innerHTML) || !['/matches', '/season', '/match'].includes(path), `${path} has no share button to lose`);
+        assert.ok(!/data-(share|sheet)/.test(p.el(id).innerHTML), `${path} with ${why} offers a card it cannot draw`);
+      }
+      assert.deepEqual(shownCards(p), [], `${path} with ${why} shows a card made with old parts`);
+    }
+    const p = cards(hooks); await full(p); assert.deepEqual(p.logged, [], `/cards with ${why}: ${p.logged[0]}`);
+    assert.deepEqual([there(p), p.el('scNote').textContent], [[], 'This page was updated a moment ago. Reload it in five minutes to see the cards.'], `/cards with ${why}`);
+  }
+}
+{ /* A European tie that has been played, or is off, has no card, as in a league. */
+  const tie = (id, st) => ({ id, d: '2026-12-0' + id + 'T20:00:00+00:00', r: 'League Stage - 6', h: 'AAA', hl: 'LL', a: 'EEE', al: 'SA', ref: null, st });
+  const p = open({ path: '/europe', data: three(), ties: [tie(1, 'FT'), tie(2, 'AET'), tie(3, 'PEN'), tie(4, 'PST'), tie(5, 'NS')] }); await p.paint(); clean(p, '/europe');
+  const html = p.el('uclBody').innerHTML; assert.equal(html.split('class="fx"').length - 1, 5, 'a tie is missing from the list');
+  assert.deepEqual([...html.matchAll(/data-share-ucl="(\d+)"/g)].map((m) => m[1]), ['5'], 'a tie that is over offers a card');
 }
 
 /* ---- 8e. how we are doing --------------------------------------------------- */

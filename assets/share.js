@@ -166,6 +166,8 @@
     return pl && rest ? 'A player\u2019s % is his chance of a card. Premier League: if he plays the full match.'
       : 'A player\u2019s % is his chance of a card, ' + (pl ? 'if he plays the full match.' : 'allowing for his likely minutes.');
   }
+  /* The record's own legs: scripts/accas.mjs prices every league on likely minutes. */
+  var LOGGED_CHANCE = chanceText([]);
 
   /* The brand mark: the Flag & Card logo (December 2026). A Card Yellow card on
      a pole, as a corner flag, tilted 15 degrees and cut by three rising bars.
@@ -740,14 +742,13 @@
         x.fillStyle = 'rgba(255,255,255,.55)';
         whole(x, st.label.toUpperCase(), sx, cy + 124, rw - 8, '600', [12, 11, 10], BODY, true);
       });
-      /* THIS SEASON NEXT TO LAST. The four figures above are last season's
-         full record; an official who has changed shows up only here. */
+      /* THIS SEASON NEXT TO LAST. The four figures above are this season's. */
       if (seasons.length) {
         x.fillStyle = 'rgba(255,255,255,.12)';
         x.fillRect(centreX + 20, cy + 138, centreW - 40, 1);
         var sl = seasons.map(function (z) {
           return z.label + ': ' + Number(z.ypg).toFixed(2) + ' yellows a game ('
-            + z.n + (z.n === 1 ? ' game' : ' games') + ')';
+            + z.n + (z.n === 1 ? ' game' : ' games') + (z.from ? ', ' + z.from : '') + ')';
         }).join('   ·   ');
         x.fillStyle = 'rgba(255,255,255,.82)';
         whole(x, sl, centreX + centreW / 2, cy + 156, centreW - 28, '600', [14, 13, 12], BODY, true);
@@ -1553,7 +1554,8 @@
       if (mine == null || all.length < 4) return null;
       var pos = 1 + all.filter(function (c) { return c[key] > mine; }).length;
       return Number(mine).toFixed(2) + ' cards a game ' + (venue === 'home' ? 'at home' : 'away')
-        + ' · ' + ordinal(pos) + ' highest of ' + all.length;
+        + ' · ' + (pos === 1 ? '' : ordinal(pos) + ' ') + 'highest of the ' + all.length
+        + ' clubs with ' + (venue === 'home' ? 'a home' : 'an away') + ' rate';
     }
     function side(short, club, venue) {
       return {
@@ -1569,19 +1571,29 @@
     }
 
     var r = priced.ref && priced.ref.ref;
-    /* This season from the desk's own fixtures, last season from the table.
-       The table is the previous season's record, so its label is the season
-       before the one the card is for. */
+    /* THIS SEASON NEXT TO LAST. A referee's own fields are this season's and the
+       ones with an l in front are last season's. A table that has never been
+       switched to this season (scripts/ref-season.mjs) has no l fields, and its
+       own are last season's. This season is the page's count of the matches, or
+       the table's when the page has no match counts. */
     function refSeasons(ref) {
       if (!ref || !ctx.refThisSeason) return null;
+      var both = 'lmatches' in ref;
       var m = /(\d{4})-(\d{2})/.exec(ctx.seasonLabel || '');
       if (!m) return null;
       var y = Number(m[1]);
       var last = (y - 1) + '-' + String(y % 100).padStart(2, '0');
       var cur = ctx.refThisSeason(ref.n) || {};
       var out = [];
-      if (cur.n) out.push({ label: m[0], ypg: cur.ypg, n: cur.n });
-      if (ref.ypg != null && ref.matches) out.push({ label: last, ypg: ref.ypg, n: ref.matches });
+      if (!cur.n && both) cur = { n: ref.matches, ypg: ref.ypg };
+      if (cur.n && cur.ypg != null) out.push({ label: m[0], ypg: cur.ypg, n: cur.n });
+      var was = both ? { n: ref.lmatches, ypg: ref.lypg } : { n: ref.matches, ypg: ref.ypg };
+      if (was.n && was.ypg != null) {
+        out.push({ label: last, ypg: was.ypg, n: was.n });
+        /* A season in another league says which. */
+        var away = both ? ref.lborrowed : ref.borrowed;
+        if (away) out[out.length - 1].from = LEAGUE_NAME[away] || away;
+      }
       return out.length ? out : null;
     }
     return {
@@ -1946,7 +1958,7 @@
       league: row.league,
       title: 'Recommended acca',
       subtitle: [row.season && row.season + ' season', md ? null : 'Matchday ' + row.matchday, shortDate(new Date(row.kickoff_first || NaN))].filter(Boolean).join(' · '),
-      meta: meta, chance: chanceText((legs || []).map(function (l) { return l.league || row.league; })),
+      meta: meta, chance: LOGGED_CHANCE,
       legs: (legs || []).map(function (l) {
         return {
           player: l.player, club: l.club, league: l.league || null,
@@ -2047,11 +2059,37 @@
   /* THE CARDS OF ONE LEAGUE'S PAGE, the same on all four, so they cannot drift.
    * ctx: C, CC, league, seasonLabel, roundWord, clubBy, palette, fixtures and
    * fxstats (the league's files), price (a match to the page's own numbers),
-   * what the stat sheet needs, and inRound when the page lists its rounds in
-   * its own way. Each answer is { spec, file, draw }, or the words for why there
-   * is no card. */
+   * what the stat sheet needs, sheets (the team sheets), and inRound when the
+   * page lists its rounds in its own way. Each answer is { spec, file, draw }, or
+   * the words for why there is no card. Null when core.js is too old for them.
+   *
+   * WHO IS OUT is read the way /cards reads it, C.squadStatus, so a match has one
+   * answer. The injuries file is big and only the cards here need it, so it is
+   * loaded when a card with players on it is drawn, and that card is made again
+   * from what came. Until then its spec has nobody marked. If the file will not
+   * load there is no card, and the error's `say` is the reason. */
+  var NO_LIST = 'We could not load who is out. Try again in a minute.';
+  var OUT_FILE = {
+    PL: ['pl', function () { return typeof PL_INJURIES === 'undefined' ? null : PL_INJURIES; }],
+    EFLC: ['eflc', function () { return typeof EFLC_INJURIES === 'undefined' ? null : EFLC_INJURIES; }],
+    LL: ['laliga', function () { return typeof LALIGA_INJURIES === 'undefined' ? null : LALIGA_INJURIES; }],
+    SA: ['seriea', function () { return typeof SERIEA_INJURIES === 'undefined' ? null : SERIEA_INJURIES; }]
+  };
+  var asking = {};
+  function injuriesOf(code) { return OUT_FILE[code] ? OUT_FILE[code][1]() : null; }
+  function loadInjuries(code) {
+    if (injuriesOf(code)) return Promise.resolve();
+    return asking[code] || (asking[code] = new Promise(function (ok, no) {
+      var tag = document.createElement('script');
+      tag.src = '/data/' + OUT_FILE[code][0] + '_injuries.js';
+      tag.onload = function () { asking[code] = null; ok(); };
+      tag.onerror = function () { asking[code] = null; no(new Error('could not load ' + tag.src)); };
+      document.head.appendChild(tag);
+    }));
+  }
   function leagueCards(ctx) {
     var C = ctx.C, CC = ctx.CC, word = ctx.roundWord || 'Matchday';
+    if (!C.resultsTo || !C.squadStatus) return null;
     var clock = function () { return ctx.now || new Date(); };
     var name = function (c) { return ((ctx.clubBy || {})[c] || {}).name || c; };
     var off = function (f) { return CC.CALLED_OFF.indexOf(f.st) >= 0; };
@@ -2075,19 +2113,61 @@
       return { time: tbc(fx) ? 'TBC' : ukTime(new Date(fx.d)), cards: m.expected, over35: (m.over || {})[3.5], both: m.bothCarded };
     };
     var made = function (spec, card) { return { spec: spec, file: spec.filename, draw: function () { return card(spec); } }; };
-    var out = ctx.isOut || function (p) { return p.inj === true; };
+    var listOut = ctx.injuries || function () { return injuriesOf(ctx.league); };
+    var load = ctx.loadInjuries || function () { return loadInjuries(ctx.league); };
+    var statusOf = function (fx, club) {
+      return C.squadStatus({ club: club, sheet: ((ctx.sheets || {})[String(fx.id)] || {})[club], injuries: listOut(), fxId: fx.id,
+        squad: ctx.squadOf(club).map(function (q) { return q.n; }) });
+    };
+    /* A side's likeliest `n`, best first, of those `keep` lets through. */
+    var pickFrom = function (p, fx, k, n, keep) {
+      var says = statusOf(fx, fx[k === 'home' ? 'h' : 'a']), list = [];
+      ((p[k] || {}).all || (p[k] || {}).top || []).slice().sort(function (a, b) { return b.prob - a.prob; }).some(function (t) {
+        var s = says(t.p.n);
+        if (s.listed && (!keep || keep(s))) list.push({ p: t.p, prob: t.prob, mark: s.mark ? s.mark.text : null });
+        return list.length === n;
+      });
+      return list;
+    };
+    /* These cards have nowhere to draw a mark, so it goes with the name. */
+    var named = function (p, fx, keep) {
+      var side = function (k) {
+        return { top: pickFrom(p, fx, k, 4, keep).map(function (t) {
+          var q = Object.create(t.p);
+          q.n = t.p.n + (t.mark ? ' (' + t.mark + ')' : ''); q.row = t.p;
+          return { p: q, prob: t.prob };
+        }) };
+      };
+      return Object.assign({}, p, { home: side('home'), away: side('away') });
+    };
+    var playing = function (s) { return s.canStart && !(s.mark && s.mark.text === 'OUT'); };
+    var known = function (s) { return !s.unnamed; };
+    var withPlayers = function (make) {
+      return function (what) {
+        var first = make(what);
+        if (typeof first === 'string') return first;
+        return { spec: first.spec, file: first.file, draw: function () {
+          return Promise.resolve().then(load).catch(function (e) { throw Object.assign(e || new Error(NO_LIST), { say: NO_LIST }); })
+            .then(function () {
+              var now = make(what);
+              if (typeof now === 'string') throw Object.assign(new Error(now), { say: now });
+              return now.draw();
+            });
+        } };
+      };
+    };
     var NOTHING = 'No match left to play in this round.';
     return {
-      match: function (fx) {
+      match: withPlayers(function (fx) {
         if (!fx) return 'No match to share.';
         if (off(fx)) return 'This match is off.';
         if (C.isPlayed(fx)) return 'This match has finished.';
         var p = priced(fx), L = corners(), to = meta();
         if (!p) return 'No numbers for this match yet.';
-        /* Somebody who is out is marked, as on /match. */
+        /* The same men and marks as on /match. */
         var risks = {};
-        [[fx.h, p.home], [fx.a, p.away]].forEach(function (s) {
-          risks[s[0]] = ((s[1] || {}).top || []).map(function (t) { return { name: t.p.n, prob: t.prob, mark: out(t.p) ? 'OUT' : null }; });
+        ['home', 'away'].forEach(function (k) {
+          risks[fx[k === 'home' ? 'h' : 'a']] = pickFrom(p, fx, k, 3).map(function (t) { return { name: t.p.n, prob: t.prob, mark: t.mark }; });
         });
         return made(jointMatchSpec(p, CC.priceIn(L, fx, null), {
           league: ctx.league, seasonLabel: ctx.seasonLabel, roundWord: word, clubBy: ctx.clubBy, palette: ctx.palette,
@@ -2096,32 +2176,39 @@
           cardNote: begun(fx) ? 'Kicked off. These numbers do not use the live match.' : null,
           resultsTo: to.resultsTo, madeAt: to.madeAt
         }), jointMatchCard);
-      },
-      sheet: function (fx) {
+      }),
+      sheet: withPlayers(function (fx) {
         if (!fx) return 'No match to share.';
         if (off(fx)) return 'This match is off.';
         var p = priced(fx);
         if (!p) return 'No numbers for this match yet.';
-        return made(deskStatSheetSpec(p, Object.assign({}, ctx, {
+        var status = {};
+        [fx.h, fx.a].forEach(function (c) { status[c] = statusOf(fx, c); });
+        return made(deskStatSheetSpec(named(p, fx, known), Object.assign({}, ctx, {
+          squadOf: function (c) {
+            return ctx.squadOf(c).filter(function (q) { var s = status[c](q.n); return s.listed && known(s); });
+          },
+          formOf: ctx.formOf && function (q) { return ctx.formOf(q.row || q); },
           h2hRows: ctx.h2hRows ? ctx.h2hRows(fx) : [], pricedOffXI: !!(p.m && p.m.xi), meta: meta(),
           whenText: function () { return kickoffUK(C, ctx.fixtures, fx); }
         })), statSheetCard);
-      },
+      }),
       round: function (r) {
         var spec = leagueRoundSpec({ corners: corners(), CC: CC, fixtures: ctx.fixtures, list: inRound(r), row: row,
           roundWord: word, palette: ctx.palette, resultsTo: meta().resultsTo, now: clock() });
         return typeof spec === 'string' ? spec : made(spec, cheatSheetCard);
       },
-      board: function (r) {
+      board: withPlayers(function (r) {
         var list = left(r);
         if (!list.length) return NOTHING;
-        var fit = function (side) { return { top: ((side || {}).top || []).filter(function (t) { return !out(t.p); }) }; };
-        var spec = deskBoardSpec(list.map(ctx.price).filter(Boolean).map(function (p) {
-          return Object.assign({}, p, { home: fit(p.home), away: fit(p.away) });
-        }), { league: ctx.league, round: r, roundWord: word,
+        /* Nobody who is out, or cannot be starting. */
+        var spec = deskBoardSpec(list.map(function (fx) {
+          var p = ctx.price(fx);
+          return p && named(p, fx, playing);
+        }).filter(Boolean), { league: ctx.league, round: r, roundWord: word,
           seasonLabel: ctx.seasonLabel, clubBy: ctx.clubBy, palette: ctx.palette, meta: meta() });
         return spec.rows.length ? made(spec, bookingBoardCard) : 'No players to show for this round yet.';
-      },
+      }),
       refs: function (r) {
         var list = left(r), to = meta();
         if (!list.length) return NOTHING;
@@ -2148,6 +2235,6 @@
     deskBoardSpec: deskBoardSpec, bookingBoardCard: bookingBoardCard,
     accaRowSpec: accaRowSpec, accaCard: accaCard,
     rankCard: rankCard, streakCard: streakCard,
-    refDisplay: refDisplay, ukTime: ukTime, kickoffUK: kickoffUK, leagueCards: leagueCards, download: download, slug: slug, drawMark: drawMark, SITE: SITE
+    refDisplay: refDisplay, ukTime: ukTime, kickoffUK: kickoffUK, leagueCards: leagueCards, injuriesOf: injuriesOf, loadInjuries: loadInjuries, download: download, slug: slug, drawMark: drawMark, SITE: SITE
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

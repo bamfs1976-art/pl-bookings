@@ -1973,6 +1973,27 @@ t('unavailable: one fixture at a time, repeated rows still join', () => {
   assert.equal(core.unavailable('David Brooks', 'BOU', inj, 10), null);
 });
 
+t('squadStatus: one rule for who is listed, his mark, and who can start', () => {
+  const eleven = ['Al One', 'Bo Two', 'Cy Three', 'Di Four', 'Ed Five', 'Fi Six', 'Gus Seven', 'Hal Eight', 'Ian Nine', 'Jo Ten', 'Kit Eleven'];
+  const squad = [...eleven, 'Lee Bench', 'Moe Absent', 'Ned Hurt'];
+  const injuries = [{ c: 'AAA', n: 'Ned Hurt', type: 'Missing Fixture', reason: 'Knock', fx: 5 }, { c: 'AAA', n: 'Al One', type: 'Missing Fixture', reason: 'Knock', fx: 5 }, { c: 'AAA', n: 'Moe Absent', type: 'Questionable', reason: 'Knock', fx: 5 }];
+  const on = (sheet, more) => { const f = core.squadStatus({ club: 'AAA', squad, injuries, fxId: 5, sheet, ...more }); return (n) => { const s = f(n); return [s.listed, s.mark && s.mark.text, !!s.canStart]; }; };
+  // no team sheet: everyone is listed, with the feed's mark
+  let f = on(null);
+  assert.deepEqual([f('Bo Two'), f('Ned Hurt'), f('Moe Absent')], [[true, null, true], [true, 'OUT', true], [true, 'DOUBT', true]]);
+  // the feed is asked about this match only, and may not be there
+  assert.deepEqual(on(null, { fxId: 6 })('Ned Hurt'), [true, null, true]);
+  assert.deepEqual(on(null, { injuries: null })('Ned Hurt'), [true, null, true]);
+  // the sheet beats the feed, and a man certainly not on it is not listed
+  f = on({ start: eleven, sub: ['Lee Bench'] });
+  assert.deepEqual([f('Al One'), f('Lee Bench'), f('Moe Absent'), f('Ned Hurt')], [[true, null, true], [true, 'SUB', false], [false, null, false], [false, null, false]]);
+  // no bench on the sheet: he may be on it, so he stays, and cannot start
+  assert.deepEqual(on({ start: eleven, sub: [] })('Ned Hurt'), [true, 'OUT', false]);
+  // one starter we do not list: nobody else can be him, and the rest say so
+  const u = core.squadStatus({ club: 'AAA', squad, injuries, fxId: 5, sheet: { start: [...eleven.slice(0, 10), 'Zed Unknown'], sub: ['Lee Bench'] } });
+  assert.deepEqual([u('Bo Two').canStart, u('Al One').canStart, u('Moe Absent').unnamed, u('Moe Absent').mark.text, u('Ned Hurt').mark.text], [true, false, true, 'NOT IN', 'OUT']);
+});
+
 /* ---- the weekly stat pack ---- */
 console.log('stat pack');
 {

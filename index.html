@@ -3260,7 +3260,7 @@ function fixtureICS(fx,player){
      all. */
   const fmCal=fixtureMeta(fx);
   const bits=[`Booking heat ${(fmCal?fmCal.heat:clubCAH(hS)+clubCAA(aS)).toFixed(1)}`];
-  if(ref) bits.push(`Referee ${ref.n}${ref.ypg!=null?` (${ref.ypg.toFixed(2)} cards/game)`:""}`);
+  if(ref) bits.push(`Referee ${ref.n}${ref.ypg!=null?` (${ref.ypg.toFixed(2)} yellows a game)`:""}`);
   if(player) bits.push(`Watching: ${player}`);
   bits.push("Via Flag & Card. 18+, research not betting advice.");
   return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Flag & Card//EN","CALSCALE:GREGORIAN","BEGIN:VEVENT",
@@ -4356,10 +4356,11 @@ function suspFlagInline(p){
   if(t) return ` <span title="One booking from a ban (${p.live.yc}/${t.n} yellows this season)" style="color:var(--warn);font-weight:800;font-size:.66rem">⚠${p.live.yc}YC</span>`;
   return "";
 }
-function gwCandidates(h,a,ref,derby,sim,gw){
+/* everyone: with the players the live feed lists as out, for the share cards. */
+function gwCandidates(h,a,ref,derby,sim,gw,everyone){
   const s=sim===undefined?simFor(h,a):sim;
   return PL_PLAYERS
-    .filter(p=>(p.c===h||p.c===a)&&rEff(p)!=null&&pImp(p)!=null&&!p.ls&&!(p.live&&"isu".includes(p.live.st)))
+    .filter(p=>(p.c===h||p.c===a)&&rEff(p)!=null&&pImp(p)!=null&&!p.ls&&(everyone||!(p.live&&"isu".includes(p.live.st))))
     .map(p=>({p,prob:fixtureProb(p,ref,derby,p.c===h,s,p.c===h?a:h,gw)}))
     .filter(c=>c.prob!=null)
     .sort((x,y)=>y.prob-x.prob);
@@ -4775,11 +4776,11 @@ function recentCards(short,n){
 /* The `priced` row the shared cards and the weekly stats pack read. `board` is null for a fixture with no rated players —
    early season, or a squad the join missed — and the row then carries the
    cards-against heat with no market numbers rather than refusing to build. */
-function plPricedRow(f,M){
+function plPricedRow(f,M,everyone){
   M=M||fixtureMeta(f);
   if(!M) return null;
   const {h,a,ref,rf,board,heat,sim,derby}=M;
-  const cands=gwCandidates(h,a,ref,derby,sim);
+  const cands=gwCandidates(h,a,ref,derby,sim,undefined,everyone);
   return {
     fx:{ id:f.id, h:h, a:a, r:f.event, d:f.kickoff_time },
     m:board||{ expected:heat, over:{}, bothCarded:null, bothTwo:null },
@@ -4804,14 +4805,18 @@ function openStatPack(gw){
     fixtures:typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:[],
     fxstats:typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:{}, clubName:names
   });
-  window.PLDStatPack.open({pack, C:PLDCore});
+  /* An older statpack.js, for five minutes after a release, cannot open this. */
+  try{ window.PLDStatPack.open({pack, C:PLDCore}); }
+  catch(e){ console.error(e); toast("This page was updated a moment ago. Reload it in five minutes to get the pack"); }
 }
 
 /* THE SHARE CARDS, from assets/share.js, the same as on every other page. It
    reads the league's own fixture file, which has the match counts, so the live
    feed's round, kick-off and result are laid over that, matched by the two
    clubs. Made at each click, because the feed and the referees change. */
-const SHEET_OK=typeof window!=="undefined"&&!!(window.PLDShare&&window.PLDShare.leagueCards&&window.CornersCore);
+/* Minutes after a release a browser can still hold the last core.js or share.js,
+   which cannot make these. */
+const SHEET_OK=typeof window!=="undefined"&&!!(window.PLDShare&&window.PLDShare.leagueCards&&window.CornersCore&&PLDCore.resultsTo&&PLDCore.squadStatus);
 const plReady=()=>SHEET_OK&&!!LIVE&&typeof PL_FIXTURES!=="undefined";
 function plFixtures(){
   const live={};
@@ -4826,9 +4831,10 @@ function plCards(fixtures){
     C:PLDCore, CC:window.CornersCore, league:"PL", seasonLabel:"Premier League "+SEASON, roundWord:"Gameweek",
     clubBy:CLUBMAP, palette:CLUB_COLOURS, fixtures,
     fxstats:typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:null,
-    price:f=>f.live?plPricedRow(f.live):null,
-    /* gwCandidates has already left out anyone the live feed says is out. */
-    isOut:()=>false,
+    price:f=>f.live?plPricedRow(f.live,undefined,true):null,
+    /* Who is out comes from the list /cards reads, so the two name
+       the same men. That list marks them, so the rows leave nobody out. */
+    sheets:XI_SHEETS,
     /* The last-5 strips and the referee's season, for the stat sheet. */
     formOf:plForm,
     foulsOf:p=>p?PLDCore.foulForm(PL_LEDGER,p.c,p.n):null,
@@ -4851,7 +4857,7 @@ function plCards(fixtures){
 /* kind: match, sheet, round, board or refs. `what` is a live fixture id for the
    first two and a gameweek for the rest. */
 function plShare(kind,what,btn){
-  if(!plReady()){ toast("The card needs the live data, which has not loaded"); return; }
+  if(!plReady()){ toast(SHEET_OK?"The card needs the live data, which has not loaded":"This page was updated a moment ago. Reload it in five minutes to get the card"); return; }
   const list=plFixtures(), one=kind==="match"||kind==="sheet", cards=plCards(list);
   const arg=one?list.find(f=>f.live&&f.live.id===what):what;
   const card=cards[kind](arg);
@@ -4860,7 +4866,7 @@ function plShare(kind,what,btn){
   card.draw()
     .then(b=>saveFile(b,card.file,"image/png",
       r=>toast(r==="cancelled"?"Card not saved":r==="share"?"Card ready to share":"Card downloaded: "+card.file)))
-    .catch(e=>{ console.error(e); toast("Could not make that card"); })
+    .catch(e=>{ console.error(e); toast(e&&e.say||"Could not make that card. Try again."); })
     .then(()=>{ if(btn) btn.disabled=false; });
 }
 // Severity band from the fixture-aware probability (prototype language).

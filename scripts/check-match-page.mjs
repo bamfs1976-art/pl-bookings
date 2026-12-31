@@ -320,6 +320,20 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
   const list = (x) => JSON.parse(JSON.stringify(x));
   const named = (l) => list(l).map((t) => t.name || t.n);
 
+  /* THE LEAGUE PAGES' CARDS, from the same rows, name the same players with the
+     same marks, whatever the feed and the team sheets say. */
+  for (const [why, over] of [['a sheet for one side', {}], ['no sheet', { sheet: null }], ['no feed', { feed: {} }], ['nothing', { sheet: null, feed: {} }],
+    ['a starter we do not list', { sheet: { start: [...FULL.slice(0, 10), 'Who Isthis'], sub: ['Di Bench', 'Mohammed Olabosun Lawal'] } }],
+    ['a sheet that cannot be read', { sheet: { start: [...FULL.slice(0, 9), 'Who Isthis', 'Nor Himeither'], sub: ['Di Bench'] } }]]) {
+    const d = today(over), L = d.box.LEAGUES[0], ALL = d.box.ALL, box = d.box;
+    const cards = REAL.leagueCards({ C, CC, league: 'PL', roundWord: 'Matchday', clubBy: L.clubBy, palette: {}, fixtures: L.fixtures, fxstats: {}, now: new Date('2026-12-30T10:00:00Z'),
+      price: (fx) => ALL.find((p) => p.fx.id === fx.id), squadOf: (c) => L.players.filter((q) => q.c === c), sheets: box.XI_SHEETS, injuries: () => L.injuries, loadInjuries: () => Promise.resolve() });
+    const risks = (spec) => list(spec.sides.map((s) => s.risks.map((r) => [r.name, r.prob, r.mark]))), panels = (spec) => list([spec.home, spec.away].map((s) => s.panels.map((p) => p.rows.map((r) => [r.n, r.v]))));
+    assert.deepEqual(risks(cards.match(L.fixtures[0]).spec), risks(d.specs.match), `${why}: the match card`);
+    assert.deepEqual(panels(cards.sheet(L.fixtures[0]).spec), panels(d.specs.sheet), `${why}: the stat sheet`);
+    assert.deepEqual(list(cards.board(L.fixtures[0].r).spec.rows.map((r) => [r.name, r.prob])), list(d.board.map((r) => [r.name, r.prob])), `${why}: players to watch`);
+  }
+
   const t = today();
   assert.deepEqual(t.row, ['Bo Out OUT', 'Di Bench SUB', 'Al Start', 'Bo Doubt DOUBT', 'Bosun Lawal DOUBT'], 'the row');
   /* Same match, then across matches. The next player moves up for each one left out. */

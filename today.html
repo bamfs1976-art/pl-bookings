@@ -909,6 +909,11 @@
   var $ = function (s) { return document.querySelector(s); };
   var C = window.PLDCore, S = window.PLDShare;
   var CC = window.CornersCore, CV = window.CornersViews;
+  /* FIVE MINUTES AFTER A RELEASE a browser can still hold the last core.js or
+     share.js. The two are changed together, so with either one old this page
+     makes no cards, and shows everything else. */
+  var OLD_FILES = !!S && !(S.leagueCards && C && C.resultsTo && C.squadStatus);
+  if (OLD_FILES) S = null;
 
   /* ---- the order of the matches ----------------------------------------
      Cards unless the reader has picked Corners, here or before. Anything else
@@ -1492,42 +1497,17 @@
      NOT IN unless a bench name we could not place may be his. */
   function playerStatus(L, fx, short) {
     var roles = rolesFor(L, fx, short);
-    var feed = function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id), canStart: !roles }; };
-    if (!roles) return feed;
-    var sheet = XI_SHEETS[String(fx.id)][short], bench = sheet.sub || [], on = sheet.start.concat(bench);
-    var squad = L.players.filter(function (q) { return q.c === short; }).map(function (q) { return q.n; });
-    var parts = function (n) { return ((C.playerKeys(n) || {}).full || '').split(' '); };
-    var taken = {}, unplaced = null;
-    var maybeHim = function (pl) {
-      var his = parts(pl.n);
-      unplaced = unplaced || on.filter(function (n, i) {
-        var hit = C.matchSquadName(n, squad), fresh = hit && !taken[hit];
-        if (hit) taken[hit] = true;
-        return !fresh && i >= sheet.start.length;
-      }).map(parts);
-      return !bench.length
-        || on.some(function (n) { return C.matchSquadName(n, [pl.n]); })
-        || unplaced.some(function (theirs) {
-          return his.length < 2 || theirs.length < 2
-            || (his[0][0] === theirs[0][0] && his[1][0] === theirs[1][0])
-            || theirs.some(function (w) { return w.length > 1 && his.indexOf(w) >= 0; });
-        });
-    };
+    /* No team sheet, or an older core.js that cannot read one for this: the feed
+       alone, and while a sheet is out nobody is offered as a leg. */
+    if (!roles || typeof C.squadStatus !== 'function') {
+      return function (pl) { return { listed: true, mark: injuryMark(L, pl, fx.id), canStart: !roles }; };
+    }
+    var says = C.squadStatus({ club: short, sheet: XI_SHEETS[String(fx.id)][short], injuries: L.injuries, fxId: fx.id,
+      squad: L.players.filter(function (q) { return q.c === short; }).map(function (q) { return q.n; }) });
     return function (pl) {
-      var role = roles[pl.n];
-      if (role === 'start') {
-        var said = C.unknownStarters(roles) ? feed(pl).mark : null;
-        return { listed: true, mark: null, canStart: !(said && said.text === 'OUT') };
-      }
-      if (role === 'sub') {
-        return { listed: true, mark: { text: 'SUB', cls: 'avail-sub', title: 'Named as a substitute. This does not change the card price.' } };
-      }
-      if (C.unknownStarters(roles)) {
-        var hurt = injuryMark(L, pl, fx.id);
-        return { listed: true, unnamed: true, canStart: false, mark: maybeHim(pl) || (hurt && hurt.text === 'OUT') ? hurt
-          : { text: 'NOT IN', cls: 'avail-sub', title: 'Not on the team sheet we have.' } };
-      }
-      return maybeHim(pl) ? feed(pl) : { listed: false, mark: null };
+      var s = says(pl.n), m = s.mark;
+      return m ? Object.assign({}, s, { mark: { text: m.text, title: m.title,
+        cls: m.text === 'OUT' ? 'avail-out' : m.text === 'DOUBT' ? 'avail-doubt' : 'avail-sub' } }) : s;
     };
   }
 
@@ -2528,7 +2508,7 @@
       + '<span class="daymeta">' + rows.length + ' match' + (rows.length === 1 ? '' : 'es')
       + (off ? ', ' + off + ' called off' : '') + ' · ' + n1(cards) + ' cards expected</span>'
       + '<span class="spacer"></span>'
-      + (dayShares(rows) ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
+      + (S && dayShares(rows) ? '<button class="btn" type="button" data-share="' + k + '">⬇ Share</button>' : '')
       + '</div>'
       + '<div class="fx-grid">' + rows.map(rowHTML).join('') + '</div>'
       + '</section>';
@@ -3311,7 +3291,7 @@
        and this list is the whole of it in date order, so the top of it is
        history within a fortnight. A forecast shown beside a result nobody
        marked as one is the reader's mistake to make and the page's fault. */
-    var played = r.t.st === 'FT' || r.t.st === 'AET' || r.t.st === 'PEN';
+    var played = C.isPlayed(r.t);
     var when = (r.fx.d ? fmtTime(r.fx.d) : 'date to be confirmed')
       + (played ? ' · played' : '');
     var rl = C.refLabel(r.ref, refAbbr);
@@ -3340,7 +3320,8 @@
       + '<div class="fx-refline"' + (uclTitle(r) || rl.title
           ? ' title="' + esc(uclTitle(r) || rl.title) + '"' : '')
       + '>' + esc(rl.text) + '</div>'
-      + (S ? '<button class="fx-shareico" type="button"'
+      /* No card for a tie that is over or off, as for a league match. */
+      + (S && !C.isPlayed(r.t) && !calledOff(r.t) ? '<button class="fx-shareico" type="button"'
            + ' data-share-ucl="' + esc(String(r.fx.id)) + '"'
            + ' title="Download a shareable card of this tie"'
            + ' aria-label="Share ' + esc(r.fx.h) + ' versus ' + esc(r.fx.a) + '">'
@@ -3426,8 +3407,9 @@
   var RECENT_ROUNDS = 5;
 
   function roundsPlayed(L) {
-    var played = C.roundsPlayed(L.fixtures);
-    /* No fixture list to read: the ledger's own count is all there is. */
+    var played = C.roundsPlayed ? C.roundsPlayed(L.fixtures) : [];
+    /* No fixture list to read, or an older core.js that cannot read it: the
+       ledger's own count is all there is. */
     if (!played.length) for (var r = 1; r <= (Number((L.bookings || {}).rounds) || 0); r++) played.push(r);
     return played;
   }
@@ -3659,7 +3641,7 @@
       return '<div class="bk-block"><h3 class="bk-h">'
         + '<a class="lg ' + esc(L.code) + '" href="' + esc(L.href) + '">'
         + esc(L.code) + '</a> ' + esc(L.name)
-        + ' <span class="faint">' + C.roundsText(heads) + '</span></h3>'
+        + ' <span class="faint">' + (C.roundsText ? C.roundsText(heads) : 'rounds ' + heads.join(', ')) + '</span></h3>'
         + bookedTable(rows, 10, { rounds: heads }) + '</div>';
     }).join('');
     $('#bookedRecentSub').textContent = 'The last five rounds each division has '
@@ -4847,7 +4829,7 @@
       alt: function () {
         return 'Card for a recommended acca, ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.legs.map(function (l) {
           return l.player + ' ' + Math.round(l.prob * 100) + '%';
-        }).join(', ') + '. Chance of all of them: ' + chance + '.';
+        }).join(', ') + '. ' + spec.chance + ' Chance of all of them: ' + chance + '.';
       }
     };
   }
@@ -4976,7 +4958,8 @@
       : [missing.length ? 'The ' + names(missing) + ' data could not be loaded, so these cards do not cover ' + (missing.length > 1 ? 'them.' : 'it.') : '',
         coming.length ? 'Still loading: ' + names(coming) + '.' : ''].filter(Boolean).join(' ');
     if (!S || !S.download) {
-      SC.note = 'The cards could not be loaded. Reload the page to try again.';
+      SC.note = OLD_FILES ? 'This page was updated a moment ago. Reload it in five minutes to see the cards.'
+        : 'The cards could not be loaded. Reload the page to try again.';
       SC.building = null; scParts();
       return;
     }

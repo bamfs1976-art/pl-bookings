@@ -218,17 +218,27 @@ const sheetText = drawn.join('\n');
     foulsOf: () => ({ dots: [true, true, false, true, true] }),
     refThisSeason: () => ({ n: 4, ypg: 3.25 }),
   });
-  assert.equal(rich.home.rank, '2.10 cards a game at home · 2nd highest of 4',
+  assert.equal(rich.home.rank, '2.10 cards a game at home · 2nd highest of the 4 clubs with a home rate',
     'the home side is not ranked among home rates: ' + rich.home.rank);
-  assert.equal(rich.away.rank, '2.90 cards a game away · 1st highest of 4', rich.away.rank);
+  assert.equal(rich.away.rank, '2.90 cards a game away · highest of the 4 clubs with an away rate', rich.away.rank);
   const fouls = rich.home.panels.find((p) => /fouls committed/i.test(p.label));
   assert.deepEqual(fouls.rows[0].dots, [true, true, false, true, true], 'the fouls strip did not reach the row');
   const booked = rich.home.panels.find((p) => /booked/i.test(p.label));
   assert.ok(booked.rows.every((r) => r.dots), 'the booked strip did not reach the rows');
-  const r = priced.ref && priced.ref.ref;
-  if (r && r.ypg != null && r.matches) {
-    assert.deepEqual(rich.ref.seasons.map((z) => z.label), ['2026-27', '2025-26'],
-      'the referee box does not set this season against last');
+  /* A referee's own fields are this season's. Last season's have an l in front. */
+  const REC = { n: 'E Bell', matches: 9, ypg: 4.78, red: 0.1, fpg: 21, cpf: 0.2, lmatches: 11, lypg: 4.27 };
+  const seasons = (ref, more = {}) => JSON.parse(JSON.stringify(S.deskStatSheetSpec({ ...priced, ref: { ref, name: ref.n } }, { ...ctx, clubBy, seasonLabel: 'EFL Championship 2026-27', ...more }).ref.seasons ?? null));
+  const now_ = { label: '2026-27', ypg: 4.78, n: 9 }, last = { label: '2025-26', ypg: 4.27, n: 11 };
+  assert.deepEqual(seasons(REC, { refThisSeason: () => ({ n: 9, ypg: 4.78 }) }), [now_, last], 'the referee box does not set this season against last');
+  assert.deepEqual(seasons(REC, { refThisSeason: () => ({ n: 0, ypg: null }) }), [now_, last], 'the table\u2019s own season is lost when the match counts have not loaded');
+  assert.deepEqual(seasons({ ...REC, lmatches: null, lypg: null }, { refThisSeason: () => null }), [now_], 'a new referee is given a last season');
+  assert.deepEqual(seasons({ ...REC, matches: 0, ypg: null }, { refThisSeason: () => null }), [last], 'a referee with no match yet this season');
+  assert.deepEqual(seasons({ ...REC, lborrowed: 'PL' }, { refThisSeason: () => null })[1], { ...last, from: 'Premier League' }, 'another league\u2019s season passes for this league\u2019s');
+  /* A table that has not been switched to this season holds last season in the plain fields. */
+  assert.deepEqual(seasons({ n: 'E Bell', matches: 11, ypg: 4.27 }, { refThisSeason: () => ({ n: 9, ypg: 4.78 }) }), [now_, last]);
+  {
+    drawn.length = 0; await S.statSheetCard(S.deskStatSheetSpec({ ...priced, ref: { ref: { ...REC, lborrowed: 'PL' }, name: 'E Bell' } }, { ...ctx, clubBy, seasonLabel: 'EFL Championship 2026-27', refThisSeason: () => ({ n: 9, ypg: 4.78 }) }));
+    assert.ok(drawn.join('\n').includes('2026-27: 4.78 yellows a game (9 games)   ·   2025-26: 4.27 yellows a game (11 games, Premier League)'), drawn.filter((x) => /2025-26/.test(x)).join());
   }
   drawn.length = 0;
   await S.statSheetCard(rich);
@@ -817,7 +827,7 @@ assert.ok(/\[id\]/.test(shareAcca[2]),
  */
 function stubEl(tag) {
   const node = {
-    tagName: tag, dataset: {}, _l: {}, _parent: null, _children: [],
+    tagName: tag, dataset: {}, style: {}, _l: {}, _parent: null, _children: [],
     textContent: '', hidden: false, disabled: false, _html: '',
     classList: { add() {}, remove() {}, contains: () => false },
     set innerHTML(v) { this._html = v; }, get innerHTML() { return this._html; },
@@ -890,6 +900,68 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
   assert.deepEqual(calls.round, [7],
     `${page}: "Share matchday" did not export the selected round (got ` +
     `${JSON.stringify(calls.round)}) — check the arguments to sendCard()`);
+}
+
+/* THE SAME BLOCK WHEN IT CANNOT MAKE CARDS: share.js is old, or core.js is, or
+   neither is there. The buttons go, and nothing after the block is lost. */
+for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
+  const src = readFileSync(join(root, page), 'utf8');
+  const wiring = src.slice(src.indexOf('  function shareBusy(btn, on) {'), src.indexOf('/* ---- provenance'));
+  const Core = createRequire(import.meta.url)('../assets/core.js'), K = createRequire(import.meta.url)('../assets/corners.js');
+  const less = (o, ...names) => { const c = { ...o }; names.forEach((n) => delete c[n]); return c; };
+  for (const [why, share, core, gone] of [['new files', S, Core, false], ['an old share.js', less(S, 'leagueCards'), Core, true], ['an old core.js', S, less(Core, 'resultsTo', 'squadStatus', 'dayReferees'), true], ['no share.js', null, Core, true]]) {
+    const ids = ['#fxShareBtn', '#fxBoardBtn', '#fxRefsBtn', '#mdShareBtn'], nodes = Object.fromEntries(['#fxList', '#mdList', '#fxRound', ...ids].map((id) => [id, stubEl('div')])), marks = [], said = [];
+    nodes['#fxRound'].value = '7';
+    const FIXTURES = [{ id: 101, r: 7, h: 'AAA', a: 'BBB', d: '2099-01-01T15:00:00Z', st: 'NS' }];
+    const box = { $: (sel) => nodes[sel] || null, document: { documentElement: { classList: { add: (n) => marks.push(n) } } }, console: { error() {} }, S: share, C: core, FIXTURES, toastLite: (t) => said.push(t),
+      clubBy: {}, SHARE_CTX: { C: core, CC: K, league: 'LL', clubBy: {}, fixtures: FIXTURES, fxstats: {}, squadOf: () => [], price: (fx) => ({ fx, m: {}, ref: {}, home: { top: [] }, away: { top: [] } }) }, priceFixture: (fx) => ({ fx, m: {} }) };
+    box.globalThis = box; vm.createContext(box);
+    vm.runInContext(`${wiring}\nthis.reached = true;`, box);
+    assert.ok(box.reached, `${page} with ${why} stops half way`);
+    assert.deepEqual([ids.every((id) => nodes[id].hidden === true), marks.includes('no-share')], [gone, gone], `${page} with ${why}: ${gone ? 'a button that cannot work is left' : 'the buttons are gone'}`);
+    vm.runInContext("offerCards(7, ['#fxShareBtn'], null)", box);
+    /* The text pack, when statpack.js is the old one. */
+    box.window = { PLDStatPack: { open() { throw new Error('planted'); } } }; box.C = { ...core, statPack: () => ({}) };
+    vm.runInContext('openPack(7)', box); assert.deepEqual(said.splice(0), ['This page was updated a moment ago. Reload it in five minutes to get the pack.'], `${page}: a pack that will not open says nothing`);
+    /* A card that will not draw says so. */
+    const fail = (e) => vm.runInContext('sendCard', box)({ file: 'a.png', draw: () => Promise.reject(e) }, null);
+    fail(Object.assign(new Error('x'), { say: 'Words for the reader.' })); fail(new Error('x')); await new Promise((ok) => setImmediate(ok));
+    assert.deepEqual(said, ['Words for the reader.', 'Could not make that card. Try again.'], `${page}: a card that fails says nothing`);
+  }
+  assert.ok(/injur/i.test(src) && !/<script src="data\/\w+_injuries\.js"/.test(src), `${page} loads the list of who is out before anybody asks for a card`);
+  { /* The words are seen on the tab the button is on, not only on Players. */
+    const fn = /  function toastLite\(msg\) \{[\s\S]*?\n  \}/.exec(src)[0];
+    for (const away of [true, false]) {
+      const note = { ...stubEl('span'), closest: () => (away ? {} : null) }, made = [], els = { '#csvNote': note };
+      const box = vm.createContext({ $: (s) => els[s] || null, setTimeout() {}, clearTimeout() {}, document: { body: { appendChild: (n) => { made.push(n); els['#' + n.id] = n; } }, createElement: () => ({ style: {}, setAttribute(k, v) { this[k] = v; } }) } });
+      vm.runInContext(`${fn}\ntoastLite('One.'); toastLite('Two.')`, box);
+      assert.deepEqual([made.length, made[0] && made[0].role, (made[0] || note).textContent], away ? [1, 'status', 'Two.'] : [0, undefined, 'Two.'], `${page}: what a card button says is written where nobody can see it`);
+    }
+  }
+  assert.ok(/sheets: XI_SHEETS/.test(src), `${page} does not hand its cards the team sheets`);
+}
+
+{ /* /pl leaves anyone the live feed lists as out off its own lists. Its cards
+     hand him to assets/share.js, which marks him, or not, as /cards does. */
+  const src = readFileSync(join(root, 'index.html'), 'utf8'), lift_ = (n) => { const i = src.indexOf(`\nfunction ${n}(`); assert.ok(i > 0, `index.html has lost ${n}`); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
+  const man = (n, c, st) => ({ n, c, live: { st } });
+  const box = { CLUBMAP: {}, CLUB_COLOURS: {}, SEASON: '2026-27', HEAT_WARM: 3, HEAT_HOT: 4, XI_SHEETS: { 9: {} }, PLDCore: {}, PL_LEDGER: null, plForm: null, recentCards: null, h2hFor: null, REFS: [],
+    PL_PLAYERS: [man('Fit', 'AAA', 'a'), man('Hurt', 'AAA', 'i'), man('Banned', 'BBB', 's'), man('Gone', 'BBB', 'u')], rEff: () => 1, pImp: () => 0.5, fixtureProb: () => 0.3, simFor: () => null,
+    fixtureMeta: () => ({ h: 'AAA', a: 'BBB', ref: null, board: {} }), refNameFor: null, refIsAppointed: () => false };
+  box.window = { PLDShare: { leagueCards: (o) => o } }; vm.createContext(box);
+  vm.runInContext(['gwCandidates', 'plPricedRow', 'plCards'].map(lift_).join('\n'), box);
+  const f = { live: { id: 1, event: 7 } }, row = vm.runInContext('plCards([])', box).price(f), names_ = (x) => [...x.home.top, ...x.away.top].map((t) => t.p.n);
+  assert.deepEqual([...names_(row)], ['Fit', 'Hurt', 'Banned', 'Gone'], 'a card on /pl cannot mark the players who are out');
+  box.f = f.live; assert.deepEqual([...names_(vm.runInContext('plPricedRow(f)', box))], ['Fit'], 'the text pack on /pl lists players who are out');
+  assert.equal(vm.runInContext('plCards([])', box).sheets, box.XI_SHEETS);
+  /* Beside the last release's files /pl makes no card and says when to come back. */
+  const gate = /\nconst SHEET_OK=[^\n]+/.exec(src)[0].replace('const SHEET_OK=', '');
+  const ok_ = (core, share) => vm.runInNewContext(gate, { window: { PLDShare: share, CornersCore: {} }, PLDCore: core });
+  assert.deepEqual([ok_({ resultsTo: 1, squadStatus: 1 }, { leagueCards: 1 }), ok_({ resultsTo: 1 }, { leagueCards: 1 }), ok_({ resultsTo: 1, squadStatus: 1 }, {})].map(Boolean), [true, false, false], '/pl offers cards its files cannot make');
+  const said = []; vm.runInNewContext(`${lift_('plShare')}\nplShare('round', 7)`, { SHEET_OK: false, plReady: () => false, toast: (t) => said.push(t) });
+  assert.deepEqual(said, ['This page was updated a moment ago. Reload it in five minutes to get the card']);
+  /* A yellow card rate says yellows. */
+  assert.ok(!/ypg[^\n]{0,40}cards\/game/.test(src), 'a yellow card rate on /pl is called cards');
 }
 
 console.log('check-share: both fixture grids and the matchday button are wired on the three league pages');
@@ -1546,7 +1618,7 @@ for (const [page, needle] of [
     assert.ok((await press({ edit: (rows) => { over(rows); rows[4].c = 9; } })).args, 'one corner number is enough for a card');
     assert.ok((await press({ edit: (rows) => { over(rows); rows[4].fx.st = 'NS'; } })).args, 'one card number is enough for a card');
     assert.match(fn('renderOne'), /\$\('#shareBtn'\)\.hidden = !S \|\| !dayShares\(rows\);/, 'Today offers a card of nothing but dashes');
-    assert.match(fn('dayGroupHTML'), /\(dayShares\(rows\) \? '<button class="btn" type="button" data-share=/, 'the calendar offers a card of nothing but dashes');
+    assert.match(fn('dayGroupHTML'), /\(S && dayShares\(rows\) \? '<button class="btn" type="button" data-share=/, 'the calendar offers a card of nothing but dashes');
   }
   { // The same button twice: one card, and its own label afterwards.
     const btn = { textContent: 'Share', disabled: false }, jobs = [], saved = [];

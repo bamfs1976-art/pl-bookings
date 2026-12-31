@@ -54,6 +54,7 @@
 # They were scattered across two routes and a share card, and nobody could find
 # them.
 /accas        /today.html   200
+/accas.html   /today.html   200
 
 # EVERY DERBY, ALL THREE DIVISIONS, IN DATE ORDER. A fourth view of the same
 # file, for the same reason: which fixtures are derbies was written down in

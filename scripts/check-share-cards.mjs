@@ -299,7 +299,11 @@ for (const league of CODES) {
     const over = at(LONG.split(' ')[0]) - at('OPEN'), under = at('MODEL CHANCE') - at(`P. Layer${n - 1}`);
     assert.ok(Math.abs(over - under) < 60, `an acca of ${n}: ${over} above the legs and ${under} below`);
   }
-  says(await one('accaCard', S.accaRowSpec(row, [leg(0, { league: 'PL' }), leg(1), leg(2)], FOOT), 'an acca with a Premier League player'), 'an acca over two leagues', ['PL', 'LL']);
+  /* Every leg on record is priced on likely minutes, a Premier League player's too. */
+  for (const [why, r, legs] of [['an acca with a Premier League player', row, [leg(0, { league: 'PL' }), leg(1), leg(2)]], ['a Premier League acca', { ...row, league: 'PL', matchday: 18 }, [leg(0, { league: null }), leg(1, { league: 'PL' })]]]) {
+    const c = await one('accaCard', S.accaRowSpec(r, legs, FOOT), why, { league: r.league });
+    c.has('A player\u2019s % is his chance of a card, allowing for his likely minutes.'); assert.ok(!c.all.includes(FULL) && !/Premier League:/.test(c.all), `${why} says ${FULL}`);
+  }
   for (const [status, pl, word] of [['won', 16.76, 'WON'], ['lost', -0.5, 'LOST']]) {
     (await one('accaCard', S.accaRowSpec({ ...row, status, pl }, [leg(0, { carded: status === 'won' }), leg(1, { carded: true })], FOOT), status)).has(word, status === 'won' ? '+\u00a316.76' : '\u2212\u00a30.50', status === 'won' ? 'RETURNED' : 'WOULD HAVE RETURNED');
   }
@@ -384,13 +388,17 @@ assert.ok(!/drawImage|new Image|crossOrigin/.test(read('assets/share.js')), 'a c
   next(1305, 'EEE', 'BBB', '2027-01-10T14:00:00Z', 'NS', 'Cal Low');
   next(1306, 'GGG', 'AAA', '2027-01-10T16:00:00Z', 'PST', 'Dan Off');
   const REC = { 'Ann High': 5, 'Bea High': 4.5, 'Cal Low': 3, 'Z Played': 6, 'Z Live': 6, 'Dan Off': 6 };
+  /* Who is out is the feed's word, match by match, not a flag on the player. */
+  const OUT = [1302, 1303, 1304, 1305].map((fx) => { const f = fixtures.find((x) => x.id === fx); return { c: f.a, n: `${f.a} Hurt`, type: 'Missing Fixture', reason: 'Knock', fx }; });
+  let asked = 0;
   const make = (league, more = {}) => S.leagueCards({
     C, CC: K, league, seasonLabel: 'Test League 2026-27', roundWord: 'Matchday', clubBy, palette: {}, fixtures, fxstats, now,
     price: (fx) => ({
       fx, m: { expected: 4.2, expectedHome: 2.1, expectedAway: 2.1, over: { 3.5: 0.6, 4.5: 0.4, 5.5: 0.2 }, bothCarded: 0.7, xi: false },
       ref: { appointed: true, name: `${fx.ref[0]} Short`, ref: { n: `${fx.ref[0]} Short`, ypg: REC[fx.ref], sl: 4, matches: 12 } },
-      home: { top: [{ p: { n: `${fx.h} Booker`, c: fx.h }, prob: fx.id / 5000 }] }, away: { top: [{ p: { n: `${fx.a} Hurt`, c: fx.a, inj: true }, prob: 0.9 }] }
-    }), ...more
+      home: { top: [{ p: { n: `${fx.h} Booker`, c: fx.h }, prob: fx.id / 5000 }] }, away: { top: [{ p: { n: `${fx.a} Hurt`, c: fx.a }, prob: 0.9 }] }
+    }),
+    squadOf: (c) => [{ n: `${c} Booker`, c }, { n: `${c} Hurt`, c }], injuries: () => OUT, loadInjuries: () => { asked++; return Promise.resolve(); }, ...more
   });
   const LL = make('LL'), ids = (code) => fixtures.filter((f) => f.id === code)[0];
   const round = LL.round(13), board = LL.board(13), refs = LL.refs(13), match = LL.match(ids(1303)), sheet = LL.sheet(ids(1303));
@@ -419,6 +427,34 @@ assert.ok(!/drawImage|new Image|crossOrigin/.test(read('assets/share.js')), 'a c
   assert.equal(match.spec.when, 'Sat 9 Jan, 15:00'); assert.match(match.spec.corners.total, /^\d+\.\d$/);
   assert.equal(make('EFLC').match(ids(1303)).spec.corners.note, 'Championship corners: not tested');
   assert.equal(LL.match(ids(1302)).spec.meta.warning, 'Kicked off. These numbers do not use the live match.');
+  { /* The list of who is out is big, so it is asked for when a card is drawn and
+       not before, and the card is drawn from what came. */
+    asked = 0; let list = null; const got = {};
+    const L2 = make('LL', { injuries: () => list, loadInjuries: () => { asked++; list = OUT; return Promise.resolve(); } });
+    const three_ = { match: L2.match(ids(1303)), sheet: L2.sheet(ids(1303)), board: L2.board(13) }, rest = [L2.round(13), L2.refs(13)];
+    assert.equal(asked, 0, 'the list of who is out is loaded before a button is pressed');
+    for (const m of rest) await m.draw(); assert.equal(asked, 0, 'a card with no players loads the list of who is out');
+    for (const [n, m] of Object.entries(three_)) { drawn.length = 0; list = null; assert.ok(await m.draw()); got[n] = drawn.map((x) => x.t).join(' | '); }
+    assert.equal(asked, 3); assert.ok(/GGG Hurt[\s\S]*OUT/.test(got.match) && /GGG Hurt \(OUT\)/.test(got.sheet) && !/Hurt/.test(got.board), `a card does not know who is out: ${JSON.stringify(got)}`);
+    /* No list, no card: a picture that says nobody is out would be wrong. */
+    const lost = make('LL', { injuries: () => null, loadInjuries: () => Promise.reject(new Error('offline')) });
+    await assert.rejects(lost.match(ids(1303)).draw(), (e) => e.say === 'We could not load who is out. Try again in a minute.');
+    /* And if everyone left is out, it says so instead. */
+    const gone = make('LL', { injuries: () => OUT.concat(OUT.map((o) => ({ ...o, n: o.n.replace(o.c, fixtures.find((x) => x.id === o.fx).h).replace('Hurt', 'Booker'), c: fixtures.find((x) => x.id === o.fx).h }))) });
+    assert.equal(gone.board(13), 'No players to show for this round yet.');
+  }
+  { /* The file itself: fetched once, for the league asked for. */
+    const box = vm.createContext({ console, setTimeout, clearTimeout, Promise, Date }), tags = []; box.window = box; box.globalThis = box;
+    box.document = { createElement: () => ({}), head: { appendChild: (t) => tags.push(t) } };
+    vm.runInContext(readFileSync(join(root, 'assets', 'share.js'), 'utf8'), box);
+    const P = box.PLDShare; assert.equal(P.injuriesOf('EFLC'), null);
+    const a = P.loadInjuries('EFLC'), b = P.loadInjuries('EFLC'); assert.deepEqual(tags.map((t) => t.src), ['/data/eflc_injuries.js']);
+    vm.runInContext('const EFLC_INJURIES = [{ n: "A" }];', box); tags[0].onload(); await a; await b; assert.equal(P.injuriesOf('EFLC').length, 1);
+    await P.loadInjuries('EFLC'); assert.equal(tags.length, 1, 'the list is fetched again for every card');
+    const bad = P.loadInjuries('PL'); tags[1].onerror(); await assert.rejects(bad); P.loadInjuries('PL'); assert.equal(tags.length, 3, 'a list that failed is never tried again');
+  }
+  /* An older core.js cannot work these out, so the page leaves its cards out. */
+  for (const n of ['resultsTo', 'squadStatus']) { const c = { ...C }; delete c[n]; assert.equal(make('LL', { C: c }), null, `cards with no ${n}`); }
   /* No card, and why. */
   const words = 'This match has finished.', off = 'This match is off.';
   assert.deepEqual([LL.match(ids(1301)), LL.match(ids(1306)), LL.sheet(ids(1306)), LL.match(undefined)], [words, off, off, 'No match to share.']);

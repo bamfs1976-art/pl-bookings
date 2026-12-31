@@ -1816,6 +1816,9 @@
     fixtures: FIXTURES,
     fxstats: typeof SERIEA_FXSTATS !== 'undefined' ? SERIEA_FXSTATS : null,
     price: priceFixture,
+    /* The team sheets. Who is out comes from the injuries file, which
+       assets/share.js loads when a card is made. */
+    sheets: XI_SHEETS,
     squadOf: function (short) { return SERIEA_PLAYERS.filter(function (p) { return p.c === short; }); },
     h2hRows: h2hRowsFor,
     recentFor: function (short) { return recentCards(short, 5); },
@@ -1828,7 +1831,8 @@
     btn.textContent = on ? 'Building…' : btn.dataset.label;
   }
 
-  /* The cards for this page, or null when share.js is missing. */
+  /* The cards for this page, or null when share.js is missing, or when it or
+     core.js is the last release's, which a browser keeps for five minutes. */
   var CARDS = S && S.leagueCards && SHARE_CTX.CC ? S.leagueCards(SHARE_CTX) : null;
   /* One card to the reader, or the words for why there is none. */
   function sendCard(card, btn) {
@@ -1836,7 +1840,7 @@
     shareBusy(btn, true);
     card.draw()
       .then(function (b) { S.download(b, card.file); })
-      .catch(function (e) { console.error(e); })
+      .catch(function (e) { console.error(e); toastLite((e && e.say) || 'Could not make that card. Try again.'); })
       .then(function () { shareBusy(btn, false); });
   }
   function fixtureOf(id) { return FIXTURES.filter(function (f) { return String(f.id) === String(id); })[0]; }
@@ -1922,7 +1926,9 @@
       season: SHARE_CTX.seasonLabel, rows: rows, fixtures: FIXTURES,
       fxstats: typeof SERIEA_FXSTATS !== 'undefined' ? SERIEA_FXSTATS : {}, clubName: names
     });
-    window.PLDStatPack.open({ pack: pack, C: C });
+    /* An older statpack.js, for five minutes after a release, cannot open this. */
+    try { window.PLDStatPack.open({ pack: pack, C: C }); }
+    catch (e) { console.error(e); toastLite('This page was updated a moment ago. Reload it in five minutes to get the pack.'); }
   }
 
   /* TWO GRIDS DRAW THE SAME CARD, SO BOTH NEED THE SAME WIRING. fixtureCard()
@@ -2072,10 +2078,23 @@
       .catch(function (e) { console.warn(e); });
   }
   function toastLite(msg) {
-    var n = $('#csvNote'); if (!n) return;
+    var n = $('#csvNote');
+    /* That line is on the Players tab. Pressed on another tab, the words go at
+       the foot of the screen instead, or nobody sees them. */
+    if (!n || n.closest('[hidden]')) {
+      n = $('#liteToast');
+      if (!n) {
+        n = document.createElement('div');
+        n.id = 'liteToast'; n.setAttribute('role', 'status');
+        n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;z-index:60;width:fit-content;max-width:480px;margin:0 auto;'
+          + 'padding:9px 16px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:600;text-align:center';
+        document.body.appendChild(n);
+      }
+      n.hidden = false;
+    }
     n.textContent = msg;
     clearTimeout(toastLite._t);
-    toastLite._t = setTimeout(function () { n.textContent = ''; }, 4000);
+    toastLite._t = setTimeout(function () { n.textContent = ''; if (n.id === 'liteToast') n.hidden = true; }, 5000);
   }
 
   var LEAGUE_SLUG = 'seriea-bookings';

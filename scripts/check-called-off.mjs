@@ -197,6 +197,9 @@ function deskPage(desk, rows, accas) {
   ctx.window = { CornersCore: CC, PLDStatPack: { open: (o) => { got.pack = o.pack; } } };
   /* One match already played, with its corners. It is not in the round. */
   ctx.FIXTURES.push({ id: 900, h: 'AAA', a: 'BBB', r: 1, st: 'FT', d: '2026-12-19T15:00:00+00:00' });
+  /* The squads: the players the rows name. */
+  const squad = rows.flatMap((r) => [['home', 'h'], ['away', 'a']].flatMap(([k, c]) => ((r[k] || {}).top || []).map((t) => ({ ...t.p, c: r.fx[c] }))));
+  for (const n of ['EFLC', 'LALIGA', 'SERIEA']) ctx[`${n}_PLAYERS`] = squad;
   for (const n of ['EFLC', 'LALIGA', 'SERIEA']) ctx[`${n}_FXSTATS`] = { 900: { AAA: { corners: 4 }, BBB: { corners: 5 } } };
   vm.createContext(ctx);
   const names_ = ['calledOff', 'playable', 'offerCards', 'openPack', 'nextRound', 'fixtureCard', 'renderMatchday', 'renderFixtures'];
