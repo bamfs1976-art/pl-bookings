@@ -982,7 +982,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
            cards drew four, so "Moderate under 30%" was doing duty for both the
            Moderate and Low rows and the reader had no way to tell them apart.
            The icon beside each is the one the row carries. -->
-      <span class="lk"><i style="background:var(--danger)"></i><b><span aria-hidden="true">◆</span> High</b> 50%+ chance of a card</span>
+      <span class="lk"><i style="background:var(--danger)"></i><b><span aria-hidden="true">◆</span> High</b> 50%+ chance of a card if he plays the full match</span>
       <span class="lk"><i style="background:var(--warn)"></i><b><span aria-hidden="true">▲</span> Watch</b> 30&ndash;50%</span>
       <span class="lk"><i style="background:var(--text-2)"></i><b><span aria-hidden="true">■</span> Moderate</b> 18&ndash;30%</span>
       <span class="lk"><i style="background:var(--text-3)"></i><b><span aria-hidden="true">·</span> Low</b> under 18%</span>
@@ -1219,7 +1219,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
     </div>
     <p class="faint" id="dkNote" style="font-size:.8rem;margin:0 0 .8rem"></p>
     <div id="dkSeason">
-    <p class="beginner-hint"><b>Risk</b> is a form score, higher means more cards and fouls. The <b>P(card)</b> column turns it into a match chance with fair odds — click a cell and paste a bookmaker's price to see if it's value. A grey dot means low sample (little football played), so treat it with caution.</p>
+    <p class="beginner-hint"><b>Risk</b> is a form score, higher means more cards and fouls. The <b>P(card)</b> column turns it into his chance of a card if he plays the full match, with fair odds — click a cell and paste a bookmaker's price to see if it's value. A grey dot means low sample (little football played), so treat it with caution.</p>
     <div id="suspWatch" class="surface" style="border-radius:12px;padding:.8rem 1rem;margin-bottom:.8rem" hidden></div>
     <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.8rem">
       <input id="search" type="search" placeholder="Search player" aria-label="Search player" style="flex:1;min-width:160px">
@@ -1254,12 +1254,12 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
           <th scope="col" style="text-align:right;padding:.6rem .4rem"><button data-sort="y" type="button">YC/90</button></th>
           <th scope="col" style="text-align:right;padding:.6rem .4rem"><button data-sort="f" type="button">Fouls/90</button></th>
           <th scope="col" style="text-align:right;padding:.6rem .6rem"><button data-sort="r" type="button">Risk</button></th>
-          <th scope="col" style="text-align:right;padding:.6rem .6rem" title="Model-implied chance of a card in a match, and the fair decimal odds"><button data-sort="ip" type="button">P(card)</button></th>
+          <th scope="col" style="text-align:right;padding:.6rem .6rem" title="Model-implied chance of a card if he plays the full match, and the fair decimal odds"><button data-sort="ip" type="button">P(card)</button></th>
         </tr></thead>
         <tbody id="playerRows"></tbody>
       </table>
     </div>
-    <p class="faint" style="font-size:.78rem;margin-top:.6rem">Risk = yellow rate per 90 weighted double plus fouls per 90, from 2026-27 form (2025-26 Championship form for players marked EFL). P(card) is the model-implied chance of a booking in a match with its fair decimal odds — click it to compare a bookmaker price (an estimate, see the Guide). The EFL chip marks a player rated on Championship form, mostly at the three promoted clubs, and the <em>new</em> chip one with no stored card rate: risk and the per-90 rates show dashes until a live rate arrives, but P(card) still shows a figure, based on the average for the position and any earlier record the desk holds. Low sample is under 450 minutes.</p>
+    <p class="faint" style="font-size:.78rem;margin-top:.6rem">Risk = yellow rate per 90 weighted double plus fouls per 90, from 2026-27 form (2025-26 Championship form for players marked EFL). P(card) is the model-implied chance of a booking if he plays the full match, with its fair decimal odds — click it to compare a bookmaker price (an estimate, see the Guide). The EFL chip marks a player rated on Championship form, mostly at the three promoted clubs, and the <em>new</em> chip one with no stored card rate: risk and the per-90 rates show dashes until a live rate arrives, but P(card) still shows a figure, based on the average for the position and any earlier record the desk holds. Low sample is under 450 minutes.</p>
     </div>
     <div id="dkValue" hidden></div>
     <div id="dkScreener" hidden>
@@ -1283,7 +1283,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
     </div>
     <p class="scr-count" id="scrCount" role="status" aria-live="polite"></p>
     <div id="scrTable"></div>
-    <p class="faint" style="font-size:.78rem;margin-top:.6rem"><b>Risk</b> = yellows per 90 &times; 2 + fouls per 90, unchanged. <b>Venue H/A</b> is the same player&rsquo;s card chance at home and away, venue factor only — sorted on the spread between them. <b>Conviction</b> (0&ndash;100) is how much evidence sits behind the rate, from minutes played and whether they were Premier League minutes: it is not how high the risk is, and a high risk with low conviction is the row to be careful with. <b>P(card)</b> prices his next fixture where one is known, referee included once the official is assigned. Nothing here is a pick until the lineup is confirmed.</p>
+    <p class="faint" style="font-size:.78rem;margin-top:.6rem"><b>Risk</b> = yellows per 90 &times; 2 + fouls per 90, unchanged. <b>Venue H/A</b> is the same player&rsquo;s card chance at home and away, venue factor only — sorted on the spread between them. <b>Conviction</b> (0&ndash;100) is how much evidence sits behind the rate, from minutes played and whether they were Premier League minutes: it is not how high the risk is, and a high risk with low conviction is the row to be careful with. <b>P(card)</b> is his chance of a card if he plays the full match. It prices his next fixture where one is known, referee included once the official is assigned. Nothing here is a pick until the lineup is confirmed.</p>
     </div>
     <div id="dkAll" hidden>
     <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.8rem">
@@ -1472,7 +1472,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
       <p class="surface-2" style="padding:.6rem .8rem;border-radius:8px;font-family:monospace;font-size:.85rem">risk = yellow cards per 90 &times; 2 + fouls committed per 90</p>
       <p>Yellow rate is weighted double because the bet pays on cards, not fouls. Fouls per 90 carries the volume signal, the players who keep giving the referee a decision. Both are 2026-27 rates; players marked EFL carry 2025-26 Championship rates. Players under 450 minutes are flagged low sample.</p>
       <h3>Implied probability and value</h3>
-      <p>The desk turns form into a model-implied chance of the player being carded in a match. The league base booking rate is total yellows per player-match (about <span id="guideBaseRate">—</span>% here). The <strong>P(card)</strong> column shows the probability and its fair decimal odds (1 ÷ probability); click it to paste a bookmaker's price and see the edge, (odds × probability − 1). Positive edge means the price pays more than the model thinks the chance is worth.</p>
+      <p>The desk turns form into a model-implied chance of the player being carded if he plays the full match. The league base booking rate is total yellows per player-match (about <span id="guideBaseRate">—</span>% here). The <strong>P(card)</strong> column shows the probability and its fair decimal odds (1 ÷ probability); click it to paste a bookmaker's price and see the edge, (odds × probability − 1). Positive edge means the price pays more than the model thinks the chance is worth.</p>
       <p>The model (v2) does three things a naive score doesn't: it <strong>shrinks</strong> each player's per-90 rates toward the position average by how many minutes they've actually played (so one card in a few appearances doesn't read as an elite booker); it reads the shrunk yellow rate as his <strong>chance of a booking in a full match</strong> (a player is booked at most once a match, a second yellow being a red), spread over the minutes he is expected to play, and per fixture shifts that on the <strong>log-odds scale</strong> for the referee and derby (multiplying the odds, not the probability, so a strict ref lifts a 72% pick to ~77% rather than an implausible 94%); and it forecasts <strong>fouls</strong> directly — expected fouls and over/under lines from a Negative-Binomial count model, with a mechanistic fouls→card cross-check on each player's profile. The <strong>Model track record</strong> card scores the model out of sample (Brier, log-loss) against a base-rate baseline. Full write-up: <code>docs/modelling-review.md</code>. Still an estimate for research, not a market price.</p>
       <p>Every price you type into a P(card) cell is now <strong>kept</strong> — in this browser only, and discarded after a week — and plotted on the <strong>Value</strong> view of the Players panel: the chance the price implies across, our model up. On the diagonal the two agree. The shaded band beneath it is roughly the bookmaker's margin, and a point sitting in it beats his opinion but not his cut, so it does not pay. There is no odds feed here, so the chart only ever shows prices you entered yourself, and a single price cannot have its margin removed properly — that needs both sides of the market, which nobody publishes. The band is an assumption, not a measurement.</p>
       <p>Be honest with it: this is a season-average <em>estimate</em> from form data, not a market price. It knows nothing about a specific matchup beyond the risk score, referees and derbies adjust fixture heat but not this per-player number, and bookmaker odds carry margin. Use the edge as a screen for further research, never as a guarantee.</p>
@@ -1484,7 +1484,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
       <p>The desk pulls the official FPL feed through its own proxy: the 2026-27 schedule for the Fixtures tab, each player's live yellow and red card count, and availability flags (injured, suspended, doubtful). Once a player has 450 minutes of 2026-27 football, his yellow rate in the risk score switches from the stored rate to the live rate — rows carry a green dot when live rates are in use. If the feed is unreachable the desk falls back to the stored form and says so in the top bar. Player photos are the official cutouts from the same FPL feed; a player without one (pre-season, or unmatched) simply shows his club crest.</p>
       <h3>Team card markets — total cards and both teams carded</h3>
       <p>Each fixture card carries a market strip: <strong>EXP CARDS</strong> (the expected total in the match), <strong>O3.5</strong> and <strong>O4.5</strong> (the chance of 4+ and 5+ cards) and <strong>BTC</strong> (both teams carded — each side picks up at least one). These are the liquid card markets, and they fall out of the per-player numbers the desk already computes: every rated available player is one coin-flip with his own probability, so the match total follows a <em>Poisson-binomial</em> distribution, which has an exact answer — no simulation involved.</p>
-      <p>One correction matters. A player's percentage is his chance of a card <em>if he plays the full 90</em>, so simply adding up a 25-man squad would price a match with 50 players on the pitch — it returns about 9 expected cards instead of 4. Each player is therefore weighted by the share of his side's minutes he actually takes, scaled to an eleven. Across all 380 possible pairings in the shipped data the model averages <strong>3.5 cards a match</strong>, against the 3.76 the free match records show the division actually produced (3.64 yellows plus 0.12 reds) — so it runs about 8% conservative, the same direction and size as the Championship and La Liga desks, which is what makes the three comparable on <a href="/matches">today’s matches</a>. It prices away sides above home sides, which is the right direction.</p>
+      <p>One correction matters. A player's percentage is his chance of a card <em>if he plays the full 90</em>, which is higher than the figure on the other pages and on the share cards, where his likely playing time is allowed for. So simply adding up a 25-man squad would price a match with 50 players on the pitch — it returns about 9 expected cards instead of 4. Each player is therefore weighted by the share of his side's minutes he actually takes, scaled to an eleven. Across all 380 possible pairings in the shipped data the model averages <strong>3.5 cards a match</strong>, against the 3.76 the free match records show the division actually produced (3.64 yellows plus 0.12 reds) — so it runs about 8% conservative, the same direction and size as the Championship and La Liga desks, which is what makes the three comparable on <a href="/matches">today’s matches</a>. It prices away sides above home sides, which is the right direction.</p>
       <p>The honest limit: the maths assumes players are booked independently, and they are not — a flashpoint books two at once, and a referee losing control books five. That makes the extreme tails slightly thin, so treat O5.5 and above as a floor rather than a price. Fixtures with fewer than twelve rated players are marked <em>thin sample</em>.</p>
       <h3>Home and away</h3>
       <p>Away sides collect more cards than home sides, in every season on record. Booking heat and the <em>per-player</em> number both reflect that: a player is priced at <span class="num">×0.95</span> at home and <span class="num">×1.08</span> away, the factors carried over from the forecast pipeline. Across the league that opens a gap of about 0.2 cards a match between the two sides, which is the size the match record shows.</p>
@@ -2301,7 +2301,7 @@ function valueCell(p){
   const prob=pImp(p);
   if(prob==null) return `<td style="text-align:right;padding:.45rem .6rem"><span class="faint">—</span></td>`;
   const fair=PLDCore.fairOdds(prob);
-  return `<td style="text-align:right;padding:.45rem .6rem"><button class="val-btn" type="button" data-p="${prob}" data-pid="${esc(pKey(p))}" title="Model estimate of a card this match — click to check a bookmaker price" style="background:none;border:0;cursor:pointer;font:inherit;color:var(--text);padding:0;text-align:right"><span class="num" style="font-weight:700">${(prob*100).toFixed(0)}%</span><div class="faint num" style="font-size:.72rem">fair ${fair.toFixed(2)}</div></button></td>`;
+  return `<td style="text-align:right;padding:.45rem .6rem"><button class="val-btn" type="button" data-p="${prob}" data-pid="${esc(pKey(p))}" title="Model estimate of a card if he plays the full match — click to check a bookmaker price" style="background:none;border:0;cursor:pointer;font:inherit;color:var(--text);padding:0;text-align:right"><span class="num" style="font-weight:700">${(prob*100).toFixed(0)}%</span><div class="faint num" style="font-size:.72rem">fair ${fair.toFixed(2)}</div></button></td>`;
 }
 $("playerRows").addEventListener("click",e=>{
   const b=e.target.closest(".val-btn"); if(!b) return;
@@ -3141,7 +3141,7 @@ function openPlayerProfile(k){
   </div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.7rem">
     ${statCell("Risk",r==null?"—":r.toFixed(2),"yc/90 ×2 + f/90",riskColour(r))}
-    ${statCell("P(card)",pc==null?"—":(pc*100).toFixed(0)+"%",pc?"fair "+(1/pc).toFixed(2):"model estimate")}
+    ${statCell("P(card), full match",pc==null?"—":(pc*100).toFixed(0)+"%",pc?"fair "+(1/pc).toFixed(2):"model estimate")}
     ${statCell("Minutes",p.min,p.ls?"low sample":formOf(p))}
     ${statCell("Yellows",liveYC!=null?liveYC:(p.yc==null?"—":p.yc),liveYC!=null?"live 2026-27":formOf(p))}
     ${statCell("YC / 90",yEff(p)==null?"—":yEff(p).toFixed(2),p.liveRate?"live rate":formOf(p)+" rate")}
@@ -4356,11 +4356,28 @@ function suspFlagInline(p){
   if(t) return ` <span title="One booking from a ban (${p.live.yc}/${t.n} yellows this season)" style="color:var(--warn);font-weight:800;font-size:.66rem">⚠${p.live.yc}YC</span>`;
   return "";
 }
-/* everyone: with the players the live feed lists as out, for the share cards. */
-function gwCandidates(h,a,ref,derby,sim,gw,everyone){
+/* The minutes a player's share of a match comes from, as every other page has them:
+   PLDCore.shareMinutes. Not the live feed's, which the others do not have. */
+let PL_SHARE=null;
+function plShareMin(p){
+  if(!PL_SHARE) PL_SHARE=typeof PLDCore.shareMinutes==="function"?PLDCore.shareMinutes(PL_PLAYERS,PL_LEDGER):q=>q.min;
+  return PL_SHARE(p);
+}
+/* A man with no minutes this season is on no match list, unless both team sheets are
+   in and his has him. They are kept under our own number for the match. */
+function plPlays(p,h,a){
+  if(plShareMin(p)>0) return true;
+  const own=typeof PL_FIXTURES!=="undefined"&&PL_FIXTURES.find(x=>x.h===h&&x.a===a);
+  const rh=own&&rolesFor(own.id,h), ra=own&&rolesFor(own.id,a);
+  return !!(rh&&ra&&(p.c===h?rh:ra)[p.n]);
+}
+/* THIS PAGE'S OWN NUMBER: each player's chance of a card if he plays the full
+   match. Every list on this page shows it and says so. The share cards and the
+   text pack do not: see plPricedRow. */
+function gwCandidates(h,a,ref,derby,sim,gw){
   const s=sim===undefined?simFor(h,a):sim;
   return PL_PLAYERS
-    .filter(p=>(p.c===h||p.c===a)&&rEff(p)!=null&&pImp(p)!=null&&!p.ls&&(everyone||!(p.live&&"isu".includes(p.live.st))))
+    .filter(p=>(p.c===h||p.c===a)&&rEff(p)!=null&&pImp(p)!=null&&!p.ls&&!(p.live&&"isu".includes(p.live.st))&&plPlays(p,h,a))
     .map(p=>({p,prob:fixtureProb(p,ref,derby,p.c===h,s,p.c===h?a:h,gw)}))
     .filter(c=>c.prob!=null)
     .sort((x,y)=>y.prob-x.prob);
@@ -4405,7 +4422,7 @@ function plBoardSides(h,a,ref,derby,fid){
     return roles
       ? PLDCore.fillUnknownStarter(PLDCore.lambdasFromWeights(s.map(x=>x.prob),
           PLDCore.xiWeights(named,PLDCore.unknownStarters(roles))),named,roles,PLDCore.unlistedScale(roles,c,PL_PLAYERS))
-      : PLDCore.matchLambdas(s.map(x=>x.prob),s.map(x=>x.p.min));
+      : PLDCore.matchLambdas(s.map(x=>x.prob),s.map(x=>plShareMin(x.p)));
   };
   /* Computed ONCE and handed to both markets. Calling side() twice would price
      the cards and the points off two independent evaluations of the same
@@ -4454,7 +4471,7 @@ function teamFoulBoard(h,a){
   [h,a].forEach(c=>{
     const s=rated.filter(p=>p.c===c);
     if(!s.length) return;
-    const w=PLDCore.minuteWeights(s.map(p=>p.min));
+    const w=PLDCore.minuteWeights(s.map(plShareMin));
     s.forEach((p,i)=>{ const m=fEff(p)*(w[i]||0); if(m>0) mus.push(m); });
   });
   const dist=PLDCore.sumNegBin(mus,MODEL.nbFouls.dispersion);
@@ -4776,32 +4793,64 @@ function recentCards(short,n){
 /* The `priced` row the shared cards and the weekly stats pack read. `board` is null for a fixture with no rated players —
    early season, or a squad the join missed — and the row then carries the
    cards-against heat with no market numbers rather than refusing to build. */
+/* ONE PLAYER, ONE CHANCE. A card made here must give a player the chance the same
+   card has on /cards: his chance in this match, with his likely minutes allowed
+   for. So it comes from the same assets/plmodel.js, given the players as our files
+   have them, without this season's live rates or who the live feed has out. Each
+   row still carries this page's own player, for his form and his live status.
+   Kept for as long as the page is open: our files do not change under it. */
+let PL_CARD_MODEL=null;
+function plCardModel(){
+  if(!PL_CARD_MODEL) PL_CARD_MODEL=PLModel.create({
+    model:window.CARD_MODEL, sim:window.SIM_MODEL, refs:REFS, ledger:PL_LEDGER, magnet:opp=>plMagnet(opp).value,
+    players:PL_PLAYERS.map(p=>{
+      const q=Object.assign({},p,{row:p,liveRate:false,liveFouls:false});
+      ["live","yLive","rLive","fLive","fMinLive"].forEach(k=>{ delete q[k]; });
+      return q;
+    })
+  });
+  return PL_CARD_MODEL;
+}
+/* The priced row a share card or the text pack is made from. The totals are this
+   page's own board until both team sheets are in. Then the names come off the
+   sheets, so the totals and the words about the line-ups do too, from the same
+   board /cards uses. everyone: with the players the live feed lists as out, for the
+   share cards, which mark them. A team sheet is kept under the match's number in
+   our own fixture file, not the live feed's, so the match is looked up there. */
 function plPricedRow(f,M,everyone){
   M=M||fixtureMeta(f);
   if(!M) return null;
-  const {h,a,ref,rf,board,heat,sim,derby}=M;
-  const cands=gwCandidates(h,a,ref,derby,sim,undefined,everyone);
+  const {h,a,ref,rf,board,heat,derby}=M;
+  const own=typeof PL_FIXTURES!=="undefined"&&PL_FIXTURES.find(x=>x.h===h&&x.a===a);
+  const rh=own?rolesFor(own.id,h):null, ra=own?rolesFor(own.id,a):null;
+  const b=plCardModel().board(h,a,ref,derby,undefined,undefined,rh&&ra?{home:rh,away:ra}:null,f.event);
+  const m=b&&b.xi?b:board;
+  const side=k=>({ top:(b?b[k].all:[]).map(c=>({p:c.p.row,prob:c.prob}))
+    .filter(c=>everyone||!(c.p.live&&"isu".includes(c.p.live.st)))
+    .sort((x,y)=>y.prob-x.prob) });
   return {
+    inMatch:true,
     fx:{ id:f.id, h:h, a:a, r:f.event, d:f.kickoff_time },
-    m:board||{ expected:heat, over:{}, bothCarded:null, bothTwo:null },
+    m:m||{ expected:heat, over:{}, bothCarded:null, bothTwo:null },
     ref:{ ref:ref||null, name:ref?refNameFor(f.id,ref):null, appointed:!!ref&&refIsAppointed(f.id) },
     factor:rf,
-    home:{ top:cands.filter(c=>c.p.c===h) },
-    away:{ top:cands.filter(c=>c.p.c===a) }
+    home:side("home"),
+    away:side("away")
   };
 }
 
 /* THE WEEKLY STATS PACK for one gameweek: the rows above, plus the season's
    per-game averages from the feed's per-fixture counts (PL_FIXTURES and
-   PL_FXSTATS carry the same API-Football ids). Every price is this page's. */
+   PL_FXSTATS carry the same API-Football ids). */
 function openStatPack(gw){
   if(!LIVE||!window.PLDStatPack) return;
+  if(!(window.PLModel&&window.PLModel.IN_MATCH)){ toast("This page was updated a moment ago. Reload it in five minutes to get the pack"); return; }
   const rows=LIVE.fixtures.filter(f=>f.event===gw).map(f=>plPricedRow(f)).filter(Boolean);
   if(!rows.length){ toast("No fixtures to build a stats pack from"); return; }
   const names={}; Object.keys(CLUBMAP).forEach(k=>names[k]=clubName(k));
   const pack=PLDCore.statPack({
     league:"PL", leagueName:"Premier League", round:gw, roundWord:"Gameweek",
-    season:"Premier League "+SEASON, rows,
+    season:"Premier League "+SEASON, rows, inMatch:true,
     fixtures:typeof PL_FIXTURES!=="undefined"?PL_FIXTURES:[],
     fxstats:typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:{}, clubName:names
   });
@@ -4814,9 +4863,9 @@ function openStatPack(gw){
    reads the league's own fixture file, which has the match counts, so the live
    feed's round, kick-off and result are laid over that, matched by the two
    clubs. Made at each click, because the feed and the referees change. */
-/* Minutes after a release a browser can still hold the last core.js or share.js,
-   which cannot make these. */
-const SHEET_OK=typeof window!=="undefined"&&!!(window.PLDShare&&window.PLDShare.leagueCards&&window.CornersCore&&PLDCore.resultsTo&&PLDCore.squadStatus);
+/* Minutes after a release a browser can still hold the last core.js, share.js or
+   plmodel.js, which cannot make these. */
+const SHEET_OK=typeof window!=="undefined"&&!!(window.PLDShare&&window.PLDShare.leagueCards&&window.PLDShare.IN_MATCH&&window.PLModel&&window.PLModel.IN_MATCH&&window.CornersCore&&PLDCore.resultsTo&&PLDCore.squadStatus);
 const plReady=()=>SHEET_OK&&!!LIVE&&typeof PL_FIXTURES!=="undefined";
 function plFixtures(){
   const live={};
@@ -5187,7 +5236,8 @@ function fixtureCardHtml(f,opts){
     /* A REAL LIST. Four to forty sibling buttons with nothing grouping them is
        four to forty separate controls to a screen reader, with no "list of 12"
        to say how far this goes or where it ends. */
-    body='<ul class="cand-list" aria-label="Booking candidates, highest chance first">'
+    body='<p class="cand-basis faint">Chance of a card if he plays the full match. The share cards and the other pages allow for likely minutes, so theirs is lower.</p>'
+      +'<ul class="cand-list" aria-label="Booking candidates, highest chance if he plays the full match first">'
       +shown.map((c,i)=>'<li>'+candRowHtml(c,ref,opts.expanded&&i>=DEF_SHOW,f.id)+'</li>').join("")
       +'</ul>'
       /* The price check covers the candidates ON SCREEN, so it answers a
@@ -5449,7 +5499,8 @@ function renderWatchDash(){
     const dx=(sx==="booked"||sx==="sent-off")?1:0, dy=(sy==="booked"||sy==="sent-off")?1:0;
     return dx-dy;
   });
-  el.innerHTML='<ul class="cand-list" aria-label="Watchlist, highest booking chance first">'
+  el.innerHTML='<p class="cand-basis faint">Chance of a card if he plays the full match</p>'
+    +'<ul class="cand-list" aria-label="Watchlist, highest booking chance first">'
     +rows.map(({p,opp,ha,gw,ref,prob})=>{
     const col=prob>=0.50?"var(--danger)":prob>=0.30?"var(--warn)":"var(--text-2)";
     /* Settled here for the same reason as the candidate rows: this is the
@@ -5694,7 +5745,7 @@ function renderTargets(){
   const M=PLDTargets.MARKETS;
   const th=`<tr><th class="tg-l" scope="col">Score</th><th class="tg-l" scope="col">Match</th><th class="tg-l" scope="col">Lead angle</th>`
     +M.map(m=>`<th scope="col" title="${esc(m.label)}">${esc(m.short)}</th>`).join("")
-    +`<th class="tg-l" scope="col">Top booking</th></tr>`;
+    +`<th class="tg-l" scope="col" title="Chance of a card if he plays the full match">Top booking, full match</th></tr>`;
   const tr=rk.rows.map(r=>{
     const lead=r.angle&&r.score>50
       ? `<b>${esc(r.angle.label)}</b> <span class="mono">${tgPct(r.angle.p)}</span><div class="faint" style="font-size:.72rem">fair ${tgOdds(PLDTargets.fairOdds(r.angle.p))} · round avg ${tgPct(r.angle.mean)}</div>`
@@ -5985,7 +6036,7 @@ function gwTableHtml(fx){
     <caption class="visually-hidden">Every booking candidate in this gameweek, ${rows.length} rows</caption>
     <thead><tr>
       ${th("player","Player")}${th("team","Team")}${th("fx","Fixture")}
-      ${th("pos","Pos")}${th("prob","P(card)","num")}${th("conf","Confidence")}${th("ref","Referee")}
+      ${th("pos","Pos")}${th("prob","P(card), full match","num")}${th("conf","Confidence")}${th("ref","Referee")}
     </tr></thead><tbody>${rows.map(r=>{
       const sev=severity(r.prob);
       const rd=r.ref&&r.ref.ypg!=null?PLDRefPicker.delta(r.ref.ypg,REF_AVG_YPG):null;
@@ -6766,7 +6817,7 @@ if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostnam
 // ---- Glossary: plain-English definitions of the desk's terms ----
 const GLOSS=[
   ["Booking heat","A fixture's expected card total — every rated available player's own chance of being booked, added up, with the referee's card rate and any derby boost already in. The same number the Model detail panel calls Expected cards. Fixtures sort hottest to coolest by it; hot is 4.0 plus, warm 3.5 plus."],
-  ["Booking probability / P(card)","The model's chance that a player picks up a card in a given match. On This Gameweek it's fixture-aware (scaled by the referee, the derby list, the venue, the game state and the opponent's cards drawn); the Season table shows the pre-fixture season chance."],
+  ["Booking probability / P(card)","The model's chance that a player picks up a card if he plays the full match. The other pages and the share cards allow for his likely minutes, so their figure is lower. On This Gameweek it's fixture-aware (scaled by the referee, the derby list, the venue, the game state and the opponent's cards drawn); the Season table shows the pre-fixture season chance."],
   ["Fair odds","The price that exactly matches the model's probability — 1 ÷ P(card). A bookmaker paying more than this is, on the model's view, value."],
   ["Edge %","How much a bookmaker's price beats the model: (odds × probability − 1). Positive means the price pays more than the model thinks the chance is worth. A research screen, not a guarantee."],
   ["×factor","The referee multiplier on a fixture. A strict whistle lifts every candidate's booking chance; a lenient one lowers it. Shown on each fixture card once you assign the official."],
@@ -6776,7 +6827,7 @@ const GLOSS=[
   ["Derby boost","Recognised rivalry fixtures run hotter with the referee, so they get a booking-heat bump and a 🔥 chip."],
   ["Shrinkage","The model pulls each player's per-90 rates toward the position average by how few minutes they've played, so one card in a cameo doesn't read as elite-booker form."],
   ["Low sample","Under 450 minutes of football — too little to trust the rate fully. Flagged throughout; live rates take over per player at 450 minutes of 2026-27 football."],
-  ["EFL","A player whose rate comes from 2025-26 Championship form, mostly at the three promoted clubs (Coventry, Ipswich, Hull) — a rougher, different division — so the numbers are indicative rather than comparable."],
+  ["EFL","A player whose rate comes from 2025-26 Championship form, mostly at the three promoted clubs (Coventry, Ipswich, Hull) — a rougher, different division — so the numbers are indicative rather than comparable. His minutes there are not counted here once this season is under way. If he has not played since, he is not on a match's list."],
   ["new","A player with no stored card rate, listed so the squad is complete. Risk and the per-90 rates show dashes until a live rate arrives at 450 minutes of 2026-27 football, and the player sorts below anyone with a risk score. P(card) still shows a figure, based on the average for the position and any earlier record the desk holds. The low-sample tick box hides those under 450 minutes."]
 ];
 function openGloss(){
@@ -6842,7 +6893,7 @@ const TOUR_KEY="pl_desk_tour_seen_v2";
 const HINT_KEY="pl_desk_hint_seen_v1";
 const TOUR=[
   {sel:".gw-hero",title:"This Gameweek",body:"Your landing view. Fixtures are ranked hottest to coolest by booking heat, and the hero carries the gameweek, a deadline countdown and the model's live track record."},
-  {sel:".leaguebar",title:"Three leagues, and a combined view",body:"This desk is the Premier League. The same thing exists for the Championship and La Liga — same model, same numbers, so the percentages compare directly across all three. Today pulls every league playing on one date into a single list, with a share card across the lot and a whole-season calendar behind it."},
+  {sel:".leaguebar",title:"Four leagues, and a combined view",body:"This page is the Premier League. The Championship, La Liga and Serie A have one too, from the same model. The percentages here are for a player who plays the full match. The other pages allow for his likely minutes, so theirs are lower. Today puts every league playing on one date in a single list, with share cards and a whole-season calendar."},
   {sel:".fx-card",title:"Fixture cards",body:"Each match lists both sides' highest-risk players, banded High (50%+) and Watch (30–50%) by a fixture-aware booking probability. Assign the referee once appointments drop and every number scales to his whistle."},
   {sel:"#helpBtn",title:"Help whenever you need it",body:"Reopen this tour or the glossary here. New to card markets? The Beginner toggle adds a plain-English line to each view — flip to Expert once you know your way around."}
 ];

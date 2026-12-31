@@ -325,6 +325,19 @@ jobs:
       - name: Share cards for the day's referees, and the foot of the older cards
         run: node scripts/check-share-cards.mjs
 
+      # One player, one chance. A shared page, a card and the connector give a
+      # player's chance in this match, so the names add up to the match total in
+      # every league. The Premier League page's full-match figure says it is one.
+      - name: A player has one chance in a match, wherever it is shown
+        run: node scripts/check-one-basis.mjs
+
+      # Whose minutes are they. A man up from the Championship carries last
+      # season's minutes there. Once this season is under way his share of a match
+      # comes from this season's, so one who has not played is on no list and in no
+      # total, and no side is emptied while the squads turn over.
+      - name: A player's share of a match comes from this season's minutes
+        run: node scripts/check-moved-minutes.mjs
+
       # The referee factor: seven Premier League seasons walked forward. It is
       # priced by decision while it underperforms "no factor"; this fails the
       # day that changes, so the Methodology note cannot go stale.

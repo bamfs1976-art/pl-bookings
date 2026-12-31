@@ -229,21 +229,23 @@ ok('a page beside an older core.js still prices');
 /* The Premier League board Today uses, and the connector. Both need a fitted
    model or a data file to run end to end, so their one shared line is run and
    the rest is read. */
+let plGot;
 {
   const src = read('assets/plmodel.js');
   const body = src.match(/var side = function \(c, r\) \{[\s\S]*?\n {6}\};/);
   assert.ok(body, 'plmodel.board has no side()');
   const box = { C, PLAYERS: LEAGUE, cands: SQUAD.map((p) => ({ p, prob: p.prob })), UNK };
   vm.createContext(box);
-  same(vm.runInContext(`${body[0]} side('AAA', UNK)`, box), plWant, 'plmodel.js');
+  same(plGot = vm.runInContext(`${body[0]} side('AAA', UNK)`, box), plWant, 'plmodel.js');
 }
 {
   const { _sideChances, _starting } = await import('../netlify/lib/desk.mjs');
-  same(_sideChances(true, SQUAD.map((p) => ({ p, prob: p.prob })), UNK, SCALE), plWant, 'the connector, Premier League');
+  /* The board's own chances, minutes and the starter we do not list included: neither is counted twice. */
+  same(_sideChances({ ps: plGot, rows: SQUAD.map((p, i) => ({ p, prob: plGot[i] })) }, UNK, SCALE), plWant, 'the connector, Premier League');
   const sure = roles('Sam Other', ['Sam Other', 'Reece Hart'], ['Reece Hart']);
   assert.deepEqual(['Sam Other', 'Reece Hart', 'Not Named'].map((n) => _starting(sure, n)), [true, false, false]);
   assert.deepEqual([TEN[0], 'Reece Hart', 'Not Named'].map((n) => _starting(UNK, n)), [true, false, null]);
-  same(_sideChances(false, SQUAD.map((p, i) => ({ p, prob: lamWant[i] })), UNK, SCALE), lamWant, 'the connector');
+  same(_sideChances({ rows: SQUAD.map((p, i) => ({ p, prob: lamWant[i] })) }, UNK, SCALE), lamWant, 'the connector');
   assert.equal(read('netlify/lib/desk.mjs').split('C.unlistedScale(').length, 3, 'the connector\'s board does not ask whether he is the keeper');
   /* Nobody it offers is missing from that sheet. The ordinary case is unchanged. */
   const { _splitOut } = await import('../netlify/lib/desk.mjs');

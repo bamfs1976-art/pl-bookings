@@ -1,0 +1,202 @@
+#!/usr/bin/env node
+/* Whose minutes are they? A Premier League squad row marked EFL carries LAST
+ * season's Championship minutes, and his share of a match was read off them as
+ * if they were this season's. So a man who has not played all season, or has
+ * left, took a full share of his side's cards, and his chance was on the lists.
+ *
+ * Every squad, record and team sheet here is made up.
+ *
+ *     node scripts/check-moved-minutes.mjs
+ */
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (f) => readFileSync(join(root, f), 'utf8');
+const need = createRequire(import.meta.url);
+const C = globalThis.PLDCore = need('../assets/core.js');
+need('../assets/plmodel.js');
+const PLModel = globalThis.PLModel;
+const near = (a, b, why, by = 1e-12) => assert.ok(Math.abs(a - b) <= by, `${why}: ${a}, not ${b}`);
+const ok = (t) => console.log('  ok  ' + t);
+const plain = (x) => JSON.parse(JSON.stringify(x));
+const lift = (page, name, pad) => {
+  const src = read(page), at = src.indexOf(`\n${pad}function ${name}(`);
+  assert.ok(at >= 0, `${page} has lost ${name}`);
+  const one = src.slice(at + 1, src.indexOf('\n', at + 1));
+  return /\}\s*$/.test(one) ? `\n${one}\n` : src.slice(at, src.indexOf(`\n${pad}}\n`, at) + pad.length + 3);
+};
+const today = (...names) => names.map((n) => lift('today.html', n, '  ')).join('');
+const pl = (...names) => names.map((n) => lift('index.html', n, '')).join('');
+
+/* ---- the made-up league ---------------------------------------------------- */
+/* Twelve rounds in. AAA has fourteen men on this season's minutes and three who
+   came up from the division below: None has not played, Some has played a
+   little, and Unknown has played but nobody wrote down for how long. */
+const WORDS = ['Ash', 'Birch', 'Cedar', 'Dogwood', 'Elm', 'Fir', 'Gorse', 'Hazel', 'Ivy', 'Juniper', 'Kapok', 'Larch', 'Maple', 'Oak'];
+const called = (c, i) => `${c[0]}. ${WORDS[i]}${c.toLowerCase()}`;
+const POS = ['GK', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'DF', 'MF', 'FW', 'DF', 'MF'];
+const man = (c, i, more) => ({ n: called(c, i), c, p: POS[i % 14], min: 1080 - i * 60, yc: 1 + (i % 4), y: 0.1 + i * 0.01, f: 1, fw: 1, r: 1.2, ls: false, b: 'PL', lyc: 0, ph: `https://x.test/players/${c === 'AAA' ? 100 + i : 200 + i}.png`, ...more });
+const up = (c, w, id, more) => ({ n: `${c[0]}. ${w}`, c, p: 'MF', min: 2500, yc: 9, y: 0.32, f: 2, fw: 1, r: 2.6, ls: false, b: 'EFL', lyc: 0, ph: `https://x.test/players/${id}.png`, ...more });
+const eleven = (c, n = 14) => Array.from({ length: n }, (_, i) => man(c, i));
+const NONE = up('AAA', 'None', 901), SOME = up('AAA', 'Some', 902), UNKNOWN = up('AAA', 'Unknown', 903);
+const PLAYERS = [...eleven('AAA'), NONE, SOME, UNKNOWN, ...eleven('BBB')];
+const LEDGER = { season: '2030-31', rounds: 12, players: [], form: { 'AAA|A. Some': '000', 'AAA|A. Unknown': '00' }, apps: [
+  { c: 'AAA', n: 'Aaron Some', r: [3, 9, 11], f: [0, 0, 0], m: [null, 30, 20], id: 902 },
+  { c: 'AAA', n: 'Abel Unknown', r: [2, 4], f: [0, 0], m: [null, null], id: 903 },
+  /* The same man's games for another club are not a share of this one's. */
+  { c: 'BBB', n: 'Aaron Some', r: [1], f: [0], m: [90], id: 902 }] };
+const REF = { n: 'R. Whistle', ypg: 4.4, cpf: 0.19, matches: 9, red: 0.1 }, REFS = [REF, { n: 'S. Mild', ypg: 3.1, cpf: 0.14, matches: 9, red: 0.05 }];
+const FX = { id: 7, h: 'AAA', a: 'BBB', r: 13, d: '2031-02-01T15:00:00Z', st: 'NS', ref: REF.n };
+const MODEL = { shrink: { ycMean: {}, ycLeague: 0.18, foulMean: {}, foulLeague: 1.1, strengthMatches: 6 }, nbFouls: { dispersion: 4 } };
+const first = (c, from, to) => Array.from({ length: to - from }, (_, i) => called(c, from + i));
+const SHEET = { 7: { AAA: { start: [...first('AAA', 0, 10), 'A. None'], sub: first('AAA', 10, 13) }, BBB: { start: first('BBB', 0, 11), sub: first('BBB', 11, 14) } } };
+const names = (c) => PLAYERS.filter((p) => p.c === c).map((p) => p.n);
+const ROLES = { home: C.lineupRoles(SHEET[7].AAA, names('AAA')), away: C.lineupRoles(SHEET[7].BBB, names('BBB')) };
+assert.equal(ROLES.home['A. None'], 'start', 'the made-up sheet does not name him');
+const maker = (o = {}) => PLModel.create({ model: MODEL, sim: null, refs: REFS, players: PLAYERS, magnet: () => 1, ledger: LEDGER, ...o });
+const boardOf = (M, roles) => M.board('AAA', 'BBB', REF, false, undefined, undefined, roles || null, 13);
+const who = (rows) => rows.map((r) => r.p.n);
+
+/* ---- 1. the minutes -------------------------------------------------------- */
+{
+  assert.equal(typeof C.shareMinutes, 'function', 'core.js cannot say whose minutes they are');
+  const of = (players, ledger) => { const f = C.shareMinutes(players, ledger); return (p) => f(p); };
+  const now = of(PLAYERS, LEDGER);
+  assert.deepEqual([NONE, SOME, UNKNOWN].map(now), [0, 50, 0], 'none, some and unknown minutes this season');
+  for (const p of PLAYERS) if (p.b === 'PL') assert.equal(now(p), p.min, `${p.n} has this season's minutes already`);
+  /* The live feed is on one page only. */
+  assert.equal(now({ ...NONE, sm: 400, live: { min: 700, yc: 3, st: 'a' }, liveRate: true }), 0, 'the live feed moves his share, so /pl and /cards differ');
+  assert.equal(now({ ...NONE, ph: null }), 0, 'no number to look him up by');
+
+  /* THE START OF THE SEASON. Until the squads turn over to this season's record,
+     after about six rounds, every row in the file is last season's. */
+  const early = PLAYERS.map((p) => (p.b === 'PL' ? { ...p, min: p.min * 3 } : p));
+  for (const rounds of [0, 1, 3, 5, 6]) {
+    const f = of(early, { ...LEDGER, rounds });
+    assert.deepEqual(early.map(f), early.map((p) => p.min), `round ${rounds}: this season's games are set against last season's`);
+  }
+  for (const L of [null, undefined, {}, { rounds: 0 }]) assert.deepEqual(PLAYERS.map(of(PLAYERS, L)), PLAYERS.map((p) => p.min), 'with no record of this season his minutes are taken from him');
+  /* Hardly anybody's minutes in the file, and no round played: still last season's. */
+  const few = PLAYERS.map((p) => (p.b === 'PL' ? { ...p, min: 90 } : p));
+  assert.equal(of(few, { ...LEDGER, rounds: 0 })(NONE), 2500, 'his minutes are taken from him before a ball is kicked');
+  /* The day the squads turn over, and the last day of a season. */
+  for (const [rounds, most] of [[6, 540], [7, 540], [6, 630], [38, 3420]]) {
+    const t = PLAYERS.map((p) => (p.b === 'PL' ? { ...p, min: Math.round(p.min / 1080 * most) } : p));
+    assert.equal(of(t, { ...LEDGER, rounds })(NONE), 0, `round ${rounds}, busiest man ${most}: last season's minutes are still used`);
+  }
+
+  /* A SIDE IS NEVER EMPTIED. A promoted club with ten men on this season's
+     minutes cannot be read off them, so all its men stay on one record. */
+  const thin = (n) => [...eleven('CCC', n), ...Array.from({ length: 12 }, (_, i) => up('CCC', `Up${i}`, 950 + i)), ...eleven('BBB')];
+  const kept = thin(10), turned = thin(11);
+  assert.deepEqual(kept.map(of(kept, LEDGER)), kept.map((p) => p.min), 'a side is emptied');
+  assert.ok(turned.filter((p) => p.b === 'EFL').every((p) => of(turned, LEDGER)(p) === 0), 'a club with eleven men on this season\'s minutes still uses last season\'s');
+}
+ok('his minutes are this season\'s once the squads are, last season\'s before that, and no side is emptied');
+
+/* ---- 2. the shared model --------------------------------------------------- */
+const without = PLAYERS.filter((p) => p !== NONE && p !== UNKNOWN).map((p) => (p === SOME ? { ...p, share: 50 } : p));
+{
+  const M = maker(), b = boardOf(M);
+  assert.deepEqual(who(b.home.all).filter((n) => /None|Unknown/.test(n)), [], 'a man with no minutes this season is on the list');
+  assert.ok(who(b.home.all).includes('A. Some'), 'a man who has played a little has gone');
+  /* Worked out here: the same chances, over the minutes there are. */
+  const c = M.candidates('AAA', 'BBB', REF, false, undefined, 13), mine = c.filter((x) => x.p.c === 'AAA' && x.p !== NONE && x.p !== UNKNOWN);
+  const want = C.matchLambdas(mine.map((x) => x.prob), mine.map((x) => (x.p === SOME ? 50 : x.p.min)));
+  assert.deepEqual(plain(b.home.ps), want, 'the home chances');
+  assert.deepEqual(b.home.all.map((r) => r.prob), want, 'a list and its total are on different minutes');
+  near(b.home.ps.reduce((x, y) => x + y, 0), b.expectedHome, 'the names do not add up to the total', 0.0051);
+  const old = boardOf(maker({ ledger: null }));
+  assert.deepEqual(plain(b.away), plain(old.away), 'the other side has moved');
+  assert.ok(old.home.all.length === 17 && old.expected !== b.expected, 'the made-up league does not show the fault');
+  /* His rate may still rest on the old figures. */
+  near(b.home.all.find((r) => r.p === SOME).full, old.home.all.find((r) => r.p === SOME).full, 'his full-match chance has moved');
+
+  /* NAMED ON THE TEAM SHEET. Then the sheet says what he plays. */
+  const s = boardOf(M, ROLES), was = boardOf(maker({ ledger: null }), ROLES);
+  assert.equal(s.xi, true);
+  for (const k of ['expected', 'expectedHome', 'expectedAway', 'over', 'bothCarded', 'bothTwo']) assert.deepEqual(s[k], was[k], `a team sheet: ${k} has moved`);
+  const on = (x) => x.home.all.find((r) => r.p === NONE);
+  assert.ok(on(s) && on(s).prob > 0, 'he starts, and he is not on the list'); assert.equal(on(s).prob, on(was).prob, 'he starts, and his chance is not off the sheet');
+  assert.ok(!who(s.home.all).includes('A. Unknown'), 'a man not on the sheet, with no minutes, is on the list');
+  assert.ok(who(boardOf(M, { home: ROLES.home, away: null }).home.all).every((n) => n !== 'A. None'), 'one sheet of two is used');
+  assert.ok(boardOf(maker({ players: PLAYERS.map((p) => (p.b === 'PL' ? { ...p, min: p.min * 3 } : p)), ledger: { ...LEDGER, rounds: 2 } })).home.all.some((r) => r.p.n === 'A. None'), 'he has gone at the start of the season');
+}
+ok('no minutes, no share: he is on no list and in no total, unless the team sheet names him');
+
+/* ---- 3. the shared pages --------------------------------------------------- */
+function page(code, { sheets = null, bookings = LEDGER, models = PLModel } = {}) {
+  const box = vm.createContext({ C, window: { PLModel: models }, SHRINK_MATCHES: 6, console });
+  vm.runInContext(today('prepare', 'refFactor', 'rolesFor', 'sideProbs', 'inMatch', 'magnetFor', 'price', 'europeSide'), box);
+  box.L = { code, players: PLAYERS.map((p) => ({ ...p })), refs: REFS, fixtures: [FX], fxstats: null, clubs: [{ short: 'AAA' }, { short: 'BBB' }], CLUBS: [{ short: 'AAA' }, { short: 'BBB' }], model: MODEL, sim: null, bookings };
+  box.fx = FX; box.XI_SHEETS = sheets;
+  const p = vm.runInContext('prepare(L); price(L, fx)', box);
+  p.europe = vm.runInContext("europeSide(L, 'AAA', true, 1)", box);
+  return p;
+}
+const chances = (rows) => Object.fromEntries(Array.from(rows, (r) => [r.p.n, r.prob]));
+{
+  const M = maker();
+  for (const [why, sheets, roles] of [['no sheet', null, null], ['team sheets', SHEET, ROLES]]) {
+    const p = page('PL', { sheets }), b = boardOf(M, roles);
+    assert.equal(p.m.expected, b.expected, `/matches, ${why}: another total`);
+    assert.deepEqual(chances(p.home.all), chances(b.home.all), `/matches, ${why}: other names`);
+  }
+  /* A European tie has the club's minutes and never a sheet. */
+  const e = page('PL').europe;
+  assert.ok(e.all.length === 15 && !/None|Unknown/.test(Array.from(e.all, (r) => r.p.n).join()), '/europe lists a man with no minutes');
+  const m = C.minuteWeights(without.filter((p) => p.c === 'AAA').map((p) => p.share || p.min), 11), at = without.filter((p) => p.c === 'AAA').findIndex((p) => p.n === 'A. Some');
+  const some = Array.from(e.all).find((r) => r.p.n === 'A. Some'); near(some.prob, some.full * m[at], '/europe: his share');
+  /* The other three leagues, whatever their rows are marked. */
+  for (const code of ['EFLC', 'LL', 'SA']) assert.equal(JSON.stringify(page(code).home), JSON.stringify(page(code, { bookings: null }).home), `${code} has moved`);
+  /* Beside the last plmodel.js the names and the total are both the old ones. */
+  const OLD = { create: (o) => { const N = PLModel.create({ ...o, ledger: null }); return { ...N, shareMin: undefined, board: (...a) => { const b = N.board(...a); delete b.home; delete b.away; return b; } }; } };
+  const o = page('PL', { models: OLD }); near(Array.from(o.home.ps).reduce((x, y) => x + y, 0), o.m.expectedHome, 'beside the last plmodel.js the names do not add up', 0.0051);
+}
+ok('/cards, /matches and /europe follow it, and the other three leagues do not move');
+
+/* ---- 4. the Premier League page -------------------------------------------- */
+{
+  /* The live feed has minutes for every one of them. They must not be added. */
+  const live = PLAYERS.map((p) => ({ ...p, live: { st: 'a', min: 1000, yc: 2 }, sm: 1000, sc: 2 }));
+  const box = vm.createContext({ PLDCore: C, C, PL_PLAYERS: live, PL_LEDGER: LEDGER, MODEL, MODEL_OK: true, SIM: null, SIM_MODEL: null, CARD_MODEL: MODEL, REFS, XI_SHEETS: null, window: { PLModel, CARD_MODEL: MODEL, SIM_MODEL: null }, PLModel, PL_FIXTURES: [FX], PL_CARD_MODEL: null, PL_SHARE: null,
+    simFor: () => null, rEff: (p) => p.r, pImp: () => 0.2, fEff: (p) => p.f, fixtureProb: (p) => (p.b === 'EFL' ? 0.4 : 0.2), plMagnet: () => ({ value: 1 }), refNameFor: () => REF.n, refIsAppointed: () => true });
+  vm.runInContext(pl('plShareMin', 'plPlays', 'gwCandidates', 'rolesFor', 'plBoardSides', 'teamFoulBoard', 'plCardModel', 'plPricedRow'), box);
+  const run = (s) => vm.runInContext(s, box), list = () => Array.from(run("gwCandidates('AAA','BBB',null,false)"), (c) => c.p.n);
+  assert.deepEqual([list().includes('A. None'), list().includes('A. Unknown'), list().includes('A. Some')], [false, false, true], '/pl: who is on the match list');
+  const S = run("plBoardSides('AAA','BBB',null,false,1)"), hc = Array.from(S.hc);
+  const w = C.minuteWeights(hc.map((c) => (c.p.n === 'A. Some' ? 50 : c.p.min)), 11);
+  hc.forEach((c, i) => near(S.hp[i], c.prob * w[i], `/pl: ${c.p.n}'s share`));
+  /* The fouls beside the cards are the same eleven men. */
+  const mus = ['AAA', 'BBB'].flatMap((c) => { const s = live.filter((p) => p.c === c && !/None|Unknown/.test(p.n)); return C.minuteWeights(s.map((p) => (p.n === 'A. Some' ? 50 : p.min))).map((x, i) => x * s[i].f); });
+  near(run("teamFoulBoard('AAA','BBB')").expected, C.sumNegBin(mus.filter((x) => x > 0), 4).mu, '/pl: expected fouls');
+  /* A card made there is the card on /cards. */
+  box.fixtureMeta = () => ({ h: 'AAA', a: 'BBB', ref: REF, rf: 1.1, derby: false, heat: 4, board: { expected: 4.3, over: {} } }); box.f = { id: 1, event: 13, kickoff_time: FX.d };
+  for (const sheets of [null, SHEET]) {
+    box.XI_SHEETS = sheets;
+    assert.deepEqual(chances(run('plPricedRow(f, undefined, true)').home.top), chances(page('PL', { sheets }).home.all), `/pl: a card is not the one on /cards, ${sheets ? 'team sheets' : 'no sheet'}`);
+  }
+  assert.ok(list().includes('A. None'), '/pl: he starts, and he is not on the match list');
+  box.XI_SHEETS = { 7: { AAA: SHEET[7].AAA } }; assert.ok(!list().includes('A. None'), '/pl: one sheet of two is used');
+  box.XI_SHEETS = null;
+  /* A core.js from before the last release: the page prices as it did. */
+  box.PLDCore = { ...C, shareMinutes: undefined }; box.PL_SHARE = null; assert.ok(list().includes('A. None'), '/pl stops beside the last core.js');
+}
+ok('/pl follows it in its lists, its totals, its fouls and its cards, and does not add the live minutes');
+
+/* ---- 5. the connector ------------------------------------------------------- */
+{
+  const D = await import('../netlify/lib/desk.mjs');
+  const M = maker(), g = { pl: M, plDraw: C.drawTable([], {}), players: PLAYERS, sheets: {}, refs: REFS, fixtures: [FX], injuries: [], L: { code: 'PL' } };
+  assert.deepEqual(chances(D._price(g, FX, 'AAA').rows), chances(boardOf(M).home.all), 'the connector has other names');
+  const src = read('netlify/lib/desk.mjs');
+  assert.match(src, /'data\/pl_bookings\.js', \['PL_BOOKINGS'\]/, 'the connector does not read who has played'); assert.match(src, /PLModel\.create\(\{[\s\S]{0,400}\bledger\b/, 'the connector does not tell the model');
+  assert.match(src, /minutes_counted: g\.pl\.shareMin\(p\)/, 'the connector does not say which minutes his share is from');
+}
+ok('the connector follows it');
+console.log('check-moved-minutes: a player\'s share of a match comes from this season\'s minutes');

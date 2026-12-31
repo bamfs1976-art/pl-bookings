@@ -175,14 +175,16 @@ if (existsSync(refsPath)) {
 /* ONE BASIS ACROSS A TIE. The Premier League side reaches europeSide()
    through plmodel candidates(), which price a full 90; every other desk
    prices a minute share. The European row must list the PL names at the
-   minute-share figure that feeds its own team total, or City crowd the
+   minute-share figure that feeds its own team total, by inMatch(), the rule
+   the league matches use (run in check-one-basis.mjs), or City crowd the
    Barcelona v City board at twice their true chance. */
 {
   const page = readFileSync(join(root, 'today.html'), 'utf8');
   const i = page.indexOf('function europeSide(');
   assert.ok(i >= 0, 'today.html has no europeSide()');
   const body = page.slice(i, page.indexOf('function uclTitle(', i));
-  assert.ok(/prob:\s*ps\[i\]/.test(body),
+  const rule = page.slice(page.indexOf('function inMatch('), page.indexOf('function price('));
+  assert.ok(/return inMatch\(short, null, cands, null, L\.players, L\.pl\.shareMin\)/.test(body) && /prob:\s*ps\[i\]/.test(rule),
     'europeSide() no longer lists Premier League players at their minute-share ' +
     'chance (ps[i]): the European board is back to mixing full-90 and minute bases');
   assert.ok(!/top:\s*cands\.slice\(/.test(body),

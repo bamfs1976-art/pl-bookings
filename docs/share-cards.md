@@ -34,10 +34,14 @@ Before you add an eleventh, say which question it answers that these do not.
   publish them. Cards use the coloured club code chips. The pages keep theirs, and
   `share.js` loads no pictures at all.
 - A name is never cut with dots. It wraps or shrinks.
-- A percentage says what it is. A Premier League player's chance is "if he plays the
-  full match". The other leagues allow for his likely minutes. A card with both says so.
-  The acca card is the exception. `scripts/accas.mjs` prices every leg on likely minutes,
-  a Premier League player's too, so it always says "allowing for his likely minutes".
+- A percentage says what it is: a player's chance of a card in this match, "allowing for
+  his likely minutes", in every league. A priced row says so with `inMatch`. A Premier
+  League row without it comes from a page of the last release, and its card says "if he
+  plays the full match", which is what that page's number is.
+- A card made on `/pl` gives a player the chance `/cards` gives him, not the full-match
+  chance in that page's own lists. Its match total is that page's own until both team
+  sheets are in. Then the names, the total and the line-up words all come off the sheets,
+  as on `/cards`.
 - Who is out, a doubt or on the bench comes from `PLDCore.squadStatus` on every card: the
   team sheet first, then `data/<league>_injuries.js`. The league pages do not load that
   file. `share.js` loads it when a card with players on it is made. If it will not load

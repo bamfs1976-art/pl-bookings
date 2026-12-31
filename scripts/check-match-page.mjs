@@ -299,7 +299,7 @@ const lacks = (html, re, why) => assert.ok(!re.test(html), why);
         jointMatchCard: async (x) => { specs.match = x; }, statSheetCard: async (x) => { specs.sheet = x; } }
     };
     vm.createContext(box);
-    const names = [...PAGE, 'playable', 'hottest', 'comboLegHTML', 'comboBlock', 'renderCombos', 'strongestRows', 'shareSheet', 'sheetCardFor', 'cardDay', 'resultsTo'];
+    const names = [...PAGE, 'chanceNote', 'playable', 'hottest', 'comboLegHTML', 'comboBlock', 'renderCombos', 'strongestRows', 'shareSheet', 'sheetCardFor', 'cardDay', 'resultsTo'];
     vm.runInContext(names.map(fnSource).join('\n'), box);
     const before = JSON.stringify(ALL.map((p) => [p.home, p.away, p.m]));
     const run = (code) => vm.runInContext(code, box);

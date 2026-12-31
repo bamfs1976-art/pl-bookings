@@ -2017,6 +2017,52 @@
     return w;
   }
 
+  /* WHOSE MINUTES ARE THEY. A Premier League squad row marked EFL is a man who
+     came up from the division below, and its `min` is LAST season's there. Set
+     beside team-mates on this season's minutes, one who has not played since
+     August took a regular's share of his side's cards. So this gives the minutes
+     a player's share is worked out from:
+
+     - Any other row: his `min`, as before.
+     - An EFL row, once the squads are on this season: the minutes the bookings
+       ledger has for him at this club, found by his feed number. It keeps his last
+       five games, and not every game's minutes. What it does not have counts as
+       none, so a man who has not played has no share at all.
+
+     WHEN. The squads turn over to this season at about six rounds
+     (scripts/form-season.mjs). Until then every row is last season's, and one man
+     on two games beside ten on thirty-eight would have no share, so all of them
+     stay on last season. The rows say which season they are: the busiest man of a
+     season being played cannot have more minutes than there have been, give or
+     take SHARE_SPARE rounds for a ledger a few days behind. With no ledger
+     nothing is known, and nothing changes.
+
+     NEVER AN EMPTY SIDE. A club must have eleven men on this season's minutes, or
+     its EFL rows stay as they were.
+
+     The live feed's minutes are not used: only one page has them, and the same
+     match would then read differently on the others. */
+  const SHARE_SPARE = 3;
+  function shareMinutes(players, ledger) {
+    const list = Array.isArray(players) ? players : [], rounds = Number(ledger && ledger.rounds) || 0;
+    const mins = (p) => Number(p && p.min) || 0, on = {}, played = {};
+    let most = 0;
+    list.forEach((p) => {
+      if (p.b !== 'PL' || !(mins(p) > 0)) return;
+      most = Math.max(most, mins(p));
+      on[p.c] = (on[p.c] || 0) + 1;
+    });
+    const turned = rounds > 0 && most > 0 && most <= (rounds + SHARE_SPARE) * MATCH_MINUTES;
+    ((ledger && ledger.apps) || []).forEach((a) => {
+      if (a.id != null) played[a.c + '|' + a.id] = (a.m || []).reduce((t, m) => t + (Number(m) || 0), 0);
+    });
+    return (p) => {
+      if (!turned || !p || p.b !== 'EFL' || !(on[p.c] >= XI_SIZE)) return p ? p.min : 0;
+      const id = /\/players\/(\d+)\./.exec(p.ph || '');
+      return (id && played[p.c + '|' + id[1]]) || 0;
+    };
+  }
+
   /* Per-player card chances for a side, scaled to expected minutes. */
   /* Per-player lambdas from probabilities and a WEIGHTING, whatever produced
      it. Split out of matchLambdas so the XI path and the squad path share one
@@ -2934,6 +2980,8 @@
         };
       }),
       footer: PACK_FOOTER,
+      /* The players' chances allow for their likely minutes, and the page says so. */
+      ...(o.inMatch ? { inMatch: true } : {}),
     };
   }
 
@@ -2976,9 +3024,9 @@
     return `Model: ${packN1(m.expectedCards)} expected cards · over 3.5 cards ${packPct(m.over35)}`
       + ` · both teams carded ${packPct(m.bothCarded)}`;
   }
-  function packTopLine(f) {
+  function packTopLine(f, inMatch) {
     if (!f.top || !f.top.length) return 'Highest-priced players: —';
-    return 'Highest-priced players: ' + f.top.map((t) => `${t.name} (${t.club}) ${packPct(t.prob)}`).join(' · ');
+    return 'Highest-priced players' + (inMatch ? ', likely minutes allowed for' : '') + ': ' + f.top.map((t) => `${t.name} (${t.club}) ${packPct(t.prob)}`).join(' · ');
   }
   const packFA = (a, b) => `${packN1(a)} / ${packN1(b)}`;
 
@@ -2995,7 +3043,7 @@
         `| Yellows for / against | ${packFA(h.yellowsFor, h.yellowsAgainst)} | ${packFA(a.yellowsFor, a.yellowsAgainst)} |`,
         `| Fouls for / against | ${packFA(h.foulsFor, h.foulsAgainst)} | ${packFA(a.foulsFor, a.foulsAgainst)} |`,
         `| Corners for / against | ${packFA(h.cornersFor, h.cornersAgainst)} | ${packFA(a.cornersFor, a.cornersAgainst)} |`,
-        '', packModelLine(f), '', packTopLine(f), '');
+        '', packModelLine(f), '', packTopLine(f, pack.inMatch), '');
     }
     out.push('---', '', `*${pack.footer}*`);
     return out.join('\n');
@@ -3014,7 +3062,7 @@
         `Fouls for / against: ${f.home} ${packFA(h.foulsFor, h.foulsAgainst)} · ${f.away} ${packFA(a.foulsFor, a.foulsAgainst)}`,
         `Corners for / against: ${f.home} ${packFA(h.cornersFor, h.cornersAgainst)} · ${f.away} ${packFA(a.cornersFor, a.cornersAgainst)}`,
         packModelLine(f),
-        packTopLine(f),
+        packTopLine(f, pack.inMatch),
       ].join('\n');
     });
     const head = `**${packTitle(pack)}**\n${packAvgLine(pack)}`;
@@ -3564,7 +3612,7 @@
     cardCountDist, probOverCards, expectedCards, probBothCarded, probBothAtLeast, teamCardMarkets,
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
-    minuteWeights, matchLambdas, lambdasFromWeights,
+    minuteWeights, shareMinutes, matchLambdas, lambdasFromWeights,
     venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, roundsPlayed, roundsText, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,

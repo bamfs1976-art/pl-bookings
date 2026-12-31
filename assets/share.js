@@ -158,9 +158,12 @@
     x.fillText(t, left, y);
   }
 
-  /* WHAT A PLAYER'S PERCENTAGE IS, given the leagues on the card. The Premier
-     League's is his chance over a full match. The others allow for the minutes he
-     is likely to get, so the two cannot be set side by side without a word. */
+  /* WHAT A PLAYER'S PERCENTAGE IS, given the leagues on the card. It allows for
+     the minutes he is likely to get, in every league, and a priced row says so with
+     `inMatch`. A Premier League row without it came from a page of the last release,
+     which a browser can hold for five minutes. That is his chance over a full match,
+     and the card must not call it anything else. */
+  function basisOf(row, code) { return row && row.inMatch ? null : code; }
   function chanceText(codes) {
     var pl = codes.indexOf('PL') >= 0, rest = codes.some(function (c) { return c !== 'PL'; });
     return pl && rest ? 'A player\u2019s % is his chance of a card. Premier League: if he plays the full match.'
@@ -440,7 +443,7 @@
         rows: ((corners && corners.lines) || []).map(function (l) { return { label: 'Over ' + l.line, value: chance(l.ours) }; }),
         note: ctx.cornersNote || 'Corners: no data for this match.'
       },
-      chance: chanceText([ctx.league]),
+      chance: chanceText([basisOf(p, ctx.league)]),
       meta: { resultsTo: ctx.resultsTo, madeAt: ctx.madeAt, warning: ctx.cardNote || null, note: ESTIMATE }
     };
   }
@@ -1601,7 +1604,7 @@
       title: (ch.name || f.h) + '  v  ' + (ca.name || f.a),
       subtitle: [ctx.seasonLabel, f.r ? (ctx.roundWord || 'Matchday') + ' ' + f.r : null,
                  ctx.whenText ? ctx.whenText(f.d) : null].filter(Boolean).join(' · '),
-      lineup: lineupPill(priced, ctx.pricedOffXI), chance: chanceText([ctx.league]), meta: ctx.meta,
+      lineup: lineupPill(priced, ctx.pricedOffXI), chance: chanceText([basisOf(priced, ctx.league)]), meta: ctx.meta,
       home: side(f.h, ch, 'home'), away: side(f.a, ca, 'away'),
       ref: {
         seasons: refSeasons(r),
@@ -1665,7 +1668,7 @@
       league: ctx.league, title: 'Players to watch',
       subtitle: [ctx.seasonLabel, round].filter(Boolean).join(' · '),
       rows: rows.sort(function (a, b) { return b.prob - a.prob; }).slice(0, 10),
-      palette: ctx.palette, chance: chanceText([ctx.league]), meta: ctx.meta,
+      palette: ctx.palette, chance: chanceText((list || []).map(function (p) { return basisOf(p, ctx.league); })), meta: ctx.meta,
       filename: theme(ctx.league).slug + '-' + slug(round) + '-players.png'
     };
   }
@@ -1784,7 +1787,7 @@
         whole(x, r.next || 'No match listed yet', W - P, mid + 30, W - P - 750, '600', [18, 17, 16, 15, 14], BODY, true);
         x.textAlign = 'left';
       });
-      jointFooter(x, th, spec.meta, [chanceText(rows.map(function (r) { return r.code; })), ESTIMATE]);
+      jointFooter(x, th, spec.meta, [chanceText(rows.map(function (r) { return basisOf(r, r.code); })), ESTIMATE]);
       return toBlob(k.c);
     });
   }
@@ -1995,7 +1998,7 @@
       notes: [
         rows.some(function (r) { return r.refDriven; })
           ? 'Referee-driven: he adds ' + Math.round((o.flag - 1) * 100) + '% or more. Our test found that barely predicts bookings.' : null,
-        chanceText(rows.map(function (r) { return r.code; })), ESTIMATE
+        chanceText(rows.map(function (r) { return basisOf(r, r.code); })), ESTIMATE
       ],
       filename: 'flag-and-card-week-ahead.png'
     };
@@ -2224,6 +2227,8 @@
   }
 
   root.PLDShare = {
+    /* For a page to ask: this file reads `inMatch` off a priced row. */
+    IN_MATCH: true,
     W: W, H: H, SHEET_W: SW, SHEET_H: SH, THEMES: THEMES, theme: theme,
     /* The ten cards, and what builds each one. */
     matchdaySpec: matchdaySpec, matchdayCard: matchdayCard,

@@ -54,6 +54,11 @@
        caller that predates it prices exactly as before; the desk itself and
        the cross-league home page both pass it (scripts/check-magnet.mjs). */
     var MAGNET = typeof opts.magnet === 'function' ? opts.magnet : null;
+    /* The minutes a player's share of a match comes from (PLDCore.shareMinutes).
+       opts.ledger is the bookings ledger, which knows who has played this season.
+       Without it every row's own minutes are used, as before. */
+    var shareMin = C && typeof C.shareMinutes === 'function'
+      ? C.shareMinutes(PLAYERS, opts.ledger) : function (p) { return p.min; };
     var CALIB = opts.calib || (C && C.calibrate ? C.calibrate(PLAYERS) : null);
 
     /* Only use the v2 model when BOTH the parameters and the v2 pure
@@ -204,12 +209,26 @@
        has always returned; that is the ordinary state, since sheets publish
        about an hour before kick-off. BOTH SIDES OR NEITHER: the match total is
        the sum of two halves, and pricing one off a real XI and the other off
-       last season's minutes would make them answer different questions. */
+       last season's minutes would make them answer different questions.
+
+       ONE PLAYER, ONE CHANCE. `home` and `away` say what the totals are made
+       of: `ps` is every chance added up, and `all` gives each named player his
+       own one. `prob` is his chance in THIS match, his playing time allowed
+       for, and `full` is candidates()' figure for a full match. A starter who
+       is not in our list is in `ps` and has no name. Do not weigh `prob` by
+       his minutes again. */
     function board(h, a, ref, derby, sim, lines, roles, gw) {
       var cands = candidates(h, a, ref, derby, sim, gw);
       if (!cands.length) return null;
       var rh = roles && roles.home, ra = roles && roles.away;
       if (!rh || !ra) { rh = null; ra = null; }
+      /* NO SHARE, NO PLACE. A man with no minutes adds nothing to the total, so he
+         is not named beside it, unless the team sheet has him. */
+      cands = cands.filter(function (x) {
+        var r = x.p.c === h ? rh : ra;
+        return shareMin(x.p) > 0 || !!(r && r[x.p.n]);
+      });
+      if (!cands.length) return null;
       var side = function (c, r) {
         var s = cands.filter(function (x) { return x.p.c === c; });
         /* THE ONLY BRANCH, and both arms end in the same clamp — without roles
@@ -219,9 +238,16 @@
           ? C.fillUnknownStarter(C.lambdasFromWeights(s.map(function (x) { return x.prob; }),
               C.xiWeights(named, C.unknownStarters(r))), named, r, C.unlistedScale(r, c, PLAYERS))
           : C.matchLambdas(s.map(function (x) { return x.prob; }),
-                           s.map(function (x) { return x.p.min; }));
+                           s.map(function (x) { return shareMin(x.p); }));
       };
-      var b = C.teamCardMarkets(side(h, rh), side(a, ra), lines || [3.5, 4.5, 5.5]);
+      var hp = side(h, rh), ap = side(a, ra);
+      var b = C.teamCardMarkets(hp, ap, lines || [3.5, 4.5, 5.5]);
+      var named = function (c, ps) {
+        return { ps: ps, all: cands.filter(function (x) { return x.p.c === c; })
+          .map(function (x, i) { return { p: x.p, prob: ps[i], full: x.prob }; }) };
+      };
+      b.home = named(h, hp);
+      b.away = named(a, ap);
       b.thin = cands.length < 12;
       b.xi = !!(rh && ra);
       b.xiUnknown = b.xi ? C.unknownStarters(rh) + C.unknownStarters(ra) : 0;
@@ -234,9 +260,11 @@
       mpick: mpick, effMin: effMin, effYc: effYc, yEff: yEff, rEff: rEff,
       shrunkY90: shrunkY90, shrunkF90: shrunkF90, pModelBase: pModelBase,
       refFactor: refFactor, isDerby: isDerby, simFor: simFor, chaseFor: chaseFor,
-      fixtureProb: fixtureProb, candidates: candidates, board: board, banFactor: banFactor
+      fixtureProb: fixtureProb, candidates: candidates, board: board, banFactor: banFactor,
+      shareMin: shareMin
     };
   }
 
-  root.PLModel = { create: create, DERBIES: DERBIES, DERBY_BOOST: DERBY_BOOST };
+  /* IN_MATCH: this file's board names its players, for a page to ask. */
+  root.PLModel = { IN_MATCH: true, create: create, DERBIES: DERBIES, DERBY_BOOST: DERBY_BOOST };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
