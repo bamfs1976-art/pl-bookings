@@ -1586,6 +1586,50 @@
     });
   }
 
+  /* ---- the day's referees -------------------------------------------------
+   * Every league on one day, so a referee is set against his own league's
+   * average: a raw rate would only rank the leagues. */
+  function dayRefsCard(spec) {
+    return ready().then(function () {
+      var th = theme('ALL'), k = canvas(), x = k.x;
+      brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34]);
+      var groups = spec.groups.filter(function (g) { return g.rows.length; });
+      var n = groups.reduce(function (t, g) { return t + g.rows.length; }, 0);
+      var top = 236, foot = 1186 - spec.notes.length * 30, head = 62, gap = 22;
+      var rh = Math.min(150, (foot - top - groups.length * head - (groups.length - 1) * gap) / Math.max(1, n));
+      var c1 = W - P - 190, c2 = W - P, y = top;
+      groups.forEach(function (g) {
+        var ink = g.more ? '#b45309' : '#0e7490';
+        x.fillStyle = ink; roundRect(x, P, y, W - 2 * P, 50, 14); x.fill();
+        x.fillStyle = '#ffffff'; x.font = '800 24px ' + DISP; x.fillText(g.title, P + 20, y + 33);
+        x.font = '700 19px ' + BODY; x.textAlign = 'right';
+        x.fillText('CARDS A GAME', c1, y + 32); x.fillText('V AVERAGE', c2 - 20, y + 32); x.textAlign = 'left';
+        y += head;
+        g.rows.forEach(function (r, i) {
+          var mid = y + rh / 2;
+          if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, y - 1, W - 2 * P, 2); }
+          x.fillStyle = '#0c1322';
+          x.fillText(fitFont(x, r.name, 520, '700', [34, 30, 27, 24], BODY), P, mid - 16);
+          x.fillStyle = '#586275';
+          x.fillText(fitFont(x, r.fixture, 560, '600', [24, 22, 20], BODY), P, mid + 15);
+          x.fillText(fitFont(x, r.when, 560, '600', [21, 20], BODY), P, mid + 43);
+          x.textAlign = 'right';
+          x.fillStyle = '#0c1322'; x.font = '800 44px ' + DISP; x.fillText(r.rate, c1, mid + 15);
+          x.fillStyle = ink; x.font = '800 36px ' + DISP; x.fillText(r.diff, c2 - 20, mid + 13);
+          x.textAlign = 'left';
+          y += rh;
+        });
+        y += gap;
+      });
+      spec.notes.forEach(function (t, i) {
+        x.fillStyle = '#586275';
+        x.fillText(fitFont(x, t, W - 2 * P, '600', [22, 20], BODY), P, foot + 24 + i * 30);
+      });
+      jointFooter(x, th, spec.meta);
+      return toBlob(k.c);
+    });
+  }
+
   /* ---- the league cheat sheet --------------------------------------------
    * One league's next round on a tall picture, for a phone screen. Every corner
    * figure comes from CornersCore.shareCard and every card figure from the page
@@ -3101,7 +3145,7 @@
   root.PLDShare = {
     W: W, H: H, PAD: P,
     THEMES: THEMES, theme: theme,
-    matchdaySpec: matchdaySpec, matchdayCard: matchdayCard,
+    matchdaySpec: matchdaySpec, matchdayCard: matchdayCard, dayRefsCard: dayRefsCard,
     cheatSheetSpec: cheatSheetSpec, cheatSheetCard: cheatSheetCard,
     jointMatchSpec: jointMatchSpec, jointMatchCard: jointMatchCard, jointFooter: jointFooter, ukTime: ukTime,
     matchCard: matchCard, roundCard: roundCard, calendarCard: calendarCard,
