@@ -6829,23 +6829,22 @@ async function saveNewPass(){
   }catch(e){ error=e; }
   r.busy=false;
   if(RESET!==r) return;
-  const shown=$("acctModal").classList.contains("show");
+  /* The window opens again if it was closed meanwhile: a password that did or
+     did not change is too important for a toast, which the phone's bottom bar
+     half covers. */
   if(error){
     if(error.name==="AuthSessionMissingError"||error.status===401||error.status===403||/^(session_|refresh_token_|bad_jwt|user_not_found)/.test(error.code||"")){
-      dropReset(); showReset({kind:"dead",expired:true});
-      if(!shown) RESET=null;
-    }else{ resetBusy(r); acctErr(authWords(error,"We could not save that password. Try again in a few minutes.")); }
-    if(!shown) toast("Your new password was not saved");
+      dropReset(); showReset({kind:"dead",expired:true},true);
+    }else{ if(!$("acctModal").classList.contains("show")) openAccount(); resetBusy(r); acctErr(authWords(error,"We could not save that password. Try again in a few minutes.")); }
     return;
   }
   const a=session?await adopt(session):{ok:false};
   if(RESET!==r) return;
   dropReset();
-  if(!$("acctModal").classList.contains("show")){ toast("Your new password is saved"); return; }
   showReset({kind:"done",title:"Your new password is saved",text:
     (a.other?"It is for "+esc(r.email)+". You are still signed in here as "+esc(a.other)+"."
     :a.ok?"You are signed in as "+esc(r.email)+".":"Sign in with it to sync your picks.")+
-    " Use the same password on Gameweek Edge."});
+    " Use the same password on Gameweek Edge."},true);
 }
 async function doAuth(mode){
   if(!sb){ acctErr("Accounts are unavailable right now."); return; }

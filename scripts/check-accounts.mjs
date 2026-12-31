@@ -278,7 +278,10 @@ await test('closing, reloading and a second tab', async (is) => {
   /* Closed while Save is on its way. */
   const c = await open('/pl' + linkFor('ann', 'recovery'));
   c.ids.acctNew.value = 'longer-one'; const going = c.ids.acctNewForm.fire('submit'); c.key('Escape'); await going; await wait(25);
-  is(!c.shown() && c.toasts.some((t) => /password is saved/i.test(t)), 'a save that lands after closing says nothing');
+  is(c.shown() && /password is saved/.test(c.body()), 'a save that lands after closing says nothing');
+  const f = await open('/pl' + linkFor('ann', 'recovery'), { net: { 'PUT /auth/v1/user': () => [500, { code: 'unexpected', message: 'RAWTEXT' }] } });
+  f.ids.acctNew.value = 'longer-one'; const fail = f.ids.acctNewForm.fire('submit'); f.key('Escape'); await fail; await wait(25);
+  is(f.shown() && /could not save/.test(f.err()), 'a save that fails after closing says nothing');
 });
 
 await test('a link opened in a tab that is already on the page', async (is) => {
