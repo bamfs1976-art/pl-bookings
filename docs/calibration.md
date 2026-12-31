@@ -8,7 +8,7 @@ The desk grades its own forecasts in public — parity with Gameweek Edge's pred
 
 One-time setup: run `supabase/plb_predictions.sql` in the SQL editor (idempotent; RLS deny-all, service role only) and set `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` in the Netlify environment (the same keys the AI cap uses). Without the service key the logger no-ops and the card stays hidden — everything else works with no env at all. Both functions talk to Supabase over PostgREST, so there's no `@supabase/supabase-js` dependency.
 
-**Which model a figure covers (31 December 2026).** `/api/model-calibration` counts each league on that league's own current model version, never two versions of one league. Leagues change version at different times, so the all-leagues total can cover more than one. It then answers `mixedVersions: true` and `modelVersion: null`, and `modelVersions` names each league's version. Asked for one league, it always covers one version. Forecasts from a league's older versions are counted under `superseded`.
+**Which model a figure covers (31 December 2026).** `/api/model-calibration` and `/api/match-record` count each league on the model version it is priced with now (`netlify/lib/versions.js`), never two versions of one league. Leagues change version at different times, so the all-leagues total can cover more than one. It then answers `mixedVersions: true` and `modelVersion: null`, and `modelVersions` names each league's version. A league with nothing graded on its current version is left out until it has. Forecasts on older versions are counted under `superseded`.
 
 ### The match record — what we said about a fixture, and what it produced
 

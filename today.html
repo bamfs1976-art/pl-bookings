@@ -365,7 +365,7 @@
 
   <section class="card" id="recordCard" data-for="record" style="margin-top:14px" hidden>
     <div class="controls" style="margin-bottom:4px">
-      <h2 style="font-size:16px">Every graded match</h2>
+      <h2 style="font-size:16px">Graded matches</h2>
       <span class="spacer"></span>
       <label style="font-size:13px;display:inline-flex;align-items:center;gap:6px">
         <input type="checkbox" id="recordRatedRef"> priced off a rated referee only
@@ -3050,7 +3050,17 @@
       + '<span class="lg">' + beat + ' beat their rating</span>';
     $('#recordNote').textContent = 'Cards counted the way the market counts them: a '
       + 'second yellow is one dismissal, not a fresh booking. Every row was logged '
-      + 'before kick-off and never revised.';
+      + 'before kick-off and never revised. ' + recordCovers(RECORD.byLeague);
+  }
+
+  /* Which matches are in the record. Leagues change method at different times,
+     and one that has just changed has nothing graded on the new one. */
+  function recordCovers(by) {
+    var none = [['PL', 'the Premier League'], ['EFLC', 'the Championship'], ['LL', 'La Liga'], ['SA', 'Serie A']]
+      .filter(function (l) { return !by[l[0]]; }).map(function (l) { return l[1]; });
+    var last = none.pop();
+    return 'Each league counts only matches priced the way it is priced now, and leagues can differ.'
+      + (last ? ' There are none yet for ' + (none.length ? none.join(', ') + ' or ' : '') + last + '.' : '');
   }
 
   function recordBandRow(name, b, label) {
@@ -3107,7 +3117,7 @@
     }).then(function (d) {
       if (!d || !d.configured || !d.n && !(d.overall && d.overall.n)) return;
       RECORD = { n: (d.overall && d.overall.n) || 0, matches: d.matches || [],
-                 overall: d.overall, bands: d.bands || {}, cuts: d.cuts,
+                 overall: d.overall, bands: d.bands || {}, cuts: d.cuts, byLeague: d.byLeague || {},
                  withRatedRef: d.withRatedRef, withoutRatedRef: d.withoutRatedRef };
       renderRecordStats();
       renderRecord();

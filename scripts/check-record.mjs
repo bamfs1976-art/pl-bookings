@@ -57,7 +57,7 @@ const row = (league, exp, cards, refCarded, o35) => ({
   home: 'AAA', away: 'BBB', exp_cards: exp, cards_total: cards,
   p_over_3_5: o35, p_over_4_5: 0.3, exp_points: exp * 10, points_total: cards * 10,
   referee: refCarded ? 'A Referee' : null, ref_carded: refCarded, ref_factor: 1,
-  derby: false, model_version: 'test',
+  derby: false, model_version: require_(join(root, 'netlify', 'lib', 'versions.js')).currentVersion(league),
 });
 /* THE FOURTH ROW IS THE POINT OF THE SET. Rated 4.0 and returning exactly
    four, it CLEARS the line the card quotes and does NOT beat its own number —
@@ -114,6 +114,24 @@ assert.equal(d.withoutRatedRef.actual, 3);      // (4+2)/2
    sample far too small to support it. */
 assert.ok(d.overall.se != null && d.overall.sd != null,
   'the record reports a bias with no spread beside it');
+
+/* ---- 3b. the page says which matches it counts --------------------------- */
+/* A league that has just changed method has nothing graded on it, so it is not
+   in the list. Without a word the page would look as if it had been forgotten. */
+{
+  const page = read('today.html');
+  const src = /\n  function recordCovers\(by\) \{[\s\S]*?\n  \}\n/.exec(page);
+  assert.ok(src, 'today.html no longer says which matches the record counts');
+  const covers = new Function(`${src[0]}; return recordCovers;`)();
+  const ALL = 'Each league counts only matches priced the way it is priced now, and leagues can differ.';
+  assert.equal(covers({ PL: {}, EFLC: {}, LL: {}, SA: {} }), ALL);
+  assert.equal(covers(d.byLeague), `${ALL} There are none yet for Serie A.`);
+  assert.equal(covers({ PL: {}, EFLC: {} }), `${ALL} There are none yet for La Liga or Serie A.`);
+  assert.equal(covers({ PL: {} }), `${ALL} There are none yet for the Championship, La Liga or Serie A.`);
+  assert.match(page, /never revised\. ' \+ recordCovers\(RECORD\.byLeague\)/, 'the record page has the words and does not print them');
+  assert.match(page, /byLeague: d\.byLeague \|\| \{\}/, 'the record page does not keep the leagues the answer covers');
+  assert.ok(!/Every graded match/.test(page), 'the record is called every graded match, and older forecasts are left out of it');
+}
 
 /* ---- 4. the logger waits for the official ------------------------------- */
 /* The row is written once and never revised, so WHEN it is written decides

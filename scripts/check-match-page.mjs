@@ -357,7 +357,7 @@ async function endpoint(answer) {
   try { return JSON.parse((await handler({})).body); } finally { globalThis.fetch = real; }
 }
 const rows = (list) => async () => new Response(JSON.stringify(list), { status: 200, headers: { 'content-range': `0-${list.length - 1}/${list.length}` } });
-const graded = (over) => ({ season: '2026-27', league: 'PL', matchday: 12, kickoff: '2026-11-20T15:00:00+00:00', home: 'AAA', away: 'BBB', exp_cards: 4.12, cards_total: 6, model_version: 'v', ...over });
+const graded = (over) => ({ season: '2026-27', league: 'PL', matchday: 12, kickoff: '2026-11-20T15:00:00+00:00', home: 'AAA', away: 'BBB', exp_cards: 4.12, cards_total: 6, model_version: require('../netlify/lib/versions.js').currentVersion('PL'), ...over });
 const failed = await endpoint(async () => { throw new Error('database down'); });
 assert.ok(failed.configured === true && !('matches' in failed), 'the endpoint\'s failure reply has changed, so this no longer tests it');
 const other = await endpoint(rows([graded({ home: 'CCC', away: 'DDD' })]));

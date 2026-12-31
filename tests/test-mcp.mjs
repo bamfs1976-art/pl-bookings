@@ -16,6 +16,7 @@ async function t(name, fn) {
 /* ---- protocol ---- */
 console.log('protocol');
 const P = require('../netlify/lib/mcp.js');
+const { currentVersion } = require('../netlify/lib/versions.js');
 const SERVER = { name: 'test', title: 'Test', version: '0', instructions: 'x' };
 const TOOLS = [{ name: 'echo', description: 'e', inputSchema: { type: 'object' }, run: (a) => ({ a }) }];
 const call = (msg) => P.handleBody(JSON.stringify(msg), SERVER, TOOLS);
@@ -486,8 +487,8 @@ await t('fix: the record answer is chat-sized (recent fixtures only)', async () 
     const from = +m[1], to = Math.min(+m[2], 699);
     const rows = [];
     for (let i = from; i <= to; i++) rows.push(String(url).includes('match_predictions')
-      ? { season: '2026-27', league: 'PL', matchday: 1, kickoff: '2026-12-01', home: 'A', away: 'B', exp_cards: 4, p_over_3_5: 0.5, p_over_4_5: 0.3, exp_points: 45, points_total: 40, cards_total: 4, referee: null, ref_carded: true, ref_factor: 1, derby: false, model_version: 'm' }
-      : { season: '2026-27', league: 'PL', md: 1, prob: 0.2, carded: i % 5 === 0, model_version: 'k6', logged_at: '2026-12-01' });
+      ? { season: '2026-27', league: 'PL', matchday: 1, kickoff: '2026-12-01', home: 'A', away: 'B', exp_cards: 4, p_over_3_5: 0.5, p_over_4_5: 0.3, exp_points: 45, points_total: 40, cards_total: 4, referee: null, ref_carded: true, ref_factor: 1, derby: false, model_version: currentVersion('PL') }
+      : { season: '2026-27', league: 'PL', md: 1, prob: 0.2, carded: i % 5 === 0, model_version: currentVersion('PL'), logged_at: '2026-12-01' });
     return { ok: true, json: async () => rows };
   };
   try {
@@ -501,14 +502,16 @@ await t('fix: the record answer is chat-sized (recent fixtures only)', async () 
 await t('the record answer says when its total covers more than one model', async () => {
   const real = globalThis.fetch;
   process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'x';
-  const row = (league, v) => ({ season: '2030-31', league, md: 1, prob: 0.2, carded: false, model_version: v, logged_at: '2030-10-01' });
-  globalThis.fetch = async (url) => ({ ok: true, json: async () => (String(url).includes('match_predictions') ? [] : [row('PL', 'v2'), row('EFLC', 'v1')]) });
+  const row = (league) => ({ season: '2030-31', league, md: 1, prob: 0.2, carded: false, model_version: currentVersion(league), logged_at: '2030-10-01' });
+  globalThis.fetch = async (url) => ({ ok: true, json: async () => (String(url).includes('match_predictions') ? [] : [row('PL'), row('EFLC')]) });
   try {
     const all = await R.record({});
-    assert.deepEqual([all.players.n, all.players.mixedVersions, all.players.modelVersion], [2, true, null]);
-    assert.match(all.what, /players\.mixedVersions is true the total covers more than one version/);
+    const mixed = currentVersion('PL') !== currentVersion('EFLC');
+    assert.deepEqual([all.players.n, all.players.mixedVersions, all.players.modelVersion], [2, mixed, mixed ? null : currentVersion('PL')]);
+    assert.match(all.what, /mixedVersions is true the total covers more than one version/);
+    assert.match(all.what, /A league missing from byLeague has nothing graded/);
     const one = await R.record({ league: 'Championship' });
-    assert.deepEqual([one.players.n, one.players.mixedVersions, one.players.modelVersion], [1, false, 'v1']);
+    assert.deepEqual([one.players.n, one.players.mixedVersions, one.players.modelVersion], [1, false, currentVersion('EFLC')]);
   } finally { globalThis.fetch = real; }
 });
 await t('fix: record rejects an unknown league', async () => {

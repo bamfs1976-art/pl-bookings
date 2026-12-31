@@ -75,6 +75,7 @@ function score(rows) {
 }
 
 const { fetchAllRows } = require('../lib/rest.js');
+const { onCurrentModel } = require('../lib/versions.js');
 
 exports.handler = async (event) => {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -98,36 +99,10 @@ exports.handler = async (event) => {
   } catch (_) { return json({ n: 0 }, 300); }
   if (!all || !all.length) return json({ configured: true, n: 0 }, 300);
 
-  /* Latest season with graded data — never mix seasons (matchday numbers
-     repeat every year). */
-  const season = all.reduce((m, r) => (r.season > m ? r.season : m), all[0].season || '');
-
-  /* AND EACH LEAGUE ON ITS OWN CURRENT MODEL. Pooling a league's old forecasts
-     with its new ones reports the average of two different things as one, so
-     within a league only one version is ever counted. Leagues change version at
-     different times (the Premier League moved alone in December 2026), and
-     holding every league to whichever moved last dropped the others from the
-     total. The rows arrive newest first, so the first one seen for a league
-     names its model. Earlier models are reported as history, not folded in. */
-  const versionOf = (r) => r.model_version || null;
-  const current = new Map();
-  for (const r of all) {
-    if ((r.season || '') === season && !current.has(r.league)) current.set(r.league, versionOf(r));
-  }
-  const isCurrent = (r) => current.has(r.league) && current.get(r.league) === versionOf(r);
-
-  const inSeason = all.filter((r) => (r.season || '') === season && isCurrent(r));
-  const data = league ? inSeason.filter((r) => r.league === league) : inSeason;
-
-  /* What a league has under its older models, so the record is not quietly truncated. */
-  const superseded = {};
-  for (const r of all) {
-    if (isCurrent(r)) continue;
-    const v = versionOf(r) || 'unversioned';
-    superseded[v] = (superseded[v] || 0) + 1;
-  }
+  /* The latest season, each league on the model it is priced with now. */
+  const { season, inSeason, rows: data, about } = onCurrentModel(all, league);
   const overall = score(data);
-  if (!overall) return json({ configured: true, n: 0, season, league }, 300);
+  if (!overall) return json({ configured: true, n: 0, season, league, ...about }, 300);
 
   /* Per league, always — the three divisions have different card cultures and
      an aggregate that hides a badly calibrated one is the number a reader
@@ -138,20 +113,11 @@ exports.handler = async (event) => {
     if (s) byLeague[code] = s;
   }
 
-  /* `modelVersion` names one model only when the headline figure rests on one.
-     Over several it is null and `mixedVersions` says why, with every league's
-     own version in `modelVersions`. */
-  const counted = new Set(data.map(versionOf));
-  const mixedVersions = counted.size > 1;
-
   return json({
     configured: true,
     season,
     league,
-    modelVersion: mixedVersions ? null : versionOf(data[0]),
-    mixedVersions,
-    modelVersions: Object.fromEntries(current),
-    superseded,
+    ...about,
     /* `gws` kept as an alias of `mds` so an older cached page does not lose
        its sentence when this deploys. */
     gws: overall.mds,
