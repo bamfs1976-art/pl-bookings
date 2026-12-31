@@ -51,7 +51,7 @@ function fnSource(src, name, page) {
 const today = read('today.html');
 const DAY = '2026-12-30';
 const NAMES = ['calledOff', 'playable', 'rowsFor', 'dayLegs', 'weekPool', 'mix', 'windowCounts', 'renderCombos',
-  'dayGroupHTML', 'shareDay', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'clubName', 'kickedOff', 'shareCalendar', 'candidates', 'cardName', 'rowList', 'legList', 'riskList', 'playerStatus', 'rolesFor', 'injuryMark', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
+  'dayGroupHTML', 'dayCardFor', 'shareDay', 'dayOrder', 'dayRow', 'oldDaySpec', 'dayShares', 'clubName', 'kickedOff', 'shareCalendar', 'candidates', 'cardName', 'rowList', 'legList', 'riskList', 'playerStatus', 'rolesFor', 'injuryMark', 'nextFixtureOf', 'hottest', 'rowHTML', 'renderOne',
   'selected', 'leaguesOn', 'dayKey', 'n1', 'esc', 'pct'];
 
 /* Four matches on one day. The called-off one, OFA v OFB, has the most cards

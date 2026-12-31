@@ -87,7 +87,7 @@ function makeLeague(code, over) {
    and leave the rest of the page, and the reader's focus, alone. */
 const NOW = Date.parse('2026-12-29T12:00:00Z');
 const PAGE = ['calledOff', 'unconfirmed', 'esc', 'n1', 'pct', 'band', 'clubName', 'fmtWhen', 'fmtDay', 'dayKey', 'kickoffText', 'kickoffUK', 'kickedOff', 'cornerOdds', 'cornersNote',
-  'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'shareFixture',
+  'rolesFor', 'injuryMark', 'markHTML', 'playerStatus', 'riskList', 'rowList', 'legList', 'cardName', 'candidates', 'forCard', 'candHTML', 'rowHTML', 'matchCardFor', 'shareFixture',
   'matchFromQuery', 'loggedRow', 'loggedCards', 'resultCells', 'matchHTML', 'renderMatch'];
 const HELPERS = PAGE.map(fnSource).join('\n');
 async function draw(search, leagues, reply, now = NOW, { sheets = null, share = null, tops = null } = {}) {
@@ -425,7 +425,7 @@ for (const [id, word] of [[4, 'Postponed'], [5, 'Cancelled']]) {
 }
 for (const q of ['?lg=PL&id=999', '?lg=PL&id=1%3Cimg%20src=x%20onerror=alert(1)%3E', '?lg=<b>&id=1', '']) {
   const { html } = await draw(q, all);
-  has(html, 'Match not found', q); assert.match(html, /href="\/"/, 'no link to Today');
+  has(html, 'Match not found', q); assert.match(html, /href="\/matches"/, 'no link to Today');
   lacks(html, /<img|onerror|<b>&/, 'text from the address reaches the page');
 }
 { // A league that did not load is not a missing match.

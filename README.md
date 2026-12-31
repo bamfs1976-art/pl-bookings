@@ -32,7 +32,7 @@ Longer: [docs/overview.md](docs/overview.md) and [docs/views.md](docs/views.md).
 
 | Desk | Route | File | Dataset | Notes |
 |---|---|---|---|---|
-| Today | `/`, `/today`, `/record`, `/booked`, `/accas`, `/derbies`, `/match` | `today.html` | all four, loaded in same-origin frames via `data-frame.html` | One date across every league, the season calendar, the graded track record, the bookings ledgers, the accas and one page per match. The home page. |
+| Today | `/`, `/matches`, `/today`, `/record`, `/booked`, `/accas`, `/derbies`, `/match` | `today.html` | all four, loaded in same-origin frames via `data-frame.html` | The day's standouts (the homepage), one date across every league, the season calendar, the graded track record, the bookings ledgers, the accas and one page per match. |
 | Premier League | `/pl` | `index.html` | `data/pl_data.js`, `data/model.js`, `data/pl_fixtures.js` | The original desk. Live card counts, availability and fixtures from the FPL API through a Netlify Function proxy. Sign-in, tracker, AI review, screener, methodology view. |
 | Championship | `/eflc` | `eflc.html` | `data/eflc_data.js`, `data/eflc_fixtures.js` | Referees from the free English match records; squads and fixtures from API-Football. No runtime fetches. |
 | La Liga | `/laliga` | `laliga.html` | `data/laliga_data.js`, `data/laliga_fixtures.js` | Card rates from the free Spanish records; the official's name bought from API-Football and joined on. No runtime fetches. |
