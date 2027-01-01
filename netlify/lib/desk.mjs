@@ -405,7 +405,7 @@ export function refereeCheck(name, code) {
       referee: ref.n, league: lc, ref_carded: true, factor: r4(C.refCardFactor(ref, g.avgs, {})),
       matches: ref.matches, yellows_per_game: ref.ypg, reds_per_game: ref.red, fouls_per_game: ref.fpg,
       ...(often ? { card_counts: { matches: often.n, four_or_more_cards: often.four, both_sides_two_or_more: often.both,
-        note: 'Yellows and reds, one each, in the same league matches as the yellows per game. What has happened, not a forecast.' } } : {}),
+        note: 'Yellows and reds added together, in the same league matches as the yellows per game. What has happened, not a forecast.' } } : {}),
       league_yellows_per_game: g.avgs.avgYpg == null ? null : r2(g.avgs.avgYpg),
       last_season: { matches: ref.lmatches ?? null, yellows_per_game: ref.lypg ?? null },
       next_appointment: next ? { fixture: fixtureLabel(next), kickoff: next.d } : null,

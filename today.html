@@ -455,7 +455,7 @@
           <p class="fc-say" id="scClashSay" role="status"></p>
         </div>
       </div>
-      <p class="note" id="scClashNone" hidden>There is no Card Clashes card this week. Fewer than three matches fit it.</p>
+      <p class="note" id="scClashNone" hidden></p>
     </section>
     <section id="scOne" aria-labelledby="scOneHead" hidden>
       <h2 id="scOneHead">One match</h2>
@@ -4706,13 +4706,15 @@
     var of = function (code) { return LEAGUES.filter(function (L) { return L.code === code; })[0]; };
     var got = C.cardClashes(LEAGUES, { now: new Date().toISOString() });
     $('#scClashNone').hidden = !!got.rows.length;
+    $('#scClashNone').textContent = 'There is no Card Clashes card this week. ' + (!got.counted && got.without.length ? 'We could not load the card counts.'
+      : 'Fewer than three matches fit it.' + (got.without.length ? ' We could not load the card counts for ' + names(got.without.map(function (c) { return SC_NAMES[c] || c; })) + '.' : ''));
     var spec = S.clashSpec(got, {
       C: C, name: function (code, c) { return clubName(of(code), c); }, resultsTo: resultsTo, madeAt: new Date().toISOString(),
       when: function (code, fx) { return cardDay(fx.d) + (C.kickoffTbc(of(code).fixtures).has(String(fx.id)) ? ' \u00b7 time TBC' : ', ' + S.ukTime(new Date(fx.d))); }
     });
     return spec && {
       spec: spec, file: spec.filename, draw: function () { return S.clashCard(spec); },
-      what: 'A side often shown two cards or more, against one whose opponents often are. Counts from this season, not a forecast.',
+      what: 'Teams often shown cards, against teams whose opponents often are. Counts from this season, not a forecast.',
       alt: function () {
         return 'Card Clashes, the next ' + C.STRONGEST_DAYS + ' days. ' + spec.rows.map(function (r) {
           return r.match + ', ' + r.when.replace(' \u00b7', ',') + ': ' + r.facts.map(function (f) { return f.text + ' in ' + f.count; }).join(', ');

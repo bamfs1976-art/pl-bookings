@@ -28,8 +28,10 @@ Before you add a twelfth, say which question it answers that these do not.
 
 - One heading and one foot. The foot has the results date, when the card was made,
   18+, begambleaware.org and the site's address.
-- "Results to" is the oldest results date among the leagues on the card: the last
-  finished match with corner counts, from `PLDCore.resultsTo`.
+- Card Clashes and Refs to Watch give each league's own results date in a note, and the foot
+  says only when the card was made. On the other cards, "Results to" is the oldest results
+  date among the leagues on the card. Both mean the last finished match with corner counts,
+  from `PLDCore.resultsTo`.
 - Portrait, 1080 wide. The stat sheet is the one landscape card.
 - UK dates and times.
 - **No player photos and no club badges.** We have not confirmed the right to
@@ -98,12 +100,13 @@ four or more cards, and his matches where both sides were shown two or more. The
 because it is what has happened. `PLDCore.cardClashes` picks the matches.
 
 - It pairs a side often shown 2+ cards with one whose opponents often are. Each count must
-  be two matches in three or more, from eight matches or more. League matches this season.
+  be two matches in three or more, from eight matches or more, and above the league's own
+  share. In La Liga two in three is below average. League matches this season.
 - The order is the average of the two shares. Each is first pulled to its league's own share
   by ten matches of it, so 8 of 8 does not pass 17 of 18. Level ones go by kick-off, then
   league, then the match's number.
 - A match has one row, the stronger way round. Three to six rows. With fewer there is no
-  card, and the page says so in a line.
+  card, and the page says so in a line. If no counts loaded, the line says that instead.
 - A finished match with no stats is in neither count. Past one in ten of a side's matches,
   the side is left out. A league with no stats file is named on the card.
 - Our chances already allow for an opponent who draws cards (`MAGNET_LEAGUES`) in the
@@ -113,10 +116,15 @@ because it is what has happened. `PLDCore.cardClashes` picks the matches.
   referee and both sides' players move. This one looks only at how one side's record fits
   the other's. On 1 January 2027 two of the six matches were on both.
 
-**How the feed counts a second yellow.** A yellow is one and a red is one. In the counts per
-side, a man sent off for two yellows has the red, and usually both yellows, so he is three
-cards. In five of the seven this season it was three, and in two it was two. Cards shown to
+**How the feed counts a second yellow.** A side's cards are its yellows and reds added
+together, from `data/<league>_fxstats.js`. When a man is sent off for a second yellow, the
+feed is not consistent. He can be one, two or three cards, most often one. Cards shown to
 managers and staff are not in these counts.
+
+**A known feed fault.** At Alavés v Atlético Madrid on 10 October 2026 that file gives Alavés a
+yellow and a red. `data/laliga_cardevents.js`, which lists the cards man by man, has only the
+red. So Card Clashes counts one match more for Atlético's opponents than there probably was
+(15 on 1 January 2027, probably 14). We do not correct it by hand.
 
 **Recommended acca.** Accas from the record only, never one a reader builds.
 

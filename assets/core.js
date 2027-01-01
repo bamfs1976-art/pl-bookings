@@ -1340,8 +1340,9 @@
   /* ---- how often a match gets its cards ----
      COUNTS OF WHAT HAPPENED, for two share cards. No price reads any of this.
 
-     A card is a yellow or a red, one each, as the feed counts a side's. A man
-     sent off for two yellows is two yellows and a red there, so three.
+     A side's cards are its yellows and reds added together, as the feed gives
+     them. The feed is not consistent about a second yellow and the red after it:
+     that man can be one, two or three cards, most often one.
 
      A finished match with no count for either side is left out for both. Past
      CARD_GAP of a side's matches, or a referee's, there is no answer at all: a
@@ -1383,19 +1384,22 @@
      often are, among the matches of the next few days.
 
      Both counts must be two matches in three or better, from CLASH_MATCHES or
-     more. THE ORDER is the average of the two shares, each first pulled to its
+     more, and above the league's own share: in La Liga two in three is less than
+     the average side. THE ORDER is the average of the two shares, each first pulled to its
      league's own by CLASH_PULL matches of it, so 8 of 8 does not pass 17 of 18.
      Level ones go by kick-off, then league, then the match's number. A match has
      one row: whichever way round is stronger, the home side's if they are level.
 
-     leagues = [{ code, fixtures, fxstats }]. Gives { rows, without }, the second
-     being the leagues with a match to come and no counts at all. `rows` is empty
-     when there are fewer than CLASH_MIN. */
+     leagues = [{ code, fixtures, fxstats }]. Gives { rows, without, counted }:
+     `without` is the leagues with a match to come, matches played and no counts at
+     all, and `counted` is how many of the rest there are. `rows` is empty when
+     there are fewer than CLASH_MIN. */
   const CLASH_MATCHES = 8, CLASH_PULL = 10, CLASH_MIN = 3, CLASH_LIMIT = 6;
   function cardClashes(leagues, opts) {
     const o = opts || {}, now = Date.parse(o.now || new Date().toISOString());
     const until = now + (o.days == null ? STRONGEST_DAYS : o.days) * 86400000;
     const rows = [], without = [];
+    let counted = 0;
     (leagues || []).forEach((L) => {
       const due = (L.fixtures || []).filter((f) => {
         const t = Date.parse(f && f.d), st = String((f && f.st) || 'NS').toUpperCase();
@@ -1403,8 +1407,9 @@
       });
       if (!due.length) return;
       const T = cardTally(L.fixtures, L.fxstats);
-      if (T.share == null) { without.push(L.code); return; }
-      const often = (hit, n) => hit * 3 >= n * 2;
+      if (T.share == null && Object.keys(T.clubs).length) { without.push(L.code); return; }
+      counted++;
+      const often = (hit, n) => hit * 3 >= n * 2 && hit > n * T.share;
       const pulled = (hit, n) => (hit + CLASH_PULL * T.share) / (n + CLASH_PULL);
       const pair = (f, side, rival) => {
         const s = T.clubs[side], r = T.clubs[rival];
@@ -1421,7 +1426,7 @@
     });
     rows.sort((a, b) => b.score - a.score || Date.parse(a.fx.d) - Date.parse(b.fx.d)
       || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0) || Number(a.fx.id) - Number(b.fx.id));
-    return { rows: rows.length < CLASH_MIN ? [] : rows.slice(0, CLASH_LIMIT), without };
+    return { rows: rows.length < CLASH_MIN ? [] : rows.slice(0, CLASH_LIMIT), without, counted };
   }
 
   /* For every referee in a league's table, in how many of his matches there were

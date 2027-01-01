@@ -2653,8 +2653,18 @@ console.log('the rounds a league has really played');
   t('card clashes: too few matches, or under two in three, is left out', () => {
     const rows = (a, b) => clash(league('PL', [...season('A', ...a), ...season('B', ...b), ...fill()], [next('A', 'B'), ...filler()])).rows.length;
     assert.equal(rows([9, 6, 0], [9, 0, 6]), 3);
+    /* Five in eight is over three in five, and under two in three. */
+    assert.equal(rows([8, 5, 0], [9, 0, 9]), 0); assert.equal(rows([9, 9, 0], [8, 0, 5]), 0); assert.equal(rows([8, 6, 0], [8, 0, 6]), 3);
     assert.equal(rows([9, 5, 0], [9, 0, 9]), 0); assert.equal(rows([9, 9, 0], [9, 0, 5]), 0);
     assert.equal(rows([8, 8, 0], [8, 0, 8]), 3); assert.equal(rows([7, 7, 0], [9, 0, 9]), 0); assert.equal(rows([9, 9, 0], [7, 0, 7]), 0);
+  });
+  t('card clashes: both counts are above the league\'s own share, not only two in three', () => {
+    /* `busy` clubs are carded every match at both ends, which lifts the share. */
+    const go = (a, b, busy) => { const L = league('LL', [...season('A', 12, a, 0), ...season('B', 12, 0, b), ...Array.from({ length: busy }, (_, i) => season(`Z${i}`, 12, 12, 12)).flat()], ['02', '03', '04'].map((d) => next('A', 'B', `2027-01-${d}T15:00:00Z`)));
+      return [clash(L).rows.length, core.cardTally(L.fixtures, L.fxstats).share]; };
+    const [n, share] = go(9, 9, 4); assert.ok(share > 0.75 && share < 0.8, share); assert.equal(n, 0, 'under the league share on both');
+    assert.equal(go(10, 10, 4)[0], 3); assert.equal(go(8, 12, 4)[0], 0, 'the side is under it'); assert.equal(go(12, 8, 4)[0], 0, 'the opponent is under it');
+    assert.deepEqual(go(9, 9, 3), [0, 0.75], 'level with the league is not above it');
   });
   t('card clashes: a finished match with no stats is in neither count, and too many leave the side out', () => {
     const miss = (n, half) => { const A = season('A', 20, 18, 0); for (let i = 0; i < n; i++) A[19 - i].s = half ? { A: { yc: 2, rc: 0 } } : null;
@@ -2666,6 +2676,7 @@ console.log('the rounds a league has really played');
   t('card clashes: the next seven days only, and nothing started, off or finished', () => {
     const at = (d, st = 'NS') => clash(league('PL', [...season('A', 9, 9, 0), ...season('B', 9, 0, 9), ...fill()], [next('A', 'B', d, { st }), ...filler()])).rows.length;
     assert.equal(at('2027-01-08T12:00:00Z'), 3); assert.equal(at('2027-01-08T12:01:00Z'), 0);
+    for (const gone of ['10:01', '11:00', '11:59']) assert.equal(at(`2027-01-01T${gone}:00Z`), 0, `kicked off at ${gone} and still not started`);
     assert.equal(at('2027-01-01T12:00:00Z'), 0); assert.equal(at('2027-01-01T12:01:00Z'), 3); assert.equal(at('2027-01-02T15:00:00Z', 'TBD'), 3);
     for (const st of ['PST', 'CANC', '1H', 'FT']) assert.equal(at('2027-01-02T15:00:00Z', st), 0, st);
   });
@@ -2681,7 +2692,9 @@ console.log('the rounds a league has really played');
     const good = league('PL', fill(), [...filler(), next('F1', 'F2')]), bare = (fx) => ({ code: 'SA', fixtures: [...season('A', 9, 9, 0).map((x) => x.f), ...fx], fxstats: null });
     const got = clash(good, bare([next('A', 'B')])); assert.equal(got.rows.length, 3); assert.deepEqual(got.without, ['SA']);
     assert.deepEqual(clash(good, bare([])).without, [], 'a league with no match to come is missed');
-    assert.deepEqual(clash(), { rows: [], without: [] }); assert.deepEqual(core.cardClashes(null, { now: NOW }), { rows: [], without: [] });
+    assert.deepEqual([got.counted, clash(bare([next('A', 'B')])).counted], [1, 0]);
+    for (const none of [clash(), core.cardClashes(null, { now: NOW })]) assert.deepEqual(none, { rows: [], without: [], counted: 0 });
+    assert.deepEqual(clash({ code: 'SA', fixtures: [next('A', 'B')], fxstats: null }), { rows: [], without: [], counted: 1 }, 'a season with nothing played yet has lost its counts');
   });
 
   const REF = [{ n: 'E Bell', matches: 4 }, { n: 'Ann Low', matches: 1 }];

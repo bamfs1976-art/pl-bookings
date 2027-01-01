@@ -224,8 +224,9 @@ for (const desk of ['eflc.html', 'laliga.html', 'seriea.html']) {
   for (const st of OFF) for (const [have, accas] of Object.entries(SHARED)) check(`${desk}, ${st}, ${have}`, () => {
     const { run, got, els, cards } = deskPage(desk, rowsWith(st), accas);
     run('openPack(18);'); for (const k of ['round', 'board', 'refs']) got[k] = cards()[k](18).spec;
-    /* The three league cards date themselves by the last match with corner counts. */
-    for (const k of ['round', 'board', 'refs']) { assert.equal(got[k] && got[k].meta.resultsTo, '2026-12-19', `the ${k} card has no results date`); assert.equal(got[k].meta.madeAt, `${DAY}T10:00:00.000Z`, `the ${k} card does not say when it was made`); }
+    /* The three league cards date themselves by the last match with corner counts.
+       The referee card says it in a note, with the league's name. */
+    for (const k of ['round', 'board', 'refs']) { if (k === 'refs') assert.match(got[k].notes.at(-1), /^Results: [A-Z][A-Za-z ]+ to 19 Dec\.$/, 'the refs card has no results date'); else assert.equal(got[k] && got[k].meta.resultsTo, '2026-12-19', `the ${k} card has no results date`); assert.equal(got[k].meta.madeAt, `${DAY}T10:00:00.000Z`, `the ${k} card does not say when it was made`); }
     for (const [k, v] of Object.entries(got)) { clean(names(v), `the ${k} card`); assert.match(names(v), /AAA/); }
     assert.equal(Object.keys(got).length, 4);
     assert.equal(got.round.rows.length, 3); assert.equal(got.refs.groups.reduce((n, g) => n + g.rows.length, 0), 3);

@@ -332,7 +332,18 @@
   function ukTime(d) {
     return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: UK });
   }
+  /* A card with a few leagues on it, each to its own date: "Results: Premier
+     League to 30 Dec, La Liga to 21 Dec." One date for them all is either older
+     than some or newer than others. `to` gives a league's date, or is it. */
+  function resultsLine(codes, to) {
+    return 'Results: ' + Object.keys(LEAGUE_NAME).filter(function (c) { return codes.indexOf(c) >= 0; }).map(function (c) {
+      var day = typeof to === 'function' ? to([c]) : to, d = new Date(day + 'T12:00:00Z');
+      return (LEAGUE_NAME[c] || c) + (day && !isNaN(d) ? ' to ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ' date not available');
+    }).join(', ') + '.';
+  }
   function dataTime(meta) {
+    /* The card's own notes have the results dates. */
+    if (meta.dated && !isNaN(new Date(meta.madeAt || NaN))) return 'Made ' + longDate(new Date(meta.madeAt), UK) + ', ' + ukTime(new Date(meta.madeAt)) + ' UK time';
     var to = meta.resultsTo ? new Date(meta.resultsTo + 'T12:00:00Z') : null, made = new Date(meta.madeAt || NaN);
     return (to && !isNaN(to) ? 'Results to ' + longDate(to, 'UTC') : 'Results date not available')
       + (isNaN(made) ? '' : ' · made ' + longDate(made, UK) + ', ' + ukTime(made) + ' UK time');
@@ -349,6 +360,7 @@
   }
 
   /* THE FOOT OF EVERY CARD. meta = { resultsTo: 'YYYY-MM-DD', madeAt: ISO time },
+     or { dated: true, madeAt } when a note has each league's date (resultsLine),
      and `notes` are the caveats above it, the last one lowest. The 18+ line and
      the address have the last line to themselves, so neither can be cut. */
   function jointFooter(x, th, meta, notes, w, h) {
@@ -1154,12 +1166,13 @@
         /* Two sentences: on one line if they fit, or a line each. */
         ['League averages: ' + codes.map(function (c, i) {
           return (LEAGUE_NAME[c] || c) + ' ' + averages[c].toFixed(2) + (i ? '' : ' yellows a game');
-        }).join(', ') + '.', 'Five matches or more only.'],
+        }).join(', ') + '.', 'Five league matches or more this season.'],
         got.more.concat(got.fewer).some(function (r) { return r.counts; })
-          ? '4+ and 2+ count yellows and reds. Every figure is this season, in that league only.' : null,
-        'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.'
+          ? 'The averages are yellows only. 4+ and 2+ count yellows and reds.' : null,
+        'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.',
+        resultsLine(codes, meta.resultsTo)
       ].filter(Boolean),
-      meta: { resultsTo: typeof meta.resultsTo === 'function' ? meta.resultsTo(codes) : meta.resultsTo, madeAt: meta.madeAt },
+      meta: { dated: true, madeAt: meta.madeAt },
       filename: round ? theme(round.league).slug + '-refs-' + slug(round.text) + '.png' : 'flag-and-card-refs-' + slug(meta.key) + '.png'
     };
   }
@@ -1176,7 +1189,7 @@
       var notes = spec.notes.reduce(function (all, t) {
         return all.concat(Array.isArray(t) && fits(t.join(' ')) ? t.join(' ') : t);
       }, []).reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
-      var top = 236, foot = 1186 - notes.length * 30, head = 62, gap = 22;
+      var top = 236, foot = 1222 - notes.length * 30, head = 62, gap = 22;
       var rh = Math.min(230, (foot - top - groups.length * head - (groups.length - 1) * gap) / Math.max(1, n));
       var c1 = W - P - 190, c2 = W - P, y = top;
       groups.forEach(function (g) {
@@ -2089,31 +2102,35 @@
     var not = codes.filter(function (c) { return allows.indexOf(c) < 0; }).map(function (c) { return LEAGUE_NAME[c] || c; }).join(' or ');
     var gone = got.without.map(function (c) { return LEAGUE_NAME[c] || c; });
     return {
-      title: 'Card Clashes', subtitle: 'Next ' + o.C.STRONGEST_DAYS + ' days \u00b7 one side is often carded, and so are the other\u2019s opponents',
+      title: 'Card Clashes', subtitle: 'Next ' + o.C.STRONGEST_DAYS + ' days \u00b7 teams often shown cards, against teams whose opponents often are',
       rows: got.rows.map(function (r) {
         var name = function (c) { return o.name(r.code, c); };
         return { code: r.code, match: name(r.fx.h) + ' v ' + name(r.fx.a), when: o.when(r.code, r.fx),
           facts: [
-            { count: r.shown + ' of ' + r.of, text: name(r.side) + ' shown 2+ cards' },
-            { count: r.drew + ' of ' + r.rivalOf, text: of(name(r.rival)) + ' opponents shown 2+' }
+            { count: r.shown + ' of ' + r.of + ' matches', text: name(r.side) + ' shown 2+ cards' },
+            { count: r.drew + ' of ' + r.rivalOf + ' matches', text: of(name(r.rival)) + ' opponents shown 2+ cards' }
           ] };
       }),
       notes: [
         gone.length ? 'Not here: ' + gone.join(', ') + '. We have no card counts for ' + (gone.length > 1 ? 'them.' : 'it.') : null,
-        'League matches this season. A yellow and a red count one each.',
-        o.C.CLASH_MATCHES + ' matches or more a side. What has happened, not a forecast.',
+        'League matches this season. Yellows and reds added together.',
+        'Strongest first. ' + o.C.CLASH_MATCHES + ' matches or more a side. What has happened, not a forecast.',
         (allows.length ? 'Our chances already allow for opponents who draw cards'
-          + (not ? ', but not in the ' + not + '.' : '.') : 'Our ' + not + ' chances do not use this.')
+          + (not ? ', but not in the ' + not + '.' : '.') : 'Our ' + not + ' chances do not use this.'),
+        resultsLine(codes, o.resultsTo)
       ],
-      meta: { resultsTo: o.resultsTo(codes), madeAt: o.madeAt },
+      meta: { dated: true, madeAt: o.madeAt },
       filename: 'flag-and-card-clashes.png'
     };
   }
   function clashCard(spec) {
     return ready().then(function () {
-      var th = theme('ALL'), k = canvas(), x = k.x, rows = spec.rows, top = 236, half = (W - 2 * P) / 2;
+      var th = theme('ALL'), k = canvas(), x = k.x, rows = spec.rows, top = 236, split = 440;
       brandBand(x, th, spec.title, spec.subtitle);
-      var bottom = H - 102 - 28 * Math.max(3, spec.notes.filter(Boolean).length);
+      /* Four leagues' dates do not fit on one line, so a note can have two. */
+      x.font = '600 20px ' + BODY;
+      var notes = spec.notes.filter(Boolean).reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
+      var bottom = H - 102 - 28 * Math.max(3, notes.length);
       var rh = Math.min(168, (bottom - top) / rows.length);
       rows.forEach(function (r, i) {
         var y = top + i * rh, left = P - 16, wide = W - 2 * left;
@@ -2124,16 +2141,16 @@
         var nx = leagueChip(x, P, y + 36, r.code) + 4;
         x.fillStyle = '#0c1322';
         whole(x, r.match, nx, y + 44, room - nx, '800', [28, 26, 24, 22, 20], DISP, true);
-        x.fillStyle = '#d5dae3'; x.fillRect(P + half, y + 64, 2, rh - 84);
+        x.fillStyle = '#d5dae3'; x.fillRect(P + split - 12, y + 64, 2, rh - 84);
         r.facts.forEach(function (f, n) {
-          var fx = P + n * (half + 24), mid = y + 64 + (rh - 84) / 2;
+          var fx = P + n * (split + 12), mid = y + 64 + (rh - 84) / 2;
           x.fillStyle = '#f2b705'; roundRect(x, fx, mid - 27, 20, 28, 4); x.fill();
           x.fillStyle = '#0c1322'; x.font = '800 36px ' + DISP; x.fillText(f.count, fx + 32, mid);
           x.fillStyle = '#334155';
-          whole(x, f.text, fx, mid + 29, half - 24, '600', [22, 21, 20, 19, 18, 17], BODY, true);
+          whole(x, f.text, fx, mid + 29, n ? W - P - fx : split - 36, '600', [22, 21, 20, 19, 18, 17], BODY, true);
         });
       });
-      jointFooter(x, th, spec.meta, spec.notes);
+      jointFooter(x, th, spec.meta, notes);
       return toBlob(k.c);
     });
   }

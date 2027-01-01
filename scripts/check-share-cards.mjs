@@ -78,9 +78,9 @@ const names = (s) => s.groups.map((g) => [g.more, ...g.rows.map((r) => r.name)])
     [['4.78', '+0.95'], ['4.90', '+0.81'], ['2.80', '\u22121.03'], ['3.50', '\u22120.59']]);
   assert.deepEqual([s.title, s.subtitle], ['Refs to Watch', 'Friday 1 January 2027 \u00b7 each against their league\u2019s average']);
   assert.deepEqual([s.groups[0].rows[0].fixture, s.groups[0].rows[0].when], ['Home 2 v Away 2', '15:00 \u00b7 9 matches this season']);
-  assert.deepEqual(s.notes, [['League averages: Championship 3.83 yellows a game, Premier League 4.09.', 'Five matches or more only.'],
-    'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.']);
-  assert.equal(s.meta.resultsTo, '2026-12-29');
+  assert.deepEqual(s.notes, [['League averages: Championship 3.83 yellows a game, Premier League 4.09.', 'Five league matches or more this season.'],
+    'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.', 'Results: Premier League to 29 Dec, Championship to 29 Dec.']);
+  assert.deepEqual(s.meta, { dated: true, madeAt: META.madeAt });
   /* What is printed adds up, for every referee a reader can check. */
   for (let y = 2; y < 7; y += 0.017) {
     const t = card([ref('A One', 'LL', y), ref('B Two', 'SA', 9), ref('C Three', 'SA', 9), ref('D Four', 'SA', 9)]);
@@ -154,10 +154,10 @@ const names = (s) => s.groups.map((g) => [g.more, ...g.rows.map((r) => r.name)])
     /* The figures are yellow cards, and the card says which. */
     assert.ok(marks.some((m) => m.t === 'YELLOWS A GAME') && !/cards a game/i.test(all), `${why}: yellow cards are called cards`);
     /* The rule is one line of its own, or the end of the line before it. */
-    assert.ok(marks.some((m) => m.t.endsWith('Five matches or more only.')) && !marks.some((m) => /^(or )?more only|^matches or/.test(m.t)), `${why}: the five match rule is split over two lines`);
-    if (why === 'six long names') assert.ok(marks.some((m) => m.t === 'Five matches or more only.'), 'four leagues and the rule share a line they do not fit');
-    if (why === 'one group') assert.ok(marks.some((m) => m.t === 'Five matches or more only.') || marks.some((m) => m.t === s.notes[0].join(' ')));
-    for (const must of ['Results to 29 Dec 2026', '18+ \u00b7 begambleaware.org', 'flagandcard.netlify.app']) assert.ok(all.includes(must), `${why}: the footer has lost "${must}"`);
+    assert.ok(marks.some((m) => m.t.endsWith('Five league matches or more this season.')) && !marks.some((m) => /^(or )?more only|^matches or/.test(m.t)), `${why}: the five match rule is split over two lines`);
+    if (why === 'six long names') assert.ok(marks.some((m) => m.t === 'Five league matches or more this season.'), 'four leagues and the rule share a line they do not fit');
+    if (why === 'one group') assert.ok(marks.some((m) => m.t === 'Five league matches or more this season.') || marks.some((m) => m.t === s.notes[0].join(' ')));
+    for (const must of ['Made 1 Jan 2027, 10:00 UK time', '29 Dec', '18+ \u00b7 begambleaware.org', 'flagandcard.netlify.app']) assert.ok(all.includes(must), `${why}: the footer has lost "${must}"`);
     assert.ok(!/undefined|NaN|null/.test(all), all);
   }
 }
@@ -186,7 +186,9 @@ async function one(card_, spec, why, { league = 'ALL', w = 1080, h = 1350 } = {}
   const strap = { PL: 'PREMIER LEAGUE', EFLC: 'EFL CHAMPIONSHIP', LL: 'LA LIGA', SA: 'SERIE A', ALL: 'ALL LEAGUES', UCL: 'CHAMPIONS LEAGUE' }[league];
   assert.deepEqual([canvases.at(-1).width, canvases.at(-1).height], [w, h], `${why}: the size of the picture`);
   assert.equal(marks[0].t, `FLAG & CARD \u00b7 ${strap}`, `${why}: not the shared header`);
-  for (const must of ['Results to 29 Dec 2026 \u00b7 made 1 Jan 2027, 10:00 UK time', '18+ \u00b7 begambleaware.org', 'flagandcard.netlify.app']) {
+  /* These two give each league's date in a note, and the foot has only when it was made. */
+  const foot = /^(clash|dayRefs)Card$/.test(card_) ? 'Made 1 Jan 2027, 10:00 UK time' : 'Results to 29 Dec 2026 \u00b7 made 1 Jan 2027, 10:00 UK time';
+  for (const must of [foot, '18+ \u00b7 begambleaware.org', 'flagandcard.netlify.app']) {
     assert.equal(marks.filter((m) => m.t === must).length, 1, `${why}: the foot has no "${must}"`);
   }
   /* The mark sits in the top right corner, from 955. */
@@ -201,6 +203,14 @@ async function one(card_, spec, why, { league = 'ALL', w = 1080, h = 1350 } = {}
   }
   return { marks, all, run, has: (...list) => { for (const t of list) assert.ok(all.includes(t) || run.includes(t), `${why} has lost "${t}": ${all}`); } };
 }
+/* Each league on the card with its own date, no other league, and no older or newer one. */
+const BY = { PL: '2026-12-30', EFLC: '2026-12-29', LL: '2026-12-21', SA: '2026-12-20' };
+const DAYS = { PL: '30 Dec', EFLC: '29 Dec', LL: '21 Dec', SA: '20 Dec' };
+const dated = (c, codes, why) => {
+  const said = /Results: [^.]*\./.exec(c.run)?.[0];
+  assert.equal(said, `Results: ${Object.keys(BY).filter((x) => codes.includes(x)).map((x) => `${NAMES[x]} to ${DAYS[x]}`).join(', ')}.`, `${why}: a league has another league's results date`);
+  assert.ok(!c.all.includes('Results to'), `${why}: one date for every league`);
+};
 /* The percentages of players on a card, and the leagues they are from. */
 const says = (c, why, codes) => {
   const pl = codes.includes('PL'), rest = codes.some((x) => x !== 'PL');
@@ -341,31 +351,48 @@ for (const n of [1, 2, 3, 4]) {
 }
 { /* 11. Card Clashes: counts of what happened, in words, and never a chance. */
   const made_ = (codes, n = 6, without = []) => ({ without, rows: Array.from({ length: n }, (_, i) => ({ code: codes[i % codes.length], fx: { id: i, h: 'ABC', a: 'DEF' }, side: i % 2 ? 'ABC' : 'DEF', rival: i % 2 ? 'DEF' : 'ABC', shown: 17 - i, of: 18, drew: 15 - i, rivalOf: 19, score: 0.8 })) });
-  const o = { C, name: (code, c) => clubBy[c].name, when: () => 'Sat 2 Jan \u00b7 time TBC', resultsTo: (codes) => { o.asked = codes; return FOOT.resultsTo; }, madeAt: FOOT.madeAt };
+  const o = { C, name: (code, c) => clubBy[c].name, when: () => 'Sat 2 Jan \u00b7 time TBC', resultsTo: ([code]) => BY[code], madeAt: FOOT.madeAt };
   for (const [codes, n, without] of [[['LL'], 6, []], [['PL', 'SA'], 3, []], [CODES, 6, []], [['EFLC'], 4, []], [['PL', 'LL', 'SA'], 6, ['EFLC']], [['EFLC'], 3, ['PL', 'LL', 'SA']]]) {
     const why = `card clashes, ${codes} without ${without}`, spec = plain(S.clashSpec(made_(codes, n, without), o)), c = await one('clashCard', spec, why);
-    c.has('Card Clashes', 'Next 7 days', `${WOLVES} v ${HOVE}`, 'Sat 2 Jan \u00b7 time TBC', '17 of 18', '15 of 19', `${HOVE} shown 2+ cards`, `${WOLVES}\u2019 opponents shown 2+`, '14 of 19', 'What has happened, not a forecast.', 'A yellow and a red count one each.', '8 matches or more a side.');
-    assert.deepEqual(plain(o.asked), codes.slice(0, n), 'the results date is not for the leagues on the card');
+    c.has('Card Clashes', 'Next 7 days', `${WOLVES} v ${HOVE}`, 'Sat 2 Jan \u00b7 time TBC', '17 of 18 matches', '15 of 19 matches', `${HOVE} shown 2+ cards`, `${WOLVES}\u2019 opponents shown 2+ cards`, '14 of 19 matches', 'Next 7 days \u00b7 teams often shown cards, against teams whose opponents often are', 'League matches this season. Yellows and reds added together.', 'Strongest first. 8 matches or more a side. What has happened, not a forecast.');
+    dated(c, codes.slice(0, n), why);
     assert.ok(!/%|magnet/i.test(c.all), `${why}: a bare percentage, or another account's words`);
-    assert.equal(c.marks.filter((m) => / of \d+$/.test(m.t)).length, n * 2, `${why}: a row without its two counts`);
+    assert.equal(c.marks.filter((m) => / of \d+ matches$/.test(m.t)).length, n * 2, `${why}: a row without its two counts`);
     /* We allow for the opponent in three leagues. The Championship is not one. */
     const some = codes.some((x) => x !== 'EFLC'), champ = codes.includes('EFLC');
     assert.equal(c.all.includes('already allow for opponents who draw cards'), some, why);
     assert.equal(c.all.includes('draw cards, but not in the Championship.'), some && champ, why); assert.equal(c.all.includes('Our Championship chances do not use this.'), !some, why);
     for (const code of CODES) assert.equal(/Not here: [^.]*\./.exec(c.all)?.[0].includes(NAMES[code]) || false, without.includes(code), `${why}: ${NAMES[code]}`);
-    const notes = c.marks.filter((m) => /^(Not here|League matches this season|What has happened)/.test(m.t)), facts = c.marks.filter((m) => m.t.endsWith('shown 2+')).map((m) => m.y);
+    const notes = c.marks.filter((m) => /^(Not here|League matches this season|Strongest first|Our |Results: )/.test(m.t)), facts = c.marks.filter((m) => m.t.endsWith('opponents shown 2+ cards')).map((m) => m.y);
     assert.ok(Math.max(...facts) + 24 < Math.min(...notes.map((m) => m.y - m.size)), `${why}: the last row runs into the notes`); for (const m of notes) assert.ok(m.size >= 18, `${why}: a note is too small`);
     assert.equal(spec.filename, 'flag-and-card-clashes.png');
   }
   assert.deepEqual([S.clashSpec({ rows: [], without: [] }, o), S.clashSpec(null, o)], [null, null], 'a card with nothing on it');
-  assert.ok(S.clashSpec(made_(['LL'], 3), { ...o, name: (code, c) => (c === 'ABC' ? 'Burnley' : 'Hull City') }).rows[0].facts[1].text === 'Burnley\u2019s opponents shown 2+');
+  assert.ok(S.clashSpec(made_(['LL'], 3), { ...o, name: (code, c) => (c === 'ABC' ? 'Burnley' : 'Hull City') }).rows[0].facts[1].text === 'Burnley\u2019s opponents shown 2+ cards');
+}
+{ /* Refs to Watch: each league's own results date, with one league or with four. */
+  for (const codes of [['EFLC', 'PL'], ['EFLC', 'LL', 'PL', 'SA'], ['SA']]) {
+    const rows = Array.from({ length: 6 }, (_, i) => ({ ...ref(`${'ABCDEF'[i]}${i ? 'nn' : ''} Man${'abcdef'[i]}`, codes[i % codes.length], i % 2 ? 1 : 6), home: WOLVES, away: HOVE, counts: { n: 9, four: 5, both: 4 } }));
+    const c = await one('dayRefsCard', S.dayRefsSpec(rows, { ...META, resultsTo: ([code]) => BY[code] }, C), `refs, ${codes}`);
+    dated(c, codes, `refs, ${codes}`);
+  }
+  const lost = S.dayRefsSpec([ref('Ann High', 'PL', 5), ref('Bea High', 'SA', 4.5), ref('Cal Low', 'PL', 3)], { ...META, resultsTo: ([c]) => (c === 'PL' ? BY.PL : null) }, C);
+  assert.ok(plain(lost).notes.includes('Results: Premier League to 30 Dec, Serie A date not available.'));
+}
+{ /* Every club's name, on both sides of a clash. */
+  const clubs = ['pl', 'eflc', 'laliga', 'seriea'].flatMap((k) => vm.runInNewContext(`${read(`data/${k}_data.js`)};CLUBS`).map((c) => c.name)); assert.ok(clubs.length > 80);
+  for (const name of clubs) {
+    const one_ = { code: 'PL', fx: { id: 1, h: 'A', a: 'B' }, side: 'A', rival: 'A', shown: 38, of: 38, drew: 38, rivalOf: 38 };
+    const c = await one('clashCard', S.clashSpec({ rows: Array(6).fill(one_), without: [] }, { C, name: () => name, when: () => 'Wed 30 Dec \u00b7 time TBC', resultsTo: ([code]) => BY[code], madeAt: FOOT.madeAt }), `card clashes, ${name}`);
+    for (const t of [`${name} shown 2+ cards`, `opponents shown 2+ cards`]) { const m = c.marks.find((x) => x.t.endsWith(t)); assert.ok(m && m.size >= 15, `${name}: "${t}" is too small: ${m?.size}`); }
+  }
 }
 { /* Refs to Watch with the two counts: three lines a man, whole, and each of its own. */
   const counts = (n, four, both) => ({ n, four, both }), with_ = (over, home, away) => [['Ann High', 5, [9, 6, 4]], [LONG, 4.5, [12, 7, 3]], ['Cal High', 4.4, null], ['Dee Low', 2, [10, 1, 0]], [`X ${LONG}`, 2.9, [38, 20, 10]], ['Flo Low', 3, [9, 2, 2]]]
     .map(([n, y, k]) => ({ ...ref(n, 'EFLC', y, k ? k[0] : 9), counts: k && counts(...k), home, away, ...over }));
   for (const [why, over, home, away, meta] of [['short', {}, 'Leeds United', 'Everton', META], ['long', {}, WOLVES, HOVE, META], ['a round', { day: 'Sat 2 Jan' }, WOLVES, HOVE, { ...FOOT, round: { league: 'EFLC', text: 'Matchday 25' } }], ['no time', { day: 'Sat 2 Jan', time: 'TBC' }, WOLVES, HOVE, { ...FOOT, round: { league: 'EFLC', text: 'Matchday 25' } }]]) {
     const c = await one('dayRefsCard', S.dayRefsSpec(with_(over, home, away), meta, C), `refs with counts, ${why}`, meta.round ? { league: 'EFLC' } : {});
-    c.has('4+ cards in 6 of 9 matches \u00b7 both sides 2+ in 4 of 9', '4+ cards in 7 of 12 matches \u00b7 both sides 2+ in 3 of 12', '4+ cards in 20 of 38 matches \u00b7 both sides 2+ in 10 of 38', '9 matches this season', home, away, LONG, '4+ and 2+ count yellows and reds. Every figure is this season, in that league only.', over.time ? 'ime to be confirmed' : '15:00');
+    c.has('4+ cards in 6 of 9 matches \u00b7 both sides 2+ in 4 of 9', '4+ cards in 7 of 12 matches \u00b7 both sides 2+ in 3 of 12', '4+ cards in 20 of 38 matches \u00b7 both sides 2+ in 10 of 38', '9 matches this season', home, away, LONG, 'The averages are yellows only. 4+ and 2+ count yellows and reds.', over.time ? 'ime to be confirmed' : '15:00');
     assert.equal(c.marks.filter((m) => /^4\+ cards in/.test(m.t)).length, 5, 'a referee with no sure counts is given some'); for (const m of c.marks.filter((x) => /^4\+ cards/.test(x.t))) assert.ok(m.size >= 20, `${why}: the counts are too small to read on a phone`);
   }
   assert.ok(!/4\+/.test(JSON.stringify(S.dayRefsSpec(with_({ counts: null }, 'A', 'B'), META, C))), 'the card explains counts it does not have');
@@ -445,7 +472,7 @@ assert.ok(!/drawImage|new Image|crossOrigin/.test(read('assets/share.js')), 'a c
   for (const [n, m] of Object.entries({ round, board, refs, match, sheet })) {
     assert.ok(m && m.spec && /\.png$/.test(m.file) && typeof m.draw === 'function', `${n}: ${m}`);
     assert.ok(await m.draw(), `${n} is not drawn`);
-    assert.equal(m.spec.meta.resultsTo, '2026-11-28', `${n}: wrong results date`);
+    if (n === 'refs') assert.equal(m.spec.notes.at(-1), 'Results: La Liga to 28 Nov.'); else assert.equal(m.spec.meta.resultsTo, '2026-11-28', `${n}: wrong results date`);
     assert.equal(m.spec.meta.madeAt, now.toISOString(), `${n}: wrong time made`);
   }
   /* Only the matches still to come: not the one played, on now or called off. */
