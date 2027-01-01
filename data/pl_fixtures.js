@@ -181,7 +181,7 @@ const PL_FIXTURES = [
   {id:1557545,d:"2026-12-30T19:30:00+00:00",r:18,h:"NEW",a:"NFO",ref:"Simon Hooper",st:"FT"},
   {id:1557537,d:"2026-12-30T20:15:00+00:00",r:18,h:"AVL",a:"LIV",ref:"Andrew Madley",st:"FT"},
   {id:1557543,d:"2026-12-30T20:15:00+00:00",r:18,h:"IPS",a:"CHE",ref:"Darren England",st:"FT"},
-  {id:1557552,d:"2027-01-01T20:00:00+00:00",r:19,h:"LEE",a:"EVE",ref:"Farai Hallam",st:"NS"},
+  {id:1557552,d:"2027-01-01T20:00:00+00:00",r:19,h:"LEE",a:"EVE",ref:"Farai Hallam",st:"2H"},
   {id:1557550,d:"2027-01-02T12:30:00+00:00",r:19,h:"BHA",a:"MUN",ref:"Paul Tierney",st:"NS"},
   {id:1557547,d:"2027-01-02T15:00:00+00:00",r:19,h:"ARS",a:"IPS",ref:"Robert Jones",st:"NS"},
   {id:1557549,d:"2027-01-02T15:00:00+00:00",r:19,h:"BRE",a:"CRY",ref:"Lewis Smith",st:"NS"},
