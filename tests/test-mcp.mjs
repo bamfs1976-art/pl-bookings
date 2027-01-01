@@ -59,6 +59,22 @@ await t('accas: finds the repository root from a nested folder (bundled into a f
   assert.equal(A.findRoot(join(root, 'netlify', 'functions')), root);
   assert.equal(A.findRoot(join(root, 'scripts')), root);
 });
+/* Two months on the lists are too old to use, and every answer has to say so. */
+await t('desk: every answer says when there is no list of who is out', async () => {
+  const now = Date.now, later = now() + 60 * 864e5;
+  try {
+    Date.now = () => later;
+    const Old = await import('../netlify/lib/desk.mjs?old-list');
+    for (const code of ['PL', 'LL']) {
+      const fx = Old._fixtures(code).filter((f) => Old._openFx(f)).sort((a, b) => String(a.d).localeCompare(String(b.d)))[0];
+      const picks = Old.roundPicks(code, { matchday: fx ? fx.r : 38 });
+      assert.match(picks.note_injuries || '', /up-to-date list of who is out/, `${code}: round picks`);
+      if (!fx || !picks.picks.length) continue;
+      assert.match(Old.fixtureBoard(fx.h, code).note_injuries || '', /up-to-date list/, `${code}: a match`);
+      const top = picks.picks[0]; assert.match(Old.playerCheck(top.player, code).note_injuries || '', /up-to-date list/, `${code}: a player`);
+    }
+  } finally { Date.now = now; }
+});
 await t('desk: leagueCode maps "la liga" to LL and "xyz" to null', () => {
   assert.equal(D.leagueCode('la liga'), 'LL');
   assert.equal(D.leagueCode('Premier League'), 'PL');
@@ -252,6 +268,8 @@ const PLM = globalThis.PLModel.create({
   model: A.loadConsts('data/model.js', ['CARD_MODEL']).CARD_MODEL,
   sim: A.loadConsts('data/sim_model.js', ['SIM_MODEL']).SIM_MODEL,
   refs: PLD.REFS, players: PLD.PL_PLAYERS,
+  /* The connector's own list, so everyoneFit() empties both. */
+  injuries: D._injuries('PL'),
   ledger: A.loadConsts('data/pl_bookings.js', ['PL_BOOKINGS']).PL_BOOKINGS,
   magnet: (() => {
     const fx = A.loadConsts('data/pl_fixtures.js', ['PL_FIXTURES']).PL_FIXTURES;
@@ -267,7 +285,7 @@ const plRef = (name) => {
 };
 /* A player's chance in this match is the one the board is made of. The number on
    the Premier League page is his chance over a full match, under its own name. */
-const inMatch = (fx, name) => { const b = PLM.board(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, undefined, null, fx.r); return [...b.home.all, ...b.away.all].find((x) => x.p.n === name).prob; };
+const inMatch = (fx, name) => { const b = PLM.board(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, undefined, null, fx.r, fx.id); return [...b.home.all, ...b.away.all].find((x) => x.p.n === name).prob; };
 /* The odds are the in-match chance's, never the full-match one's. */
 const oddsOf = (row, prob) => {
   assert.equal(row.fair_odds, Math.round(100 / prob) / 100, `${row.player}: fair odds of another chance`);
@@ -277,15 +295,16 @@ await t('pl: a player\'s chance is the shared pages\', and his full-match one is
   const r = everyoneFit('PL', () => D.playerCheck('Maguire', 'PL'));
   const fx = D._fixtures('PL').find((f) => f.id === r.fixture_id);
   const c = PLM.candidates(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, fx.r).find((x) => x.p.n === r.player);
-  assert.equal(r.prob, Math.round(inMatch(fx, r.player) * 1e4) / 1e4);
+  const mine = everyoneFit('PL', () => inMatch(fx, r.player));
+  assert.equal(r.prob, Math.round(mine * 1e4) / 1e4);
   assert.equal(r.prob_full_match, Math.round(c.prob * 1e4) / 1e4);
-  oddsOf(r, inMatch(fx, r.player));
+  oddsOf(r, mine);
   assert.ok(r.prob_full_match > r.prob, 'the two chances are the same number');
 });
 await t('pl: the fixture board is the PL page\'s board (plmodel.board)', () => {
   const r = D.fixtureBoard('MUN', 'PL');
   const fx = D._fixtures('PL').find((f) => f.id === r.fixture_id);
-  const b = PLM.board(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, undefined, null, fx.r);
+  const b = PLM.board(fx.h, fx.a, plRef(fx.ref), PLM.isDerby(fx.h, fx.a), undefined, undefined, null, fx.r, fx.id);
   assert.equal(r.p_over_3_5, Math.round(b.over[3.5] * 1e4) / 1e4);
   assert.equal(r.p_both_carded, Math.round(b.bothCarded * 1e4) / 1e4);
 });
@@ -389,21 +408,26 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
     assert.deepEqual(r.availability, { status: 'OUT', reason: 'Yellow Cards' });
     assert.match(r.note, /out/i);
   });
-  await t(`availability: ${code} moves nobody else's price, nor the match total`, () => {
+  /* His minutes go to the others (PLDCore.playingShares), so nobody else is less likely
+     than he was, and the match has about as many cards as before. */
+  await t(`availability: ${code} gives his minutes to his team-mates and leaves the match total about where it was`, () => {
     const r = withFeed(code, fx, out, null, board);
-    for (const k of ['exp_cards', 'p_over_3_5', 'p_both_carded', 'exp_booking_points']) assert.equal(r[k], clean[k], k);
-    for (const x of clean.top_home.slice(1)) {
-      assert.equal(r.top_home.find((y) => y.player === x.player).prob, x.prob, x.player);
-    }
-    assert.match(r.note_out, /still include/i);
+    assert.ok(Math.abs(r.exp_cards - clean.exp_cards) < 0.35, `${clean.exp_cards} to ${r.exp_cards}`);
+    const was = D._sidePrice(code, fx.id, fx.h, false).rows, now = withFeed(code, fx, out, null, () => D._sidePrice(code, fx.id, fx.h, false).rows);
+    const base = withFeed(code, fx, [], null, () => D._sidePrice(code, fx.id, fx.h, false).rows), of = (rows, n) => rows.find((x) => x.p.n === n).prob;
+    assert.equal(was.length, now.length, 'he has gone from the squad');
+    for (const x of base) if (x.p.n !== star) assert.ok(of(now, x.p.n) >= x.prob - 1e-9, `${x.p.n} is less likely with ${star} out`);
+    assert.ok(of(now, star) > 0 && of(now, star) < of(base, star) / 2, `${star} is out: ${of(base, star)} to ${of(now, star)}`);
+    assert.match(r.note_out, /team-mates/i);
   });
-  await t(`availability: ${code} keeps and flags a doubt`, () => {
+  await t(`availability: ${code} keeps, flags and lowers a doubt`, () => {
     const rows = [{ c: fx.h, n: star, type: 'Questionable', reason: 'Knock' }];
-    const r = withFeed(code, fx, rows, null, board);
-    assert.equal(r.top_home[0].player, star);
-    assert.equal(r.top_home[0].prob, clean.top_home[0].prob);
-    assert.deepEqual(r.top_home[0].availability, { status: 'DOUBT', reason: 'Knock' });
-    assert.deepEqual(r.out, []);
+    const r = withFeed(code, fx, rows, null, () => D.playerCheck(star, code)), was = withFeed(code, fx, [], null, () => D.playerCheck(star, code));
+    assert.deepEqual(withFeed(code, fx, rows, null, board).out, []);
+    if (Array.isArray(r.matches)) return;
+    assert.deepEqual(r.availability, { status: 'DOUBT', reason: 'Knock' });
+    assert.ok(r.prob > 0 && r.prob < was.prob, `a doubt: ${was.prob} to ${r.prob}`);
+    assert.ok(r.inputs.chance_plays < was.inputs.chance_plays);
   });
   await t(`availability: ${code} ignores an absence from another match`, () => {
     const r = withFeed(code, fx, [{ c: fx.h, n: star, fx: -1 }], null, board);
@@ -424,10 +448,13 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
   });
 }
 await t('availability: one feed row that fits two squad players drops neither', () => {
-  const squad = [{ n: 'J. Silva', c: 'X' }, { n: 'João Silva', c: 'X' }];
+  const squad = [{ n: 'Jorge Silva', c: 'X' }, { n: 'João Silva', c: 'X' }];
   const rows = [{ c: 'X', n: 'J. Silva', type: 'Missing Fixture', reason: 'Injury', fx: 1 }];
   for (const p of squad) assert.equal(D._availability(squad, rows, 1, p), null, p.n);
   assert.equal(D._availability(squad.slice(0, 1), rows, 1, squad[0]).status, 'OUT');
+  /* Exactly one man's name is his row, and the other man's still not. */
+  const two = [{ n: 'J. Silva', c: 'X' }, { n: 'João Silva', c: 'X' }];
+  assert.equal(D._availability(two, rows, 1, two[0]).status, 'OUT'); assert.equal(D._availability(two, rows, 1, two[1]), null);
 });
 
 /* ---- final-review findings ---- */

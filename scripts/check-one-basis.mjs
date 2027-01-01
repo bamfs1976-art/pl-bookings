@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import { byHand } from './playing-by-hand.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
@@ -27,6 +28,14 @@ need('../assets/share.js');
 const PLModel = globalThis.PLModel, S = globalThis.PLDShare;
 const near = (a, b, why, by = 1e-12) => assert.ok(Math.abs(a - b) <= by, `${why}: ${a}, not ${b}`);
 const add = (rows) => rows.reduce((t, r) => t + r.prob, 0);
+/* Every number in one answer against another. The two are worked out differently, so
+   the last digits are not the same. */
+const alike = (a, b, why) => {
+  if (typeof b === 'number') return near(a, b, why, 1e-7);
+  if (!b || typeof b !== 'object') return assert.equal(a, b, why);
+  assert.deepEqual(Object.keys(a), Object.keys(b), why);
+  for (const k of Object.keys(b)) alike(a[k], b[k], `${why}, ${k}`);
+};
 const ok = (t) => console.log('  ok  ' + t);
 /* A function out of a page, by name. `pad` is how far in the page writes it. */
 const lift = (page, name, pad) => {
@@ -55,20 +64,20 @@ const rolesOf = (sheets) => sheets && { home: C.lineupRoles(sheets[7].AAA, PLAYE
 assert.equal(C.unknownStarters(rolesOf(SHEETS['a starter we do not list']).home), 1, 'the made-up sheet does not have a starter we do not list');
 
 /* ---- 1. the Premier League's own board ------------------------------------- */
-/* The total worked out here the way it always was, so it cannot have moved. */
+/* The total worked out here by itself. */
 const boardBefore = (M, roles) => {
   const cands = M.candidates('AAA', 'BBB', REF, false, undefined, 9);
   return ['AAA', 'BBB'].map((c) => {
     const s = cands.filter((x) => x.p.c === c), r = roles && roles[c === 'AAA' ? 'home' : 'away'], full = s.map((x) => x.prob), named = s.map((x) => (r && r[x.p.n]) || null);
-    return r ? C.fillUnknownStarter(C.lambdasFromWeights(full, C.xiWeights(named, C.unknownStarters(r))), named, r, C.unlistedScale(r, c, PLAYERS)) : C.matchLambdas(full, s.map((x) => x.p.min));
+    return r ? C.fillUnknownStarter(C.lambdasFromWeights(full, C.xiWeights(named, C.unknownStarters(r))), named, r, C.unlistedScale(r, c, PLAYERS)) : byHand(C.minuteWeights(s.map((x) => x.p.min), 11)).share.map((x, i) => x * full[i]);
   });
 };
 for (const [why, sheets] of Object.entries(SHEETS)) {
   const M = maker(), roles = rolesOf(sheets), b = M.board('AAA', 'BBB', REF, false, undefined, undefined, roles, 9), was = boardBefore(M, roles), m = C.teamCardMarkets(was[0], was[1], [3.5, 4.5, 5.5]);
-  for (const k of Object.keys(m)) assert.deepEqual(b[k], m[k], `${why}: the match's ${k} has moved`);
+  for (const k of Object.keys(m)) alike(b[k], m[k], `${why}: the match's ${k} has moved`);
   ['home', 'away'].forEach((k, i) => {
     assert.ok(b[k] && b[k].all, `${why}: the board does not say what each ${k} player adds to it`);
-    assert.deepEqual(b[k].ps, was[i], `${why}: the ${k} chances are not the ones the total is made of`);
+    assert.equal(b[k].ps.length, was[i].length); b[k].ps.forEach((x, j) => near(x, was[i][j], `${why}: the ${k} chances are not the ones the total is made of`, 1e-8));
     assert.equal(b[k].all.length, 16, `${why}: a man who is not in the squad is given a name`);
     const extra = b[k].ps.slice(16).reduce((x, y) => x + y, 0);
     assert.equal(extra > 0, why === 'a starter we do not list' && k === 'home', `${why}: the starter we do not list`);
@@ -85,7 +94,7 @@ ok('the board names each player with the chance he adds to the total, and no tot
 const CODES = ['PL', 'EFLC', 'LL', 'SA'];
 /* today.html's own prepare() and price(). `models` is the plmodel.js it is beside. */
 function page(code, sheets, models = PLModel) {
-  const box = vm.createContext({ C, window: { PLModel: models }, SHRINK_MATCHES: 6, console });
+  const box = vm.createContext({ C, OPENED: Date.now(), window: { PLModel: models }, SHRINK_MATCHES: 6, console });
   vm.runInContext(today('prepare', 'refFactor', 'rolesFor', 'sideProbs', 'inMatch', 'magnetFor', 'price'), box);
   box.L = { code, players: PLAYERS.map((p) => ({ ...p })), refs: REFS, fixtures: [FX], fxstats: null, clubs: [{ short: 'AAA' }, { short: 'BBB' }], CLUBS: [{ short: 'AAA' }, { short: 'BBB' }], model: MODEL, sim: null };
   box.fx = FX;
@@ -148,11 +157,11 @@ ok('a row carries the chance it shows, and a player card uses the Premier League
    which has no live feed. */
 {
   const live = PLAYERS.map((p, i) => ({ ...p, ...(i % 4 === 1 ? { live: { st: 'i', min: 900, yc: 9 } } : { live: { st: 'a', min: 1100, yc: 7 } }), yLive: 0.7, rLive: 3, liveRate: true, liveFouls: true, fLive: 3, fMinLive: 1100 }));
-  const box = vm.createContext({ PLDCore: C, PL_PLAYERS: live, MODEL, SIM: null, SIM_MODEL: null, REFS, XI_SHEETS: null, window: { PLModel }, PLModel, plMagnet: () => ({ value: 1 }), refNameFor: () => REF.n, refIsAppointed: () => true, PL_FIXTURES: [FX], CARD_MODEL: MODEL, PL_CARD_MODEL: null, PL_LEDGER: null });
+  const box = vm.createContext({ PLDCore: C, PL_PLAYERS: live, MODEL, SIM: null, SIM_MODEL: null, REFS, XI_SHEETS: null, OPENED: Date.now(), window: { PLModel }, PLModel, plMagnet: () => ({ value: 1 }), refNameFor: () => REF.n, refIsAppointed: () => true, PL_FIXTURES: [FX], CARD_MODEL: MODEL, PL_CARD_MODEL: null, PL_LEDGER: null });
   box.window.CARD_MODEL = MODEL; box.window.SIM_MODEL = null;
   box.gwCandidates = () => live.map((p) => ({ p, prob: 0.5 }));
   box.fixtureMeta = () => ({ h: 'AAA', a: 'BBB', ref: REF, rf: 1.1, derby: false, sim: null, heat: 4, board: { expected: 4.321, over: {}, bothCarded: 0.8, bothTwo: 0.5 } });
-  vm.runInContext(pl('rolesFor', 'plCardModel', 'plPricedRow'), box);
+  vm.runInContext(pl('plOwn', 'rolesFor', 'plCardModel', 'plPricedRow'), box);
   box.f = { id: 1, event: 9, kickoff_time: FX.d };
   const all = vm.runInContext('plPricedRow(f, undefined, true)', box), some = vm.runInContext('plPricedRow(f)', box);
   /* The page's opponent factor is a function of its own; here both are neutral. */
@@ -213,7 +222,7 @@ ok('a card made on /pl has the chances /cards has, whatever the live feed says')
   const gate = /var OLD_FILES = ([^\n]+);/.exec(src)[1], plGate = /\nconst SHEET_OK=([^\n]+);/.exec(read('index.html'))[1];
   const core = { resultsTo: 1, squadStatus: 1 }, share = { leagueCards: 1, IN_MATCH: true };
   assert.deepEqual([share, { leagueCards: 1 }].map((s) => !!vm.runInNewContext(gate, { S: s, C: core })), [false, true], 'today.html makes cards with the last share.js');
-  const plOk = (s, m) => !!vm.runInNewContext(plGate, { window: { PLDShare: s, CornersCore: {}, PLModel: m }, PLDCore: core });
+  const plOk = (s, m) => !!vm.runInNewContext(plGate, { OPENED: Date.now(), window: { PLDShare: s, CornersCore: {}, PLModel: m }, PLDCore: core });
   assert.deepEqual([plOk(share, { IN_MATCH: true }), plOk({ leagueCards: 1 }, { IN_MATCH: true }), plOk(share, {})], [true, false, false], '/pl makes cards with the last share.js or plmodel.js');
 }
 ok('a card says what its chances are, and beside the last release\'s files none is made');

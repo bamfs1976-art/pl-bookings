@@ -121,8 +121,8 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
   assert.ok((html.match(/data-why="pl\|/g) || []).length >= 2, `${page}: player-list prices are not marked`);
   assert.ok(/PLDWhy\.setResolver\(whyFor\)/.test(html), `${page} sets no resolver`);
   assert.ok(/whyKey:/.test(html), `${page}: the player record has no keyboard route to the breakdown`);
-  assert.ok(/expMin: expMin/.test(html) && /expMin: row\.expMin/.test(html),
-    `${page}: the breakdown does not use the expected minutes the price was made from`);
+  assert.ok(/expMin: expMin/.test(html) && /expMin: row\.mins90 == null \? row\.expMin : row\.mins90/.test(html) && /plays: row\.plays/.test(html),
+    `${page}: the breakdown does not use the minutes, and the chance of playing, that the price was made from`);
   assert.ok(/price: row\.prob/.test(html) && /price: probFor\(p, ref\)/.test(html),
     `${page}: the breakdown is not checked against the price the desk prints`);
 }

@@ -3,7 +3,7 @@
    cache-first. Live FPL data (/api/fpl/*) and Supabase calls are never
    touched here — the app's own data layer decides what is fresh vs cached. */
 
-const VERSION = 'plb-v54';
+const VERSION = 'plb-v55';
 /* Every desk, not just the Premier League one. The shell decides what opens
    with no connection: installed on a phone, a page missing from here is a
    blank screen on the Underground even though it works perfectly on wifi.
@@ -79,6 +79,11 @@ const SHELL = [
      missing one costs that file and not the whole shell. */
   '/data/ucl_ties.js',
   '/data/pl_fixtures.js',
+  /* Who is out. Prices use it. */
+  '/data/pl_injuries.js',
+  '/data/eflc_injuries.js',
+  '/data/laliga_injuries.js',
+  '/data/seriea_injuries.js',
   '/data/pl_fxstats.js',
   /* The 2025/26 match record the Methodology view scores the model against.
      Offline it is the difference between a backtest and an apology. */

@@ -241,6 +241,8 @@
         <span class="spacer"></span>
         <span class="faint" id="fxCount" style="font-size:12.5px"></span>
       </div>
+      <p class="note" id="injNote" hidden></p>
+      <p class="note">We only know who is out of each club&rsquo;s next match. Later matches can include players who will miss them.</p>
       <div id="fxList"></div>
       <div class="empty" id="fxEmpty" hidden></div>
       <p class="note">
@@ -384,9 +386,10 @@
         which is free, open and unauthenticated. Spain has no equivalent — the official fantasy game's
         API is app-only and needs a token that expires daily — so this desk is a static book until it
         is refreshed.
-        <b>Nothing here knows who is injured, suspended, rested or dropped.</b> The fixture cards
-        name likely candidates from minutes played, not from a team sheet — a player who left
-        the club in the summer can still appear on one.
+        <b>Who is out comes from an injury list, and it can be wrong.</b> Until the team sheets
+        are in, a player's chance in a match allows for the chance that he does not play. A player
+        marked OUT keeps a very small chance, because a few marked OUT do play. Nobody here knows
+        who will be rested or dropped.
       </div>
       <ul>
         <li><b>The suspension strip rests on a rule I could not read first-hand.</b> RFEF art.
@@ -475,6 +478,21 @@
      tag is harmless — the Fixtures tab says so rather than breaking. -->
 <script src="data/laliga_fixtures.js"></script>
 <script src="data/laliga_fxstats.js" onerror="void 0"></script>
+<!-- Who is out or a doubt for each match. A player's chance allows for it. It does
+     not hold up the page: the numbers wait for it for half a second at most, once
+     everything else is here. Later than that it is not used and the page says so, so
+     that no number changes while someone reads it. -->
+<script>
+var PLDWho = (function () {
+  var settled = false, run = null;
+  function go() { settled = true; var fn = run; run = null; if (fn) fn(); }
+  return {
+    done: go,
+    then: function (fn) { if (settled) { fn(); return; } run = fn; setTimeout(go, 500); }
+  };
+})();
+</script>
+<script src="data/laliga_injuries.js" async onload="PLDWho.done()" onerror="PLDWho.done()"></script>
 <script src="assets/accas.js"></script>
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
@@ -506,7 +524,7 @@
 <script src="assets/livecards.js"></script>
 <script src="assets/profile.js"></script>
 <script>
-(function () {
+PLDWho.then(function () {
   'use strict';
   var PLAYERS = (typeof LALIGA_PLAYERS !== 'undefined' && LALIGA_PLAYERS) || [];
   var CLUBLIST = (typeof CLUBS !== 'undefined' && CLUBS) || [];
@@ -561,7 +579,7 @@
      subscription as every other desk (assets/refalerts.js). Mounted once the
      page has drawn, so the card sits under the players toolbar. */
   var REF_ALERTS = null;
-  window.addEventListener('DOMContentLoaded', function () {
+  var mountAlerts = function () {
     if (!window.PLDRefAlerts) return;
     REF_ALERTS = window.PLDRefAlerts.mount({
       el: document.getElementById('refAlerts'), league: 'LL',
@@ -569,7 +587,9 @@
       caveat: null,
       toast: function (m) { if (typeof toastLite === 'function') toastLite(m); }
     });
-  });
+  };
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', mountAlerts);
+  else setTimeout(mountAlerts, 0);
 
   /* ---- model ------------------------------------------------------------ */
   /* Rates are SHRUNK toward a positional prior before they are priced.
@@ -1230,11 +1250,19 @@
   var shareMin = typeof C.shareMinutes === 'function'
     ? C.shareMinutes(PLAYERS, LEDGER, FIXTURES) : function (p) { return p.min; };
 
+  /* The injury list, if it is fresh enough to price with (PLDCore.injuryList). Read
+     once, so a number cannot change while the page is open. */
+  var INJURIES = typeof C.injuryList === 'function'
+    ? C.injuryList(typeof LALIGA_INJURIES !== 'undefined' ? LALIGA_INJURIES : null,
+      typeof LALIGA_INJURIES_BUILT !== 'undefined' ? LALIGA_INJURIES_BUILT : null)
+    : { rows: [], ok: true };
+
   /* PLDCore.sideCards has the sums, which every page uses. `rest` is men in the
      total and on no list: no record yet, or not in our list. */
-  function sideProbs(short, factor, roles, opponent) {
+  function sideProbs(short, factor, roles, opponent, fxId) {
     if (typeof C.sideCards === 'function') {
-      return C.sideCards({ players: PLAYERS, share: shareMin, club: short, factor: factor, opponent: opponent, roles: roles })
+      return C.sideCards({ players: PLAYERS, share: shareMin, club: short, factor: factor, opponent: opponent, roles: roles,
+        injuries: INJURIES.rows, fxId: fxId })
         || { ps: [], top: [] };
     }
     /* Beside a core.js from before the last release: as the page did then. */
@@ -1287,7 +1315,7 @@
     var rh = rolesFor(fx, fx.h), ra = rolesFor(fx, fx.a);
     if (!rh || !ra) { rh = null; ra = null; }
     var mh = magnetFor(fx, fx.a), ma = magnetFor(fx, fx.h);
-    var home = sideProbs(fx.h, priced, rh, mh.value), away = sideProbs(fx.a, priced, ra, ma.value);
+    var home = sideProbs(fx.h, priced, rh, mh.value, fx.id), away = sideProbs(fx.a, priced, ra, ma.value, fx.id);
     var m = C.teamCardMarkets(home.ps, away.ps, [3.5, 4.5, 5.5]);
     /* Booking points: the market a bookmaker actually posts for cards, 10 a
        yellow and 25 a red. Reds come from the APPOINTED referee's own rate
@@ -1473,7 +1501,8 @@
       return {
         player: row.p.n + ' (' + row.p.c + ')',
         context: f.h + ' v ' + f.a + (f.d ? ' \u00b7 ' + whenText(f.d) : '') + ' \u00b7 price for this match',
-        spec: { engine: 'lambda', rate: whyRate(row.p, row), expMin: row.expMin,
+        spec: { engine: 'lambda', rate: whyRate(row.p, row), expMin: row.mins90 == null ? row.expMin : row.mins90,
+                plays: row.plays, mark: row.mark,
                 minutesSource: x.m.xi ? 'sheet' : 'share',
                 factors: [{ key: 'referee', value: x.factor, name: refName },
                           { key: 'derby', value: x.derby ? DERBY_BOOST : 1 },
@@ -1557,6 +1586,8 @@
     offerCards(round, ['#fxShareBtn', '#fxBoardBtn'], '#fxPackBtn');
 
     var refOpts = refOptions();
+    $('#injNote').textContent = INJURIES.ok ? '' : C.injuryNote(['La Liga']);
+    $('#injNote').hidden = INJURIES.ok;
 
     host.innerHTML = '<div class="fx-grid">'
       + list.map(function (x) { return fixtureCard(x, refOpts); }).join('')
@@ -1823,6 +1854,12 @@
     /* The team sheets. Who is out comes from the injuries file, which
        assets/share.js loads when a card is made. */
     sheets: XI_SHEETS,
+    injuries: function () { return INJURIES.rows; },
+    /* The card has the marks its numbers were priced with, so a list that comes late
+       is not used. */
+    loadInjuries: function () {
+      return INJURIES.why === 'missing' ? Promise.reject({ say: 'We could not load who is out. Reload the page and try again.' }) : Promise.resolve();
+    },
     squadOf: function (short) { return LALIGA_PLAYERS.filter(function (p) { return p.c === short; }); },
     h2hRows: h2hRowsFor,
     recentFor: function (short) { return recentCards(short, 5); },
@@ -2314,7 +2351,7 @@
       code: 'LL', name: 'La Liga', accent: '#ea580c', tag: 'La Liga Bookings',
       glossary: [
         ['Booking heat', 'The expected number of cards in a match, both sides added together, with the referee applied where one has been appointed.'],
-        ['P(card)', "A player's chance of being booked. In the players table and on his player card it is his chance if he plays the full match. In the match lists it allows for his likely minutes, so it is lower. High is 50%+, Watch is 30–50%."],
+        ['P(card)', "A player's chance of being booked. In the players table and on his player card it is his chance if he plays the full match. In the match lists it allows for his likely minutes and the chance that he does not play, so it is lower. High is 50%+, Watch is 30–50%."],
         ['Fair odds', 'The decimal price that P(card) implies with no margin. Beat it and there is an edge; that is an estimate, not a guarantee.'],
         ['Risk score', 'Yellows and fouls per 90 combined, shrunk toward the positional average so a small sample cannot top the table on one booking.'],
         ['Y/90 and Fouls/90', 'Per-90 rates rather than totals, so a substitute and an ever-present can be compared.'],
@@ -2327,7 +2364,7 @@
       ],
       tour: [
         { sel: '.leaguebar', title: 'Four leagues, one model',
-          body: 'This page is La Liga. The Premier League and two more leagues have one too, all from the same model. The match lists here allow for likely minutes, so their percentages compare directly with Today, which puts every league playing on one date in a single list. The players table here and the Premier League page show the chance if he plays the full match, so they are higher.' },
+          body: 'This page is La Liga. The Premier League and two more leagues have one too, all from the same model. The match lists here allow for likely minutes and the chance that a player does not play, so their percentages compare directly with Today, which puts every league playing on one date in a single list. The players table here and the Premier League page show the chance if he plays the full match, so they are higher.' },
         { sel: '#panel-matchday', title: 'This Matchday',
           body: 'Your landing view: the next round\u2019s fixtures ranked hottest to coolest by booking heat, with the referee folded in where one has been appointed.' },
         { sel: '.as-nav', title: 'Where everything lives',
@@ -2395,7 +2432,7 @@
   document.querySelectorAll('[data-open-tour]').forEach(function (b) {
     b.addEventListener('click', function () { window.PLDTour.run(SHELL_TOUR, {}); });
   });
-})();
+});
 </script>
 <script>
 /* The service worker makes this an installable app on the home screen rather

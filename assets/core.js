@@ -180,11 +180,18 @@
    * single-token name and a letter NFD cannot decompose — so both tiers run,
    * in this order, and neither is dropped as redundant.
    */
+  /* A page asks about the same few hundred names thousands of times, and folding one
+     is slow on a phone. Each is folded once and its keys are kept. */
+  const KEYS = new Map();
   function playerKeys(name) {
-    const flat = normName(foldLetters(String(name || '').toLowerCase()));
-    const parts = flat.split(' ').filter(Boolean);
-    if (!parts.length) return null;
-    return { full: parts.join(' '), initial: parts[0][0] + ' ' + parts[parts.length - 1] };
+    const raw = String(name || '');
+    let k = KEYS.get(raw);
+    if (k !== undefined) return k;
+    const parts = normName(foldLetters(raw.toLowerCase())).split(' ').filter(Boolean), last = parts[parts.length - 1];
+    k = parts.length ? { full: parts.join(' '), initial: parts[0][0] + ' ' + last, last, tight: parts.join('') } : null;
+    if (KEYS.size > 20000) KEYS.clear();
+    KEYS.set(raw, k);
+    return k;
   }
 
   /* One squad name for a published one, or null. UNIQUE OR NOTHING, the rule
@@ -221,11 +228,9 @@
    * nothing, so two players at a club who look alike produce no flag rather
    * than the wrong man flagged as injured.
    *
-   * AND IT DOES NOT CHANGE A PRICE. A flag is shown; the probability is left
-   * alone. The feed reports "Questionable" as readily as "Missing Fixture",
-   * and a desk that silently zeroed a doubtful player would be making a
-   * selection call the reader came here to make. Removing him from a board is
-   * the reader's decision, and the flag is what lets them make it. */
+   * THE MARK LOWERS HIS CHANCE, and by how much was measured: playingShares.
+   * It never takes it to nothing. The feed reports "Questionable" as readily as
+   * "Missing Fixture", and about one man in twenty it has as missing plays. */
   /* THE FEED IS A SEASON OF ABSENCES, NOT TODAY'S LIST. Every row carries the
      fixture he missed (fx), and the file holds every fixture the harvest has
      seen. Two bugs came from reading it as one list:
@@ -235,15 +240,121 @@
        - a player listed once, weeks ago, kept that row for every later match:
          Cash read OUT on a day he started.
      So: with a fixture id, only that fixture's rows count, and no row for it
-     means no flag. The names are de-duplicated before the join either way. */
-  function unavailable(name, club, list, fxId) {
+     means no flag. The names are de-duplicated before the join either way.
+
+     ONE ROW THAT FITS TWO MEN MARKS NEITHER. "M. Rodriguez" is two players at
+     Alaves. `squad` is the club's names, and with it a row that also fits another
+     of them is nobody's, unless it is exactly one man's name. */
+  function unavailable(name, club, list, fxId, squad) {
     if (!name || !Array.isArray(list) || !list.length) return null;
+    if (squad && club && fxId != null) return absentees(list, club, fxId, squad.includes(name) ? squad : squad.concat(name)).get(name) || null;
     let mine = list.filter((r) => r && (!club || r.c === club));
     if (fxId != null) mine = mine.filter((r) => r.fx === fxId);
     if (!mine.length) return null;
     const hit = matchSquadName(name, Array.from(new Set(mine.map((r) => r.n))));
     if (!hit) return null;
+    if (squad && squad.some((n) => n !== name && matchSquadName(n, [hit]))) return null;
     return mine.find((r) => r.n === hit) || null;
+  }
+
+  /* WHO IS ON THE LIST FOR ONE CLUB IN ONE MATCH: a Map from our name for him to
+   * his row. Worked out once a match, rows against men, and kept with the list. A
+   * page asks for it once for every man and every time it prices the match.
+   *
+   * It is the join above, with two additions:
+   *   - a row that is exactly one man's name is his, whoever else it might fit;
+   *   - a squad name of one word ("Moncayola") takes a row with that surname
+   *     ("J. Moncayola") when nobody else there has it and the row fits no one else. */
+  const ABSENT = new WeakMap();
+  function absentees(list, club, fxId, squad) {
+    let kept = ABSENT.get(list);
+    if (!kept || kept.size !== list.length || kept.ends[0] !== list[0] || kept.ends[1] !== list[list.length - 1]) {
+      const byMatch = new Map();
+      list.forEach((r) => {
+        if (!r) return;
+        const k = r.fx + '|' + r.c;
+        if (!byMatch.has(k)) byMatch.set(k, []);
+        byMatch.get(k).push(r);
+      });
+      ABSENT.set(list, kept = { size: list.length, ends: [list[0], list[list.length - 1]], byMatch, done: new Map() });
+    }
+    const mine = kept.byMatch.get(fxId + '|' + club);
+    if (!mine) return NOBODY;
+    const key = fxId + '|' + club, same = (a) => a.length === squad.length && a.every((n, i) => n === squad[i]);
+    const was = kept.done.get(key);
+    if (was && same(was.squad)) return was.out;
+    const names = squad.join('|');
+    const keyed = (list) => Array.from(new Set(list)).map((n) => ({ n, k: playerKeys(n) })).filter((x) => x.k);
+    if (!SQUADS.has(names)) {
+      if (SQUADS.size > 400) SQUADS.clear();
+      SQUADS.set(names, keyed(squad));
+    }
+    const men = SQUADS.get(names), out = new Map();
+    /* Every man each row fits, and how. */
+    const rows = keyed(mine.map((r) => r.n)).map((r) => {
+      const a = r.k, fits = [];
+      men.forEach((m) => {
+        const b = m.k, full = a.full === b.full, initial = a.initial === b.initial;
+        const loose = a.tight.startsWith(b.tight) || b.tight.startsWith(a.tight);
+        if (full || initial || loose) fits.push({ m, full, initial, loose });
+      });
+      return { n: r.n, k: a, fits, named: fits.filter((f) => f.full).length === 1 };
+    });
+    const only = (a) => (a.length === 1 ? a[0] : null);
+    const give = (m, r) => out.set(m.n, mine.find((x) => x.n === r.n));
+    new Set(rows.flatMap((r) => r.fits.map((f) => f.m))).forEach((m) => {
+      const his = rows.map((r) => ({ r, f: r.fits.find((f) => f.m === m) })).filter((x) => x.f);
+      const hit = only(his.filter((x) => x.f.full)) || only(his.filter((x) => x.f.initial)) || only(his.filter((x) => x.f.loose));
+      if (hit && (hit.r.named ? hit.f.full : hit.r.fits.length === 1)) give(m, hit.r);
+    });
+    rows.filter((r) => !r.fits.length && rows.every((o) => o === r || o.k.last !== r.k.last)).forEach((r) => {
+      const m = only(men.filter((x) => x.k.last === r.k.last));
+      if (m && m.k.full === r.k.last && !out.has(m.n)) give(m, r);
+    });
+    kept.done.set(key, { squad: squad.slice(), out });
+    return out;
+  }
+  const NOBODY = new Map(), SQUADS = new Map();
+
+  /* THE INJURY LIST, WHEN IT IS FRESH ENOUGH TO PRICE WITH.
+   * { rows, ok, why }: `rows` is the list, or an empty one when it is missing
+   * ('missing') or too old ('old'). `built` is the time the harvest wrote in the
+   * file.
+   *
+   * TWO DAYS. The harvest runs four times a day and a data change goes live at most
+   * six hours later, so a healthy file is under a day old. Marks a day older than
+   * that still help, two days older help a little, and at three they are worth no
+   * more than none (research/playing-chance).
+   *
+   * A file from before the harvest wrote the time has none. It is used until
+   * UNDATED_UNTIL, which only has to cover the first run after this went live. */
+  const INJURIES_MAX_HOURS = 48, UNDATED_UNTIL = Date.UTC(2027, 0, 15);
+  function injuryList(rows, built, now) {
+    const at = now == null ? Date.now() : Number(new Date(now));
+    if (!Array.isArray(rows)) return { rows: [], ok: false, why: 'missing' };
+    const t = built ? Date.parse(built) : NaN;
+    const old = isFinite(t) ? at - t > INJURIES_MAX_HOURS * 36e5 : at > UNDATED_UNTIL;
+    return old ? { rows: [], ok: false, why: 'old' } : { rows, ok: true, why: null };
+  }
+  /* What the reader is told, once on a page. `names` is the leagues without a list. */
+  function injuryNote(names) {
+    const n = (names || []).filter(Boolean).map((x) => String(x).replace(/^EFL /, '').replace(/^(?=Premier League$|Championship$)/, 'the '));
+    if (!n.length) return '';
+    const list = n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1];
+    return 'We do not have an up-to-date list of who is out for ' + list
+      + '. The chances there do not allow for injuries and bans.';
+  }
+
+  /* 'OUT', 'DOUBT' or null for each of `names` in ONE match. `squad` is every name at
+     the club, these among them, for telling two men apart. No match number, no
+     marks: the list is a whole season of absences. */
+  function matchMarks(names, club, list, fxId, squad) {
+    if (fxId == null || !Array.isArray(list)) return names.map(() => null);
+    const gone = absentees(list, club, fxId, squad || names);
+    return names.map((n) => {
+      const lab = gone.size ? availabilityLabel(gone.get(n)) : null;
+      return lab && lab.text;
+    });
   }
 
   /* The words the feed uses, and what a reader should take from them. Kept as
@@ -258,7 +369,7 @@
       out: out,
       title: (rec.type || 'Unavailable')
         + (rec.reason ? ' — ' + rec.reason : '')
-        + '. Reported by the feed; this does not change the card price.',
+        + '. Reported by the injury list. Until the team sheets are in, his chance of a card is lower because of it.',
     };
   }
 
@@ -274,7 +385,7 @@
    * One rule for every page and every share card, so they name the same men. */
   function squadStatus(o) {
     const said = (name) => {
-      const lab = availabilityLabel(unavailable(name, o.club, o.injuries, o.fxId));
+      const lab = availabilityLabel(unavailable(name, o.club, o.injuries, o.fxId, o.squad));
       return lab && { text: lab.text, title: lab.title };
     };
     const roles = o.sheet ? lineupRoles(o.sheet, o.squad) : null;
@@ -550,8 +661,8 @@
 
   /* The same starter as a row for the live view, or no rows. `ps` is what
      fillUnknownStarter returned and `listed` how many players it was given. */
-  function unlistedStarter(club, ps, listed) {
-    return ps.slice(listed).map((p) => ({ name: 'Starter not in our list', club, pre: p, match: p }));
+  function unlistedStarter(club, ps, listed, name) {
+    return ps.slice(listed).map((p) => ({ name: name || 'Starter not in our list', club, pre: p, match: p }));
   }
 
   /* The live view's rows for sideCards' `rest`. A man with no record is named once
@@ -569,15 +680,11 @@
   }
 
   function joinLooksRight(vendoredName, feedName) {
-    const a = normName(foldLetters(String(vendoredName || '').toLowerCase()));
-    const b = normName(foldLetters(String(feedName || '').toLowerCase()));
-    if (!a || !b) return false;
-    if (a === b) return true;
+    const a = playerKeys(vendoredName), b = playerKeys(feedName);
     /* A prefix match either way absorbs "Bruno G." against "Bruno Guimarães".
        It must stay a PREFIX: a substring match would pair "Rice" with
        "Maurice", and a renumbering by one is exactly what this guards. */
-    const as = a.replace(/ /g, ''), bs = b.replace(/ /g, '');
-    return as.startsWith(bs) || bs.startsWith(as);
+    return !!(a && b) && (a.tight.startsWith(b.tight) || b.tight.startsWith(a.tight));
   }
 
   /* ---- name normalisation ----
@@ -2111,6 +2218,66 @@
     return share;
   }
 
+  /* WILL HE PLAY, AND FOR HOW LONG. For every league and every page.
+   *
+   * `weights` is each man's usual share of a match, 0 to 1, and `marks` his mark in
+   * the injury list for this match ('OUT', 'DOUBT' or null). For each man:
+   *   plays  the chance he plays at all
+   *   mins   his share of the match if he does
+   *   share  the two together, the share to expect
+   *
+   * THE SIDE'S MINUTES STAY THE SAME. What an absent man leaves goes to the others,
+   * in proportion to their chance of playing, and nobody is surer than PLAYS_MAX.
+   * With so many out that the rest cannot fill it, `short` is what is left over, in
+   * men. Somebody plays it, and the caller adds him.
+   *
+   * NOT FOR A TEAM SHEET, which says who plays.
+   *
+   * Fitted on 12 October to 30 November 2026 and tested on December
+   * (research/playing-chance). August and September were not tested. */
+  const PLAYS = { base: -0.547, share: 2.049, low: 1.996, out: -3.879, doubt: -2.098 };
+  const PLAYS_MINS = { base: 0.416, share: 0.532 }, PLAYS_MAX = 0.97;
+  function playingShares(weights, marks) {
+    const w = (weights || []).map((x) => Math.min(1, Math.max(0, Number(x) || 0)));
+    const want = w.reduce((a, b) => a + b, 0);
+    const mins = w.map((x) => Math.min(1, PLAYS_MINS.base + PLAYS_MINS.share * x));
+    let plays = w.map((x, i) => {
+      if (!x) return 0;
+      const mark = marks && marks[i];
+      const z = PLAYS.base + PLAYS.share * x + PLAYS.low * Math.min(x, 0.4)
+        + (mark === 'OUT' ? PLAYS.out : mark === 'DOUBT' ? PLAYS.doubt : 0);
+      return 1 / (1 + Math.exp(-z));
+    });
+    /* The minutes go to the men with no mark. A man marked OUT or DOUBT keeps the chance
+       his mark gives him, however few team-mates are left to share them. */
+    const marked = (i) => !!(marks && marks[i]);
+    const sum = (pick) => plays.reduce((t, x, i) => t + (!pick || pick(i) ? x * mins[i] : 0), 0);
+    const set = (i) => marked(i) || plays[i] >= PLAYS_MAX, open = (i) => !set(i);
+    for (let n = 0; n <= w.length; n++) {
+      const left = Math.max(0, want - sum(set)), got = sum(open);
+      if (!(got > 0) || Math.abs(got - left) < 1e-12) break;
+      plays = plays.map((x, i) => (set(i) ? x : Math.min(PLAYS_MAX, x * left / got)));
+    }
+    const short = want - sum();
+    return { plays, mins, share: plays.map((x, i) => x * mins[i]), short: short > 1e-6 ? short : 0 };
+  }
+
+  /* ONE SIDE FROM FULL-MATCH CHANCES, which is how the Premier League is priced.
+   * o: { full (each man's chance over a full match), mins (his minutes, for his
+   * share), marks, roles and named (the team sheet, and each man's part in it),
+   * scale (from unlistedScale) }. `ps` is every chance added up, in the order given
+   * and then anybody we cannot name. `men` is each man's plays and share. */
+  function sideFromFull(o) {
+    if (o.roles) {
+      const w = xiWeights(o.named, unknownStarters(o.roles));
+      return { ps: fillUnknownStarter(lambdasFromWeights(o.full, w), o.named, o.roles, o.scale), men: w.map((share) => ({ share })) };
+    }
+    const s = playingShares(minuteWeights(o.mins, XI_SIZE), o.marks), ps = lambdasFromWeights(o.full, s.share);
+    const each = ps.reduce((a, b) => a + b, 0) / s.share.reduce((a, b) => a + b, 0);
+    if (isFinite(each)) for (let left = s.short; left > 1e-6; left -= 1) ps.push(each * Math.min(1, left));
+    return { ps, men: s.share.map((share, i) => ({ share, plays: s.plays[i], mark: (o.marks && o.marks[i]) || null })) };
+  }
+
   /* ONE SIDE OF ONE MATCH in the Championship, La Liga and Serie A: each man's
      chance of a card, and the chances the total is added up from. Every page and
      the connector call this, so a match has one answer.
@@ -2133,8 +2300,14 @@
      `yc`. When he has played more for this one, `sc` and `sm` are the longer record
      and his rate comes from them, or a card in one early game would put him first.
 
-     o: { players, share (from shareMinutes), club, factor, opponent, roles }. `rest`
-     is the men in the total and on no list. docs/model.md has the test. */
+     HE MAY NOT PLAY. Until the team sheets are in, his chance is the chance he plays
+     (playingShares) times his chance of a card in the minutes he would play.
+
+     o: { players, share (from shareMinutes), club, factor, opponent, roles, injuries
+     (from injuryList), fxId (the match, or no marks are read) }. `rest` is the men in
+     the total and on no list. On a row `share` is his usual part of a match, `weight`
+     the part to expect in this one, `plays` the chance he plays and `mins90` his
+     minutes if he does. docs/model.md has the test. */
   function sideCards(o) {
     const share = o.share || ((p) => p.min), roles = o.roles || null, num = (v) => Number(v) || 0;
     const mine = o.players.filter((p) => p.c === o.club);
@@ -2149,6 +2322,9 @@
       : full ? men.map((p) => Math.min(1, share(p) * XI_SIZE / full))
         : minuteWeights(men.map(share), XI_SIZE);
 
+    const marks = roles ? [] : matchMarks(men.map((p) => p.n), o.club, o.injuries, o.fxId, mine.map((p) => p.n));
+    const s = roles ? { plays: w.map(() => 1), mins: w, share: w, short: 0 } : playingShares(w, marks);
+
     const sums = {};
     const usual = (pos) => {
       if (!sums.all) {
@@ -2162,21 +2338,30 @@
       return s[1] ? s[0] / s[1] : 0.15;
     };
     const chance = (y, x) => pCardFromLambda(cardLambda(y, Math.max(0, x) * MATCH_MINUTES, { ref: o.factor, opponent: o.opponent })) || 0;
+    const lams = [];
+    const priced = (y, i) => { lams[i] = -Math.log(1 - chance(y, 1)); return s.plays[i] * chance(y, s.mins[i]); };
     const all = rated.map((p, i) => {
       const moved = season && SHARE_OWN.indexOf(p.b) >= 0 && p.sc != null && num(p.sm) > num(p.min);
       const yc = moved ? p.sc : p.yc, mins = moved ? p.sm : p.min;
       const y90 = moved ? shrinkRate(yc, mins, usual(p.p), SHRINK_MATCHES) : p._y90;
-      return { p, prob: chance(y90, w[i]), weight: w[i], expMin: Math.max(0, w[i]) * MATCH_MINUTES, y90, yc, mins };
+      return { p, prob: priced(y90, i), weight: s.share[i], share: w[i], plays: s.plays[i], mins90: s.mins[i] * MATCH_MINUTES,
+        expMin: Math.max(0, s.share[i]) * MATCH_MINUTES, mark: marks[i] || null, y90, yc, mins };
     });
-    const rest = others.map((p, i) => ({ p, n: 'A player with no record yet', prob: chance(usual(p.p), w[rated.length + i]) }));
-    if (full) {
-      let gap = XI_SIZE - w.reduce((a, b) => a + b, 0);
-      const seen = all.concat(rest), lam = seen.reduce((t, r) => t - Math.log(1 - r.prob), 0) / (XI_SIZE - gap);
-      for (; gap > 1e-9; gap -= 1) rest.push({ n: 'A player not in our list', prob: pCardFromLambda(lam * Math.min(1, gap)) });
+    const rest = others.map((p, i) => ({ p, n: 'A player with no record yet', prob: priced(usual(p.p), rated.length + i) }));
+    /* The minutes nobody listed plays, at the average rate of the men who do. */
+    let gap = s.short + (full ? XI_SIZE - w.reduce((a, b) => a + b, 0) : 0);
+    if (gap > 1e-6) {
+      const lam = lams.reduce((t, l, i) => t + l * s.share[i], 0) / s.share.reduce((a, b) => a + b, 0);
+      for (; isFinite(lam) && gap > 1e-6; gap -= 1) rest.push({ n: 'A player not in our list', prob: pCardFromLambda(lam * Math.min(1, gap)) });
     }
     const ps = fillUnknownStarter(all.concat(rest).map((r) => r.prob), named, roles, unlistedScale(roles, o.club, o.players));
     ps.slice(all.length + rest.length).forEach((prob) => rest.push({ n: 'Starter not in our list', prob }));
-    return { ps, all, rest, top: all.slice().sort((a, b) => b.prob - a.prob).slice(0, 4) };
+    return { ps, all, rest, top: likeliest(all) };
+  }
+  /* A side's four likeliest. A man who is OUT keeps his small chance and is not one
+     of them. */
+  function likeliest(all) {
+    return all.filter((r) => r.mark !== 'OUT').sort((a, b) => b.prob - a.prob).slice(0, 4);
   }
 
   /* Per-player card chances for a side, scaled to expected minutes. */
@@ -3491,10 +3676,11 @@
 
     if (s.engine === 'lambda') {
       if (y90 == null) return { ok: false, final: null, price: s.price, steps, versus: null, note: null };
+      const mayMiss = s.plays != null && Number(s.plays) < 1;
       const m = s.expMin == null ? 90 : Number(s.expMin);
       if (s.expMin != null) {
         const c = pCardFromLambda(cardLambda(y90, m, {}));
-        push('minutes', 'Expected minutes', c, 'Expected to play ' + Math.round(m) + ' minutes'
+        push('minutes', mayMiss ? 'Minutes if he plays' : 'Expected minutes', c, (mayMiss ? 'If he plays, expected to play ' : 'Expected to play ') + Math.round(m) + ' minutes'
           + (s.minutesSource === 'sheet' ? ', from the published team sheet'
             : ', from this player’s share of the club’s minutes') + ': ' + whyPct(c) + '.');
       }
@@ -3507,6 +3693,12 @@
         push(f.key, f.key, c, factorSentence(f, c));
       }
       final = pCardFromLambda(cardLambda(y90, m, { ref: cum }));
+      if (mayMiss) {
+        final *= Number(s.plays);
+        push('plays', 'Chance he plays', final, (s.mark === 'OUT' ? 'The injury list has him out of this match. '
+          : s.mark === 'DOUBT' ? 'The injury list has him as a doubt for this match. ' : '')
+          + 'We put the chance that he plays at ' + whyPct(Number(s.plays)) + ', so his chance of a card is ' + whyPct(final) + '.');
+      }
     } else {
       let base = s.base;
       if (base == null && y90 != null) base = pCardSeason(y90);
@@ -3719,7 +3911,7 @@
     rotationRisk, rotationBand,
     restDays, restBucket, previousMatch, euroAway72h,
     isDerby, derbyName, derbyPairs, DERBIES, DERBIES_BY_LEAGUE,
-    riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, availabilityLabel, squadStatus, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
+    riskScore, normName, matchRefName, refShort, refLabel, refBorrowNote, leagueRates, unavailable, injuryList, injuryNote, matchMarks, availabilityLabel, squadStatus, pickPL, summarisePicks, calibrate, impliedProb, fairOdds, edgePct, LOGISTIC_SLOPE,
     per90, liveRate, joinLooksRight, foldLetters, MIN_LIVE_MINUTES,
     lineupMinutes, xiWeights, SUBS_USED, SUB_MINUTES,
     playerKeys, matchSquadName, lineupRoles, unknownStarters, fillUnknownStarter, unlistedScale,
@@ -3728,7 +3920,7 @@
     cardCountDist, probOverCards, expectedCards, probBothCarded, probBothAtLeast, teamCardMarkets,
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
-    minuteWeights, shareMinutes, sideCards, matchLambdas, lambdasFromWeights,
+    minuteWeights, shareMinutes, playingShares, sideFromFull, likeliest, sideCards, matchLambdas, lambdasFromWeights,
     venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, roundsPlayed, roundsText, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,

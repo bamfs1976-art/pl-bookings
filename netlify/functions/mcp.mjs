@@ -40,7 +40,7 @@ const CORS = {
 };
 
 /* What a player's `prob` is, for every tool that gives one. */
-const PROB = ' prob is his chance in this match with his likely minutes allowed for, the same in every league. '
+const PROB = ' prob is his chance in this match with his likely minutes and the chance that he does not play allowed for, the same in every league. '
   + 'Premier League players also have prob_full_match, his chance if he plays the full match, which is what the '
   + 'Premier League page shows. Do not compare that one with prob, or with another league.';
 const LEAGUE = { type: 'string', description: 'Premier League, Championship, La Liga or Serie A (or PL, EFLC, LL, SA).' };
