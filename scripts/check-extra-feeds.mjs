@@ -163,7 +163,7 @@ for (const f of OUTPUTS) {
   /* A FLAG, NOT A PRICE. The feed says "Questionable" as readily as "Missing
      Fixture"; a desk that zeroed a doubtful player would be making the
      selection call the reader came for. */
-  const today = read('today.html');
+  const today = read('today.html') + read('assets/pricing.js');
   assert.ok(/mark = injuryMark\(/.test(today), 'today.html does not show availability');
   const flag = /function injuryMark\([\s\S]*?\n  \}/.exec(today);
   assert.ok(flag, 'today.html has no injuryMark builder');

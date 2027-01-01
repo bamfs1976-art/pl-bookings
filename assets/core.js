@@ -671,6 +671,13 @@
     return (rest || []).map((r) => ({ name: r.p && states && states[club + '|' + r.p.n] ? r.p.n : r.n, club, pre: r.prob, match: r.prob }));
   }
 
+  /* Said once under a list of a side's likeliest players, when it is true of a side
+     there: sideCards' `rest` has a man of ours who is in the total and not listed. */
+  function unlistedNote(sides) {
+    return (sides || []).some((s) => s && (s.rest || []).some((r) => r.p))
+      ? ' Some players count in the match total but are not listed, because we have no booking record for them.' : '';
+  }
+
   /* What a page says about the team sheets behind a match's numbers. */
   function lineupStatus(m) {
     if (!m || !m.xi) return 'Line-ups not confirmed';
@@ -2296,9 +2303,11 @@
      NOT IN THE FILE. Minutes the squad file cannot account for (a man since sold)
      are played by somebody. They count at the average of the men who are listed.
 
-     A MAN WHO MOVED inside the division has only his old club's games in `min` and
-     `yc`. When he has played more for this one, `sc` and `sm` are the longer record
-     and his rate comes from them, or a card in one early game would put him first.
+     A MAN WHO MOVED inside the division has his old club's games in `min` and `yc`,
+     and sometimes a few of this club's: data/topup_cards.py adds a booking the season
+     figures lack, with that game's minutes, or ninety if none are written down. When
+     he has played more for this one, `sc` and `sm` are the longer record and his rate
+     comes from them, or a card in one early game would put him first.
 
      HE MAY NOT PLAY. Until the team sheets are in, his chance is the chance he plays
      (playingShares) times his chance of a card in the minutes he would play.
@@ -3010,6 +3019,31 @@
   function derbyKey(home, away) {
     return [String(home || ''), String(away || '')].sort().join('|');
   }
+
+  /* WHICH METHOD MADE A SAVED FORECAST, stamped on every row of the record and
+     read back by everything that counts it (netlify/lib/versions.js). One league,
+     one version at a time: two are never added together.
+
+     `play` means the number is the page's own, from assets/pricing.js, and allows for
+     the chance that a player does not play: his minutes, and an OUT or DOUBT mark
+     known when it was saved. Rows saved before that start `desk`: they came from a
+     separate copy of the sums, which left out players' share of the match and who was
+     out. (`page` was the name while this was built. Nothing was saved on it.) The rest is built
+     from the constants, so changing one changes the stamp by itself. The Premier
+     League counts two earlier seasons (HISTORY_K) and says so. */
+  /* CHANGING HOW A MATCH IS PRICED? Then this changes too, or old and new forecasts
+     are added together. scripts/check-record-basis.mjs goes red until it does. Put
+     the old value in RECORD_BEFORE, and give the reason for the change where the
+     pages explain the older method. */
+  const RECORD_BASIS = 'play', RECORD_BEFORE = 'desk';
+  function recordVersion(code) {
+    const v = RECORD_BASIS + '-' + CARD_CONVERSION + '/k' + SHRINK_MATCHES;
+    return code === 'PL' ? v + '/hist' + HISTORY_K : v;
+  }
+  /* The one before it: what the record's headline counted until then. The pages
+     show it apart, as the older method. */
+  function olderRecordVersion(code) { return recordVersion(code).replace(RECORD_BASIS, RECORD_BEFORE); }
+  function onPageBasis(version) { return String(version || '').indexOf(RECORD_BASIS + '-') === 0; }
 
   function isDerby(home, away, league) {
     const m = DERBY_NAMES[league || 'PL'];
@@ -3915,7 +3949,7 @@
     per90, liveRate, joinLooksRight, foldLetters, MIN_LIVE_MINUTES,
     lineupMinutes, xiWeights, SUBS_USED, SUB_MINUTES,
     playerKeys, matchSquadName, lineupRoles, unknownStarters, fillUnknownStarter, unlistedScale,
-    unlistedStarter, inPlayRest, lineupStatus, currentRound, isPlayed, PLAYED_STATUS,
+    unlistedStarter, inPlayRest, unlistedNote, lineupStatus, currentRound, isPlayed, PLAYED_STATUS,
     marketProb, marketProbDeVig, valuePoint, TYPICAL_CARD_MARGIN, TYPICAL_GOAL_MARGIN,
     cardCountDist, probOverCards, expectedCards, probBothCarded, probBothAtLeast, teamCardMarkets,
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
@@ -3923,7 +3957,7 @@
     minuteWeights, shareMinutes, playingShares, sideFromFull, likeliest, sideCards, matchLambdas, lambdasFromWeights,
     venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, roundsPlayed, roundsText, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
-    MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES,
+    MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES, recordVersion, olderRecordVersion, onPageBasis,
     HOME_FACTOR, AWAY_FACTOR,
     simLambdas, simPoissonPmf, simScoreGrid, simOutcomes, simFixture, simResultShare,
     SIM_MAX_GOALS, SIM_GOAL_LINES,

@@ -307,7 +307,7 @@ const accas = readFileSync(join(root, 'scripts', 'accas.mjs'), 'utf8');
    be sure the stamp survives is to build one and look at the rows. */
 {
   const A = await import('file://' + join(root, 'scripts', 'accas.mjs'));
-  assert.ok(A.MODEL_VERSION, 'accas.mjs exports no MODEL_VERSION');
+  assert.ok(A.modelVersion('LL'), 'accas.mjs gives no model version');
   let checked = 0;
   for (const L of A.LEAGUES) {
     const { pool } = A.candidatesFor(L);
@@ -390,16 +390,17 @@ const accas = readFileSync(join(root, 'scripts', 'accas.mjs'), 'utf8');
      forgetting silently re-creates the bug this column exists to prevent.
      This one has to read the source: a value check cannot tell a derived
      'k6' from a hard-coded one while k is still 6. */
-  assert.ok(/MODEL_VERSION = `desk-\$\{C\.CARD_CONVERSION\}\/k\$\{SHRINK_MATCHES\}`/.test(accas),
-    'MODEL_VERSION is hard-coded rather than derived from the card conversion and ' +
+  const core = readFileSync(join(root, 'assets', 'core.js'), 'utf8');
+  assert.ok(/const modelVersion = C\.recordVersion;/.test(accas) && /const v = RECORD_BASIS \+ '-' \+ CARD_CONVERSION \+ '\/k' \+ SHRINK_MATCHES;/.test(core),
+    'the model version is hard-coded rather than derived from the card conversion and ' +
     'SHRINK_MATCHES, so retuning either would not bump it and the two models would pool');
-  assert.equal(A.MODEL_VERSION, `desk-full90/k${A.SHRINK_MATCHES}`);
+  assert.equal(A.modelVersion('LL'), `play-full90/k${A.SHRINK_MATCHES}`);
   /* The Premier League's history rate carries its own stamp, derived from
      HISTORY_K, so its record cannot pool with the forecasts made before it. */
-  assert.ok(/code === 'PL' \? `\$\{MODEL_VERSION\}\/hist\$\{C\.HISTORY_K\}`/.test(accas),
+  assert.ok(/code === 'PL' \? v \+ '\/hist' \+ HISTORY_K : v/.test(core),
     'the Premier League history rate is not stamped on its forecasts');
-  assert.equal(A.modelVersion('PL'), `desk-full90/k${A.SHRINK_MATCHES}/hist25`);
-  assert.equal(A.modelVersion('LL'), A.MODEL_VERSION);
+  assert.equal(A.modelVersion('PL'), `play-full90/k${A.SHRINK_MATCHES}/hist25`);
+  for (const code of ['EFLC', 'SA']) assert.equal(A.modelVersion(code), A.modelVersion('LL'));
 }
 
 for (const cmd of ['predict', 'grade']) {
@@ -418,8 +419,20 @@ for (const cmd of ['predict', 'grade']) {
    that selection in, and 12 rows a matchday cannot calibrate anything. */
 assert.ok(/plb_card_predictions/.test(accas),
   'accas.mjs does not write the league-agnostic prediction table');
-assert.ok(/home\.slice\(0, 8\), \.\.\.away\.slice\(0, 8\)/.test(accas),
-  'the calibration pool is no longer both sides of every fixture');
+{
+  const A = await import('file://' + join(root, 'scripts', 'accas.mjs'));
+  let matches = 0;
+  for (const L of A.LEAGUES) {
+    const { pool } = A.candidatesFor(L), { rows } = A.matchesFor(L);
+    for (const m of rows) {
+      const men = pool.filter((r) => r.fixture_id === m.fixture_id);
+      assert.deepEqual([m.home, m.away].map((c) => men.filter((r) => r.club === c).length), [8, 8],
+        `${L.code} ${m.home} v ${m.away}: the calibration pool is no longer eight from both sides of every fixture`);
+      matches++;
+    }
+  }
+  if (!matches) console.log('  note: no open match, so the size of the pool is not checked here');
+}
 /* Write-once. `merge-duplicates` would let an hourly job revise its own
    earlier forecast as kick-off approached, grading the model on its last
    guess rather than its published one. */
@@ -727,7 +740,7 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
     { n: 'Two hot games', matches: 2, ypg: 8, sy: 16, sl: 4 }, { n: 'Nine games', matches: 9, ypg: 4.78, sy: 43, sl: 3.83, cpf: 0.23 },
     { n: 'Lenient', matches: 12, ypg: 2.5, sy: 30, sl: 4 }, { n: 'An older row', matches: 30, ypg: 5, cpf: 0.2 }];
   for (const [file, call] of [['today.html', 'refFactor(L, ref)'], ['eflc.html', 'refFactor(ref)'], ['laliga.html', 'refFactor(ref)'], ['seriea.html', 'refFactor(ref)']]) {
-    const src = readFileSync(join(root, file), 'utf8');
+    const src = readFileSync(join(root, file === 'today.html' ? 'assets/pricing.js' : file), 'utf8');
     const at = src.indexOf(`function ${call}`);
     assert.ok(at > 0, `${file} no longer has ${call}, so this check cannot see how it weighs a referee`);
     const one = src.slice(at, src.indexOf('\n', at)).trim();
@@ -759,7 +772,7 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
     assert.ok(at > 0, `${file} no longer has "${start}"`);
     return src.slice(at, src.indexOf(';', at) + 1);
   };
-  const today = readFileSync(join(root, 'today.html'), 'utf8');
+  const today = readFileSync(join(root, 'today.html'), 'utf8') + readFileSync(join(root, 'assets', 'pricing.js'), 'utf8');
   for (const [code, file] of [['EFLC', 'eflc.html'], ['LL', 'laliga.html'], ['SA', 'seriea.html']]) {
     const [dh, da] = C.DERBIES_BY_LEAGUE[code][0];
     const refs = [{ n: 'Strict', matches: 9, ypg: 5, sy: 45, sl: 4, cpf: 0.3 }, { n: 'Lenient', matches: 12, ypg: 3, sy: 36, sl: 4, cpf: 0.1 }];
@@ -822,7 +835,7 @@ for (const file of ['today.html', 'eflc.html', 'laliga.html', 'seriea.html']) {
  */
 {
   const C = coreOf();
-  const today = readFileSync(join(root, 'today.html'), 'utf8');
+  const today = readFileSync(join(root, 'today.html'), 'utf8') + readFileSync(join(root, 'assets', 'pricing.js'), 'utf8');
   /* From the two `var`s the closure captures, not from `L.refFor =` — a slice
      that starts at the assignment leaves refNames and refCache undeclared and
      the resolver throws on its first miss. */

@@ -242,7 +242,7 @@
         <span class="faint" id="fxCount" style="font-size:12.5px"></span>
       </div>
       <p class="note" id="injNote" hidden></p>
-      <p class="note">We only know who is out of each club&rsquo;s next match. Later matches can include players who will miss them.</p>
+      <p class="note" id="outNote">For matches after each club&rsquo;s next one, we know only some of the players who are out.</p>
       <div id="fxList"></div>
       <div class="empty" id="fxEmpty" hidden></div>
       <p class="note">
@@ -1588,6 +1588,7 @@ PLDWho.then(function () {
     var refOpts = refOptions();
     $('#injNote').textContent = INJURIES.ok ? '' : C.injuryNote(['La Liga']);
     $('#injNote').hidden = INJURIES.ok;
+    $('#outNote').hidden = !INJURIES.ok;
 
     host.innerHTML = '<div class="fx-grid">'
       + list.map(function (x) { return fixtureCard(x, refOpts); }).join('')
@@ -2303,7 +2304,7 @@ PLDWho.then(function () {
     $('#mdNote').textContent = 'Ranked hottest to coolest by booking heat — the expected number of '
       + 'cards in the match, both sides added together, with the referee applied where one has been '
       + 'appointed. A player’s percentage is his chance of a card in that match: High is 50%+, '
-      + 'Watch 30–50%.';
+      + 'Watch 30–50%.' + (typeof C.unlistedNote === 'function' ? C.unlistedNote(list.reduce(function (a, x) { return a.concat(x.home, x.away); }, [])) : '');
 
     var b = $('#mdShareBtn');
     if (b && !b._wired) { b._wired = true; b.addEventListener('click', function () { sendCard(CARDS.round(r), b); }); }

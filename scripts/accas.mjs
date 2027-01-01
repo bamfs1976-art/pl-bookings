@@ -23,11 +23,12 @@
  * and precisely why a tracker that ignores it reports profit that was never
  * available. Both numbers are stored; P/L uses the priced one.
  *
- * THE MATHS IS NOT REIMPLEMENTED. Every probability comes from PLDCore, the
- * same module the desks run, evaluated from the same file the browser loads.
- * The shrinkage, priors and hazard steps below mirror the desks' own — and
- * `verify` exists to prove that claim rather than assert it: it re-derives the
- * legs and compares them to what the desk would show.
+ * THE NUMBERS ARE THE PAGE'S. Every chance and every match total comes from
+ * assets/pricing.js, which today.html prices with too, over the same data files.
+ * This file had a copy of those sums once and the two drifted.
+ * It now decides only what is saved and when. scripts/check-record-basis.mjs
+ * holds the saved numbers to the page's, on a made-up league, and
+ * scripts/compare-record.mjs does it for the real matches still to come.
  *
  * Usage:
  *   node scripts/accas.mjs build          # write the next matchday's accas
@@ -42,8 +43,8 @@
  * THREE UNITS OF RECORD, ONE PRICING PATH. An acca is a recommendation, a
  * player forecast is a probability, and a match forecast is the board a
  * fixture card leads with — different rows, different tables, but every one of
- * them priced by the same functions in this file so they cannot disagree with
- * each other or with the desk.
+ * them priced by the page's own functions, so they cannot disagree with each
+ * other or with the page.
  *
  * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, API_FOOTBALL_KEY.
  * Without them `verify` still works; build and settle no-op with a message
@@ -76,36 +77,20 @@ const C = require(join(root, 'assets', 'core.js'));
    logged is left alone. Once it has a new date and reads NS it is logged like
    any other. */
 const { calledOff } = require(join(root, 'assets', 'accas.js'));
+/* The page's pricing. plmodel.js puts itself on the global object and reads
+   PLDCore from there. */
+if (!globalThis.PLDCore) globalThis.PLDCore = C;
+require(join(root, 'assets', 'plmodel.js'));
+const { make } = require(join(root, 'assets', 'pricing.js'));
 
 const SEASON = '2026-27';
 const STAKE = 0.50;
 const LEGS = 3;
-const SHRINK_MATCHES = C.SHRINK_MATCHES;   // the desks' own constant (scripts/check-shrink.mjs)
+const SHRINK_MATCHES = C.SHRINK_MATCHES;
 
-/* WHICH MODEL MADE THE FORECAST, stamped on every row this file writes.
- *
- * Without it plb_card_predictions records what was predicted and what happened
- * but not what did the predicting, so the first refit pools two models and any
- * reliability curve over the lot reports the average of two different things as
- * one. Cheap to add at one matchday; unrecoverable at twenty thousand rows.
- *
- * DERIVED FROM THE CONSTANT, not written out as a literal. Shrinkage strength
- * is the first thing the calibration work will tune — it is a guess at 6 — so
- * tuning it must bump the version automatically. A hand-maintained string is
- * one someone forgets, and forgetting silently re-creates the bug.
- *
- * This desk prices from PLDCore's hazard directly and does NOT read
- * data/model.js (which is Premier-League-only), so the version names what this
- * file actually does rather than borrowing a model it never loads. */
-const MODEL_VERSION = `desk-${C.CARD_CONVERSION}/k${SHRINK_MATCHES}`;
-/* THE PREMIER LEAGUE'S OWN STAMP since 24 December 2026: its players are
-   priced on this season and the two before (PLDCore.historyRate,
-   research/form-history), so its forecasts must not pool with the ones made
-   before. Derived from HISTORY_K, so retuning it bumps the stamp by itself.
-   The other three divisions price as before and keep MODEL_VERSION. */
-function modelVersion(code) {
-  return code === 'PL' ? `${MODEL_VERSION}/hist${C.HISTORY_K}` : MODEL_VERSION;
-}
+/* WHICH METHOD MADE THE FORECAST, stamped on every row this file writes, so two
+   are never added together. PLDCore.recordVersion says what it is. */
+const modelVersion = C.recordVersion;
 const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://knodunjnsxelmpziupwk.supabase.co').replace(/\/+$/, '');
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const AF_KEY = process.env.API_FOOTBALL_KEY || '';
@@ -139,99 +124,33 @@ function loadConsts(rel, names) {
   return new Function(`${txt}\n;return {${ret}};`)();
 }
 
-/* ---- the desks' own pricing, step for step ----------------------------- */
-
-function priors(players) {
-  const acc = {};
-  for (const p of players) {
-    const m = Number(p.min) || 0;
-    if (!(m > 0)) continue;
-    const a = acc[p.p] || (acc[p.p] = { yw: 0, ym: 0 });
-    if (p.y != null) { a.yw += p.y * m; a.ym += m; }
-  }
-  let allY = 0, allYm = 0;
-  const out = {};
-  for (const k of Object.keys(acc)) {
-    out[k] = acc[k].ym ? acc[k].yw / acc[k].ym : null;
-    allY += acc[k].yw; allYm += acc[k].ym;
-  }
-  out._league = allYm ? allY / allYm : 0.15;
-  return out;
+/* The same, for a file that need not be there yet. */
+function optional(rel, name) {
+  return existsSync(join(root, rel)) ? loadConsts(rel, [name])[name] : null;
 }
 
-function shrunk(p, pr) {
-  const m = Number(p.min) || 0;
-  if (!(m > 0) || p.yc == null) return null;
-  const prior = !p.p || pr[p.p] == null ? pr._league : pr[p.p];   // blank position: league, as the desks
-  /* A Premier League row carries pm (its two previous seasons' league
-     minutes, scripts/league-yellows.mjs): priced over this season and those,
-     exactly as the desk (PLDCore.historyRate). Other divisions unchanged. */
-  if (p.pm !== undefined) return C.historyRate(p.yc, m, p.py, p.pm, prior);
-  return C.shrinkRate(p.yc, m, prior, SHRINK_MATCHES);
-}
+/* ---- the page's own pricing -------------------------------------------- */
+/* The team sheets that are in. There are none until about an hour before a match. */
+const SHEETS = optional('data/lineups.js', '__LINEUP_SHEETS') || {};
+const PRICING = make(C, globalThis.PLModel, SHEETS);
 
-/* League averages the referee factor is measured against — the same weighting
-   the desks use, matches-weighted so a single appointment does not move the
-   baseline as far as a season's work. */
-function leagueAverages(refs) {
-  let yW = 0, cW = 0, m = 0, mc = 0;
-  for (const r of refs || []) {
-    const k = Number(r.matches) || 0;
-    if (r.ypg != null) { yW += r.ypg * k; m += k; }
-    if (r.cpf != null) { cW += r.cpf * k; mc += k; }
-  }
-  return { avgYpg: m ? yW / m : null, avgCpf: mc ? cW / mc : null };
-}
-
-/* The four likeliest bookings for one side of one fixture, exactly as the
-   fixture card computes them: minutes-weighted expected minutes into the
-   hazard model.
- *
- * THE REFEREE FACTOR IS APPLIED WHEN THERE IS ONE. The previous version passed
- * ref: 1 unconditionally, with a comment saying no official is appointed when
- * an acca is recommended. That was true while nothing fetched appointments; it
- * stopped being true when fixtures.yml started harvesting them three times a
- * day. An acca that ignores a published appointment prices a match at a
- * neutral official the desk beside it does not — and the referee is the
- * largest single multiplier either of them applies.
- */
-/* DELIBERATELY NOT WIRED to the confirmed-XI sheets, unlike the four desks.
-   The acca is a RECORD: cmdBuild logs a round as soon as it has an unplayed
-   fixture, usually a week out and always long before a team sheet exists, and
-   the logged price is what was offered at that moment. Re-pricing it later off
-   an XI would not make the record more accurate, it would make it a different
-   claim. See docs/lineup-pricing.md — settled 17 August, not an oversight. */
-/* CARD MAGNETS, as the La Liga and Serie A desks apply them (the Premier
-   League desk applies the same factor on its odds scale): the opponent's cards
-   drawn from finished fixtures that kicked off before this one. Neutral (1) on
-   any league outside PLDCore.MAGNET_LEAGUES, which is the Championship. */
-const DRAW_TABLES = new Map();
-function magnetFor(L, fixtures, fx, opp) {
-  if (!L || C.MAGNET_LEAGUES.indexOf(L.code) < 0 || !L.stats) return { value: 1, rate: null, league: null, n: 0 };
-  const key = L.code + '|' + String(fx.d || '');
-  if (!DRAW_TABLES.has(key)) {
-    const st = existsSync(join(root, L.stats)) ? (loadConsts(L.stats, [L.st])[L.st] || {}) : {};
-    DRAW_TABLES.set(key, C.drawTable(fixtures, st, { before: fx.d || '9999' }));
-  }
-  return C.magnetFactor(DRAW_TABLES.get(key), opp);
-}
-
-/* `code` and `round` switch on the ban factor (PLDCore.banRiskFactor): a
-   Premier League player one league yellow from a ban, by the baked official
-   count `lyc`. Left out, or any other division, prices exactly as before. */
-function sideTop(players, short, refFactor, opponent, code, round) {
-  const squad = players.filter((p) => p.c === short && p._y90 != null);
-  if (!squad.length) return [];
-  const rf = refFactor == null ? 1 : refFactor;
-  const om = opponent == null ? 1 : opponent;
-  const w = C.minuteWeights(squad.map((p) => p.min), 11);
-  return squad
-    .map((p, i) => ({
-      p,
-      prob: C.pCardFromLambda(C.cardLambda(p._y90, Math.max(0, w[i]) * 90,
-        { ref: rf, opponent: om, ban: C.banRiskFactor(p.lyc, round, code) })) || 0
-    }))
-    .sort((a, b) => b.prob - a.prob);
+/* One league's files, put together as the page puts them together (readFrames in
+   today.html), and made ready to price. Null when it has no players or matches. */
+function loadLeague(league, now = Date.now()) {
+  const d = loadConsts(league.data, [league.players, 'REFS', 'CLUBS']);
+  const base = league.data.replace('_data.js', ''), name = league.players.replace('_PLAYERS', '');
+  const L = {
+    code: league.code, clubs: d.CLUBS || [], refs: d.REFS || [], players: d[league.players] || [],
+    fixtures: loadConsts(league.fixtures, [league.fx])[league.fx] || [],
+    fxstats: optional(league.stats, league.st),
+    bookings: optional(`${base}_bookings.js`, `${name}_BOOKINGS`),
+    injuries: optional(`${base}_injuries.js`, `${name}_INJURIES`), injuriesBuilt: optional(`${base}_injuries.js`, `${name}_INJURIES_BUILT`), now,
+    model: league.code === 'PL' ? optional('data/model.js', 'CARD_MODEL') : null,
+    sim: league.code === 'PL' ? optional('data/sim_model.js', 'SIM_MODEL') : null
+  };
+  if (!L.players.length || !L.fixtures.length) return null;
+  PRICING.prepare(L);
+  return L;
 }
 
 /* WHICH MATCHES THE RECORD TAKES NOW: the next round, plus any rearranged match
@@ -308,155 +227,63 @@ function openMatches(fixtures, now = Date.now()) {
   };
 }
 
-/* One candidate per fixture, ranked. At most one leg per match: legs from the
-   same game share a referee and a flashpoint, so treating them as independent
-   multiplies a correlation the model does not carry.
-   `cands` is the round's own matches; `open` holds the ids of those that can
-   still be a new leg. `pool` also has any rearranged match that is due. */
-function candidatesFor(league, now = Date.now()) {
-  const d = loadConsts(league.data, [league.players, 'REFS']);
-  const f = loadConsts(league.fixtures, [league.fx]);
-  const players = d[league.players] || [];
-  const fixtures = f[league.fx] || [];
-  if (!players.length || !fixtures.length) return { round: null, cands: [], pool: [], open: new Set() };
-  const pr = priors(players);
-  for (const p of players) p._y90 = shrunk(p, pr);
-
-  const { round, matches, inRound, upcoming } = openMatches(fixtures, now);
-
-  const refs = d.REFS || [];
-  const avgs = leagueAverages(refs);
-  /* THROUGH THE SHARED RESOLVER. The appointment overlay and the card table
-     are different feeds and spell the same official differently — eleven of
-     the Championship's twelve opening appointments arrived as "F. Hallam"
-     against a table holding "Farai Hallam". An exact lookup prices them all at
-     factor 1, and because these rows are the LOGGED record they would go into
-     the calibration set as "referee named, no card record" for a whole round:
-     a fact about a string comparison, permanently recorded as a fact about
-     football. */
-  const refName = (n) => (n ? C.matchRefName(n, refs.map((r) => r.n)) : null);
-  const refByName = (n) => {
-    const hit = refName(n);
-    return hit ? refs.find((r) => r.n === hit) || null : null;
+/* The matches the record takes now, each as the page prices it. A match the page
+   cannot price has no number to save. */
+function pricedNow(league, now) {
+  const L = loadLeague(league, now);
+  if (!L) return { round: null, priced: [], open: new Set(), inRound: () => false, noList: false };
+  const { round, matches, inRound, upcoming } = openMatches(L.fixtures, now);
+  return {
+    round, inRound, noList: !L.injuryList.ok, priced: matches.map((fx) => PRICING.price(L, fx)).filter(Boolean),
+    open: new Set(matches.filter(upcoming).map((fx) => fx.id))
   };
+}
 
-  const cands = [];
-  const pool = [];
-  for (const fx of matches) {
-    /* An appointed official we have no card record for gets factor 1 and is
-       still RECORDED. "Priced without a referee" and "priced with a referee we
-       know nothing about" are different failures, and the settled record has
-       to be able to tell them apart later. */
-    const ref = fx.ref ? refByName(fx.ref) : null;
-    const rf = ref ? C.refCardFactor(ref, avgs, {}) : 1;
-    const home = sideTop(players, fx.h, rf, magnetFor(league, fixtures, fx, fx.a).value, league.code, fx.r),
-      away = sideTop(players, fx.a, rf, magnetFor(league, fixtures, fx, fx.h).value, league.code, fx.r);
-    /* THE CALIBRATION POOL. Eight a side is what the fixture card ranks, and
-       it is the set the desk actually shows — so grading it grades what a
-       reader saw, not a private shortlist. The acca takes the single best of
-       these; everything else is thrown away today. */
-    for (const c of [...home.slice(0, 8), ...away.slice(0, 8)]) {
-      if (!(c.prob > 0)) continue;
+/* How many of each side's likeliest names are saved. */
+const PER_SIDE = 8;
+
+/* `pool` is every player forecast, `cands` the best leg of each match. At most
+   one leg per match: legs from the same game share a referee and a flashpoint,
+   so treating them as independent multiplies a correlation the model does not
+   carry.
+   `cands` is the round's own matches; `open` holds the ids of those that can
+   still be a new leg. `pool` also has any rearranged match that is due.
+   `rated` holds the matches whose referee is known and has a card record. */
+function candidatesFor(league, now = Date.now()) {
+  const { round, priced, open, inRound, noList } = pricedNow(league, now);
+  const cands = [], pool = [], rated = new Set();
+  for (const p of priced) {
+    const fx = p.fx, ref = { referee: fx.ref || null, ref_factor: r4(p.factor) };
+    if (p.ref.ref) rated.add(fx.id);
+    for (const c of ['home', 'away'].flatMap((k) => PRICING.recordList(p, k, PER_SIDE))) {
       pool.push({
-        season: SEASON, league: league.code, md: fx.r,
-        fixture_id: fx.id, kickoff: fx.d,
-        player: c.p.n, club: c.p.c,
-        prob: Math.round(c.prob * 10000) / 10000,
-        referee: fx.ref || null, ref_factor: Math.round(rf * 10000) / 10000,
-        model_version: modelVersion(league.code)
+        season: SEASON, league: league.code, md: fx.r, fixture_id: fx.id, kickoff: fx.d,
+        player: c.p.n, club: c.p.c, prob: r4(c.prob), ...ref, model_version: modelVersion(league.code)
       });
     }
-    const best = [...home, ...away].sort((a, b) => b.prob - a.prob)[0];
-    if (inRound(fx) && best && best.prob > 0) {
-      cands.push({
-        league: league.code, player: best.p.n, club: best.p.c,
-        fixture_id: fx.id, kickoff: fx.d, prob: best.prob,
-        referee: fx.ref || null, ref_factor: Math.round(rf * 10000) / 10000
-      });
+    const best = ['home', 'away'].flatMap((k) => PRICING.slipList(p, k)).sort((a, b) => b.prob - a.prob)[0];
+    if (inRound(fx) && best) {
+      cands.push({ league: league.code, player: best.p.n, club: best.p.c, fixture_id: fx.id, kickoff: fx.d, prob: best.prob, ...ref });
     }
   }
   cands.sort((a, b) => b.prob - a.prob);
-  return { round, cands, pool, open: new Set(matches.filter(upcoming).map((fx) => fx.id)) };
+  return { round, cands, pool, open, rated, noList };
 }
 
 /* ---- the MATCH-level record -------------------------------------------
  *
- * plb_card_predictions grades the desk on players. The numbers a fixture card
- * LEADS with are not player numbers — booking heat, the over lines, both teams
- * carded, booking points — and none of them was written down anywhere, so none
- * could be checked against a real match. These build that record.
- *
- * PRICED THE WAY THE PAGE PRICES, or the record grades something nobody saw:
- *   - the referee factor, from the appointed official's own card rate;
- *   - the derby boost, which the pages apply per player and keep OUT of the
- *     displayed referee ×figure;
- *   - the FULL squad probability vector, not the eight the card lists —
- *     teamCardMarkets is a Poisson-binomial over everyone who might play.
- *
- * THE DERBY LIST IS READ OUT OF THE SOURCE, and there is now one of it. This
- * used to scrape a DERBIES literal out of each desk in turn — eflc.html,
- * laliga.html, and assets/plmodel.js for the Premier League — because each
- * desk declared its own inline and the pages were the published source. They
- * are one list in assets/core.js now (see the note there, and the drift it
- * hid), so this asks core for the division's pairs instead of parsing three
- * files. A division whose pairs cannot be read is a loud failure, not a quiet
- * zero.
- */
-const DERBY_BOOST = { EFLC: 1.08, LL: 1.08, SA: 1.08, PL: 1.15 };   /* as each page applies */
-
-function derbySet(code) {
-  const pairs = C.derbyPairs(code);
-  if (!pairs.length) {
-    throw new Error(`assets/core.js has no derby pairs for ${code} — the derby `
-      + 'boost cannot be reproduced');
-  }
-  return new Set(pairs.map((p) => [p.a, p.b].sort().join('|')));
-}
-
-/* One forecast row per fixture in the next round, and per rearranged match
-   that is due (its own `matchday` says which round it is from), in the shape
-   the table stores. Pure: no network, no writes — `matches` prints exactly this. */
+ * The numbers a fixture card LEADS with are not player numbers: expected cards,
+ * the over lines, both teams carded, booking points. This is the record of those.
+ * They are added up from every player the page counts, not the eight it saves. */
 function matchesFor(league, now = Date.now()) {
-  const d = loadConsts(league.data, [league.players, 'REFS']);
-  const f = loadConsts(league.fixtures, [league.fx]);
-  const players = d[league.players] || [];
-  const fixtures = f[league.fx] || [];
-  if (!players.length || !fixtures.length) return { round: null, rows: [] };
-  const pr = priors(players);
-  for (const p of players) p._y90 = shrunk(p, pr);
-
-  const { round, matches } = openMatches(fixtures, now);
-
-  const refs = d.REFS || [];
-  const avgs = leagueAverages(refs);
-  const leagueRed = C.leagueRedRate(refs);
-  const derbies = derbySet(league.code);
-  const boost = DERBY_BOOST[league.code] || 1;
-
-  const rows = [];
-  for (const fx of matches) {
-    const hit = fx.ref ? C.matchRefName(fx.ref, refs.map((r) => r.n)) : null;
-    const ref = hit ? refs.find((r) => r.n === hit) || null : null;
-    /* An official appointed but absent from the card table prices at 1 — the
-       same as no official. `ref_carded` is what tells the two apart later,
-       and they are different findings for a refit. */
-    const rf = ref ? C.refCardFactor(ref, avgs, {}) : 1;
-    const derby = derbies.has([fx.h, fx.a].sort().join('|'));
-    const factor = rf * (derby ? boost : 1);
-    const home = sideTop(players, fx.h, factor, magnetFor(league, fixtures, fx, fx.a).value, league.code, fx.r).map((c) => c.prob);
-    const away = sideTop(players, fx.a, factor, magnetFor(league, fixtures, fx, fx.h).value, league.code, fx.r).map((c) => c.prob);
-    if (!home.length && !away.length) continue;          // no rated squad either side
-
-    /* The desk's own two calls, with the desk's own lines (eflc.html:1096-1103).
-       Not re-derived from the underlying distribution functions: going through
-       the same entry points is what stops the record and the page drifting. */
-    const m = C.teamCardMarkets(home, away, [3.5, 4.5, 5.5]);
+  const { round, priced, noList } = pricedNow(league, now);
+  const rows = priced.map((p) => {
+    const { fx, m, L } = p, ref = p.ref.ref;
     /* Reds come from the appointed official's own rate where there is one and
-       the match-weighted league rate where there is not — the rule both pages
-       follow, so the yellow and red halves of a points line agree. */
-    const lamRed = (ref && ref.red != null) ? Number(ref.red) : leagueRed;
-    const bp = C.bookingPointsMarkets(home, away, lamRed, [35.5, 45.5, 55.5]);
-    rows.push({
+       the match-weighted league rate where there is not, as on the pages. */
+    const lamRed = (ref && ref.red != null) ? Number(ref.red) : C.leagueRedRate(L.refs);
+    const bp = C.bookingPointsMarkets(p.home.ps, p.away.ps, lamRed, [35.5, 45.5, 55.5]);
+    return {
       season: SEASON, league: league.code, fixture_id: fx.id, matchday: fx.r,
       kickoff: fx.d || null, home: fx.h, away: fx.a,
       exp_cards: m.expected, exp_cards_home: m.expectedHome, exp_cards_away: m.expectedAway,
@@ -466,12 +293,15 @@ function matchesFor(league, now = Date.now()) {
       p_points_over_35_5: r4(bp.over[35.5]),
       p_points_over_45_5: r4(bp.over[45.5]),
       p_points_over_55_5: r4(bp.over[55.5]),
-      referee: fx.ref || null, ref_factor: r4(rf), ref_carded: !!ref, derby,
-      rated_home: home.length, rated_away: away.length,
+      /* An official appointed but absent from the card table prices at 1, the
+         same as no official. `ref_carded` tells the two apart later. */
+      referee: fx.ref || null, ref_factor: r4(p.factor), ref_carded: !!ref,
+      derby: C.isDerby(fx.h, fx.a, league.code),
+      rated_home: p.home.all.length, rated_away: p.away.all.length,
       model_version: modelVersion(league.code)
-    });
-  }
-  return { round, rows };
+    };
+  });
+  return { round, rows, noList };
 }
 
 /* Card counts per side for one finished fixture, or null while it is still
@@ -585,13 +415,15 @@ function buildAcca(id, code, round, cands) {
 }
 
 /* A LEG IS A MATCH STILL TO COME: `open` leaves out any that is finished, in
-   play, or past its kick-off on a feed that has not caught up. */
-function collect(now = Date.now()) {
+   play, or past its kick-off on a feed that has not caught up.
+   `held(code, round)` says a round is staying on an older method, and so gives
+   no legs to any acca. */
+function collect(now = Date.now(), held = () => false) {
   const out = [];
   const all = [];
   for (const L of LEAGUES) {
     const { round, cands, open } = candidatesFor(L, now);
-    if (round == null || !cands.length) continue;
+    if (round == null || !cands.length || held(L.code, round)) continue;
     const a = buildAcca(`${L.code}:${SEASON}:${round}`, L.code, round, cands.filter((c) => open.has(c.fixture_id)));
     if (a) out.push(a);
     all.push(...cands.map((c) => ({ ...c, open: open.has(c.fixture_id) })));
@@ -656,8 +488,53 @@ async function readRows(query) {
 }
 const inIds = (ids) => `in.(${ids.map((id) => `"${id}"`).join(',')})`;
 
+/* ---- one round, one method ----------------------------------------------
+ * What the record already holds for these rounds: Map of round to
+ * { older, players, matches }. `players` and `matches` are the ids of the matches
+ * already saved. `older` is true when anything of the round, a forecast or an acca
+ * leg, was saved on another version than the league is on now.
+ *
+ * A ROUND NEVER MIXES TWO. When the method changes, a round already begun gets
+ * nothing more, whatever is left of it: its later matches, and a postponed one
+ * months on. The old sums are gone, and the new ones would be a second method in
+ * the same round. The league starts again at the first round with nothing saved.
+ *
+ * A failed read stops the run (readRows), so a round is never taken as new
+ * because the record could not be seen. */
+async function savedRounds(league, rounds) {
+  const out = new Map();
+  const now = modelVersion(league.code);
+  const fixtures = loadConsts(league.fixtures, [league.fx])[league.fx] || [];
+  for (const r of new Set(rounds)) {
+    const at = `season=eq.${SEASON}&league=eq.${league.code}`;
+    const ids = fixtures.filter((f) => f.r === r).map((f) => f.id);
+    const players = await readRows(`plb_card_predictions?select=fixture_id,model_version&${at}&md=eq.${r}`);
+    const matches = await readRows(`plb_match_predictions?select=fixture_id,model_version&${at}&matchday=eq.${r}`);
+    const legs = ids.length ? await readRows(`plb_acca_legs?select=fixture_id,model_version&league=eq.${league.code}&fixture_id=${inIds(ids)}`) : [];
+    out.set(r, {
+      older: [...players, ...matches, ...legs].some((x) => x.model_version !== now),
+      players: new Set(players.map((x) => x.fixture_id)), matches: new Set(matches.map((x) => x.fixture_id))
+    });
+  }
+  return out;
+}
+const leftAlone = (code, rows, key, saved) => {
+  const rounds = [...new Set(rows.map((x) => x[key]))].filter((r) => saved.get(r).older);
+  if (rounds.length) console.log(`${code}: round ${rounds.join(', ')} was begun on an older method, so nothing more of it is saved.`);
+};
+
 async function cmdBuild() {
-  const built = collect();
+  const older = new Set();
+  if (SERVICE_KEY) {
+    for (const L of LEAGUES) {
+      const { round } = candidatesFor(L);
+      if (round != null && (await savedRounds(L, [round])).get(round).older) {
+        older.add(`${L.code} ${round}`);
+        console.log(`${L.code}: round ${round} was begun on an older method, so it gives no new legs.`);
+      }
+    }
+  }
+  const built = collect(Date.now(), (code, round) => older.has(`${code} ${round}`));
   if (!built.length) { console.log('No open matchday to build an acca for.'); return; }
   for (const b of built) {
     console.log(`${b.acca.id.padEnd(22)} ${b.acca.legs} legs  fair ${b.acca.fair_odds}  priced ${b.acca.priced_odds}`);
@@ -827,8 +704,8 @@ function cmdSql() {
       + `${a.legs},${a.stake},${a.fair_odds},${a.priced_odds},'open') on conflict (id) do nothing;`);
     for (const l of b.legs) {
       console.log(`insert into plb_acca_legs (acca_id,leg,league,player,club,fixture_id,kickoff,prob,`
-        + `fair_odds,priced_odds,referee,ref_factor) values (${q(l.acca_id)},${l.leg},${q(l.league)},${q(l.player)},${q(l.club)},`
-        + `${l.fixture_id},${q(l.kickoff)},${l.prob},${l.fair_odds},${l.priced_odds},${q(l.referee)},${l.ref_factor}) `
+        + `fair_odds,priced_odds,referee,ref_factor,model_version) values (${q(l.acca_id)},${l.leg},${q(l.league)},${q(l.player)},${q(l.club)},`
+        + `${l.fixture_id},${q(l.kickoff)},${l.prob},${l.fair_odds},${l.priced_odds},${q(l.referee)},${l.ref_factor},${q(l.model_version)}) `
         + `on conflict (acca_id,leg) do nothing;`);
     }
   }
@@ -846,11 +723,27 @@ function cmdSql() {
  * prediction as kick-off approached would grade the model on its last guess
  * rather than its published one.
  */
+/* WAIT FOR THE REFEREE, THEN SAVE ONCE. Written the first hour a round opened, a
+   forecast went out days before anyone was appointed, so the record graded a
+   number the page had stopped showing by kick-off. A match is saved when its
+   referee is known and has a card record, or WAIT_H hours before kick-off without
+   one, whichever comes first. Players and match alike. */
+const WAIT_H = 18;
+/* WHO IS OUT, AS KNOWN WHEN IT IS SAVED. An OUT or DOUBT mark lowers a chance, and the
+   marks change until kick-off. A saved price has the marks the page had at that moment
+   and is never revised, whatever the list says later.
+   A LIST THAT IS MISSING OR TWO DAYS OLD DOES NOT HOLD A MATCH BACK. It is saved with no
+   marks, which is the number the page shows then, beside a note saying so. Waiting
+   would save a later number for those matches only, and a list that stayed away would
+   use up the time the runs need before kick-off. */
+const NO_LIST = 'no up-to-date list of who is out, so saved without OUT and DOUBT marks, as the page shows it.';
+const isDue = (kickoff, rated, now) => !kickoff || rated || Date.parse(kickoff) - now <= WAIT_H * 3600000;
+
 async function cmdPredict() {
   if (!SERVICE_KEY) { console.log('No SUPABASE_SERVICE_ROLE_KEY — nothing written.'); return; }
   let total = 0;
   for (const L of LEAGUES) {
-    const { round, pool } = candidatesFor(L);
+    const { round, pool, rated, noList } = candidatesFor(L);
     if (!pool.length) { console.log(`${L.code}: no open round.`); continue; }
     /* Never log a fixture that has already kicked off. The round stays "next"
        until every match in it is finished, so without this a Sunday job would
@@ -859,14 +752,17 @@ async function cmdPredict() {
     const fresh = pool.filter((r) => !r.kickoff || new Date(r.kickoff).getTime() > now);
     const late = pool.length - fresh.length;
     if (!fresh.length) { console.log(`${L.code}: round ${round ?? '-'} has all kicked off.`); continue; }
-    const res = await fetch(`${rest('plb_card_predictions')}?on_conflict=season,league,fixture_id,player`, {
-      method: 'POST',
-      headers: { ...H, Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify(fresh)
-    });
-    if (!res.ok) throw new Error(`plb_card_predictions: ${res.status} ${await res.text()}`);
-    total += fresh.length;
-    console.log(`${L.code}: round ${round ?? '-'} — ${fresh.length} forecasts logged`
+    const due = fresh.filter((r) => isDue(r.kickoff, rated.has(r.fixture_id), now));
+    const waiting = new Set(fresh.filter((r) => !due.includes(r)).map((r) => r.fixture_id)).size;
+    /* A match's players are saved together, once. Topping the list up on later
+       runs kept every player who had ever been in it. */
+    const saved = await savedRounds(L, due.map((r) => r.md));
+    leftAlone(L.code, due, 'md', saved);
+    const rows = due.filter((r) => !saved.get(r.md).older && !saved.get(r.md).players.has(r.fixture_id));
+    if (rows.length && noList) console.log(`${L.code}: ${NO_LIST}`);
+    total += await insertNew('plb_card_predictions', rows, 'season,league,fixture_id,player');
+    console.log(`${L.code}: round ${round ?? '-'} — ${rows.length} forecasts logged`
+      + (waiting ? `, ${waiting} match(es) waiting on a referee` : '')
       + (late ? ` (${late} skipped, already kicked off)` : ''));
   }
   console.log(`\n${total} forecast(s) offered.`);
@@ -926,52 +822,24 @@ async function cmdMatchPredict() {
   if (!SERVICE_KEY) { console.log('No SUPABASE_SERVICE_ROLE_KEY — nothing written.'); return; }
   let total = 0;
   for (const L of LEAGUES) {
-    const { round, rows } = matchesFor(L);
+    const { round, rows, noList } = matchesFor(L);
     if (!rows.length) { console.log(`${L.code}: no open round.`); continue; }
     const now = Date.now();
-    /* WAIT FOR THE OFFICIAL, THEN FREEZE. The row is written once and never
-       revised, which is right — but it was written the first hour the round
-       became "next", days before anyone is appointed, so it froze a forecast
-       at refFactor = 1 and graded the desk on a number the desk had stopped
-       showing by kick-off.
-       That is not a small effect. Across the 44 settled matches, the ones
-       logged with no rated official under-forecast by 0.62 cards a match and
-       the ones logged with one by 0.19 — the apparent bias in this record is
-       mostly the missing referee, and it was the LOGGER's timing, not the
-       model's.
-       So a fixture is logged when its official is known, or at the deadline
-       below, whichever comes first. Nothing goes ungraded: an unappointed
-       fixture still lands, and ref_carded says which it was. Still write-once,
-       still never revised, still before kick-off. */
-    /* TWELVE HOURS, FROM THE RECORD ITSELF. It was six, which assumed a run
-       every hour. GitHub starts this job about every seven hours, so between 10
-       September and 29 December 2026 fifteen matches kicked off with no match
-       forecast at all. Replayed against the real start times, twelve hours
-       catches all fifteen. It logs 7 of 241 forecasts before the referee who
-       was named later, none of them since October. Twenty-four hours catches no
-       more and does that to 40: La Liga and the Championship often name theirs
-       the day before. A wait of more than twelve hours between runs can still
-       miss one. */
-    const DEADLINE_H = 12;
-    const due = (r) => !r.kickoff
-      || new Date(r.kickoff).getTime() - now <= DEADLINE_H * 3600000;
-    const fresh = rows.filter((r) =>
-      (!r.kickoff || new Date(r.kickoff).getTime() > now) && (r.ref_carded || due(r)));
+    const due = rows.filter((r) =>
+      (!r.kickoff || new Date(r.kickoff).getTime() > now) && isDue(r.kickoff, r.ref_carded, now));
     const late = rows.filter((r) => r.kickoff && new Date(r.kickoff).getTime() <= now).length;
-    const waiting = rows.length - fresh.length - late;
+    const waiting = rows.length - due.length - late;
+    const saved = await savedRounds(L, due.map((r) => r.matchday));
+    leftAlone(L.code, due, 'matchday', saved);
+    const fresh = due.filter((r) => !saved.get(r.matchday).older && !saved.get(r.matchday).matches.has(r.fixture_id));
     if (!fresh.length) {
-      console.log(`${L.code}: round ${round ?? '-'} — nothing due yet`
+      console.log(`${L.code}: round ${round ?? '-'} — nothing new to log`
         + `${waiting ? ` (${waiting} waiting on an official)` : ''}`
         + `${late ? `, ${late} already kicked off` : ''}.`);
       continue;
     }
-    const res = await fetch(`${rest('plb_match_predictions')}?on_conflict=season,league,fixture_id`, {
-      method: 'POST',
-      headers: { ...H, Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify(fresh)
-    });
-    if (!res.ok) throw new Error(`plb_match_predictions: ${res.status} ${await res.text()}`);
-    total += fresh.length;
+    if (noList) console.log(`${L.code}: ${NO_LIST}`);
+    total += await insertNew('plb_match_predictions', fresh, 'season,league,fixture_id');
     console.log(`${L.code}: round ${round ?? '-'} — ${fresh.length} match forecast(s) logged`
       + ` (${fresh.filter((r) => r.ref_carded).length} with a rated official)`
       + (waiting ? `, ${waiting} waiting on one` : '')
@@ -1037,15 +905,9 @@ const pctStr = (p) => (p * 100).toFixed(0).padStart(3) + '%';
    assertions in scripts/check-referees.mjs have been satisfied by the wrong
    text; executing the real function is the only way that cannot happen. */
 export {
-  candidatesFor, collect, buildAcca, wasBooked, LEAGUES, MODEL_VERSION, modelVersion, SHRINK_MATCHES,
-  matchesFor, openMatches, outcomeTotals, cardCountsFromFixture, derbySet, sideTop, magnetFor, priors, shrunk, leagueAverages, loadConsts, findRoot
+  candidatesFor, collect, buildAcca, wasBooked, LEAGUES, modelVersion, SHRINK_MATCHES, WAIT_H,
+  matchesFor, openMatches, outcomeTotals, cardCountsFromFixture, loadConsts, findRoot, loadLeague, PRICING, SHEETS
 };
-/* Exported as a lookup rather than the object, so a guard has to ask about a
-   league that exists instead of reading `undefined` off a typo and passing. */
-export function DERBY_BOOST_FOR(code) {
-  if (!(code in DERBY_BOOST)) throw new Error(`no derby boost declared for ${code}`);
-  return DERBY_BOOST[code];
-}
 
 /* Only run a command when invoked as a script. Importing it must not fire the
    CLI — a guard that imported this file would otherwise execute `verify`, or

@@ -366,8 +366,8 @@
     x.textAlign = 'right'; x.fillText(SITE, w - P, h - 32); x.textAlign = 'left';
   }
   var ESTIMATE = 'Research estimates, not a guarantee.';
-  /* The feed names the men out of a club's next match and no other. */
-  var LATER = 'We only know who is out of each club\u2019s next match.';
+  /* The feed names some of the men out of a club's later matches, and not all. */
+  var LATER = 'For matches after each club\u2019s next one, we know only some of the players who are out.';
 
   /* One of the two equal panels: a total, each side's share of it, then either
      the chances or the reason there are none. */
@@ -1963,7 +1963,10 @@
     return {
       league: row.league,
       title: 'Recommended acca',
-      subtitle: [row.season && row.season + ' season', md ? null : 'Matchday ' + row.matchday, shortDate(new Date(row.kickoff_first || NaN))].filter(Boolean).join(' · '),
+      /* One saved on the older method is marked, because the page beside it now
+         shows other numbers. */
+      subtitle: [row.season && row.season + ' season', md ? null : 'Matchday ' + row.matchday, shortDate(new Date(row.kickoff_first || NaN)),
+        meta && meta.older ? 'Older method' : null].filter(Boolean).join(' · '),
       meta: meta, chance: LOGGED_CHANCE,
       legs: (legs || []).map(function (l) {
         return {
@@ -1992,7 +1995,9 @@
    *
    * rows: [{ code, homeName, awayName, when, ref, refFactor, refDriven, exp,
    *          o35, picks: [{ name, prob }] }]. o = { days, flag, resultsTo,
-   *          madeAt }, flag being the adjustment that earns the mark.
+   *          madeAt, noList }, flag being the adjustment that earns the mark. With
+   *          noList a league has no up-to-date list of who is out, and the line
+   *          about later matches is left off.
    */
   function weekSpec(rows, o) {
     return {
@@ -2001,7 +2006,7 @@
       notes: [
         rows.some(function (r) { return r.refDriven; })
           ? 'Referee-driven: he adds ' + Math.round((o.flag - 1) * 100) + '% or more. Our test found that barely predicts bookings.' : null,
-        chanceText(rows.map(function (r) { return basisOf(r, r.code); })), LATER + ' ' + ESTIMATE
+        chanceText(rows.map(function (r) { return basisOf(r, r.code); })), o.noList ? null : LATER, ESTIMATE
       ],
       filename: 'flag-and-card-week-ahead.png'
     };
@@ -2010,7 +2015,9 @@
     return ready().then(function () {
       var th = theme('ALL'), k = canvas(), x = k.x;
       brandBand(x, th, spec.title, spec.subtitle);
-      var rows = (spec.rows || []).slice(0, 6), top = 268, bottom = H - 186, wide = W - 2 * P - 300;
+      var rows = (spec.rows || []).slice(0, 6), top = 268, wide = W - 2 * P - 300;
+      /* The rows stop above the notes, however many there are. */
+      var bottom = H - 102 - 28 * Math.max(3, (spec.notes || []).filter(Boolean).length);
       if (!rows.length) {
         x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
         x.fillText('No matches left to play in the week ahead.', P, top + 40);

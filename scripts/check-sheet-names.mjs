@@ -160,7 +160,8 @@ ok('an unlisted goalkeeper is carried at a goalkeeper\'s rate');
 /* ---- 3. every caller ---------------------------------------------------- */
 /* A function lifted out of a page by name, so the page's own code runs. */
 function lift(file, name) {
-  const src = read(file);
+  /* The shared pages' pricing is in a file of its own, which today.html loads. */
+  const src = read(file) + (file === 'today.html' ? read('assets/pricing.js') : '');
   const at = src.search(new RegExp(`function ${name}\\(`));
   assert.ok(at >= 0, `${file} has no ${name}`);
   const open = src.indexOf('{', src.indexOf(')', at));
@@ -239,25 +240,38 @@ let plGot;
   same(plGot = vm.runInContext(`${body[0]} side('AAA', UNK).ps`, box), plWant, 'plmodel.js');
 }
 {
-  const { _sideChances, _starting } = await import('../netlify/lib/desk.mjs');
+  const { _price, _starting } = await import('../netlify/lib/desk.mjs'), A = await import('./accas.mjs');
   /* The board's own chances, minutes and the starter we do not list included: neither is counted twice. */
-  same(_sideChances({ ps: plGot, rows: SQUAD.map((p, i) => ({ p, prob: plGot[i] })) }, UNK, SCALE), plWant, 'the connector, Premier League');
   const sure = roles('Sam Other', ['Sam Other', 'Reece Hart'], ['Reece Hart']);
   assert.deepEqual(['Sam Other', 'Reece Hart', 'Not Named'].map((n) => _starting(sure, n)), [true, false, false]);
   assert.deepEqual([TEN[0], 'Reece Hart', 'Not Named'].map((n) => _starting(UNK, n)), [true, false, null]);
-  same(_sideChances({ rows: SQUAD.map((p, i) => ({ p, prob: lamWant[i] })) }, UNK, SCALE), lamWant, 'the connector');
-  assert.equal(read('netlify/lib/desk.mjs').split('C.unlistedScale(').length, 3, 'the connector\'s board does not ask whether he is the keeper');
+  /* The connector, run whole: its chances are the ones the pages add up. */
+  const team = (c) => LEAGUE.map((p) => ({ ...p, c: p.c === 'AAA' ? c : `K${p.c}`, y: 0.2, f: 1, r: 1 })), both = [...team('AAA'), ...team('BBB').filter((p) => p.c === 'BBB')];
+  const fx = { id: 7, h: 'AAA', a: 'BBB', r: 1, d: '2031-01-01T15:00:00Z', ref: null }, had = A.SHEETS[7];
+  A.SHEETS[7] = { AAA: SHEET[7].AAA, BBB: SHEET[7].AAA };
+  for (const [code, model] of [['LL', null], ['PL', { shrink: { ycMean: {}, ycLeague: 0.18, foulMean: {}, foulLeague: 1.1, strengthMatches: 6 } }]]) {
+    const L = { code, players: both, refs: [], fixtures: [fx], fxstats: null, clubs: [], injuries: [], bookings: null, model, sim: null };
+    A.PRICING.prepare(L);
+    const sp = _price({ L, pl: L.pl, plDraw: null }, fx, 'AAA'), p = A.PRICING.price(L, fx);
+    assert.equal(sp.ps.length, 13, `the connector, ${code}: ${sp.ps.length} chances for twelve listed players and one we do not list`);
+    assert.deepEqual(sp.ps, p.home.ps, `the connector, ${code}`);
+    const listed = p.home.all.filter((r) => UNK[r.p.n] === 'start').map((r) => r.prob);
+    near(sp.ps[12], listed.reduce((a, b) => a + b, 0) / 10 * C.unlistedScale(UNK, 'AAA', both), `the connector, ${code}: the starter we do not list`);
+  }
+  if (had) A.SHEETS[7] = had; else delete A.SHEETS[7];
   /* Nobody it offers is missing from that sheet. The ordinary case is unchanged. */
   const { _splitOut } = await import('../netlify/lib/desk.mjs');
   const side = (starter) => ({ start: [...TEN, starter], sub: ['Reece Hart'] });
   const squad = [...TEN, 'Reece Hart', 'Not Named'].flatMap((n) => [{ n, c: 'AAA' }, { n, c: 'BBB' }]);
-  const offered = (sheets) => _splitOut({ sheets, players: squad, injuries: [] }, { id: 7, h: 'AAA', a: 'BBB' },
-    squad.filter((p) => p.c === 'AAA').map((p) => ({ p, prob: 0.2 }))).playing.map((x) => x.p.n);
+  const under = (sheets, fn) => { const was = A.SHEETS[7]; if (sheets[7]) A.SHEETS[7] = sheets[7]; else delete A.SHEETS[7]; try { return fn(); } finally { if (was) A.SHEETS[7] = was; else delete A.SHEETS[7]; } };
+  const offered = (sheets) => under(sheets, () => _splitOut({ L: { players: squad }, players: squad, injuries: [] }, { id: 7, h: 'AAA', a: 'BBB' },
+    squad.filter((p) => p.c === 'AAA').map((p) => ({ p, prob: 0.2 }))).playing.map((x) => x.p.n));
   assert.deepEqual(offered({ 7: { AAA: side('C. Ezenwata'), BBB: side('C. Ezenwata') } }), [...TEN, 'Reece Hart']);
   assert.ok(offered({}).includes('Not Named'), 'no team sheet, and a player is left out');
   /* Asked about one player, it says why it cannot tell. Nobody else gets the note. */
   const { _lineup } = await import('../netlify/lib/desk.mjs');
-  const asked = (starter, name) => _lineup({ sheets: { 7: { AAA: side(starter), BBB: side(starter) } }, players: [...squad, { n: 'Sam Other', c: 'AAA' }, { n: 'Sam Other', c: 'BBB' }] }, { id: 7, h: 'AAA', a: 'BBB' }, 'AAA', name);
+  const more = [...squad, { n: 'Sam Other', c: 'AAA' }, { n: 'Sam Other', c: 'BBB' }];
+  const asked = (starter, name) => under({ 7: { AAA: side(starter), BBB: side(starter) } }, () => _lineup({ L: { players: more }, players: more, sheets: A.SHEETS }, { id: 7, h: 'AAA', a: 'BBB' }, 'AAA', name));
   assert.deepEqual(asked('C. Ezenwata', 'Not Named'), { lineup_confirmed: true, starting: null, on_bench: false,
     note_lineup: 'He is not named on the team sheet we have. One starter on it is not in our list.' });
   for (const [starter, name, starting] of [['C. Ezenwata', TEN[0], true], ['C. Ezenwata', 'Reece Hart', false], ['Sam Other', 'Not Named', false]]) {
@@ -290,7 +304,7 @@ assert.ok(lift('today.html', 'matchHTML').includes('C.lineupStatus('), 'the matc
   const ctx = { league: 'PL', clubBy: {}, pricedOffXI: true };
   assert.equal(share.jointMatchSpec(priced, null, ctx).lineup.text, 'Line-ups confirmed, 1 not listed');
 }
-for (const f of ['today.html', 'index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'assets/plmodel.js']) {
+for (const f of ['assets/pricing.js', 'index.html', 'eflc.html', 'laliga.html', 'seriea.html', 'assets/plmodel.js']) {
   assert.ok(/\.xiUnknown\s*=\s*\w+\.xi\s*\?\s*\w+\.unknownStarters\(\w+\)\s*\+\s*\w+\.unknownStarters\(\w+\)/.test(read(f)),
     `${f} does not count the starters we do not list`);
 }

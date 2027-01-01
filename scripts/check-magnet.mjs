@@ -201,7 +201,7 @@ for (const [page, fx] of [['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SE
   /* The cross-league home page prices the same fixtures. It must apply the
      factor exactly where the desks do, or a shared card and a desk would print
      two numbers for one match. */
-  const today = read('today.html');
+  const today = read('today.html') + read('assets/pricing.js');
   assert.ok(/function magnetFor\(L, fx, opp\)[\s\S]{0,400}C\.MAGNET_LEAGUES[\s\S]{0,400}before: fx\.d/.test(today),
     'the home page does not price the card-magnet factor the way the desks do');
   assert.ok(/sideProbs\(L, fx\.h, priced, rh, mh, fx\.id\)/.test(today) && /opponent: opponent/.test(today),
@@ -216,7 +216,7 @@ for (const [page, fx] of [['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SE
   assert.ok(!/drawTable|magnetFactor|opponent:/.test(eflc),
     'the Championship desk applies the card-magnet factor, which was never tested on Championship data');
   const L = A.LEAGUES.find((x) => x.code === 'EFLC');
-  if (L) assert.equal(A.magnetFor(L, [], { d: '2026-12-01' }, 'BUR').value, 1, 'the acca record applies it to the Championship');
+  if (L) assert.equal(A.PRICING.magnetFor(A.loadLeague(L), { d: '2026-12-01' }, 'BUR'), 1, 'the acca record applies it to the Championship');
 }
 
 console.log(`check-magnet OK: ${units.length} team-games over 8 seasons of 3 leagues, walked forward; `

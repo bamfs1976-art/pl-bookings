@@ -103,12 +103,12 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
     }
   });
 }
-await t('desk: roundPicks probs equal sideTop for the same inputs', () => {
+await t('desk: roundPicks probs equal the shared side price for the same inputs', () => {
   const r = D.roundPicks('LL', { limit: 3 });
   const p = r.picks[0];
   const again = D._sidePrice('LL', p.fixture_id, p.club).rows;
   const hit = again.find((c) => c.p.n === p.player);
-  assert.ok(hit, 'player not in sideTop');
+  assert.ok(hit, 'player not in the shared side price');
   assert.equal(Math.round(hit.prob * 1e4) / 1e4, p.prob);
 });
 await t('desk: priced_odds < fair_odds for every pick', () => {
@@ -475,6 +475,19 @@ await t('fix: an unrated player says so rather than reading as 0%', () => {
   if (Array.isArray(r.matches)) return;
   assert.equal(r.prob, null);
   assert.match(r.note, /not rated/i);
+});
+await t('fix: a man we have no minutes for is not said to have missed the season', () => {
+  /* A made-up man in a real club, so the answer never depends on who is out of the files today. */
+  for (const code of ['EFLC', 'LL', 'SA']) {
+    const men = D._players(code), fx = D._fixtures(code).find((f) => D._openFx(f));
+    if (!fx) continue;
+    const mate = men.find((p) => p.c === fx.h), man = { ...mate, n: 'Q. Zzyzxman', min: 0, yc: null, y: null, _y90: null, sc: null, sm: null, b: 'NEW' };
+    men.push(man);
+    try {
+      const r = D.playerCheck('Zzyzxman', code);
+      assert.equal(r.prob, null, code); assert.match(r.note, /we have no minutes on file for him/, code); assert.doesNotMatch(r.note, /no league minutes/, code);
+    } finally { men.splice(men.indexOf(man), 1); }
+  }
 });
 await t('fix: a two-word partial referee name finds his record', () => {
   const r = D.refereeCheck('Gil Manzano', 'LL');

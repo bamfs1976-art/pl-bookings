@@ -39,7 +39,8 @@ const alike = (a, b, why) => {
 const ok = (t) => console.log('  ok  ' + t);
 /* A function out of a page, by name. `pad` is how far in the page writes it. */
 const lift = (page, name, pad) => {
-  const src = read(page), at = src.indexOf(`\n${pad}function ${name}(`);
+  /* The shared pages' pricing is in a file of its own, which today.html loads. */
+  const src = read(page) + (page === 'today.html' ? read('assets/pricing.js') : ''), at = src.indexOf(`\n${pad}function ${name}(`);
   assert.ok(at >= 0, `${page} has lost ${name}`);
   return src.slice(at, src.indexOf(`\n${pad}}\n`, at) + pad.length + 3);
 };
@@ -94,7 +95,7 @@ ok('the board names each player with the chance he adds to the total, and no tot
 const CODES = ['PL', 'EFLC', 'LL', 'SA'];
 /* today.html's own prepare() and price(). `models` is the plmodel.js it is beside. */
 function page(code, sheets, models = PLModel) {
-  const box = vm.createContext({ C, OPENED: Date.now(), window: { PLModel: models }, SHRINK_MATCHES: 6, console });
+  const box = vm.createContext({ C, PLModel: models, OPENED: Date.now(), window: { PLModel: models }, SHRINK_MATCHES: 6, console });
   vm.runInContext(today('prepare', 'refFactor', 'rolesFor', 'sideProbs', 'inMatch', 'magnetFor', 'price'), box);
   box.L = { code, players: PLAYERS.map((p) => ({ ...p })), refs: REFS, fixtures: [FX], fxstats: null, clubs: [{ short: 'AAA' }, { short: 'BBB' }], CLUBS: [{ short: 'AAA' }, { short: 'BBB' }], model: MODEL, sim: null };
   box.fx = FX;
@@ -229,18 +230,23 @@ ok('a card says what its chances are, and beside the last release\'s files none 
 
 /* ---- 5. the connector ------------------------------------------------------- */
 {
-  const D = await import('../netlify/lib/desk.mjs');
+  const D = await import('../netlify/lib/desk.mjs'), A = await import('./accas.mjs');
   for (const [why, sheets] of Object.entries(SHEETS)) {
-    const M = maker(), g = { pl: M, plDraw: C.drawTable([], {}), players: PLAYERS, sheets: sheets || {}, refs: REFS, fixtures: [FX], injuries: [], L: { code: 'PL' } };
+    const L = { code: 'PL', players: PLAYERS, refs: REFS, fixtures: [FX], fxstats: null, clubs: [], model: MODEL, sim: null, injuries: [] };
+    A.PRICING.prepare(L);
+    /* The sheets the connector reads, for as long as this takes. */
+    const had = A.SHEETS[7]; if (sheets) A.SHEETS[7] = sheets[7]; else delete A.SHEETS[7];
+    const g = { L, pl: L.pl, plDraw: null, players: PLAYERS, refs: REFS, fixtures: [FX], injuries: [] }, M = L.pl;
     const p = page('PL', sheets), b = M.board('AAA', 'BBB', REF, false, undefined, undefined, rolesOf(sheets), 9);
     for (const [k, club] of [['home', 'AAA'], ['away', 'BBB']]) {
       const sp = D._price(g, FX, club), by = Object.fromEntries(b[k].all.map((r) => [r.p.n, r]));
       assert.equal(sp.rows.length, 16);
       for (const r of sp.rows) { near(r.prob, by[r.p.n].prob, `the connector, ${why}: ${r.p.n}`); near(r.full, by[r.p.n].full, `the connector, ${why}: ${r.p.n}'s full-match chance`); }
       assert.deepEqual(sp.rows.map((r) => r.prob), sp.rows.map((r) => r.prob).sort((x, y) => y - x), `the connector, ${why}: not likeliest first`);
-      assert.deepEqual(D._sideChances(sp, sheets && rolesOf(sheets)[k], 1), b[k].ps, `the connector, ${why}: his minutes are counted twice in the total`);
+      assert.deepEqual(sp.ps, b[k].ps, `the connector, ${why}: his minutes are counted twice in the total`);
       if (!sheets) assert.deepEqual(Array.from(p[k].top, (t) => t.p.n), sp.rows.slice(0, 4).map((r) => r.p.n), `the connector, ${why}: not the page's order`);
     }
+    if (had) A.SHEETS[7] = had; else delete A.SHEETS[7];
   }
   const src = read('netlify/lib/desk.mjs');
   assert.ok((src.match(/fullMatch\((c|row)\)/g) || []).length >= 3 && /prob_full_match/.test(src), 'the connector does not name the full-match chance in its picks, its fixture and its player');
@@ -256,6 +262,26 @@ ok('the connector gives the page\'s chance, and the full-match one under its own
   assert.match(lift('index.html', 'fixtureCardHtml', ''), /class="cand-basis faint">Chance of a card if he plays the full match\./, 'a match on /pl does not say its chances are for a full match');
   for (const [what, re] of [['the players table', /title="[^"]*if he plays the full match[^"]*"><button data-sort="ip"/], ['the key', /50%\+ chance of a card if he plays the full match/], ['the guide', /playing time/]]) assert.match(p, re, `/pl: ${what} does not say which chance it is`);
 }
+/* SOME MEN ARE IN THE TOTAL AND ON NO LIST. Said once under the likeliest players, on
+   Today, /matches, /match, /europe and the three league pages, and only when it is true. */
+{
+  const man = (n, y) => ({ c: 'AAA', n, p: 'MF', min: y == null ? 0 : 900, yc: y, y: y && y / 10, _y90: y == null ? null : 0.2 });
+  const share = (p) => p.m ?? 900; share.full = () => 9900;
+  const side = (men) => C.sideCards({ players: men, share, club: 'AAA', factor: 1, opponent: 1 });
+  const ours = Array.from({ length: 11 }, (_, i) => man(`P${i}`, 2)), said = C.unlistedNote([side(ours), side([...ours.slice(1), man('New', null)])]);
+  assert.equal(said, ' Some players count in the match total but are not listed, because we have no booking record for them.');
+  assert.equal(C.unlistedNote([side(ours), side(ours)]), '', 'it is said when everyone is listed');
+  assert.equal(C.unlistedNote([side(ours.slice(1)), null]), '', 'a gap in our list is not a man with no record');
+  const page = read('today.html'), body = (n) => lift('today.html', n, '  ');
+  const own = vm.runInContext(`(${body('unlistedNote').trim()})`, vm.createContext({ C }));
+  assert.equal(own([{ home: side(ours), away: side([...ours.slice(1), man('New', null)]) }]), said);
+  assert.equal(vm.runInContext(`(${body('unlistedNote').trim()})`, vm.createContext({ C: {} }))([]), '', 'an older core.js stops the page');
+  for (const [fn, re] of [['matchHTML', /unlistedNote\(\[p\]\)/], ['renderEurope', /unlistedNote\(TIES\)/]]) assert.match(body(fn), re, `${fn} does not say that some players are not listed`);
+  assert.equal((page.match(/chanceNote\(\)\s*\+ unlistedNote\((rows|keys\.reduce)/g) || []).length, 2, 'Today or the match list does not say that some players are not listed');
+  for (const f of ['eflc.html', 'laliga.html', 'seriea.html']) assert.match(read(f), /\$\('#mdNote'\)\.textContent = 'Ranked[^;]*C\.unlistedNote\(list\.reduce/, `${f}: does not say that some players are not listed`);
+}
+ok('a page says when some players are in the total and on no list');
+
 /* /pl's own percentages assume a full match, so no page may say that they compare
    directly with another league's. */
 {

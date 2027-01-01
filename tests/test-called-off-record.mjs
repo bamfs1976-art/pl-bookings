@@ -16,7 +16,7 @@ const { CALLED_OFF } = createRequire(import.meta.url)('../assets/accas.js');
 const box = mkdtempSync(join(tmpdir(), 'called-off-'));
 process.on('exit', () => rmSync(box, { recursive: true, force: true }));
 for (const d of ['scripts', 'assets', 'data']) mkdirSync(join(box, d));
-for (const f of ['scripts/accas.mjs', 'assets/core.js', 'assets/accas.js']) cpSync(join(root, f), join(box, f));
+for (const f of ['scripts/accas.mjs', 'assets/core.js', 'assets/accas.js', 'assets/plmodel.js', 'assets/pricing.js']) cpSync(join(root, f), join(box, f));
 
 /* Stands in for the database and for the results feed. Conflicts are settled
    as PostgREST does: ignore-duplicates keeps the old row, merge replaces it. */

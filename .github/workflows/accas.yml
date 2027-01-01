@@ -26,6 +26,13 @@ on:
 permissions:
   contents: read
 
+# One run at a time. A run reads what is saved and then writes what is not, and two
+# doing that together could save one round on two methods. The next one waits. A run
+# under way is never cancelled, because half a round would be left unsaved.
+concurrency:
+  group: accas
+  cancel-in-progress: false
+
 jobs:
   accas:
     runs-on: ubuntu-latest

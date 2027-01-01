@@ -131,31 +131,65 @@ assert.ok(d.overall.se != null && d.overall.sd != null,
     globalThis.fetch = async () => ({ ok: true, json: async () => list });
     try { return JSON.parse((await mod.handler({ queryStringParameters: {} })).body); } finally { globalThis.fetch = realFetch; }
   };
+  const V = require_(join(root, 'netlify', 'lib', 'versions.js'));
+  /* The page's own functions, on made-up places to write. */
   const load = async (reply) => {
-    const el = { hidden: true, textContent: '' }, drawn = [];
-    const run = new Function('fetch', '$', 'onRoute', 'draw', 'console', `var RECORD = null;
-      function renderRecordStats() { draw('stats', RECORD); } function renderRecord() { draw('list', RECORD); }
-      ${part('recordCovers')}${part('loadRecord')} loadRecord();`);
-    run(async () => ({ ok: true, json: async () => reply }), (id) => { assert.equal(id, '#recordCovers'); return el; },
-      () => true, (what) => drawn.push(what), { warn: (m, e) => { throw e; } });
+    const els = {}, shown = {}, $ = (id) => (els[id] = els[id] || { hidden: true, textContent: '', innerHTML: '' });
+    const names = ['recordRowHtml', 'recordListHtml', 'renderRecord', 'recordCovers', 'recordBandRow', 'recordStatsHtml', 'renderRecordStats', 'renderRecordOld', 'loadRecord'];
+    new Function('fetch', '$', 'onRoute', 'console', `var RECORD = null, FEW_MATCHES = ${Number(/var FEW_MATCHES = (\d+);/.exec(page)[1])}, C = { refLabel: function (r) { return { text: r.name || 'ref' }; } };
+      function esc(s) { return String(s); } function n1(v) { return Number(v).toFixed(1); } function refAbbr(s) { return s; }
+      function dayOf() { return 'day'; } function fmtTime() { return 'time'; } function monthOf() { return 'month'; }
+      ${names.map(part).join('')} loadRecord();`)(async () => ({ ok: true, json: async () => reply }), $, () => true, { warn: (m, e) => { throw e; } });
     await new Promise((ok) => setTimeout(ok, 0));
-    return { says: el.hidden ? null : el.textContent, drawn };
+    for (const id of ['#recordCovers', '#recordCard', '#recordOld']) shown[id.slice(1)] = !$(id).hidden;
+    const graded = (id) => (/<b>(\d+)<\/b><span>match(?:es)? graded/.exec($(id).innerHTML) || [])[1];
+    return { says: shown.recordCovers ? $('#recordCovers').textContent : null, list: shown.recordCard && $('#recordBody').innerHTML.split('rec-nums').length - 1,
+      stats: Number(graded('#statsRecord') ?? NaN), old: shown.recordOld && { why: $('#recordOldWhy').textContent, sum: $('#recordOldSum').textContent,
+        stats: Number(graded('#recordOldStats')), list: $('#recordOldBody').innerHTML.split('rec-nums').length - 1 },
+      html: Object.values(els).map((e) => e.textContent + e.innerHTML).join('\n') };
   };
-  const ALL = 'Each league counts only matches priced the way it is priced now, and leagues can differ.';
-  const old = (n) => Array.from({ length: n }, () => ({ ...row('PL', 4, 4, true, 0.5), model_version: 'retired' }));
-  assert.deepEqual(await load(await answerFor(rows)), { says: `${ALL} There are none yet for Serie A.`, drawn: ['stats', 'list'] });
+  const ALL = 'Only matches saved with the same numbers our pages show are counted. Each league started again at its own round.';
+  const was = (n, league = 'PL', version = V.olderVersion(league)) => Array.from({ length: n }, () => ({ ...row(league, 4, 4, true, 0.5), model_version: version }));
+  const four = await load(await answerFor(rows));
+  assert.deepEqual([four.says, four.stats, four.list, four.old], [`${ALL} There are none yet for Serie A.`, 4, 4, false]);
   assert.equal((await load(await answerFor([...rows, row('SA', 4, 4, true, 0.5)]))).says, ALL);
-  assert.equal((await load(await answerFor([rows[0], ...old(1)]))).says,
-    `${ALL} There are none yet for the Championship, La Liga or Serie A. 1 older graded match is not counted here.`);
-  assert.match((await load({ ...await answerFor(rows), superseded: { a: 1600, b: 19 } })).says, / 1,619 older graded matches are not counted here\.$/);
-  /* Every league changed at once. */
-  assert.deepEqual(await load(await answerFor(old(60))), { drawn: [],
-    says: 'We have changed how we price matches. Nothing is graded on the new way yet. 60 older graded matches are not counted here.' });
+  assert.equal((await load(await answerFor([rows[0], ...was(1, 'PL', 'retired')]))).says,
+    `${ALL} There are none yet for the Championship, La Liga or Serie A. 1 graded match from an earlier method is not counted here.`);
+  assert.match((await load({ ...await answerFor(rows), superseded: { a: 1600, b: 19 } })).says, / 1,619 graded matches from earlier methods are not counted here\.$/);
+
+  /* DAY ONE. Every league has just changed: nothing on the new method, all of it on
+     the old. The new record is there at nought, says why, and the old one is under
+     it with its own figures and its reason. */
+  const first = await load(await answerFor([...was(60), ...was(9, 'LL'), ...was(3, 'LL', 'retired')]));
+  assert.deepEqual([first.stats, first.list, first.old.stats, first.old.list, first.old.sum], [0, false, 69, 69, 'See all 69 matches']);
+  assert.equal(first.says, 'This record starts again from zero. We now save the same numbers our pages show, and no match saved this way has finished yet.'
+    + ' 3 graded matches from earlier methods are not counted here.');
+  assert.match(first.old.why, /worked out separately from the ones on our pages, and the two did not always match/);
+  assert.match(first.old.why, /never added to the record above/);
+  assert.match(first.old.why, /saved before team sheets were out/);
+  /* A week later the two are side by side, and neither has the other's matches. */
+  const both = await load(await answerFor([...rows, ...was(60)]));
+  assert.deepEqual([both.stats, both.list, both.old.stats, both.old.list], [4, 4, 60, 60]);
+  for (const x of [four, first, both]) assert.ok(!/NaN|undefined|null|Infinity/.test(x.html), 'the record page prints a broken value');
+  /* A FEW RESULTS. The spread of one match is nothing at all and of five is a guess,
+     so neither is printed, and nothing is called real or noise. */
+  for (const n of [1, 2, 19, 20]) {
+    const x = await load(await answerFor(Array.from({ length: n }, (_, i) => row('PL', 4 + i % 3, 4, true, 0.5)))), few = n < 20;
+    assert.equal(/<b>1<\/b><span>match graded</.test(x.html), n === 1, 'one match is not said as one');
+    assert.equal(/too early to judge/.test(x.html), few, `${n} graded: judged too early, or never`);
+    assert.equal(/\u00b1|inside the noise|\(real\)/.test(x.html), !few, `${n} graded: a spread from too few matches`);
+    assert.ok(!/\?</.test(x.html));
+  }
   /* Nothing graded at all, or a failed read, is not a change of method. */
-  for (const reply of [await answerFor([]), { configured: true, n: 0 }, { configured: false, n: 0 }]) assert.deepEqual(await load(reply), { says: null, drawn: [] });
+  for (const reply of [await answerFor([]), { configured: true, n: 0 }, { configured: false, n: 0 }]) {
+    const x = await load(reply); assert.deepEqual([x.says, x.stats, x.list, x.old], [null, NaN, false, false]);
+  }
   const at = (id) => page.indexOf(`id="${id}"`);
   assert.ok(at('statsRecord') > 0 && at('statsRecord') < at('recordCovers') && at('recordCovers') < at('recordCard'),
     'what the record leaves out is not said between its figures and its list');
+  assert.ok(at('recordOld') > at('recordCard') && /<h2[^>]*>Older method<\/h2>/.test(page.slice(at('recordOld'), at('recordOld') + 900)), 'the older results are not under the record with a heading of their own');
+  const hero = /<h1>Track record<\/h1>[\s\S]*?<\/section>/.exec(page)[0].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+  assert.match(hero, /saved before kick-off, usually before team sheets are out, and never revised/);
   assert.ok(!/Every graded match/.test(page), 'the record is called every graded match, and older forecasts are left out of it');
 }
 
@@ -163,14 +197,16 @@ assert.ok(d.overall.se != null && d.overall.sd != null,
 /* The row is written once and never revised, so WHEN it is written decides
    what the record grades. Written the moment a round became "next", it froze
    every forecast at refFactor = 1 days before anyone was appointed. */
-const accas = read('scripts/accas.mjs');
-assert.ok(/r\.ref_carded \|\| due\(r\)/.test(accas),
-  'scripts/accas.mjs logs a match forecast without waiting for the official — ' +
-  'the row is never revised, so the record would go back to grading a ' +
-  'refFactor = 1 forecast the desk had stopped showing by kick-off');
-assert.ok(/DEADLINE_H/.test(accas),
-  'the logger has no deadline, so a fixture nobody is ever appointed to would ' +
-  'never be logged at all');
+/* Players and matches wait by one rule, and it is run hour by hour with a made-up
+   league in scripts/check-record-basis.mjs and tests/test-rearranged-round.mjs. */
+{
+  const accas = read('scripts/accas.mjs'), A = await import(join(root, 'scripts', 'accas.mjs'));
+  assert.equal(A.WAIT_H, 18, 'the wait for a referee has moved. Replay the season before changing it: a longer gap between runs than this misses matches');
+  for (const cmd of ['cmdPredict', 'cmdMatchPredict']) {
+    const from = accas.indexOf(`async function ${cmd}(`), body = accas.slice(from, accas.indexOf('\n}\n', from));
+    assert.ok(/\bisDue\(r\.kickoff, /.test(body), `${cmd} saves a forecast without waiting for the referee, and the row is never revised`);
+  }
+}
 
 /* ---- 5. the route is one the script knows ------------------------------- */
 const today = read('today.html');

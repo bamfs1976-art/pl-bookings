@@ -17,6 +17,7 @@ const require = createRequire(import.meta.url);
 const C = require('../assets/core.js');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const A = await import('./accas.mjs');
+const { sharedPath } = await import('./shared-path.mjs');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
 const FXSTATS = { PL: ['data/pl_fxstats.js', 'PL_FXSTATS'], EFLC: ['data/eflc_fxstats.js', 'EFLC_FXSTATS'],
@@ -28,14 +29,9 @@ const BANNED = /\b(tips?|tipster|locks?|banker|bankers|nailed|sure thing|guarant
 
 let packs = 0, fixturesSeen = 0;
 for (const L of A.LEAGUES) {
-  const d = A.loadConsts(L.data, [L.players, 'REFS']);
-  const f = A.loadConsts(L.fixtures, [L.fx]);
-  const players = d[L.players] || [], refs = d.REFS || [], fixtures = f[L.fx] || [];
+  const Z = sharedPath(A, C, L), { players, refs, fixtures, avgs } = Z;
   const [fxPath, fxConst] = FXSTATS[L.code];
   const fxstats = existsSync(join(root, fxPath)) ? (A.loadConsts(fxPath, [fxConst])[fxConst] || {}) : {};
-  const pr = A.priors(players);
-  for (const p of players) p._y90 = A.shrunk(p, pr);
-  const avgs = A.leagueAverages(refs);
   const { round } = A.matchesFor(L);
   if (round == null) continue;
 
@@ -44,8 +40,8 @@ for (const L of A.LEAGUES) {
     const hit = fx.ref ? C.matchRefName(fx.ref, refs.map((r) => r.n)) : null;
     const ref = hit ? refs.find((r) => r.n === hit) : null;
     const factor = ref ? C.refCardFactor(ref, avgs, {}) : 1;
-    const home = A.sideTop(players, fx.h, factor, A.magnetFor(L, fixtures, fx, fx.a).value),
-      away = A.sideTop(players, fx.a, factor, A.magnetFor(L, fixtures, fx, fx.h).value);
+    const home = Z.side(fx.h, factor, Z.magnetFor(fx, fx.a)),
+      away = Z.side(fx.a, factor, Z.magnetFor(fx, fx.h));
     const m = C.teamCardMarkets(home.map((c) => c.prob), away.map((c) => c.prob), [3.5]);
     return { fx, m, ref: { ref, name: fx.ref || null, appointed: !!fx.ref }, factor,
              home: { top: home.slice(0, 5) }, away: { top: away.slice(0, 5) } };

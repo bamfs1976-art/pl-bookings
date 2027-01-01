@@ -14,7 +14,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const box = mkdtempSync(join(tmpdir(), 'acca-writes-'));
 process.on('exit', () => rmSync(box, { recursive: true, force: true }));
 for (const d of ['scripts', 'assets', 'data']) mkdirSync(join(box, d));
-for (const f of ['scripts/accas.mjs', 'assets/core.js', 'assets/accas.js', 'data/laliga_data.js']) cpSync(join(root, f), join(box, f));
+for (const f of ['scripts/accas.mjs', 'assets/core.js', 'assets/accas.js', 'assets/plmodel.js', 'assets/pricing.js', 'data/laliga_data.js']) cpSync(join(root, f), join(box, f));
 const games = [['ATM', 'VAL'], ['RAY', 'GET'], ['ESP', 'BAR'], ['LEV', 'RSO']];
 writeFileSync(join(box, 'data', 'laliga_fixtures.js'), `const LALIGA_FIXTURES = ${JSON.stringify(games.map(([h, a], i) => (
   { id: i + 1, d: new Date(Date.now() + 1728e5).toISOString(), r: 18, h, a, ref: null, st: 'NS' })))};\n`);
@@ -48,7 +48,7 @@ globalThis.fetch = async (url, o = {}) => {
 };
 `);
 const DB = join(box, 'db.json');
-const set = (d) => writeFileSync(DB, JSON.stringify({ plb_accas: [], plb_acca_legs: [], posts: [], ...d }));
+const set = (d) => writeFileSync(DB, JSON.stringify({ plb_accas: [], plb_acca_legs: [], plb_card_predictions: [], plb_match_predictions: [], posts: [], ...d }));
 const db = () => JSON.parse(readFileSync(DB, 'utf8'));
 const run = (cmd, FAIL = '') => {
   const r = spawnSync(process.execPath, ['--import', join(box, 'net.mjs'), join(box, 'scripts', 'accas.mjs'), cmd], {

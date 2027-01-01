@@ -1722,6 +1722,11 @@ tr[data-club]:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}
 .rec-table th[scope=row]{font-weight:600;color:var(--text)}
 @media (max-width:560px){.rec-table{font-size:12px}.rec-table th,.rec-table td{padding:.3rem .25rem}}
 
+/* The older method's results, under the record that replaced them. */
+.rec-old{margin-top:12px}
+.rec-old summary{cursor:pointer;font-size:13.5px;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline}
+.rec-oldh{font-size:15px;margin:18px 0 0;padding-top:14px;border-top:1px solid var(--border)}
+
 /* ── Most booked: three ranked tables off one ledger ────────────────────── */
 .bk-block,.bk-club{margin:0 0 1.1rem}
 .bk-h{font-size:14px;margin:.9rem 0 .3rem;display:flex;align-items:center;gap:.4rem}
