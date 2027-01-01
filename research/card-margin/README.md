@@ -24,3 +24,40 @@ The StrikerAPI account had 405 credits left after the first match, not enough fo
 3. If the first is met and the second is not, the result is "more than 6%, size unclear" and no figure is proposed.
 
 Changing the live figure needs the owner's yes, whatever the result.
+
+## Result, 1 January 2027
+
+**More than 6%, size unclear. No new figure is proposed.**
+
+20 matches, 604 priced players who played, 83 of them carded.
+
+| Group | Players | Carded | Average implied chance | Share carded | Margin | 95% interval |
+|---|---|---|---|---|---|---|
+| **Main group, 25% or more** | 230 | 46 | 30.2% | 20.0% | **34%** | 16% to 53% |
+| All players | 604 | 83 | 23.2% | 13.7% | 41% | 30% to 52% |
+| Under 15% | 70 | 2 | 12.9% | 2.9% | 78% | 39% to 100% |
+| 15% to 25% | 304 | 35 | 20.2% | 11.5% | 43% | 29% to 56% |
+| 25% to 35% | 202 | 40 | 29.1% | 19.8% | 32% | 14% to 51% |
+| 35% or more | 28 | 6 | 38.2% | 21.4% | 44% | -3% to 82% |
+
+- **Pass mark 1, met.** The main group's interval sits wholly above 6%, so the 6% assumption fails.
+- **Pass mark 2, not met.** The interval is 37 points wide. The limit was 30.
+
+### Not in the plan, shown for context
+
+- Main group, players with 60 minutes or more: 28%, interval 8% to 50%. 152 players.
+- Main group by bookmaker: DraftKings 28% (9% to 49%), William Hill 42% (28% to 57%).
+
+### Limits
+
+- Two rounds of one season. Cards swing a lot from week to week.
+- Two bookmakers, one of them American. UK card prices may be tighter.
+- "Margin" here is the whole gap between price and result. It includes any error in the bookmaker's own estimate, and these two rounds may have had fewer cards than usual.
+- 248 of 1,857 price rows were flagged stale by StrikerAPI. They were kept, because the plan did not exclude them.
+- Two carded players had no price: Lucas Gourna-Douath and José María Andrés Baixauli. Both are left out.
+- Seven priced names did not match an FPL player: Alex Borto (twice), Thomas McGill (twice), Rhys Chadwick-Chaplin (twice) and Reggie Walsh.
+- Results came from a public GitHub copy of the FPL feed (olbauday/FPL-Core-Insights). Players, minutes, yellows and reds matched the official feed's totals for both rounds.
+
+StrikerAPI is not in `docs/sources.md`. Only these totals are stored here. No price is.
+
+Rerun: `python3 research/card-margin/analyse.py <price files> <FPL files>`.
