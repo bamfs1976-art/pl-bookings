@@ -2612,4 +2612,105 @@ console.log('the rounds a league has really played');
   });
 }
 
+/* ---- card clashes, and how often a referee's matches get their cards ---- */
+{
+  const NOW = '2027-01-01T12:00:00Z';
+  let id = 0;
+  /* n finished matches for `club` at home to a fresh opponent each time: shown 2+
+     in the first `shown`, and its opponent in the first `drew`. */
+  const season = (club, n, shown, drew, over = {}) => Array.from({ length: n }, (_, i) => ({
+    f: { id: ++id, h: club, a: `${club}x${i}`, st: 'FT', d: `2026-10-${String(i % 28 + 1).padStart(2, '0')}T15:00:00Z`, ...over },
+    s: { [club]: { yc: i < shown ? 2 : 1, rc: 0 }, [`${club}x${i}`]: { yc: i < drew ? 1 : 0, rc: 1 } }
+  }));
+  const next = (h, a, d = '2027-01-02T15:00:00Z', over = {}) => ({ id: ++id, h, a, d, st: 'NS', ...over });
+  const league = (code, played, due) => ({ code, fixtures: played.map((x) => x.f).concat(due), fxstats: Object.fromEntries(played.filter((x) => x.s).map((x) => [x.f.id, x.s])) });
+  const clash = (...L) => core.cardClashes(L, { now: NOW });
+  const line = (r) => `${r.side} ${r.shown}/${r.of} ${r.rival} ${r.drew}/${r.rivalOf}`;
+  /* Two fillers that qualify, so a case is not under the three a card needs. */
+  const fill = () => [...season('F1', 10, 7, 0), ...season('F2', 10, 0, 7)], filler = () => [next('F1', 'F2', '2027-01-05T15:00:00Z'), next('F1', 'F2', '2027-01-06T15:00:00Z')];
+
+  t('card clashes: both counts, yellows and reds one each, the side and the other\'s opponents', () => {
+    const got = clash(league('PL', [...season('AAA', 12, 10, 1), ...season('BBB', 9, 2, 8), ...fill()], [next('BBB', 'AAA'), ...filler()]));
+    assert.equal(line(got.rows[0]), 'AAA 10/12 BBB 8/9');
+    assert.equal(got.rows[0].fx.h, 'BBB'); assert.deepEqual(got.without, []);
+    assert.equal(got.rows.length, 3);
+  });
+  t('card clashes: a short perfect record does not pass a long near perfect one', () => {
+    const got = clash(league('PL', [...season('S', 8, 8, 0), ...season('L', 18, 17, 0), ...season('R', 18, 0, 15), ...season('Q', 20, 0, 5), ...fill()], [next('S', 'R'), next('L', 'R', '2027-01-03T15:00:00Z'), ...filler()]));
+    assert.deepEqual(got.rows.slice(0, 2).map((r) => r.side), ['L', 'S']);
+  });
+  t('card clashes: the score is the average of the two pulled shares', () => {
+    const L = league('PL', [...season('A', 10, 8, 2), ...season('B', 10, 2, 9), ...fill()], [next('A', 'B'), ...filler()]), T = core.cardTally(L.fixtures, L.fxstats);
+    assert.equal(T.share, (8 + 2 + 2 + 9 + 7 + 0 + 0 + 7) / 80);
+    assert.ok(Math.abs(core.cardClashes([L], { now: NOW }).rows[0].score - ((8 + 10 * T.share) / 20 + (9 + 10 * T.share) / 20) / 2) < 1e-8);
+  });
+  t('card clashes: one row a match when both sides fit, the stronger way round', () => {
+    const both = (a, b) => clash(league('PL', [...season('A', 12, a[0], a[1]), ...season('B', 12, b[0], b[1]), ...fill()], [next('A', 'B'), ...filler()])).rows;
+    const got = both([9, 9], [11, 11]); assert.equal(got.filter((r) => r.fx.h === 'A').length, 1);
+    assert.equal(line(both([9, 11], [11, 9])[0]), 'B 11/12 A 11/12');
+    assert.equal(line(both([10, 10], [10, 10])[0]), 'A 10/12 B 10/12', 'level both ways is not the home side');
+  });
+  t('card clashes: too few matches, or under two in three, is left out', () => {
+    const rows = (a, b) => clash(league('PL', [...season('A', ...a), ...season('B', ...b), ...fill()], [next('A', 'B'), ...filler()])).rows.length;
+    assert.equal(rows([9, 6, 0], [9, 0, 6]), 3);
+    assert.equal(rows([9, 5, 0], [9, 0, 9]), 0); assert.equal(rows([9, 9, 0], [9, 0, 5]), 0);
+    assert.equal(rows([8, 8, 0], [8, 0, 8]), 3); assert.equal(rows([7, 7, 0], [9, 0, 9]), 0); assert.equal(rows([9, 9, 0], [7, 0, 7]), 0);
+  });
+  t('card clashes: a finished match with no stats is in neither count, and too many leave the side out', () => {
+    const miss = (n, half) => { const A = season('A', 20, 18, 0); for (let i = 0; i < n; i++) A[19 - i].s = half ? { A: { yc: 2, rc: 0 } } : null;
+      return clash(league('PL', [...A, ...season('B', 12, 0, 12), ...fill()], [next('A', 'B'), ...filler()])).rows; };
+    assert.equal(line(miss(2)[0]), 'A 18/18 B 12/12'); assert.equal(line(miss(2, true)[0]), 'A 18/18 B 12/12', 'half a match is counted');
+    assert.equal(miss(3).length, 0, 'a side with a hole in its season is listed');
+    const noRed = season('A', 9, 9, 0); for (const unknown of [undefined, null]) { noRed[0].s.A.rc = unknown; assert.equal(clash(league('PL', [...noRed, ...season('B', 9, 0, 9), ...fill()], [next('A', 'B'), ...filler()])).rows.length, 0, 'an unknown red card is taken for none'); }
+  });
+  t('card clashes: the next seven days only, and nothing started, off or finished', () => {
+    const at = (d, st = 'NS') => clash(league('PL', [...season('A', 9, 9, 0), ...season('B', 9, 0, 9), ...fill()], [next('A', 'B', d, { st }), ...filler()])).rows.length;
+    assert.equal(at('2027-01-08T12:00:00Z'), 3); assert.equal(at('2027-01-08T12:01:00Z'), 0);
+    assert.equal(at('2027-01-01T12:00:00Z'), 0); assert.equal(at('2027-01-01T12:01:00Z'), 3); assert.equal(at('2027-01-02T15:00:00Z', 'TBD'), 3);
+    for (const st of ['PST', 'CANC', '1H', 'FT']) assert.equal(at('2027-01-02T15:00:00Z', st), 0, st);
+  });
+  t('card clashes: level rows keep one order, and no more than six', () => {
+    const played = [...season('A', 9, 9, 0), ...season('B', 9, 0, 9)];
+    const due = ['03', '02', '04', '02', '05', '06', '07'].map((d) => next('A', 'B', `2027-01-${d}T15:00:00Z`));
+    const want = [due[1], due[3], due[0], due[2], due[4], due[5]].map((f) => f.id);
+    for (const order of [due, due.slice().reverse()]) assert.deepEqual(clash(league('PL', played, order)).rows.map((r) => r.fx.id), want);
+    const two = clash(league('SA', played, due.slice(0, 2)), league('LL', played, due.slice(0, 2))).rows.map((r) => `${r.code} ${r.fx.d.slice(8, 10)}`);
+    assert.deepEqual(two, ['LL 02', 'SA 02', 'LL 03', 'SA 03']);
+  });
+  t('card clashes: a league with no counts is named, and the rest carry on', () => {
+    const good = league('PL', fill(), [...filler(), next('F1', 'F2')]), bare = (fx) => ({ code: 'SA', fixtures: [...season('A', 9, 9, 0).map((x) => x.f), ...fx], fxstats: null });
+    const got = clash(good, bare([next('A', 'B')])); assert.equal(got.rows.length, 3); assert.deepEqual(got.without, ['SA']);
+    assert.deepEqual(clash(good, bare([])).without, [], 'a league with no match to come is missed');
+    assert.deepEqual(clash(), { rows: [], without: [] }); assert.deepEqual(core.cardClashes(null, { now: NOW }), { rows: [], without: [] });
+  });
+
+  const REF = [{ n: 'E Bell', matches: 4 }, { n: 'Ann Low', matches: 1 }];
+  const whistled = (rows) => ({ fx: rows.map(([ref, h, a, st], i) => ({ id: i + 1, h: 'H', a: 'A', ref, st: st || 'FT' })),
+    st: Object.fromEntries(rows.map(([, h, a], i) => [i + 1, h && { H: { yc: h[0], rc: h[1] }, A: { yc: a[0], rc: a[1] } }]).filter((x) => x[1])) });
+  const MINE = [['Elliot Bell', [2, 0], [1, 1]], ['Elliot Bell', [4, 0], [0, 0]], ['E Bell', [1, 0], [2, 0]], ['Elliot Bell', [2, 0], [2, 0]]];
+  t('referee counts: 4+ in the match, and 2+ for both sides, of the matches in his record', () => {
+    const w = whistled([...MINE, ['Ann Low', [3, 0], [3, 0]], ['Elliot Bell', [5, 0], [5, 0], 'NS'], [null, [5, 0], [5, 0]], ['Zed Who', [5, 0], [5, 0]]]);
+    assert.deepEqual(core.refCardCounts(w.fx, w.st, REF), { 'E Bell': { n: 4, four: 3, both: 2 }, 'Ann Low': { n: 1, four: 1, both: 1 } });
+  });
+  t('referee counts: none when they are not the matches of his yellow card average', () => {
+    const w = whistled(MINE); for (const matches of [3, 5]) assert.deepEqual(core.refCardCounts(w.fx, w.st, [{ n: 'E Bell', matches }]), {});
+    const gap = whistled([...MINE, ['Elliot Bell', null]]); assert.deepEqual(core.refCardCounts(gap.fx, gap.st, REF), {}, 'one match in five with no stats');
+    const small = whistled([...MINE, ...MINE, ...MINE, ['Elliot Bell', null]]); assert.deepEqual(core.refCardCounts(small.fx, small.st, [{ n: 'E Bell', matches: 12 }]), { 'E Bell': { n: 12, four: 9, both: 6 } });
+    for (const nothing of [[null, null, null], [w.fx, null, REF], [[], {}, []]]) assert.deepEqual(core.refCardCounts(...nothing), {});
+  });
+  t('referee counts: one man is joined however the two files write him, in each league by itself', () => {
+    const one = (names, n) => { const w = whistled(names.map((x) => [x, [2, 0], [2, 0]])); return core.refCardCounts(w.fx, w.st, [{ n, matches: names.length }]); };
+    const all = { n: 2, four: 2, both: 2 };
+    for (const [names, n] of [[['Robert Jones', 'Robert Jones'], 'R Jones'], [['R Jones', 'R. Jones'], 'Robert Jones'], [['Samuel Barrott', 'Sam Barrott'], 'Samuel Barrott'], [['Samuel Barrott', 'Samuel Barrott'], 'Sam Barrott'],
+      [['Andy Madley', 'Andrew Madley'], 'Andy Madley'], [['Steve Martin', 'Stephen Martin'], 'S Martin'], [['Tom Kirk', 'Thomas Kirk'], 'T Kirk'], [['S Barrott', 'Sam Barrott'], 'Samuel Barrott']]) assert.deepEqual(one(names, n), { [n]: all }, `${names} in ${n}`);
+    for (const names of [['Robert Jones', 'Rhys Jones'], ['Andy Madley', 'Anthony Madley']]) assert.deepEqual(one(names, `${names[0][0]} ${names[0].split(' ')[1]}`), {}, String(names));
+    /* Two records that both fit one name: whose match it was is not known. */
+    const w = whistled([['J. Munuera', [2, 0], [2, 0]], ['Juan Munuera', [2, 0], [2, 0]]]); assert.deepEqual(core.refCardCounts(w.fx, w.st, [{ n: 'Juan Munuera', matches: 1 }, { n: 'Jose Munuera Montero', matches: 1 }]), { 'Juan Munuera': { n: 1, four: 1, both: 1 } });
+  });
+  t('referee counts: two men who share an initial and a surname are nobody', () => {
+    const w = whistled([...MINE.slice(1), ['Edward Bell', [2, 0], [2, 0]]]);
+    assert.deepEqual(core.refCardCounts(w.fx, w.st, REF), {});
+  });
+}
+
 console.log(`\n${passed} tests passed`);
