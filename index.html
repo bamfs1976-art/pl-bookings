@@ -4937,7 +4937,7 @@ function plCards(fixtures){
   return window.PLDShare.leagueCards({
     C:PLDCore, CC:window.CornersCore, league:"PL", seasonLabel:"Premier League "+SEASON, roundWord:"Gameweek",
     clubBy:CLUBMAP, palette:CLUB_COLOURS, fixtures,
-    fxstats:typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:null,
+    fxstats:typeof PL_FXSTATS!=="undefined"?PL_FXSTATS:null, refs:REFS,
     price:f=>f.live?plPricedRow(f.live,undefined,true):null,
     /* The rows leave nobody out, so the card can mark who is. He is out if the
        live feed says so, or if the list /cards reads does. */

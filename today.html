@@ -447,7 +447,15 @@
           <button class="btn primary" id="scStrongSend" type="button" aria-disabled="true" aria-describedby="scStrongName">Share or save</button>
           <p class="fc-say" id="scStrongSay" role="status"></p>
         </div>
+        <div class="sc" id="scClash" hidden>
+          <div class="fc-pic"><img id="scClashImg" alt="" hidden></div>
+          <h3 id="scClashName">Card Clashes</h3>
+          <p class="sc-what" id="scClashWhat"></p>
+          <button class="btn primary" id="scClashSend" type="button" aria-disabled="true" aria-describedby="scClashName">Share or save</button>
+          <p class="fc-say" id="scClashSay" role="status"></p>
+        </div>
       </div>
+      <p class="note" id="scClashNone" hidden></p>
     </section>
     <section id="scOne" aria-labelledby="scOneHead" hidden>
       <h2 id="scOneHead">One match</h2>
@@ -2086,18 +2094,22 @@
       return last && (!to || last < to) ? last : to;
     }, null);
   }
+  /* In how many of his matches the cards came, for each referee of a league. */
+  function refCounts(L) {
+    return L.refCards || (L.refCards = (C.refCardCounts && attempt(function () { return C.refCardCounts(L.fixtures, L.fxstats, L.refs); })) || {});
+  }
   function refsCardFor(key) {
     if (!S || !S.dayRefsSpec || !S.dayRefsCard) return null;
     var rows = playable(DAYS[key] || []).slice().sort(function (a, b) { return Date.parse(a.fx.d) - Date.parse(b.fx.d); });
     var spec = S.dayRefsSpec(rows.map(function (p) {
       var d = dayRow(p);
-      return { ref: p.ref && p.ref.ref, name: p.ref && p.ref.name, league: p.L.code, home: d.home, away: d.away, time: d.time };
+      return { ref: p.ref && p.ref.ref, counts: p.ref && p.ref.ref && refCounts(p.L)[p.ref.ref.n], name: p.ref && p.ref.name, league: p.L.code, home: d.home, away: d.away, time: d.time };
     }), { key: key, resultsTo: resultsTo, madeAt: new Date().toISOString() }, C);
     return spec && { spec: spec, file: spec.filename, draw: function () { return S.dayRefsCard(spec); } };
   }
   function refsAlt(spec) {
     return 'Card for ' + spec.title + ', ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.groups.map(function (g) {
-      return g.title + ': ' + g.rows.map(function (r) { return r.name + ' ' + r.rate + ' yellows a game (' + r.diff + ')'; }).join(', ') + '.';
+      return g.title + ': ' + g.rows.map(function (r) { return r.name + ' ' + r.rate + ' yellows a game (' + r.diff + ')' + (r.often ? ', ' + r.often.replace(' \u00b7 ', ', ') : ''); }).join(', ') + '.';
     }).join(' ');
   }
   function dayAlt(spec) {
@@ -4602,7 +4614,7 @@
    * draw has no place on the page. The picture is drawn as its place comes near
    * the screen, one at a time. */
   var SC = { all: [], by: {}, drawing: false, league: {}, asked: false, track: null, note: '', match: null, pick: null };
-  var SC_PARTS = { scDay: ['scAll', 'scRefs', 'scAcca'], scWeek: ['scStrong'], scOne: ['scMatch', 'scSheet'], scLeague: ['scRound', 'scBoard'], scPlayers: ['scRank', 'scStreak'] };
+  var SC_PARTS = { scDay: ['scAll', 'scRefs', 'scAcca'], scWeek: ['scStrong', 'scClash'], scOne: ['scMatch', 'scSheet'], scLeague: ['scRound', 'scBoard'], scPlayers: ['scRank', 'scStreak'] };
   var SC_NAMES = { PL: 'Premier League', EFLC: 'Championship', LL: 'La Liga', SA: 'Serie A' };
   Object.keys(SC_PARTS).forEach(function (part) {
     SC_PARTS[part].forEach(function (id) {
@@ -4688,6 +4700,27 @@
           + Number(r.exp).toFixed(2) + ' cards expected.';
       }
     } : null;
+  }
+  function scClash() {
+    if (!S.clashSpec || !C.cardClashes) return null;
+    var of = function (code) { return LEAGUES.filter(function (L) { return L.code === code; })[0]; };
+    var got = C.cardClashes(LEAGUES, { now: new Date().toISOString() });
+    $('#scClashNone').hidden = !!got.rows.length;
+    $('#scClashNone').textContent = 'There is no Card Clashes card this week. ' + (!got.counted && got.without.length ? 'We could not load the card counts.'
+      : 'Fewer than three matches fit it.' + (got.without.length ? ' We could not load the card counts for ' + names(got.without.map(function (c) { return SC_NAMES[c] || c; })) + '.' : ''));
+    var spec = S.clashSpec(got, {
+      C: C, name: function (code, c) { return clubName(of(code), c); }, resultsTo: resultsTo, madeAt: new Date().toISOString(),
+      when: function (code, fx) { return cardDay(fx.d) + (C.kickoffTbc(of(code).fixtures).has(String(fx.id)) ? ' \u00b7 time TBC' : ', ' + S.ukTime(new Date(fx.d))); }
+    });
+    return spec && {
+      spec: spec, file: spec.filename, draw: function () { return S.clashCard(spec); },
+      what: 'Teams often shown cards, against teams whose opponents often are. Counts from this season, not a forecast.',
+      alt: function () {
+        return 'Card Clashes, the next ' + C.STRONGEST_DAYS + ' days. ' + spec.rows.map(function (r) {
+          return r.match + ', ' + r.when.replace(' \u00b7', ',') + ': ' + r.facts.map(function (f) { return f.text + ' in ' + f.count; }).join(', ');
+        }).join('. ') + '. ' + spec.notes.filter(Boolean).join(' ');
+      }
+    };
   }
   /* The logged acca to share: open, whole, and with every match still to start.
      The one across the leagues comes first, then the soonest. */
@@ -4813,7 +4846,7 @@
     $('#scMatchPick').value = value;
     return value;
   }
-  /* ONE STEP AT A TIME. Working out four leagues and ten cards in one go held a
+  /* ONE STEP AT A TIME. Working out four leagues and eleven cards in one go held a
      slow phone still for seconds, so it gets its turn back between steps. The
      page shows nothing new until the last one, so nothing moves under a thumb.
      A league that comes in late starts again, and the old steps stop. */
@@ -4862,6 +4895,7 @@
       put('scRefs', function () { return key && scRefs(key); }),
       put('scAcca', function () { return scAcca(SC.track); }),
       put('scStrong', scStrong),
+      put('scClash', scClash),
       function () { SC.first = scMatches(key); scPut('scMatch', attempt(function () { return SC.first && scMatch(SC.first); })); },
       put('scSheet', function () { return SC.first && scSheet(SC.first); }),
       scLeagues,

@@ -11,7 +11,7 @@ Claude, Settings, Connectors, Add custom connector, paste the address.
 | `bookings_round_picks` | The likeliest bookings in a league's next round, with fair and priced odds, referee, derby and lineup status. |
 | `bookings_player` | One player's chance in his next fixture and every input behind it. |
 | `bookings_fixture` | A fixture's card board: expected cards, over lines, both teams carded, booking points, top risks each side. |
-| `bookings_referee` | An official's card record, the factor applied for him and his next appointment. |
+| `bookings_referee` | An official's card record, how often his matches had 4+ cards or 2+ for both sides, the factor applied for him and his next appointment. |
 | `bookings_accas` | The logged trebles and how each leg went. |
 | `bookings_record` | The graded player and match record, the same numbers `/record` shows. |
 

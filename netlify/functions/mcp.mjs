@@ -79,7 +79,8 @@ const TOOLS = [
     { club: { type: 'string', description: 'Club name or three-letter code, e.g. "Man Utd" or "MUN".' }, league: LEAGUE },
     ['club'], (a) => D.fixtureBoard(a.club, a.league)),
   tool('bookings_referee', 'Referee check',
-    'A referee\'s card record this season (with last season), the factor the desk applies for him, and his next '
+    'A referee\'s card record this season (with last season), how many of his matches had four or more cards and how many '
+    + 'had two or more for both sides, the factor the desk applies for him, and his next '
     + 'appointment. An official with no record is priced as neutral (factor 1).',
     { name: { type: 'string' }, league: LEAGUE },
     ['name'], (a) => D.refereeCheck(a.name, a.league)),

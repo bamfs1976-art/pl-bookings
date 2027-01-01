@@ -1337,6 +1337,137 @@
     return { more: side(1), fewer: side(-1) };
   }
 
+  /* ---- how often a match gets its cards ----
+     COUNTS OF WHAT HAPPENED, for two share cards. No price reads any of this.
+
+     A side's cards are its yellows and reds added together, as the feed gives
+     them. The feed is not consistent about a second yellow and the red after it:
+     that man can be one, two or three cards, most often one.
+
+     A finished match with no count for either side is left out for both. Past
+     CARD_GAP of a side's matches, or a referee's, there is no answer at all: a
+     count with holes in it is not a count. */
+  const CARD_GAP = 0.1;
+  function matchCards(f, fxstats) {
+    const st = fxstats && fxstats[String(f.id)];
+    const of = (c) => {
+      const s = st && st[c];
+      if (!s || s.yc == null || s.rc == null) return null;
+      const n = Number(s.yc) + Number(s.rc);
+      return isFinite(n) ? n : null;
+    };
+    const h = of(f.h), a = of(f.a);
+    return h == null || a == null ? null : { h, a };
+  }
+  const gapTooBig = (gone, n) => gone > (gone + n) * CARD_GAP;
+
+  /* Each club's matches, and in how many IT was shown 2+ cards (`shown`) and its
+     opponent was (`drew`). `share` is how often a side in this league is. */
+  function cardTally(fixtures, fxstats) {
+    const clubs = {};
+    let sides = 0, hits = 0;
+    (fixtures || []).forEach((f) => {
+      if (!f || !isPlayed(f)) return;
+      const c = matchCards(f, fxstats);
+      [[f.h, c && c.h, c && c.a], [f.a, c && c.a, c && c.h]].forEach(([club, own, other]) => {
+        const t = clubs[club] || (clubs[club] = { n: 0, shown: 0, drew: 0, gone: 0 });
+        if (!c) { t.gone++; return; }
+        t.n++; sides++;
+        if (own >= 2) { t.shown++; hits++; }
+        if (other >= 2) t.drew++;
+      });
+    });
+    return { clubs, share: sides ? hits / sides : null };
+  }
+
+  /* CARD CLASHES: a side often shown 2+ cards, against one whose opponents
+     often are, among the matches of the next few days.
+
+     Both counts must be two matches in three or better, from CLASH_MATCHES or
+     more, and above the league's own share: in La Liga two in three is less than
+     the average side. THE ORDER is the average of the two shares, each first pulled to its
+     league's own by CLASH_PULL matches of it, so 8 of 8 does not pass 17 of 18.
+     Level ones go by kick-off, then league, then the match's number. A match has
+     one row: whichever way round is stronger, the home side's if they are level.
+
+     leagues = [{ code, fixtures, fxstats }]. Gives { rows, without, counted }:
+     `without` is the leagues with a match to come, matches played and no counts at
+     all, and `counted` is how many of the rest there are. `rows` is empty when
+     there are fewer than CLASH_MIN. */
+  const CLASH_MATCHES = 8, CLASH_PULL = 10, CLASH_MIN = 3, CLASH_LIMIT = 6;
+  function cardClashes(leagues, opts) {
+    const o = opts || {}, now = Date.parse(o.now || new Date().toISOString());
+    const until = now + (o.days == null ? STRONGEST_DAYS : o.days) * 86400000;
+    const rows = [], without = [];
+    let counted = 0;
+    (leagues || []).forEach((L) => {
+      const due = (L.fixtures || []).filter((f) => {
+        const t = Date.parse(f && f.d), st = String((f && f.st) || 'NS').toUpperCase();
+        return isFinite(t) && t > now && t <= until && (st === 'NS' || st === 'TBD');
+      });
+      if (!due.length) return;
+      const T = cardTally(L.fixtures, L.fxstats);
+      if (T.share == null && Object.keys(T.clubs).length) { without.push(L.code); return; }
+      counted++;
+      const often = (hit, n) => hit * 3 >= n * 2 && hit > n * T.share;
+      const pulled = (hit, n) => (hit + CLASH_PULL * T.share) / (n + CLASH_PULL);
+      const pair = (f, side, rival) => {
+        const s = T.clubs[side], r = T.clubs[rival];
+        if (!s || !r || s.n < CLASH_MATCHES || r.n < CLASH_MATCHES || gapTooBig(s.gone, s.n) || gapTooBig(r.gone, r.n)) return null;
+        if (!often(s.shown, s.n) || !often(r.drew, r.n)) return null;
+        return { code: L.code, fx: f, side, rival, shown: s.shown, of: s.n, drew: r.drew, rivalOf: r.n,
+          score: Math.round((pulled(s.shown, s.n) + pulled(r.drew, r.n)) / 2 * 1e9) / 1e9 };
+      };
+      due.forEach((f) => {
+        const a = pair(f, f.h, f.a), b = pair(f, f.a, f.h);
+        const best = a && b ? (b.score > a.score ? b : a) : a || b;
+        if (best) rows.push(best);
+      });
+    });
+    rows.sort((a, b) => b.score - a.score || Date.parse(a.fx.d) - Date.parse(b.fx.d)
+      || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0) || Number(a.fx.id) - Number(b.fx.id));
+    return { rows: rows.length < CLASH_MIN ? [] : rows.slice(0, CLASH_LIMIT), without, counted };
+  }
+
+  /* For every referee in a league's table, in how many of his matches there were
+     4+ cards (`four`) and both sides were shown 2+ (`both`), of `n`.
+
+     THE SAME MATCHES AS HIS YELLOW CARD AVERAGE, or nothing: refSeason's rule
+     for which are his, and when `n` is not the row's own `matches` one of the two
+     files is behind the other and he is left out. So is a row that two different
+     men's names both join ("E Bell" for an Elliot and an Edward). */
+  /* Two first names no man has both of. A letter fits any name it begins, Sam is
+     Samuel, and the short forms that are not simply cut off are listed. */
+  const SHORT_NAMES = { andy: 'andrew', steve: 'stephen', steven: 'stephen', tony: 'anthony', tom: 'thomas', mike: 'michael', dave: 'david', bobby: 'robert', bob: 'robert', jim: 'james', bill: 'william', will: 'william' };
+  const twoMen = (a, b) => {
+    const [x, y] = [a, b].map((n) => normName(n).split(' ')[0]).map((n) => SHORT_NAMES[n] || n);
+    return !x.startsWith(y) && !y.startsWith(x);
+  };
+  function refCardCounts(fixtures, fxstats, refs) {
+    const list = Array.isArray(refs) ? refs : [], known = list.map((r) => r.n), joined = {}, got = {};
+    (fixtures || []).forEach((f) => {
+      if (!f || f.st !== 'FT' || !f.ref) return;
+      if (!(f.ref in joined)) joined[f.ref] = matchRefName(f.ref, known);
+      const n = joined[f.ref];
+      if (!n) return;
+      const t = got[n] || (got[n] = { n: 0, four: 0, both: 0, gone: 0, as: [] });
+      if (t.as.indexOf(f.ref) < 0) t.as.push(f.ref);
+      const c = matchCards(f, fxstats);
+      if (!c) { t.gone++; return; }
+      t.n++;
+      if (c.h + c.a >= 4) t.four++;
+      if (c.h >= 2 && c.a >= 2) t.both++;
+    });
+    const out = {};
+    list.forEach((r) => {
+      const t = got[r.n];
+      if (!t || !t.n || t.n !== r.matches || gapTooBig(t.gone, t.n)) return;
+      if (t.as.some((a, i) => t.as.slice(i + 1).some((b) => twoMen(a, b)))) return;
+      out[r.n] = { n: t.n, four: t.four, both: t.both };
+    });
+    return out;
+  }
+
   /* ---- the opponent: card magnets ----
      Some sides get their opponents booked more than others do. Measured, not
      assumed: scripts/check-magnet.mjs walks eight seasons (2018/19-2025/26) of
@@ -3955,7 +4086,7 @@
     bookingPointsDist, expectedPoints, probOverPoints, leagueRedRate,
     bookingPointsMarkets, YELLOW_POINTS, RED_POINTS,
     minuteWeights, shareMinutes, playingShares, sideFromFull, likeliest, sideCards, matchLambdas, lambdasFromWeights,
-    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, resultsTo, roundsPlayed, roundsText, kickoffTbc,
+    venueFactor, chaseFactor, cardLambda, banRiskFactor, historyRate, HISTORY_K, BAN_RISK_FACTOR, BAN_RISK_RULES, drawTable, magnetFactor, strongestGames, dayReferees, cardTally, cardClashes, refCardCounts, CLASH_MATCHES, CLASH_MIN, CARD_GAP, resultsTo, roundsPlayed, roundsText, kickoffTbc,
     STRONGEST_DAYS, STRONGEST_LIMIT, STRONGEST_REF_FLAG, MAGNET_WEIGHT, MAGNET_CAP, MAGNET_SHRINK,
     MAGNET_MIN_FIXTURES, MAGNET_LEAGUES, pCardFromLambda, pCardSeason, CARD_CHANCE_CAP, CARD_CONVERSION, SHRINK_MATCHES, recordVersion, olderRecordVersion, onPageBasis,
     HOME_FACTOR, AWAY_FACTOR,

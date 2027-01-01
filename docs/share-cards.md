@@ -1,11 +1,12 @@
 # Share cards, and the combined view
 
-> Rewritten on 31 December 2026, when the set was cut to ten. The reasons for the
+> Rewritten on 31 December 2026, when the set was cut to ten. Card Clashes came on
+> 1 January 2027 and made it eleven. The reasons for the
 > cards that went are in the git history of this file.
 
-## The ten cards
+## The eleven cards
 
-One question each, and one design for each question. All ten are on `/cards`.
+One question each, and one design for each question. All eleven are on `/cards`.
 
 | # | Card | The question | Drawn by (`assets/share.js`) | Where |
 |---|---|---|---|---|
@@ -19,15 +20,18 @@ One question each, and one design for each question. All ten are on `/cards`.
 | 8 | Recommended acca | What is the logged acca? | `accaRowSpec`, `accaCard` | `/accas`, `/cards` |
 | 9 | Most booked this season | Who has most cards? | `rankCard` | `/booked`, `/cards` |
 | 10 | Booking streaks | Who keeps being booked? | `streakCard` | `/booked`, `/cards` |
+| 11 | Card Clashes | Which side that is often carded meets one whose opponents often are? | `clashSpec`, `clashCard` | `/cards` |
 
-Before you add an eleventh, say which question it answers that these do not.
+Before you add a twelfth, say which question it answers that these do not.
 
 ## Rules for every card
 
 - One heading and one foot. The foot has the results date, when the card was made,
   18+, begambleaware.org and the site's address.
-- "Results to" is the oldest results date among the leagues on the card: the last
-  finished match with corner counts, from `PLDCore.resultsTo`.
+- Card Clashes and Refs to Watch give each league's own results date in a note, and the foot
+  says only when the card was made. On the other cards, "Results to" is the oldest results
+  date among the leagues on the card. Both mean the last finished match with corner counts,
+  from `PLDCore.resultsTo`.
 - Portrait, 1080 wide. The stat sheet is the one landscape card.
 - UK dates and times.
 - **No player photos and no club badges.** We have not confirmed the right to
@@ -78,6 +82,50 @@ corner number yet, the other leagues use the Championship's form and say why.
 `/today?sheet=PL`, `LL` and `SA` still open it, which is what the buttons on `/corners` use.
 A round there is three or more matches with one round number inside four days.
 
+**Refs to Watch.** Under each referee's yellow card average are two counts: his matches with
+four or more cards, and his matches where both sides were shown two or more. They come from
+`PLDCore.refCardCounts`.
+
+- The average is yellows only. The counts are yellows and reds. The card says so.
+- Both are the same matches: this season, in that league only. A referee who also works in
+  another of our leagues, or in a cup, has more matches elsewhere, so our number can be
+  lower than another site's. If the count of matches is not the one in his record, one file
+  is behind the other, and he keeps his average and has no counts.
+- He also has no counts if two different names in the fixtures both fit his record ("E Bell"
+  for an Elliot and an Edward; Sam and Samuel, or Andy and Andrew, are one man), or if more than one in ten of his matches has no stats.
+- The five matches he needs to be on the card at all is the least for the counts too.
+- `bookings_referee` in the connector gives the same counts.
+
+**Card Clashes.** It looks at the next seven days, as Week ahead does, and it is in counts
+because it is what has happened. `PLDCore.cardClashes` picks the matches.
+
+- It pairs a side often shown 2+ cards with one whose opponents often are. Each count must
+  be two matches in three or more, from eight matches or more, and above the league's own
+  share. In La Liga two in three is below average. League matches this season.
+- The order is the average of the two shares. Each is first pulled to its league's own share
+  by ten matches of it, so 8 of 8 does not pass 17 of 18. Level ones go by kick-off, then
+  league, then the match's number.
+- A match has one row, the stronger way round. Three to six rows. With fewer there is no
+  card, and the page says so in a line. If no counts loaded, the line says that instead.
+- A finished match with no stats is in neither count. Past one in ten of a side's matches,
+  the side is left out. A league with no stats file is named on the card.
+- Our chances already allow for an opponent who draws cards (`MAGNET_LEAGUES`) in the
+  Premier League, La Liga and Serie A. They do not in the Championship, where this
+  season's matches show no effect so far. The card says which, for the leagues it shows.
+- It is not Week ahead. That card ranks by the total we expect, which the league, the
+  referee and both sides' players move. This one looks only at how one side's record fits
+  the other's. On 1 January 2027 two of the six matches were on both.
+
+**How the feed counts a second yellow.** A side's cards are its yellows and reds added
+together, from `data/<league>_fxstats.js`. When a man is sent off for a second yellow, the
+feed is not consistent. He can be one, two or three cards, most often one. Cards shown to
+managers and staff are not in these counts.
+
+**A known feed fault.** At Alavés v Atlético Madrid on 10 October 2026 that file gives Alavés a
+yellow and a red. `data/laliga_cardevents.js`, which lists the cards man by man, has only the
+red. So Card Clashes counts one match more for Atlético's opponents than there probably was
+(15 on 1 January 2027, probably 14). We do not correct it by hand.
+
 **Recommended acca.** Accas from the record only, never one a reader builds.
 
 **Most booked and streaks.** Both end at the last round a league has really played, from
@@ -97,7 +145,8 @@ The stats packs are text for Reddit and Discord. They have no pictures.
 ## `/cards`
 
 Five parts: the day, the week, one match, one league, and players. Every card comes from
-the function its own button uses. A card with nothing to draw has no place on the page.
+the function its own button uses. A card with nothing to draw has no place on the page. Card Clashes also
+leaves a line to say so.
 
 - Only the match and the league that are picked are worked out.
 - The work is split into steps, so a slow phone gets its turn back between them.
@@ -127,6 +176,6 @@ Two notes worth keeping:
 
 ## The checks
 
-`check-share-cards` draws all ten on a stub canvas and reads the text: the shared heading and
+`check-share-cards` draws all eleven on a stub canvas and reads the text: the shared heading and
 foot, the notes, whole names, and that nothing loads a picture. `check-share` covers the
 numbers and the pages' buttons, and `check-home` covers `/cards` and the homepage.

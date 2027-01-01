@@ -332,7 +332,18 @@
   function ukTime(d) {
     return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: UK });
   }
+  /* A card with a few leagues on it, each to its own date: "Results: Premier
+     League to 30 Dec, La Liga to 21 Dec." One date for them all is either older
+     than some or newer than others. `to` gives a league's date, or is it. */
+  function resultsLine(codes, to) {
+    return 'Results: ' + Object.keys(LEAGUE_NAME).filter(function (c) { return codes.indexOf(c) >= 0; }).map(function (c) {
+      var day = typeof to === 'function' ? to([c]) : to, d = new Date(day + 'T12:00:00Z');
+      return (LEAGUE_NAME[c] || c) + (day && !isNaN(d) ? ' to ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ' date not available');
+    }).join(', ') + '.';
+  }
   function dataTime(meta) {
+    /* The card's own notes have the results dates. */
+    if (meta.dated && !isNaN(new Date(meta.madeAt || NaN))) return 'Made ' + longDate(new Date(meta.madeAt), UK) + ', ' + ukTime(new Date(meta.madeAt)) + ' UK time';
     var to = meta.resultsTo ? new Date(meta.resultsTo + 'T12:00:00Z') : null, made = new Date(meta.madeAt || NaN);
     return (to && !isNaN(to) ? 'Results to ' + longDate(to, 'UTC') : 'Results date not available')
       + (isNaN(made) ? '' : ' · made ' + longDate(made, UK) + ', ' + ukTime(made) + ' UK time');
@@ -349,6 +360,7 @@
   }
 
   /* THE FOOT OF EVERY CARD. meta = { resultsTo: 'YYYY-MM-DD', madeAt: ISO time },
+     or { dated: true, madeAt } when a note has each league's date (resultsLine),
      and `notes` are the caveats above it, the last one lowest. The 18+ line and
      the address have the last line to themselves, so neither can be cut. */
   function jointFooter(x, th, meta, notes, w, h) {
@@ -1116,7 +1128,8 @@
    * average: a raw rate would only rank the leagues. PLDCore.dayReferees says
    * who is on it, and this puts it into words.
    *
-   * rows = [{ ref, league, home, away, time }], in the page's order. meta =
+   * rows = [{ ref, league, home, away, time, counts }], in the page's order, counts
+   * being his from PLDCore.refCardCounts, or nothing. meta =
    * { key: 'YYYY-MM-DD', madeAt } and resultsTo, a date or a function given the
    * league codes on the card. Null when there is no card to draw.
    *
@@ -1131,6 +1144,8 @@
       averages[r.league] = r.average;
       return {
         name: refDisplay(r.name || r.ref.n, r.league), fixture: r.home + ' v ' + r.away,
+        kick: round && r.day ? r.day + (open ? ', time to be confirmed' : ', ' + r.time) : open ? 'Time to be confirmed' : r.time,
+        often: r.counts ? '4+ cards in ' + r.counts.four + ' of ' + r.counts.n + ' matches \u00b7 both sides 2+ in ' + r.counts.both + ' of ' + r.counts.n : null,
         when: (round && r.day ? r.day + (open ? ', time to be confirmed' : ', ' + r.time) : open ? 'Time to be confirmed' : r.time) + ' \u00b7 ' + r.ref.matches + ' matches this season',
         rate: r.rate.toFixed(2), diff: (r.diff > 0 ? '+' : '\u2212') + Math.abs(r.diff).toFixed(2)
       };
@@ -1151,10 +1166,13 @@
         /* Two sentences: on one line if they fit, or a line each. */
         ['League averages: ' + codes.map(function (c, i) {
           return (LEAGUE_NAME[c] || c) + ' ' + averages[c].toFixed(2) + (i ? '' : ' yellows a game');
-        }).join(', ') + '.', 'Five matches or more only.'],
-        'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.'
-      ],
-      meta: { resultsTo: typeof meta.resultsTo === 'function' ? meta.resultsTo(codes) : meta.resultsTo, madeAt: meta.madeAt },
+        }).join(', ') + '.', 'Five league matches or more this season.'],
+        got.more.concat(got.fewer).some(function (r) { return r.counts; })
+          ? 'The averages are yellows only. 4+ and 2+ count yellows and reds.' : null,
+        'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.',
+        resultsLine(codes, meta.resultsTo)
+      ].filter(Boolean),
+      meta: { dated: true, madeAt: meta.madeAt },
       filename: round ? theme(round.league).slug + '-refs-' + slug(round.text) + '.png' : 'flag-and-card-refs-' + slug(meta.key) + '.png'
     };
   }
@@ -1171,7 +1189,7 @@
       var notes = spec.notes.reduce(function (all, t) {
         return all.concat(Array.isArray(t) && fits(t.join(' ')) ? t.join(' ') : t);
       }, []).reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
-      var top = 236, foot = 1186 - notes.length * 30, head = 62, gap = 22;
+      var top = 236, foot = 1222 - notes.length * 30, head = 62, gap = 22;
       var rh = Math.min(230, (foot - top - groups.length * head - (groups.length - 1) * gap) / Math.max(1, n));
       var c1 = W - P - 190, c2 = W - P, y = top;
       groups.forEach(function (g) {
@@ -1185,10 +1203,18 @@
           var mid = y + rh / 2;
           if (i) { x.fillStyle = '#d5dae3'; x.fillRect(P, y - 1, W - 2 * P, 2); }
           x.fillStyle = '#0c1322';
-          whole(x, r.name, P, mid - 16, 520, '700', [34, 30, 27, 24], BODY, true);
+          /* Three lines, or four when the match and its time do not fit on one. */
+          var line = r.often ? r.fixture + ' \u00b7 ' + r.kick : '';
+          x.font = '600 20px ' + BODY;
+          var four = !!line && x.measureText(line).width > 620;
+          whole(x, r.name, P, mid - (four ? 28 : 16), 520, '700', four ? [30, 27, 24] : [34, 30, 27, 24], BODY, true);
           x.fillStyle = '#586275';
-          whole(x, r.fixture, P, mid + 15, 560, '600', [24, 22, 20], BODY, true);
-          whole(x, r.when, P, mid + 43, 560, '600', [21, 20], BODY, true);
+          whole(x, line && !four ? line : r.fixture, P, mid + (four ? -3 : 15), line ? 620 : 560, '600', four ? [22, 21, 20] : [24, 22, 20], BODY, true);
+          if (!line || four) whole(x, line ? r.kick : r.when, P, mid + (four ? 21 : 43), 560, '600', [21, 20], BODY, true);
+          if (line) {
+            x.fillStyle = '#0c1322';
+            whole(x, r.often, P, mid + (four ? 47 : 43), W - 2 * P, '700', four ? [22, 20] : [23, 22, 20], BODY, true);
+          }
           x.textAlign = 'right';
           x.fillStyle = '#0c1322'; x.font = '800 44px ' + DISP; x.fillText(r.rate, c1, mid + 15);
           x.fillStyle = ink; x.font = '800 36px ' + DISP; x.fillText(r.diff, c2 - 20, mid + 13);
@@ -2061,6 +2087,74 @@
     });
   }
 
+  /* ---- card clashes -------------------------------------------------------
+   * A side often shown 2+ cards against one whose opponents often are, in counts.
+   * PLDCore.cardClashes picks the matches and their order, and this puts them into
+   * words. It is what has happened, so there is no chance on it anywhere.
+   *
+   * o = { C, name(code, club), when(code, match), resultsTo(codes), madeAt }. Null
+   * when there are too few. */
+  function clashSpec(got, o) {
+    if (!got || !got.rows.length) return null;
+    var codes = got.rows.reduce(function (all, r) { return all.indexOf(r.code) < 0 ? all.concat(r.code) : all; }, []);
+    var of = function (n) { return n + (/s$/.test(n) ? '\u2019' : '\u2019s'); };
+    var allows = codes.filter(function (c) { return o.C.MAGNET_LEAGUES.indexOf(c) >= 0; });
+    var not = codes.filter(function (c) { return allows.indexOf(c) < 0; }).map(function (c) { return LEAGUE_NAME[c] || c; }).join(' or ');
+    var gone = got.without.map(function (c) { return LEAGUE_NAME[c] || c; });
+    return {
+      title: 'Card Clashes', subtitle: 'Next ' + o.C.STRONGEST_DAYS + ' days \u00b7 teams often shown cards, against teams whose opponents often are',
+      rows: got.rows.map(function (r) {
+        var name = function (c) { return o.name(r.code, c); };
+        return { code: r.code, match: name(r.fx.h) + ' v ' + name(r.fx.a), when: o.when(r.code, r.fx),
+          facts: [
+            { count: r.shown + ' of ' + r.of + ' matches', text: name(r.side) + ' shown 2+ cards' },
+            { count: r.drew + ' of ' + r.rivalOf + ' matches', text: of(name(r.rival)) + ' opponents shown 2+ cards' }
+          ] };
+      }),
+      notes: [
+        gone.length ? 'Not here: ' + gone.join(', ') + '. We have no card counts for ' + (gone.length > 1 ? 'them.' : 'it.') : null,
+        'League matches this season. Yellows and reds added together.',
+        'Strongest first. ' + o.C.CLASH_MATCHES + ' matches or more a side. What has happened, not a forecast.',
+        (allows.length ? 'Our chances already allow for opponents who draw cards'
+          + (not ? ', but not in the ' + not + '.' : '.') : 'Our ' + not + ' chances do not use this.'),
+        resultsLine(codes, o.resultsTo)
+      ],
+      meta: { dated: true, madeAt: o.madeAt },
+      filename: 'flag-and-card-clashes.png'
+    };
+  }
+  function clashCard(spec) {
+    return ready().then(function () {
+      var th = theme('ALL'), k = canvas(), x = k.x, rows = spec.rows, top = 236, split = 440;
+      brandBand(x, th, spec.title, spec.subtitle);
+      /* Four leagues' dates do not fit on one line, so a note can have two. */
+      x.font = '600 20px ' + BODY;
+      var notes = spec.notes.filter(Boolean).reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
+      var bottom = H - 102 - 28 * Math.max(3, notes.length);
+      var rh = Math.min(168, (bottom - top) / rows.length);
+      rows.forEach(function (r, i) {
+        var y = top + i * rh, left = P - 16, wide = W - 2 * left;
+        x.fillStyle = '#f4f6fa'; roundRect(x, left, y + 5, wide, rh - 10, 16); x.fill();
+        x.fillStyle = '#586275'; x.textAlign = 'right';
+        x.font = '600 20px ' + BODY; x.fillText(r.when, W - P, y + 42);
+        var room = W - P - x.measureText(r.when).width - 20; x.textAlign = 'left';
+        var nx = leagueChip(x, P, y + 36, r.code) + 4;
+        x.fillStyle = '#0c1322';
+        whole(x, r.match, nx, y + 44, room - nx, '800', [28, 26, 24, 22, 20], DISP, true);
+        x.fillStyle = '#d5dae3'; x.fillRect(P + split - 12, y + 64, 2, rh - 84);
+        r.facts.forEach(function (f, n) {
+          var fx = P + n * (split + 12), mid = y + 64 + (rh - 84) / 2;
+          x.fillStyle = '#f2b705'; roundRect(x, fx, mid - 27, 20, 28, 4); x.fill();
+          x.fillStyle = '#0c1322'; x.font = '800 36px ' + DISP; x.fillText(f.count, fx + 32, mid);
+          x.fillStyle = '#334155';
+          whole(x, f.text, fx, mid + 29, n ? W - P - fx : split - 36, '600', [22, 21, 20, 19, 18, 17], BODY, true);
+        });
+      });
+      jointFooter(x, th, spec.meta, notes);
+      return toBlob(k.c);
+    });
+  }
+
   /* A kick-off in UK time, as a card says it. A date nobody has set a time for
      yet has a placeholder time, and that is not printed. */
   function kickoffUK(C, fixtures, fx) {
@@ -2226,9 +2320,10 @@
         var list = left(r), to = meta();
         if (!list.length) return NOTHING;
         /* Named by the league. One the reader picked on the page is a guess. */
+        var counts = C.refCardCounts && ctx.refs ? C.refCardCounts(ctx.fixtures, ctx.fxstats, ctx.refs) : {};
         var spec = dayRefsSpec(list.map(function (fx) {
           var ref = (priced(fx) || {}).ref || {};
-          return { ref: ref.appointed ? ref.ref : null, name: ref.name, league: ctx.league, home: name(fx.h), away: name(fx.a),
+          return { ref: ref.appointed ? ref.ref : null, counts: ref.appointed && ref.ref ? counts[ref.ref.n] : null, name: ref.name, league: ctx.league, home: name(fx.h), away: name(fx.a),
             day: shortDate(new Date(fx.d)), time: tbc(fx) ? 'TBC' : ukTime(new Date(fx.d)) };
         }), { round: { league: ctx.league, text: word + ' ' + r }, resultsTo: to.resultsTo, madeAt: to.madeAt }, C);
         return spec ? made(spec, dayRefsCard) : 'No card yet. It needs three named referees with five matches or more.';
@@ -2240,9 +2335,10 @@
     /* For a page to ask: this file reads `inMatch` off a priced row. */
     IN_MATCH: true,
     W: W, H: H, SHEET_W: SW, SHEET_H: SH, THEMES: THEMES, theme: theme,
-    /* The ten cards, and what builds each one. */
+    /* The eleven cards, and what builds each one. */
     matchdaySpec: matchdaySpec, matchdayCard: matchdayCard,
     weekSpec: weekSpec, strongestCard: strongestCard,
+    clashSpec: clashSpec, clashCard: clashCard,
     dayRefsSpec: dayRefsSpec, dayRefsCard: dayRefsCard,
     jointMatchSpec: jointMatchSpec, uclMatchSpec: uclMatchSpec, jointMatchCard: jointMatchCard,
     deskStatSheetSpec: deskStatSheetSpec, trendRows: trendRows, statSheetCard: statSheetCard,
