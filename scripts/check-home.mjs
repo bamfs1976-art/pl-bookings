@@ -959,16 +959,15 @@ const officials = () => { const d = three(); whistle(d, 'laliga', 1, 'Ann High',
   const b = blobOn(p, 'fcRefs');
   assert.match(b.spec.subtitle, /^Wednesday 30 December 2026/, 'the referees are for another day than the picks');
   assert.deepEqual(b.spec.groups.map((g) => g.rows.map((x) => x.name)), [['Ann High', 'Cal High'], ['Bea Low']]);
-  assert.deepEqual([b.spec.groups[0].rows[0].fixture, b.spec.groups[0].rows[0].when, b.spec.notes.at(-1)], ['AAA Town v BBB Town', '17:00 \u00b7 9 matches this season', 'Results: La Liga to 14 Oct, Serie A to 14 Oct.']);
+  assert.deepEqual([b.spec.groups[0].rows[0].fixture, b.spec.groups[0].rows[0].when, b.spec.meta.results], ['AAA Town v BBB Town', '17:00 \u00b7 9 matches this season', 'Results: La Liga to 14 Oct, Serie A to 14 Oct.']);
   assert.match(p.el('fcRefsImg').alt, /^Card for Refs to Watch, .*More yellows than average: Ann High 5\.50 yellows a game \(\+1\.00\), .*Bea Low 3\.50 yellows a game/); assert.ok(!/cards a game/i.test(p.el('fcRefsImg').alt), 'yellow cards are called cards'); assert.ok(!/undefined|null|\u2013|\u2014/.test(p.el('fcRefsImg').alt));
   assert.deepEqual(canTap(p, 'fcRefs'), [true, true]); await tap(p, 'fcRefsSave'); assert.deepEqual([p.saved[0].blob, p.saved[0].name], [b, 'flag-and-card-refs-2026-12-30.png']);
   await tap(p, 'fcRefsShare'); assert.match(p.el('fcRefsSay').textContent, /so it was saved\.$/); assert.equal(p.el('fcDaySay').textContent, '');
   /* One league further behind than another. Until 1 January 2027 this card gave both the
-     older date. Now each has its own, so neither is overstated and neither is understated.
-     The day's card still has one date, so that is the older one. */
+     older date. Now each has its own, so neither is overstated and neither is understated. */
   const d = officials(); d.seriea.fixtures = d.seriea.fixtures.filter((f) => f.st !== 'FT' || f.r < 13); p = open({ data: d }); await p.paint();
-  assert.equal(blobOn(p, 'fcRefs').spec.notes.at(-1), 'Results: La Liga to 14 Oct, Serie A to 12 Oct.', 'the card says it has results that one of its leagues has not'); assert.equal(blobOn(p, 'fcRefs').spec.meta.resultsTo, undefined);
-  assert.equal(blobOn(p, 'fcDay').spec.meta.resultsTo, '2026-10-12', "the day's card says it has results that one of its leagues has not");
+  assert.equal(blobOn(p, 'fcRefs').spec.meta.results, 'Results: La Liga to 14 Oct, Serie A to 12 Oct.', 'the card says it has results that one of its leagues has not'); assert.equal(blobOn(p, 'fcRefs').spec.meta.resultsTo, undefined);
+  assert.equal(blobOn(p, 'fcDay').spec.meta.results, 'Results: Championship to 14 Oct, La Liga to 14 Oct, Serie A to 12 Oct.', "the day's card says it has results that one of its leagues has not");
   /* The record says E Bell and the match says Elliot Bell. Every card says the second. */
   const bell = officials(); whistle(bell, 'eflc', 7, 'E Bell', 6); bell.eflc.fixtures.find((f) => f.id === 7).ref = 'Elliot Bell';
   p = open({ data: bell }); await p.paint(); assert.deepEqual(blobOn(p, 'fcRefs').spec.groups[0].rows.map((x) => x.name), ['Elliot Bell', 'Ann High', 'Cal High']);
@@ -996,6 +995,8 @@ const officials = () => { const d = three(); whistle(d, 'laliga', 1, 'Ann High',
 }
 
 /* ---- 8d2. all share cards: /cards ------------------------------------------ */
+/* The cards that can have more than one league, and do in this made-up data. */
+const MANY = ['scAll', 'scRefs', 'scAcca', 'scStrong', 'scClash', 'scRank', 'scStreak'];
 const PLACES = ['scAll', 'scRefs', 'scAcca', 'scStrong', 'scClash', 'scMatch', 'scSheet', 'scRound', 'scBoard', 'scRank', 'scStreak'];
 const KINDS = ['day', 'refs', 'acca', 'strongest', 'clash', 'match', 'statsheet', 'sheet', 'board', 'rank', 'streak'];
 const PARTS = ['scDay', 'scWeek', 'scOne', 'scLeague', 'scPlayers'];
@@ -1047,7 +1048,7 @@ const cards = (over = {}) => { const d = over.data || everything(); return open(
   for (const [a, b] of [['scRefs', 'fcRefs'], ['scAll', 'fcDay'], ['scMatch', 'fcMatch']]) assert.deepEqual(blobOn(p, a).spec, blobOn(home, b).spec, `${a} is not the homepage's card`);
   assert.equal(p.el('scMatchName').textContent, blobOn(p, 'scMatch').spec.title);
   /* Every card says when its results end and when it was made. */
-  for (const id of PLACES) { const { meta: m, notes } = blobOn(p, id).spec, own = ['scRefs', 'scClash'].includes(id); if (own) assert.match(notes.at(-1), /^Results: ([A-Z][a-z A-Z]+ to 14 Oct(, )?)+\.$/); assert.deepEqual([own ? '2026-10-14' : m.resultsTo, m.madeAt.slice(0, 10)], ['2026-10-14', '2026-12-30'], `${id} does not date itself`); }
+  for (const id of PLACES) { const { meta: m } = blobOn(p, id).spec, own = MANY.includes(id); if (own) assert.match(m.results, /^Results: ([A-Z][a-z A-Z]+ to 14 Oct(, )?){2,4}\.$/, id); assert.deepEqual([own ? '2026-10-14' : m.resultsTo, m.madeAt.slice(0, 10)], ['2026-10-14', '2026-12-30'], `${id} does not date itself`); }
   assert.ok(blobOn(p, 'scStrong').spec.rows.every((r) => /^(Wed 30 Dec|Sat 2 Jan), \d\d:\d\d$/.test(r.when)), 'a date on the week ahead card is not written as the others are');
   assert.ok(!/hottest/i.test(JSON.stringify(PLACES.map((id) => blobOn(p, id).spec))));
   assert.equal(p.el('scRefsWhat').textContent, 'Yellow cards a game for the referees on Wednesday 30 December, each against their league\'s average.');
@@ -1094,12 +1095,18 @@ const cards = (over = {}) => { const d = over.data || everything(); return open(
   const a = s.rows.find((r) => r.match === 'AAA Town v BBB Town' && r.code === 'LL'); assert.equal(a?.facts[0].text, 'BBB Town shown 2+ cards', 'the match where only the other side is often carded');
   assert.ok(!s.rows.some((r) => r.facts[0].text.startsWith('AAA Town') && r.code === 'LL'), 'a side shown one card a match is on the card for its cards');
   assert.ok(s.rows.every((r) => p.el('scClashImg').alt.includes(`${r.match}, ${r.when.replace(' \u00b7', ',')}: ${r.facts[0].text} in ${r.facts[0].count}`)), 'the description leaves a row out');
+  assert.ok(p.el('scClashImg').alt.endsWith(s.meta.results) && /^Results: .+,.+\.$/.test(s.meta.results), 'the description leaves out the results dates');
   assert.match(p.el('scClashImg').alt, /What has happened, not a forecast\./); assert.match(p.el('scClashWhat').textContent, /not a forecast\.$/); assert.equal(p.el('scClashNone').hidden, true);
   await send(p, 'scClash'); assert.deepEqual([p.saved.at(-1).blob, p.saved.at(-1).name], [blobOn(p, 'scClash'), 'flag-and-card-clashes.png']);
   /* Each league's own results date, when one is behind. */
   { const behind = everything(); behind.seriea.fixtures = behind.seriea.fixtures.filter((f) => f.st !== 'FT' || f.r < 13);
-    p = cards({ data: behind }); await full(p); const s = blobOn(p, 'scClash').spec, said = s.notes.at(-1), on = new Set(s.rows.map((r) => r.code));
-    for (const [code, t] of [['EFLC', 'Championship to 14 Oct'], ['LL', 'La Liga to 14 Oct'], ['SA', 'Serie A to 12 Oct']]) assert.equal(said.includes(t), on.has(code), `card clashes: ${said}`); assert.ok(on.size > 1); }
+    p = cards({ data: behind }); await full(p); const s = blobOn(p, 'scClash').spec, said = s.meta.results, on = new Set(s.rows.map((r) => r.code));
+    for (const [code, t] of [['EFLC', 'Championship to 14 Oct'], ['LL', 'La Liga to 14 Oct'], ['SA', 'Serie A to 12 Oct']]) assert.equal(said.includes(t), on.has(code), `card clashes: ${said}`); assert.ok(on.size > 1);
+    /* And so has every other card with two leagues or more on it. */
+    for (const id of MANY.filter((x) => x !== 'scClash')) { const line = blobOn(p, id).spec.meta.results; assert.ok(/Serie A to 12 Oct/.test(line) && /(La Liga|Championship) to 14 Oct/.test(line) && !/(La Liga|Championship) to 12|Serie A to 14/.test(line), `${id}: ${line}`); }
+    /* A share.js from before the rule: the oldest date of them all, and nothing breaks. */
+    p = cards({ data: behind, share: (S) => { delete S.resultsMeta; } }); await full(p); assert.deepEqual(p.logged, []);
+    for (const id of ['scAcca', 'scRank', 'scStreak']) assert.equal(blobOn(p, id).spec.meta.resultsTo, '2026-10-12', `${id} beside an old share.js`); }
   /* Too few: no card, a plain line, and the week ahead stays. */
   const few = everything(); for (const k of ['laliga', 'seriea', 'eflc']) for (const c of few[k].CLUBS) set(few[k], c.short, 1);
   p = cards({ data: few }); await full(p); sound(p, 'no clashes'); assert.deepEqual([p.el('scClash').hidden, p.el('scClashNone').hidden, p.el('scStrong').hidden], [true, false, false], 'too few clashes is not said');
@@ -1300,6 +1307,14 @@ const cards = (over = {}) => { const d = over.data || everything(); return open(
   const p = open({ path: '/europe', data: three(), ties: [tie(1, 'FT'), tie(2, 'AET'), tie(3, 'PEN'), tie(4, 'PST'), tie(5, 'NS')] }); await p.paint(); clean(p, '/europe');
   const html = p.el('uclBody').innerHTML; assert.equal(html.split('class="fx"').length - 1, 5, 'a tie is missing from the list');
   assert.deepEqual([...html.matchAll(/data-share-ucl="(\d+)"/g)].map((m) => m[1]), ['5'], 'a tie that is over offers a card');
+  /* Its card: the date of each club's own league, or of the one they share. */
+  const data = three(); data.seriea.fixtures = data.seriea.fixtures.filter((f) => f.st !== 'FT' || f.r < 13);
+  for (const [over, meta] of [[{}, { dated: true, results: 'Results: La Liga to 14 Oct, Serie A to 12 Oct.' }], [{ a: 'CCC', al: 'LL' }, { resultsTo: '2026-10-14' }], [{ h: 'FFF', hl: 'SA' }, { resultsTo: '2026-10-12' }]]) {
+    const q = open({ path: '/europe', data, ties: [{ ...tie(5, 'NS'), ...over }] }); await q.paint();
+    const btn = { getAttribute: () => '5', textContent: '', disabled: false, classList: { add() {}, remove() {} } };
+    q.el('uclBody').listeners.click({ target: { closest: () => btn } }); await q.paint();
+    const { resultsTo, dated, results } = q.saved.at(-1).blob.spec.meta; assert.deepEqual(JSON.parse(JSON.stringify({ resultsTo, dated, results })), meta, 'a European card');
+  }
 }
 
 /* ---- 8e. how we are doing --------------------------------------------------- */

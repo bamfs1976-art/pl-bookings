@@ -2094,6 +2094,9 @@
       return last && (!to || last < to) ? last : to;
     }, null);
   }
+  /* What a card is given: the dates by league, for the leagues it shows, or the
+     oldest when share.js is from before it could say more than one. */
+  function resultsFor(codes) { return S.resultsMeta ? resultsTo : resultsTo(codes); }
   /* In how many of his matches the cards came, for each referee of a league. */
   function refCounts(L) {
     return L.refCards || (L.refCards = (C.refCardCounts && attempt(function () { return C.refCardCounts(L.fixtures, L.fxstats, L.refs); })) || {});
@@ -3562,7 +3565,10 @@
     var leagues = leaguesWithLedger(), palettes = {}, rows;
     if (!S || !S.rankCard || !S.streakCard || !leagues.length) return null;
     leagues.forEach(function (L) { palettes[L.code] = paletteFor(L.code); });
-    var of = function (codes) { return { resultsTo: resultsTo(codes), madeAt: new Date().toISOString() }; };
+    var of = function (codes) {
+      var at = new Date().toISOString();
+      return S.resultsMeta ? S.resultsMeta(codes, resultsTo, at) : { resultsTo: resultsTo(codes), madeAt: at };
+    };
     if (kind === 'streaks') {
       rows = streakRows().slice(0, 10).map(function (r) {
         return { n: r.n, c: r.c, code: r.L.code, dots: r.f.dots, hit: r.f.x + '/' + r.f.n,
@@ -4130,7 +4136,7 @@
          behind the player rates are stated separately. */
       formSeason: '2026-27',
       clubBy: clubBy, whenText: function (d) { return cardDay(d) + ', ' + S.ukTime(new Date(d)); }, palette: palette,
-      resultsTo: resultsTo([r.Lh.code, r.La.code]), madeAt: new Date().toISOString()
+      resultsTo: resultsFor([r.Lh.code, r.La.code]), madeAt: new Date().toISOString()
     });
     sendCard({ file: spec.filename, draw: function () { return S.jointMatchCard(spec); } }, btn);
   }
@@ -4184,7 +4190,7 @@
     if (!S || !dayShares(all)) return null;
     var spec = S.matchdaySpec(rows.map(dayRow), {
       key: key, sort: dayOrder(all), total: rows.length,
-      resultsTo: resultsTo(rows.map(function (p) { return p.L.code; })),
+      resultsTo: resultsFor(rows.map(function (p) { return p.L.code; })),
       madeAt: new Date().toISOString()
     });
     return { spec: spec, file: 'flag-and-card-' + S.slug(key) + '.png', draw: function () { return S.matchdayCard(spec); } };
@@ -4227,7 +4233,7 @@
   function strongestSpec(now) {
     var rows = C.strongestGames(strongestRows(), { now: now || new Date().toISOString() });
     return S.weekSpec(rows, { days: C.STRONGEST_DAYS, flag: C.STRONGEST_REF_FLAG, noList: noLists().length > 0,
-      resultsTo: resultsTo(rows.map(function (r) { return r.code; })), madeAt: new Date().toISOString() });
+      resultsTo: resultsFor(rows.map(function (r) { return r.code; })), madeAt: new Date().toISOString() });
   }
   window.__strongestSpec = strongestSpec;
   function shareStrongest(btn) {
@@ -4275,7 +4281,7 @@
   var TRACK = { by: {}, legs: {} };
 
   function accaMeta(row, legs) {
-    return { resultsTo: resultsTo(legs.map(function (l) { return l.league || row.league; })), madeAt: new Date().toISOString(), older: legs.length > 0 && !trackIsNew(legs) };
+    return { resultsTo: resultsFor(legs.map(function (l) { return l.league || row.league; })), madeAt: new Date().toISOString(), older: legs.length > 0 && !trackIsNew(legs) };
   }
   function shareAcca(id, btn) {
     var row = TRACK.by[id];
@@ -4718,7 +4724,7 @@
       alt: function () {
         return 'Card Clashes, the next ' + C.STRONGEST_DAYS + ' days. ' + spec.rows.map(function (r) {
           return r.match + ', ' + r.when.replace(' \u00b7', ',') + ': ' + r.facts.map(function (f) { return f.text + ' in ' + f.count; }).join(', ');
-        }).join('. ') + '. ' + spec.notes.filter(Boolean).join(' ');
+        }).join('. ') + '. ' + spec.notes.concat(spec.meta.results).filter(Boolean).join(' ');
       }
     };
   }
