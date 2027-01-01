@@ -23,8 +23,8 @@ const read = (f) => readFileSync(join(root, f), 'utf8');
 const near = (a, b, why, by = 1e-8) => assert.ok(Math.abs(a - b) <= by, `${why}: ${a}, not ${b}`);
 const add = (xs) => Array.from(xs).reduce((a, b) => a + b, 0);
 const ok = (t) => console.log('  ok  ' + t);
-const lift = (page, name, pad) => {
-  const src = read(page), at = src.indexOf(`\n${pad}function ${name}(`);
+const lift = (page, name, pad, kind = '', src = read(page)) => {
+  const at = src.indexOf(`\n${pad}${kind}function ${name}(`);
   assert.ok(at >= 0, `${page} has lost ${name}`);
   const one = src.slice(at + 1, src.indexOf('\n', at + 1));
   return /\}\s*$/.test(one) ? `\n${one}\n` : src.slice(at, src.indexOf(`\n${pad}}\n`, at) + pad.length + 3);
@@ -33,7 +33,9 @@ const lift = (page, name, pad) => {
 const build = (core, model) => {
   const box = vm.createContext({ console }); box.window = box; box.globalThis = box; box.self = box;
   vm.runInContext(core, box); vm.runInContext(model, box);
-  return { C: box.PLDCore, PLModel: box.PLModel };
+  /* How many names are folded while fn runs. */
+  const folds = (fn) => { const P = vm.runInContext('String.prototype', box), was = P.normalize; let n = 0; P.normalize = function (f) { n++; return was.call(this, f); }; try { fn(); } finally { P.normalize = was; } return n; };
+  return { C: box.PLDCore, PLModel: box.PLModel, folds };
 };
 const CORE = read('assets/core.js'), MODEL_JS = read('assets/plmodel.js');
 
@@ -55,7 +57,7 @@ const SHEETS = { 7: { AAA: sheet('AAA'), BBB: sheet('BBB') } };
 const DESKS = [['PL', 'PL', null], ['EFLC', 'EFLC', 'eflc.html'], ['LL', 'LL', 'laliga.html'], ['SA', 'SA', 'seriea.html']];
 
 /* ---- the rule, on whatever core.js it is given ------------------------------ */
-function rule({ C, PLModel }) {
+function rule({ C, PLModel, folds }) {
   const side = (injuries, more = {}) => C.sideCards({ players: squad('AAA', 'LL').map((p) => ({ ...p, _y90: p.y })), share: (p) => p.min, club: 'AAA', factor: 1, opponent: 1, injuries, fxId: 7, ...more });
   const by = (s) => Object.fromEntries(s.all.map((r) => [r.p.n, r]));
   const plain = side([]);
@@ -85,8 +87,29 @@ function rule({ C, PLModel }) {
   for (const other of [[row(OUT, 'Missing Fixture', 8)], [{ ...row(OUT), c: 'BBB' }]]) assert.deepEqual(side(other).ps, plain.ps, 'a mark for another match moves this one');
   assert.deepEqual(side(ROWS, { fxId: undefined }).ps, plain.ps, 'a whole season of absences is read when no match is named');
 
-  /* A ROW THAT FITS TWO MEN marks neither. */
-  assert.equal(C.unavailable('J. Silva', 'AAA', [{ c: 'AAA', n: 'J. Silva', fx: 7 }], 7, ['J. Silva', 'João Silva']), null, 'one row marks two men');
+  /* WHOSE ROW IT IS. One that fits two men marks neither, unless it is exactly one
+     man's name. A squad name of one word takes a row with that surname when he is the
+     only one there who has it. */
+  const who = (n, men) => men.filter((m) => C.unavailable(m, 'AAA', [{ c: 'AAA', n, fx: 7 }], 7, men)).join();
+  for (const [n, men, his, why] of [
+    ['J. Silva', ['Jorge Silva', 'João Silva'], '', 'one row marks two men'],
+    ['J. Silva', ['J. Silva', 'João Silva'], 'J. Silva', 'a row with exactly his name is not his'],
+    ['J. Moncayola', ['Moncayola', 'J. Oak'], 'Moncayola', 'a squad name of one word does not take its own surname'],
+    ['J. Moncayola', ['Moncayola', 'A. Moncayola'], '', 'a surname two men have marks one of them'],
+    ['J. Moncayola', ['Moncayola', 'Jon Moncayola'], 'Jon Moncayola', 'a surname alone beats the initial and the surname'],
+    ['J. Moncayola', ['P. Moncayola', 'J. Oak'], '', 'another man of that surname is marked'],
+  ]) assert.equal(who(n, men), his, `${why}: ${n} for ${men.join(' and ')}`);
+  assert.equal(C.unavailable('Moncayola', 'AAA', [{ c: 'AAA', n: 'J. Moncayola', fx: 7 }, { c: 'AAA', n: 'P. Moncayola', fx: 7 }], 7, ['Moncayola']), null, 'two absent men of one surname mark one');
+
+  /* THE WORK OF MATCHING THE NAMES. Each name is folded once however often a match is
+     priced, and a second pricing matches nothing. Counted, not timed: names times rows
+     on every pricing froze the pages for four seconds on a slow phone. */
+  {
+    const men = Array.from({ length: 30 }, (_, i) => `Zed ${WORDS[i % 18]}q${'abcdefghij'[i % 10]}${i > 17 ? 'x' : ''}`), list = Array.from({ length: 9 }, (_, i) => ({ c: 'AAA', n: `W. ${WORDS[i]}w`, type: 'Missing Fixture', fx: 7 })), both = [...list, ...list.map((r) => ({ ...r, fx: 8 }))];
+    const first = folds(() => C.matchMarks(men, 'AAA', both, 7, men)), again = folds(() => { for (let i = 0; i < 20; i++) C.matchMarks(men, 'AAA', both, 7 + (i % 2), men); });
+    assert.ok(first > 0 && first <= men.length + list.length, `${first} names folded to match ${men.length} men and ${list.length} rows`);
+    assert.equal(again, 0, 'a match priced again, or the next one, folds the same names again');
+  }
 
   /* THE TEAM SHEET BEATS THE MARK. */
   const roles = C.lineupRoles(sheet('AAA'), squad('AAA', 'LL').map((p) => p.n));
@@ -113,6 +136,12 @@ function rule({ C, PLModel }) {
   assert.deepEqual([mark('home', OUT), mark('home', DOUBT), mark('away', 1)], ['OUT', 'DOUBT', 'OUT'], 'the Premier League model does not read the marks');
   b.home.all.forEach((r, i) => { near(r.prob, r.full * h.share[i], `${r.p.n}: his minutes are not counted once`, 1e-6); near(r.full, clean.home.all[i].full, 'his full-match chance has moved'); });
   assert.ok(clean.home.all.every((r) => !r.mark), 'marks are read with no match named');
+  /* Ten out in the Premier League: the minutes nobody listed can play count in the total. */
+  {
+    const gone = WORDS.map((_, i) => (i < 10 ? row(i) : null)).filter(Boolean), m = PLModel.create({ model: MODEL, sim: null, refs: REFS, players: P, injuries: gone, magnet: () => 1 }).board('AAA', 'BBB', REF, false, undefined, undefined, null, 13, 7);
+    const named = add(m.home.all.map((r) => r.prob)), left = 11 - add(m.home.all.map((r) => r.share == null ? NaN : r.share));
+    assert.ok(m.home.all.filter((r) => r.mark).length === 10 && m.expectedHome > named + 0.1, `ten out: the named add up to ${named} and the side to ${m.expectedHome}`);
+  }
 
   /* AN OLD LIST. */
   const at = Date.parse('2027-02-01T12:00:00Z'), ago = (hr) => new Date(at - hr * 36e5).toISOString();
@@ -172,7 +201,7 @@ ok('the match pages, each league\'s own page and the connector give one number')
     const P = [...squad('AAA', 'PL'), ...squad('BBB', 'PL')].map((p, i) => ({ ...p, live: { st: i === 3 ? st : 'a', min: 900, yc: 1 } }));
     const box = vm.createContext({ PLDCore: C, C, PL_PLAYERS: P, PL_LEDGER: null, MODEL, MODEL_OK: true, SIM: null, REFS, XI_SHEETS: null, window: { PLModel, CARD_MODEL: MODEL, SIM_MODEL: null }, PLModel, PL_FIXTURES: [FX], PL_CARD_MODEL: null, PL_SHARE: null, PL_INJURIES: ROWS, PL_INJURIES_BUILT: fresh,
       simFor: () => null, rEff: (p) => p.r, pImp: () => 0.2, fEff: (p) => p.f, fixtureProb: () => 0.2, plMagnet: () => ({ value: 1 }), refNameFor: () => null, refIsAppointed: () => false });
-    vm.runInContext(['plOwn', 'plMarks', 'plOutOf', 'plShareMin', 'plPlays', 'gwCandidates', 'rolesFor', 'plBoardSides', 'plCardModel', 'plPricedRow'].map((n) => lift('index.html', n, '')).join('') + /\nconst (PL_INJ=[\s\S]*?);\n/.exec(read('index.html'))[1].replace(/^/, 'var '), box);
+    vm.runInContext(['plOwn', 'plMarks', 'plOutOf', 'plShareMin', 'plPlays', 'gwCandidates', 'rolesFor', 'plBoardSides', 'plCardModel', 'plPricedRow'].map((n) => lift('index.html', n, '')).join('') + 'var PL_INJ, PL_WHO = null, PLDWho = { then: (fn) => fn() };' + lift('index.html', 'plWho', '') + 'plWho();', box);
     box.fixtureMeta = () => ({ h: 'AAA', a: 'BBB', ref: null, rf: 1, derby: false, heat: 4, board: { expected: 4, over: {} } }); box.f = { id: 9001, event: 13, kickoff_time: FX.d };
     return (s) => vm.runInContext(s, box);
   };
@@ -186,32 +215,93 @@ ok('the match pages, each league\'s own page and the connector give one number')
 ok('/pl: the injury file moves the numbers, and the live feed only its lists');
 
 /* ---- the files -------------------------------------------------------------- */
-for (const [page, key] of [['index.html', 'pl'], ['eflc.html', 'eflc'], ['laliga.html', 'laliga'], ['seriea.html', 'seriea']]) {
-  const src = read(page), tag = `<script src="data/${key}_injuries.js" onerror="void 0"></script>`, K = `${key.toUpperCase()}_INJURIES`;
-  assert.ok(src.includes(tag), `${page} does not load who is out before it prices, so a number could change as it loads`);
-  assert.ok(src.indexOf(tag) < src.indexOf('injuryList('), `${page} reads the list before it is there`);
-  const code = src.replace(tag, '');
-  assert.equal((code.match(new RegExp(`injuryList\\(`, 'g')) || []).length, 1, `${page} reads the list more than once, so a late file could change a number`);
-  assert.equal((code.match(new RegExp(`typeof ${K}_BUILT\\b`, 'g')) || []).length, 1, `${page} does not look at the list's age`);
-  assert.match(code, /injuryNote\(\[/, `${page} does not say when the list is missing`);
-  const data = read(`data/${key}_injuries.js`), box = vm.createContext({}); vm.runInContext(data.replace(/^const /gm, 'var '), box);
+/* On whatever text it is given, so that a fault can be put in a page. */
+const LATER = 'We only know who is out of each club&rsquo;s next match. Later matches can include players who will miss them.';
+function files(read) {
+  const waits = new Set();
+  for (const [page, key] of [['index.html', 'pl'], ['eflc.html', 'eflc'], ['laliga.html', 'laliga'], ['seriea.html', 'seriea']]) {
+    const src = read(page), tag = `<script src="data/${key}_injuries.js" async onload="PLDWho.done()" onerror="PLDWho.done()"></script>`, K = `${key.toUpperCase()}_INJURIES`;
+    assert.ok(src.includes(tag), `${page}: a slow file of who is out holds up the whole page, or is not loaded`);
+    const code = src.replace(tag, '');
+    assert.equal((code.match(/injuryList\(/g) || []).length, 1, `${page} reads the list more than once, so a late file could change a number`);
+    assert.equal((code.match(new RegExp(`typeof ${K}_BUILT\\b`, 'g')) || []).length, 1, `${page} does not look at the list's age`);
+    assert.match(code, /injuryNote\(\[/, `${page} does not say when the list is missing`);
+    assert.equal(code.split(LATER).length, 2, `${page} does not say once that the list is for each club's next match`);
+
+    /* The wait: none when the file is in or has failed, half a second when it is late,
+       and a file later than that starts nothing again. */
+    const wait = /<script>\n(var PLDWho = [\s\S]*?)<\/script>/.exec(src)[1]; waits.add(wait);
+    for (const [when, lag] of [['before', 0], ['late', 500]]) {
+      const timers = [], ran = [], box = vm.createContext({ setTimeout: (fn, ms) => timers.push([fn, ms]) }); vm.runInContext(wait, box);
+      const w = vm.runInContext('PLDWho', box);
+      if (when === 'before') w.done();
+      w.then(() => ran.push(1));
+      if (when === 'before') { assert.equal(ran.length, 1, `${page} waits for a file it has`); continue; }
+      assert.deepEqual([ran.length, timers.length, timers[0][1]], [0, 1, lag], `${page} does not wait ${lag} ms for a late file, and no longer`);
+      timers[0][0](); w.done(); w.done(); assert.equal(ran.length, 1, `${page} prices again when a late file comes`);
+    }
+    if (page !== 'index.html') {
+      const main = src.indexOf("<script>\nPLDWho.then(function () {\n  'use strict';"), end = src.indexOf('\n});\n</script>', main);
+      assert.ok(main > 0 && src.indexOf('injuryList(') > main && src.indexOf('injuryList(') < end, `${page} prices before it has waited for the list`);
+    } else {
+      const load = lift(page, 'loadLive', '', 'async ', src), ok = load.lastIndexOf('await plWho();');
+      assert.equal(load.split('await plWho();').length, 3); assert.ok(load.indexOf('await plWho();') < load.indexOf('LIVE_STATE="error"') && ok < load.indexOf('LIVE={bootstrap') && ok > load.indexOf('LIVE_STATE="error"'), '/pl prices before it has waited for the list');
+    }
+  }
+  assert.equal(waits.size, 1, 'the league pages do not wait in the same way');
+
+  /* today.html: his opponent counts, and it says when a league has no list. */
+  const t = read('today.html');
+  {
+    const box = vm.createContext({ C }); vm.runInContext(lift('today.html', 'sideProbs', '  ', '', t), box);
+    const men = squad('AAA', 'LL').map((p) => ({ ...p, _y90: p.y })), share = (p) => p.min;
+    box.L = { code: 'LL', players: men, injuries: ROWS, shareMin: share }; box.men = men;
+    const args = lift('today.html', 'sideProbs', '  ', '', t).match(/function sideProbs\(([^)]*)\)/)[1].split(',').map((x) => x.trim());
+    const call = (opponent) => vm.runInContext(`sideProbs(${args.map((a) => ({ L: 'L', short: "'AAA'", club: "'AAA'", factor: '1', opponent: String(opponent), roles: 'null', fxId: '7' }[a] || 'undefined')).join(', ')})`, box);
+    for (const opponent of [1, 1.3]) alike(chances(call(opponent).all), chances(C.sideCards({ players: men, share, club: 'AAA', factor: 1, opponent, injuries: ROWS, fxId: 7 }).all), `today.html, opponent ${opponent}`);
+  }
+  for (const [ok_, seen] of [[false, true], [true, false]]) {
+    const note = { hidden: !seen, textContent: '' }, box = vm.createContext({ C, $: () => note, LEAGUES: [{ name: 'La Liga', injuryList: { ok: ok_ } }, { name: 'Serie A', injuryList: { ok: true } }] });
+    vm.runInContext(lift('today.html', 'injuriesSay', '  ', '', t) + 'injuriesSay();', box);
+    assert.equal(!note.hidden, seen, `today.html ${seen ? 'does not say' : 'says'} that a list is missing`);
+    assert.equal(note.textContent, seen ? C.injuryNote(['La Liga']) : '');
+  }
+  assert.ok((t.match(/\binjuriesSay\(\)/g) || []).length >= 3, 'today.html does not look for a missing list on every page');
+  assert.equal(t.split(LATER).length, 3, 'today.html does not say once on /season and once on /cards that the list is for the next match');
+  assert.match(t, /injuriesBuilt: d\.injuriesBuilt/); assert.equal((t.match(/C\.injuryList\(/g) || []).length, 1);
+
+  /* data-frame.html hands on each league's list and its time. */
+  const frame = /window\.__data = (\{[\s\S]*?\n  \});/.exec(read('data-frame.html'))[1];
+  for (const K of ['PL', 'EFLC', 'LALIGA', 'SERIEA']) {
+    const d = vm.runInNewContext(`(${frame})`, { window: {}, [`${K}_INJURIES`]: ROWS, [`${K}_INJURIES_BUILT`]: fresh });
+    assert.deepEqual([d.injuries, d.injuriesBuilt], [ROWS, fresh], `data-frame.html drops the ${K} list, or its time`);
+  }
+  /* A saved acca keeps the chances it was picked on, and the match card does not. */
+  assert.match(t, /Each chance is as saved '\s*\+ 'when the acca was picked/); assert.match(t, /Each chance is as saved when the acca was picked\. Our numbers/);
+  assert.match(read('assets/share.js'), /LOGGED_CHANCE = '[^']* as saved when picked/);
+}
+files(read);
+for (const key of ['pl', 'eflc', 'laliga', 'seriea']) {
+  const K = `${key.toUpperCase()}_INJURIES`, data = read(`data/${key}_injuries.js`), box = vm.createContext({}); vm.runInContext(data.replace(/^const /gm, 'var '), box);
   if (box[`${K}_BUILT`] !== undefined) assert.ok(isFinite(Date.parse(box[`${K}_BUILT`])), `data/${key}_injuries.js: its date cannot be read`);
+  assert.ok(read('sw.js').includes(`'/data/${key}_injuries.js'`), `sw.js does not keep the ${key} list, so the page offline has other numbers`);
 }
-{
-  const t = read('today.html'), sw = read('sw.js');
-  assert.match(t, /injuriesBuilt: d\.injuriesBuilt/); assert.match(read('data-frame.html'), /injuriesBuilt: typeof PL_INJURIES_BUILT/);
-  assert.equal((t.match(/C\.injuryList\(/g) || []).length, 1); assert.match(t, /C\.injuryNote\(names\)/);
-  for (const k of ['pl', 'eflc', 'laliga', 'seriea']) assert.ok(sw.includes(`'/data/${k}_injuries.js'`), `sw.js does not keep the ${k} list, so the page offline has other numbers`);
-  assert.match(read('data/harvest_extra.py'), /_INJURIES",\s*rows, [^\n]*\n\s*dated=True\)/, 'the harvest writes a list with no date');
-  assert.equal(C.injuryNote([]), ''); assert.match(C.injuryNote(['EFL Championship']), /for the Championship\./); assert.match(C.injuryNote(['Premier League', 'La Liga']), /for the Premier League and La Liga\. The chances there do not allow/);
-  assert.ok(existsSync(join(root, 'research/playing-chance/README.md')));
-}
-ok('each page has the list before it prices, reads it once, and says when it has none');
+assert.equal(C.injuryNote([]), ''); assert.match(C.injuryNote(['EFL Championship']), /for the Championship\./); assert.match(C.injuryNote(['Premier League', 'La Liga']), /for the Premier League and La Liga\. The chances there do not allow/);
+assert.ok(existsSync(join(root, 'research/playing-chance/README.md')));
+ok('each page waits half a second at most for the list, reads it once, and says when it has none');
 
 /* ---- faults put in on purpose ----------------------------------------------- */
 {
   const FAULTS = [
-    ['a mark for another match', "list.filter((r) => r && r.fx === fxId && r.c === club)", "list.filter((r) => r && r.c === club).map((r) => ({ ...r, fx: fxId }))"],
+    ['a mark for another match', "kept.byMatch.get(fxId + '|' + club)", "list.filter((r) => r && r.c === club)"],
+    ['a mark for another club', "kept.byMatch.get(fxId + '|' + club)", "list.filter((r) => r && r.fx === fxId)"],
+    ['names folded for every man and row', 'if (k !== undefined) return k;', ''],
+    ['a match matched again each time', 'if (was && same(was.squad)) return was.out;', 'KEYS.clear();'],
+    ['a row that fits two men', 'hit.r.fits.length === 1)) give(m, hit.r);', 'true)) give(m, hit.r);'],
+    ['an exact name that is not his', 'hit.r.named ? hit.f.full : hit.r.fits.length === 1', 'hit.r.fits.length === 1'],
+    ['a surname two men have', 'const m = only(men.filter((x) => x.k.last === r.k.last));', 'const m = men.filter((x) => x.k.last === r.k.last)[0];'],
+    ['a surname on its own', 'if (m && m.k.full === r.k.last && !out.has(m.n)) give(m, r);', ''],
+    ['the Premier League loses the minutes left over', 'for (let left = s.short; left > 1e-6', 'for (let left = 0; left > 1e-6'],
     ['an old list', 'at - t > INJURIES_MAX_HOURS * 36e5', 'false'],
     ['a list with no date', ': at > UNDATED_UNTIL', ': false'],
     ['the mark beats the sheet', 'const s = roles ? { plays: w.map(() => 1), mins: w, share: w, short: 0 } : playingShares(w, marks);', "const mk = matchMarks(men.map((p) => p.n), o.club, o.injuries, o.fxId, mine.map((p) => p.n)); const s = roles ? { plays: w.map((_, i) => (mk[i] ? 0.2 : 1)), mins: w, share: w, short: 0 } : playingShares(w, marks);"],
@@ -230,6 +320,20 @@ ok('each page has the list before it prices, reads it once, and says when it has
     try { rule(build(inCore ? CORE.replace(from, () => to) : CORE, inModel ? MODEL_JS.replace(from, () => to) : MODEL_JS)); } catch (e) { if (e.code !== 'ERR_ASSERTION') throw e; seen = true; }
     assert.ok(seen, `this check does not notice: ${why}`);
   }
-  ok(`${FAULTS.length} faults put in on purpose, and each one is noticed`);
+  const PAGES = [
+    ['today.html drops the opponent', 'today.html', 'factor: factor, opponent: opponent, roles: roles,\n        injuries', 'factor: factor, roles: roles,\n        injuries'],
+    ['today.html never says a list is missing', 'today.html', "$('#injNote').hidden = !names.length;", "$('#injNote').hidden = true;"],
+    ['the frame drops the time', 'data-frame.html', "typeof LALIGA_INJURIES_BUILT !== 'undefined' ? LALIGA_INJURIES_BUILT", 'false ? 0'],
+    ['a slow list holds up the page', 'laliga.html', ' async onload="PLDWho.done()" onerror="PLDWho.done()"', ' onerror="void 0"'],
+    ['a late list changes the numbers', 'laliga.html', 'var fn = run; run = null;', 'var fn = run;'],
+    ['/pl does not wait', 'index.html', '  await plWho();\n  // Stage 2', '  // Stage 2'],
+  ];
+  for (const [why, page, from, to] of PAGES) {
+    assert.equal(read(page).split(from).length, 2, `the fault "${why}" has no one place to go: bring it up to date`);
+    let seen = false;
+    try { files((f) => (f === page ? read(f).replace(from, () => to) : read(f))); } catch (e) { if (e.code !== 'ERR_ASSERTION') throw e; seen = true; }
+    assert.ok(seen, `this check does not notice: ${why}`);
+  }
+  ok(`${FAULTS.length + PAGES.length} faults put in on purpose, and each one is noticed`);
 }
 console.log('check-playing-chance: a chance allows for the chance that he does not play, once, and the same everywhere');

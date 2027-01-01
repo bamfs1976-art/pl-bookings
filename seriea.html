@@ -242,6 +242,7 @@
         <span class="faint" id="fxCount" style="font-size:12.5px"></span>
       </div>
       <p class="note" id="injNote" hidden></p>
+      <p class="note">We only know who is out of each club&rsquo;s next match. Later matches can include players who will miss them.</p>
       <div id="fxList"></div>
       <div class="empty" id="fxEmpty" hidden></div>
       <p class="note">
@@ -481,8 +482,21 @@
      tag is harmless — the Fixtures tab says so rather than breaking. -->
 <script src="data/seriea_fixtures.js"></script>
 <script src="data/seriea_fxstats.js" onerror="void 0"></script>
-<!-- Who is out or a doubt for each match. A player's chance allows for it. -->
-<script src="data/seriea_injuries.js" onerror="void 0"></script>
+<!-- Who is out or a doubt for each match. A player's chance allows for it. It does
+     not hold up the page: the numbers wait for it for half a second at most, once
+     everything else is here. Later than that it is not used and the page says so, so
+     that no number changes while someone reads it. -->
+<script>
+var PLDWho = (function () {
+  var settled = false, run = null;
+  function go() { settled = true; var fn = run; run = null; if (fn) fn(); }
+  return {
+    done: go,
+    then: function (fn) { if (settled) { fn(); return; } run = fn; setTimeout(go, 500); }
+  };
+})();
+</script>
+<script src="data/seriea_injuries.js" async onload="PLDWho.done()" onerror="PLDWho.done()"></script>
 <script src="assets/accas.js"></script>
 <script src="assets/rotation.js"></script>
 <script src="assets/core.js"></script>
@@ -514,7 +528,7 @@
 <script src="assets/livecards.js"></script>
 <script src="assets/profile.js"></script>
 <script>
-(function () {
+PLDWho.then(function () {
   'use strict';
   var PLAYERS = (typeof SERIEA_PLAYERS !== 'undefined' && SERIEA_PLAYERS) || [];
   var CLUBLIST = (typeof CLUBS !== 'undefined' && CLUBS) || [];
@@ -569,7 +583,7 @@
      subscription as every other desk (assets/refalerts.js). Mounted once the
      page has drawn, so the card sits under the players toolbar. */
   var REF_ALERTS = null;
-  window.addEventListener('DOMContentLoaded', function () {
+  var mountAlerts = function () {
     if (!window.PLDRefAlerts) return;
     REF_ALERTS = window.PLDRefAlerts.mount({
       el: document.getElementById('refAlerts'), league: 'SA',
@@ -577,7 +591,9 @@
       caveat: 'Serie A publishes no appointment sheet this desk reads, so these alerts arrive only once the match feed names the referee, often close to kick-off. A fixture already under way is never alerted.',
       toast: function (m) { if (typeof toastLite === 'function') toastLite(m); }
     });
-  });
+  };
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', mountAlerts);
+  else setTimeout(mountAlerts, 0);
 
   /* ---- model ------------------------------------------------------------ */
   /* Rates are SHRUNK toward a positional prior before they are priced.
@@ -2422,7 +2438,7 @@
   document.querySelectorAll('[data-open-tour]').forEach(function (b) {
     b.addEventListener('click', function () { window.PLDTour.run(SHELL_TOUR, {}); });
   });
-})();
+});
 </script>
 <script>
 /* The service worker makes this an installable app on the home screen rather

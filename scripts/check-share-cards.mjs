@@ -302,7 +302,7 @@ for (const league of CODES) {
   /* Every leg on record is priced on likely minutes, a Premier League player's too. */
   for (const [why, r, legs] of [['an acca with a Premier League player', row, [leg(0, { league: 'PL' }), leg(1), leg(2)]], ['a Premier League acca', { ...row, league: 'PL', matchday: 18 }, [leg(0, { league: null }), leg(1, { league: 'PL' })]]]) {
     const c = await one('accaCard', S.accaRowSpec(r, legs, FOOT), why, { league: r.league });
-    c.has('A player\u2019s % is his chance of a card, allowing for his likely minutes.'); assert.ok(!c.all.includes(FULL) && !/Premier League:/.test(c.all), `${why} says ${FULL}`);
+    c.has('A player\u2019s % is his chance of a card as saved when picked, allowing for his likely minutes.'); assert.ok(!c.all.includes(FULL) && !/Premier League:/.test(c.all), `${why} says ${FULL}`);
   }
   for (const [status, pl, word] of [['won', 16.76, 'WON'], ['lost', -0.5, 'LOST']]) {
     (await one('accaCard', S.accaRowSpec({ ...row, status, pl }, [leg(0, { carded: status === 'won' }), leg(1, { carded: true })], FOOT), status)).has(word, status === 'won' ? '+\u00a316.76' : '\u2212\u00a30.50', status === 'won' ? 'RETURNED' : 'WOULD HAVE RETURNED');

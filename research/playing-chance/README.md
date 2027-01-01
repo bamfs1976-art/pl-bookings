@@ -62,20 +62,20 @@ Brier score with the 95% range, drawn by match.
 
 | | Prices | Live | New | Change |
 |--|--|--|--|--|
-| **December, all** | 8,516 | 776.9 | 764.6 | **-12.3 (-15.5 to -9.4)** |
-| Premier League | 2,132 | 954.0 | 928.9 | -25.1 (-32.7 to -17.5) |
+| **December, all** | 8,516 | 776.9 | 764.5 | **-12.4 (-15.5 to -9.5)** |
+| Premier League | 2,132 | 954.0 | 928.9 | -25.2 (-32.8 to -17.6) |
 | Championship | 3,582 | 679.7 | 675.6 | -4.0 (-7.7 to -0.2) |
-| La Liga | 1,450 | 827.8 | 812.8 | -15.0 (-21.1 to -7.7) |
-| Serie A | 1,352 | 700.9 | 689.5 | -11.4 (-17.1 to -5.9) |
-| October, all | 5,591 | 775.0 | 764.9 | -10.1 (-13.4 to -6.6) |
-| November, all | 7,009 | 779.9 | 772.1 | -7.8 (-10.7 to -4.7) |
+| La Liga | 1,450 | 827.8 | 812.9 | -14.8 (-21.1 to -7.1) |
+| Serie A | 1,352 | 700.9 | 689.1 | -11.8 (-17.5 to -6.3) |
+| October, all | 5,591 | 775.0 | 764.9 | -10.1 (-13.5 to -6.6) |
+| November, all | 7,009 | 779.9 | 772.1 | -7.9 (-10.8 to -4.8) |
 
 **Passed.** The research result for December was -12.1 (-15.1 to -9.2). The numbers in the
 model were fitted on October and November, so only December is a fair test.
 
 Totals in December: 787 cards expected by the live code, 785 by this one, 788 shown. The
-error of a side's total moved by +0.0017 (-0.011 to +0.014) and of a match's by -0.0079
-(-0.042 to +0.028), which is no change that can be told from chance.
+error of a side's total moved by +0.0026 (-0.011 to +0.015) and of a match's by -0.0037
+(-0.038 to +0.032), which is no change that can be told from chance.
 
 High chances: the 107 men live put at 25% or more in December were expected to get 29.0
 cards and got 18. This code gives the same men 23.3.
@@ -96,7 +96,27 @@ So a list is used for **48 hours**. These runs used the first code's sharing. A 
 list is under a day old: the longest gap between builds was 16.9 hours, and a data change
 goes live within six.
 
-A row that fits two men at one club ("M. Rodriguez") marks neither. That was 26 of 2,449.
+## Whose row it is
+
+A row that fits two men at one club ("M. Rodriguez" at Alaves) marks neither. Two rules
+were added after the first result:
+
+- a row that is exactly one man's name is his, whoever else it might fit;
+- a squad name of one word ("Moncayola") takes a row with that surname ("J. Moncayola")
+  when nobody else at the club has it.
+
+Over the season's list that changes 49 of 59,313 answers, for 15 men. All 49 gain a mark
+and none loses one. Where we know who played, no man given an OUT mark by this played in
+that match. The table above is with both rules. Before them December was -12.3, with La
+Liga at -15.0 and Serie A at -11.4.
+
+Of the list's 9,754 rows, 37 fit two men. Eight of them are exactly one man's name. The
+other 29 are two pairs of men, and mark neither.
+
+## Doubts
+
+Of the men marked DOUBT, 42.7% played. The model assumes 30.4%, so it is too hard on
+them. There is no proven gain from the DOUBT marks. The number was not changed after the test.
 
 ## Not proven
 

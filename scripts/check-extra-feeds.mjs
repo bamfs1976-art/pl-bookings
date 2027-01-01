@@ -121,7 +121,7 @@ for (const page of ['index.html', 'today.html', 'eflc.html', 'laliga.html', 'ser
   for (const f of OUTPUTS) {
     if (!html.includes(f)) continue;
     const line = html.split('\n').find((l) => l.includes(f)) || '';
-    assert.ok(/onerror="void 0"/.test(line) || /ALLOWED/.test(html),
+    assert.ok(/onerror="(void 0|PLDWho\.done\(\))"/.test(line) || /ALLOWED/.test(html),
       `${page} loads ${f} without onerror="void 0". None of these files exist ` +
       'yet; a missing one falls through the /data/* rule to a 404 and, without ' +
       'the guard, breaks the page for every reader until the first harvest.');

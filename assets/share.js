@@ -169,8 +169,9 @@
     return pl && rest ? 'A player\u2019s % is his chance of a card. Premier League: if he plays the full match.'
       : 'A player\u2019s % is his chance of a card, ' + (pl ? 'if he plays the full match.' : 'allowing for his likely minutes.');
   }
-  /* The record's own legs: scripts/accas.mjs prices every league on likely minutes. */
-  var LOGGED_CHANCE = chanceText([]);
+  /* The record's own legs: scripts/accas.mjs prices every league on likely minutes, and
+     keeps the chances it picked on. The same man's match card moves on with the news. */
+  var LOGGED_CHANCE = 'A player\u2019s % is his chance of a card as saved when picked, allowing for his likely minutes.';
 
   /* The brand mark: the Flag & Card logo (December 2026). A Card Yellow card on
      a pole, as a corner flag, tilted 15 degrees and cut by three rising bars.
@@ -365,6 +366,8 @@
     x.textAlign = 'right'; x.fillText(SITE, w - P, h - 32); x.textAlign = 'left';
   }
   var ESTIMATE = 'Research estimates, not a guarantee.';
+  /* The feed names the men out of a club's next match and no other. */
+  var LATER = 'We only know who is out of each club\u2019s next match.';
 
   /* One of the two equal panels: a total, each side's share of it, then either
      the chances or the reason there are none. */
@@ -1998,7 +2001,7 @@
       notes: [
         rows.some(function (r) { return r.refDriven; })
           ? 'Referee-driven: he adds ' + Math.round((o.flag - 1) * 100) + '% or more. Our test found that barely predicts bookings.' : null,
-        chanceText(rows.map(function (r) { return basisOf(r, r.code); })), ESTIMATE
+        chanceText(rows.map(function (r) { return basisOf(r, r.code); })), LATER + ' ' + ESTIMATE
       ],
       filename: 'flag-and-card-week-ahead.png'
     };

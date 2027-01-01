@@ -1407,6 +1407,7 @@ window.PLDAuthLink.first=window.PLDAuthLink.take();
       <button class="btn" id="fxPackBtn" style="padding:.4rem .8rem;font-size:.82rem" type="button" title="Stats pack for this gameweek: text for Reddit and Discord">Stats pack</button>
     </div>
     <p class="note" id="injNote" hidden></p>
+    <p class="note">We only know who is out of each club&rsquo;s next match. Later matches can include players who will miss them.</p>
     <div id="fixtureList"></div>
     <p class="faint" style="font-size:.78rem;margin-top:.6rem">Booking heat is the model's <strong>expected cards</strong> for the match — every rated available player's own chance of a booking, added up, with the referee's card rate and the derby boost already applied. It is the same number the card's Model detail panel shows, and the same one the combined <a href="/matches">Today's matches</a> view prices with. Hot is 4.0 plus, warm 3.5 plus. The heat tooltip also shows one combined cards-against figure for the two clubs, adjusted for the referee and any derby. It uses each side's home or away rate (split as in 2025-26), or the all-venue rate for a club without one, such as a promoted club. The flame marks a combustible side; recognised derbies get a derby chip and a ×1.08 boost to every player's chance (×1.15 on the combined cards-against figure). Each card also carries the match model's read: win probabilities, the fitted chance the game finishes within one goal (“tight”), and the game-state factor each side's players are scaled by. Top risks are each fixture's highest-risk available players. Referee appointments are not published in the FPL feed — once the PGMOL announcement is out, assign the official with each fixture's Ref control (saved in this browser) and the booking heat scales to his card rate, clamped. Schedule via the official FPL API.</p>
   </section>
@@ -1872,8 +1873,21 @@ License: MIT
 <!-- The feed's fouls and cards per fixture. 3KB, and nothing loaded it
      until the share card needed a club's last five. -->
 <script src="data/pl_fxstats.js" onerror="void 0"></script>
-<!-- Who is out or a doubt for each match. A player's chance in a match allows for it. -->
-<script src="data/pl_injuries.js" onerror="void 0"></script>
+<!-- Who is out or a doubt for each match. A player's chance allows for it. It does
+     not hold up the page: the numbers wait for it for half a second at most, once
+     everything else is here. Later than that it is not used and the page says so, so
+     that no number changes while someone reads it. -->
+<script>
+var PLDWho = (function () {
+  var settled = false, run = null;
+  function go() { settled = true; var fn = run; run = null; if (fn) fn(); }
+  return {
+    done: go,
+    then: function (fn) { if (settled) { fn(); return; } run = fn; setTimeout(go, 500); }
+  };
+})();
+</script>
+<script src="data/pl_injuries.js" async onload="PLDWho.done()" onerror="PLDWho.done()"></script>
 <script src="data/ref_history.js"></script>
 <script src="data/h2h.js"></script>
 <script src="data/model.js"></script>
@@ -3738,6 +3752,7 @@ async function loadLive(){
     ]);
   }catch(e){
     console.warn("[Flag & Card] FPL feed unreachable:",e);
+    await plWho();
     LIVE_STATE="error";
     status.hidden=false; status.className="chip tier-fade";
     status.textContent="Stored form";
@@ -3747,6 +3762,7 @@ async function loadLive(){
     try{ renderTargets(); renderTeams(); }catch(e){ console.warn("[Flag & Card] targets:",e); }
     return;
   }
+  await plWho();
   // Stage 2 — processing & render. The feed IS up; a downstream error here must
   // NOT flip the app to "offline". Each step is isolated and logged.
   try{
@@ -4374,9 +4390,14 @@ function plOwn(h,a){ return typeof PL_FIXTURES!=="undefined"&&PL_FIXTURES.find(x
    has as injured, banned or gone is left off this page's lists, as a man the file has
    OUT is, and it moves nobody's number. Read once: nothing changes while the page is
    open. */
-const PL_INJ=typeof PLDCore.injuryList==="function"
-  ?PLDCore.injuryList(typeof PL_INJURIES!=="undefined"?PL_INJURIES:null,typeof PL_INJURIES_BUILT!=="undefined"?PL_INJURIES_BUILT:null)
-  :{rows:[],ok:true};
+let PL_INJ={rows:[],ok:true}, PL_WHO=null;
+/* Waits for the file with the live feed, before the first match is priced (PLDWho). */
+function plWho(){
+  return PL_WHO=PL_WHO||new Promise(go=>PLDWho.then(()=>{
+    if(typeof PLDCore.injuryList==="function") PL_INJ=PLDCore.injuryList(typeof PL_INJURIES!=="undefined"?PL_INJURIES:null,typeof PL_INJURIES_BUILT!=="undefined"?PL_INJURIES_BUILT:null);
+    go();
+  }));
+}
 function plMarks(list,club,h,a){
   if(typeof PLDCore.matchMarks!=="function") return list.map(()=>null);
   const own=plOwn(h,a);

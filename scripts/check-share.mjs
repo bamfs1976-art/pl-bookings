@@ -928,7 +928,7 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
     fail(Object.assign(new Error('x'), { say: 'Words for the reader.' })); fail(new Error('x')); await new Promise((ok) => setImmediate(ok));
     assert.deepEqual(said, ['Words for the reader.', 'Could not make that card. Try again.'], `${page}: a card that fails says nothing`);
   }
-  assert.ok(/<script src="data\/\w+_injuries\.js" onerror="void 0"><\/script>/.test(src) && !/_injuries\.js" (?:async|defer)/.test(src), `${page} does not have the list of who is out before it prices a match`);
+  assert.ok(/<script src="data\/\w+_injuries\.js" async onload="PLDWho\.done\(\)" onerror="PLDWho\.done\(\)"><\/script>/.test(src) && src.indexOf('PLDWho.then(') < src.indexOf('injuryList('), `${page} does not wait for the list of who is out before it prices a match`);
   { /* The words are seen on the tab the button is on, not only on Players. */
     const fn = /  function toastLite\(msg\) \{[\s\S]*?\n  \}/.exec(src)[0];
     for (const away of [true, false]) {

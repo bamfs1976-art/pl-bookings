@@ -436,6 +436,7 @@
     </section>
     <section id="scWeek" aria-labelledby="scWeekHead" hidden>
       <h2 id="scWeekHead">The week</h2>
+      <p class="note">We only know who is out of each club&rsquo;s next match. Later matches can include players who will miss them.</p>
       <div class="sc-grid">
         <div class="sc" id="scStrong" hidden>
           <div class="fc-pic"><img id="scStrongImg" alt="" hidden></div>
@@ -535,6 +536,7 @@
       ahead. Priced with the bookmaker&rsquo;s margin left in.
       For what is on right now, see <a href="/matches">today&rsquo;s matches</a>.
     </p>
+    <p class="note">We only know who is out of each club&rsquo;s next match. Later matches can include players who will miss them.</p>
     <div class="stats" id="statsSeason"></div>
   </section>
 
@@ -4482,7 +4484,8 @@
     }).join('');
 
     $('#trackNote').textContent = 'One acca per league per matchday plus one across all three, '
-      + 'chosen by the model before kick-off and never revised afterwards. Odds are the fair '
+      + 'chosen by the model before kick-off and never revised afterwards. Each chance is as saved '
+      + 'when the acca was picked, so a match card can now say something else. Odds are the fair '
       + 'price shaded by a typical card-market margin, because fair odds are not on offer '
       + 'anywhere — on a treble that margin is taken three times. Flat ' + money(STAKE)
       + ' a go. Research, not betting advice.';
@@ -4873,7 +4876,7 @@
     var p = 1 / Number(row.fair_odds), chance = (p * 100).toFixed(2) + '%';
     return {
       spec: spec, file: spec.filename, draw: function () { return S.accaCard(spec); },
-      what: legs.length + ' players to be booked. Our numbers make the chance ' + chance
+      what: legs.length + ' players to be booked. Each chance is as saved when the acca was picked. Our numbers make the chance ' + chance
         + (p < 0.5 ? ', so it is more likely to lose than win.' : '. It can still lose.'),
       alt: function () {
         return 'Card for a recommended acca, ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.legs.map(function (l) {

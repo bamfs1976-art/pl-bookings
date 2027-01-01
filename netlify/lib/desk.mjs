@@ -35,6 +35,7 @@ const ALIASES = {
   ll: 'LL', laliga: 'LL', 'la liga': 'LL', spain: 'LL', primera: 'LL',
   sa: 'SA', seriea: 'SA', 'serie a': 'SA', italy: 'SA',
 };
+const LEAGUE_NAMES = { PL: 'Premier League', EFLC: 'Championship', LL: 'La Liga', SA: 'Serie A' };
 /* Words people use for clubs that the data spells otherwise. An empty string
    drops the word. Whole phrases the data spells differently are mapped first. */
 const WORD_ALIASES = { utd: 'united', spurs: 'tottenham', wolves: 'wolverhampton', forest: 'nottingham', atleti: 'atletico', barca: 'barcelona', fc: '', afc: '' };
@@ -112,7 +113,7 @@ function league(code) {
     });
   }
   const v = {
-    L, players, fixtures, refs, clubs: d.CLUBS || [], sheets, injuries, noList: inj.ok ? {} : { note_injuries: C.injuryNote([L.name]) }, pl, plDraw,
+    L, players, fixtures, refs, clubs: d.CLUBS || [], sheets, injuries, noList: inj.ok ? {} : { note_injuries: C.injuryNote([LEAGUE_NAMES[code]]) }, pl, plDraw,
     shareMin: pl ? pl.shareMin : C.shareMinutes(players, ledger, fixtures),
     avgs: A.leagueAverages(refs), leagueRed: C.leagueRedRate(refs),
     derbies: A.derbySet(code), boost: A.DERBY_BOOST_FOR(code),

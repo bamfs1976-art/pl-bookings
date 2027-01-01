@@ -361,6 +361,18 @@ with tempfile.TemporaryDirectory() as _d:
         ok(0 <= _age.total_seconds() < 180, "the time on the injury list is not the time it was made")
     X.write_js(_p, "PL_CARDEVENTS", {}, "Test.")
     ok("_BUILT" not in _p.read_text(encoding="utf-8"), "a file nobody asked to date was dated")
+    # The harvest itself asks for the date: its own run, with the feed answered here.
+    from types import SimpleNamespace as _NS  # noqa: E402
+    _was = X.harvest_injuries, X.out_path
+    try:
+        X.harvest_injuries = lambda *a: [{"n": "A Player"}]
+        X.out_path = lambda L, name: Path(_d) / name
+        X.run_one("", "", X.leagues.get("PL"), "2026", ["injuries"],
+                  _NS(probe=False, probe_only=None, dry_run=False, limit=None, within_hours=72.0))
+    finally:
+        X.harvest_injuries, X.out_path = _was
+    ok("const PL_INJURIES_BUILT = " in (Path(_d) / "injuries.js").read_text(encoding="utf-8"),
+       "the harvest writes the injury list with no date")
 
 # ── the contract itself ──────────────────────────────────────────────────
 check("an empty response is a state, not a shape failure",

@@ -180,11 +180,18 @@
    * single-token name and a letter NFD cannot decompose — so both tiers run,
    * in this order, and neither is dropped as redundant.
    */
+  /* A page asks about the same few hundred names thousands of times, and folding one
+     is slow on a phone. Each is folded once and its keys are kept. */
+  const KEYS = new Map();
   function playerKeys(name) {
-    const flat = normName(foldLetters(String(name || '').toLowerCase()));
-    const parts = flat.split(' ').filter(Boolean);
-    if (!parts.length) return null;
-    return { full: parts.join(' '), initial: parts[0][0] + ' ' + parts[parts.length - 1] };
+    const raw = String(name || '');
+    let k = KEYS.get(raw);
+    if (k !== undefined) return k;
+    const parts = normName(foldLetters(raw.toLowerCase())).split(' ').filter(Boolean), last = parts[parts.length - 1];
+    k = parts.length ? { full: parts.join(' '), initial: parts[0][0] + ' ' + last, last, tight: parts.join('') } : null;
+    if (KEYS.size > 20000) KEYS.clear();
+    KEYS.set(raw, k);
+    return k;
   }
 
   /* One squad name for a published one, or null. UNIQUE OR NOTHING, the rule
@@ -237,9 +244,10 @@
 
      ONE ROW THAT FITS TWO MEN MARKS NEITHER. "M. Rodriguez" is two players at
      Alaves. `squad` is the club's names, and with it a row that also fits another
-     of them is nobody's. */
+     of them is nobody's, unless it is exactly one man's name. */
   function unavailable(name, club, list, fxId, squad) {
     if (!name || !Array.isArray(list) || !list.length) return null;
+    if (squad && club && fxId != null) return absentees(list, club, fxId, squad.includes(name) ? squad : squad.concat(name)).get(name) || null;
     let mine = list.filter((r) => r && (!club || r.c === club));
     if (fxId != null) mine = mine.filter((r) => r.fx === fxId);
     if (!mine.length) return null;
@@ -248,6 +256,65 @@
     if (squad && squad.some((n) => n !== name && matchSquadName(n, [hit]))) return null;
     return mine.find((r) => r.n === hit) || null;
   }
+
+  /* WHO IS ON THE LIST FOR ONE CLUB IN ONE MATCH: a Map from our name for him to
+   * his row. Worked out once a match, rows against men, and kept with the list. A
+   * page asks for it once for every man and every time it prices the match.
+   *
+   * It is the join above, with two additions:
+   *   - a row that is exactly one man's name is his, whoever else it might fit;
+   *   - a squad name of one word ("Moncayola") takes a row with that surname
+   *     ("J. Moncayola") when nobody else there has it and the row fits no one else. */
+  const ABSENT = new WeakMap();
+  function absentees(list, club, fxId, squad) {
+    let kept = ABSENT.get(list);
+    if (!kept || kept.size !== list.length || kept.ends[0] !== list[0] || kept.ends[1] !== list[list.length - 1]) {
+      const byMatch = new Map();
+      list.forEach((r) => {
+        if (!r) return;
+        const k = r.fx + '|' + r.c;
+        if (!byMatch.has(k)) byMatch.set(k, []);
+        byMatch.get(k).push(r);
+      });
+      ABSENT.set(list, kept = { size: list.length, ends: [list[0], list[list.length - 1]], byMatch, done: new Map() });
+    }
+    const mine = kept.byMatch.get(fxId + '|' + club);
+    if (!mine) return NOBODY;
+    const key = fxId + '|' + club, same = (a) => a.length === squad.length && a.every((n, i) => n === squad[i]);
+    const was = kept.done.get(key);
+    if (was && same(was.squad)) return was.out;
+    const names = squad.join('|');
+    const keyed = (list) => Array.from(new Set(list)).map((n) => ({ n, k: playerKeys(n) })).filter((x) => x.k);
+    if (!SQUADS.has(names)) {
+      if (SQUADS.size > 400) SQUADS.clear();
+      SQUADS.set(names, keyed(squad));
+    }
+    const men = SQUADS.get(names), out = new Map();
+    /* Every man each row fits, and how. */
+    const rows = keyed(mine.map((r) => r.n)).map((r) => {
+      const a = r.k, fits = [];
+      men.forEach((m) => {
+        const b = m.k, full = a.full === b.full, initial = a.initial === b.initial;
+        const loose = a.tight.startsWith(b.tight) || b.tight.startsWith(a.tight);
+        if (full || initial || loose) fits.push({ m, full, initial, loose });
+      });
+      return { n: r.n, k: a, fits, named: fits.filter((f) => f.full).length === 1 };
+    });
+    const only = (a) => (a.length === 1 ? a[0] : null);
+    const give = (m, r) => out.set(m.n, mine.find((x) => x.n === r.n));
+    new Set(rows.flatMap((r) => r.fits.map((f) => f.m))).forEach((m) => {
+      const his = rows.map((r) => ({ r, f: r.fits.find((f) => f.m === m) })).filter((x) => x.f);
+      const hit = only(his.filter((x) => x.f.full)) || only(his.filter((x) => x.f.initial)) || only(his.filter((x) => x.f.loose));
+      if (hit && (hit.r.named ? hit.f.full : hit.r.fits.length === 1)) give(m, hit.r);
+    });
+    rows.filter((r) => !r.fits.length && rows.every((o) => o === r || o.k.last !== r.k.last)).forEach((r) => {
+      const m = only(men.filter((x) => x.k.last === r.k.last));
+      if (m && m.k.full === r.k.last && !out.has(m.n)) give(m, r);
+    });
+    kept.done.set(key, { squad: squad.slice(), out });
+    return out;
+  }
+  const NOBODY = new Map(), SQUADS = new Map();
 
   /* THE INJURY LIST, WHEN IT IS FRESH ENOUGH TO PRICE WITH.
    * { rows, ok, why }: `rows` is the list, or an empty one when it is missing
@@ -278,25 +345,17 @@
       + '. The chances there do not allow for injuries and bans.';
   }
 
-  /* 'OUT', 'DOUBT' or null for each of `names` in ONE match. No match number, no
+  /* 'OUT', 'DOUBT' or null for each of `names` in ONE match. `squad` is every name at
+     the club, these among them, for telling two men apart. No match number, no
      marks: the list is a whole season of absences. */
   function matchMarks(names, club, list, fxId, squad) {
     if (fxId == null || !Array.isArray(list)) return names.map(() => null);
-    const mine = list.filter((r) => r && r.fx === fxId && r.c === club);
-    if (!mine.length) return names.map(() => null);
-    /* A page prices one match several times and matching names is slow on a phone, so
-       the answer is kept, under everything it was worked out from. */
-    const key = JSON.stringify([mine.map((r) => [r.n, r.type]), names, squad || 0]);
-    if (!MARKS_SEEN.has(key)) {
-      if (MARKS_SEEN.size > 400) MARKS_SEEN.clear();
-      MARKS_SEEN.set(key, names.map((n) => {
-        const lab = availabilityLabel(unavailable(n, club, mine, fxId, squad || names));
-        return lab && lab.text;
-      }));
-    }
-    return MARKS_SEEN.get(key).slice();
+    const gone = absentees(list, club, fxId, squad || names);
+    return names.map((n) => {
+      const lab = gone.size ? availabilityLabel(gone.get(n)) : null;
+      return lab && lab.text;
+    });
   }
-  const MARKS_SEEN = new Map();
 
   /* The words the feed uses, and what a reader should take from them. Kept as
      a lookup rather than a two-state flag because "out" and "a doubt" are
@@ -621,15 +680,11 @@
   }
 
   function joinLooksRight(vendoredName, feedName) {
-    const a = normName(foldLetters(String(vendoredName || '').toLowerCase()));
-    const b = normName(foldLetters(String(feedName || '').toLowerCase()));
-    if (!a || !b) return false;
-    if (a === b) return true;
+    const a = playerKeys(vendoredName), b = playerKeys(feedName);
     /* A prefix match either way absorbs "Bruno G." against "Bruno Guimarães".
        It must stay a PREFIX: a substring match would pair "Rice" with
        "Maurice", and a renumbering by one is exactly what this guards. */
-    const as = a.replace(/ /g, ''), bs = b.replace(/ /g, '');
-    return as.startsWith(bs) || bs.startsWith(as);
+    return !!(a && b) && (a.tight.startsWith(b.tight) || b.tight.startsWith(a.tight));
   }
 
   /* ---- name normalisation ----

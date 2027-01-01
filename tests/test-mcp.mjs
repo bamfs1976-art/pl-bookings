@@ -59,6 +59,22 @@ await t('accas: finds the repository root from a nested folder (bundled into a f
   assert.equal(A.findRoot(join(root, 'netlify', 'functions')), root);
   assert.equal(A.findRoot(join(root, 'scripts')), root);
 });
+/* Two months on the lists are too old to use, and every answer has to say so. */
+await t('desk: every answer says when there is no list of who is out', async () => {
+  const now = Date.now, later = now() + 60 * 864e5;
+  try {
+    Date.now = () => later;
+    const Old = await import('../netlify/lib/desk.mjs?old-list');
+    for (const code of ['PL', 'LL']) {
+      const fx = Old._fixtures(code).filter((f) => Old._openFx(f)).sort((a, b) => String(a.d).localeCompare(String(b.d)))[0];
+      const picks = Old.roundPicks(code, { matchday: fx ? fx.r : 38 });
+      assert.match(picks.note_injuries || '', /up-to-date list of who is out/, `${code}: round picks`);
+      if (!fx || !picks.picks.length) continue;
+      assert.match(Old.fixtureBoard(fx.h, code).note_injuries || '', /up-to-date list/, `${code}: a match`);
+      const top = picks.picks[0]; assert.match(Old.playerCheck(top.player, code).note_injuries || '', /up-to-date list/, `${code}: a player`);
+    }
+  } finally { Date.now = now; }
+});
 await t('desk: leagueCode maps "la liga" to LL and "xyz" to null', () => {
   assert.equal(D.leagueCode('la liga'), 'LL');
   assert.equal(D.leagueCode('Premier League'), 'PL');
@@ -432,10 +448,13 @@ for (const code of ['PL', 'EFLC', 'LL', 'SA']) {
   });
 }
 await t('availability: one feed row that fits two squad players drops neither', () => {
-  const squad = [{ n: 'J. Silva', c: 'X' }, { n: 'João Silva', c: 'X' }];
+  const squad = [{ n: 'Jorge Silva', c: 'X' }, { n: 'João Silva', c: 'X' }];
   const rows = [{ c: 'X', n: 'J. Silva', type: 'Missing Fixture', reason: 'Injury', fx: 1 }];
   for (const p of squad) assert.equal(D._availability(squad, rows, 1, p), null, p.n);
   assert.equal(D._availability(squad.slice(0, 1), rows, 1, squad[0]).status, 'OUT');
+  /* Exactly one man's name is his row, and the other man's still not. */
+  const two = [{ n: 'J. Silva', c: 'X' }, { n: 'João Silva', c: 'X' }];
+  assert.equal(D._availability(two, rows, 1, two[0]).status, 'OUT'); assert.equal(D._availability(two, rows, 1, two[1]), null);
 });
 
 /* ---- final-review findings ---- */
