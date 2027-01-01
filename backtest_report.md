@@ -4,7 +4,7 @@
      of this file is that every number in it came out of a real run. -->
 
 **Premier League** · 4314 out-of-sample predictions over 18 rounds
-· source `data/match_history.json` · generated 2026-12-31T12:14:06.630Z
+· source `data/match_history.json` · generated 2027-01-01T12:43:19.468Z
 
 ## Headline
 
@@ -13,8 +13,8 @@ The refit **beats** the naive base rate.
 | model | Brier | log loss |
 |---|---|---|
 | base | 0.1157 | 0.3932 |
-| prior | 0.1143 | 0.3866 |
-| fit | 0.1146 | 0.3884 |
+| prior | 0.1143 | 0.3867 |
+| fit | 0.1147 | 0.3885 |
 
 Lower is better. `base` is the league base rate for every player — the naive
 baseline the model has to beat to justify itself. `prior` is the shipped
@@ -23,8 +23,8 @@ is what a live model would have known at the time.
 
 ## Is the difference real?
 
-- fit vs base: **BEATS** — mean Brier difference -0.00109 ± 0.00060 (2 s.e.)
-- fit vs prior: **is WORSE than** — mean Brier difference 0.00033 ± 0.00027 (2 s.e.)
+- fit vs base: **BEATS** — mean Brier difference -0.00107 ± 0.00059 (2 s.e.)
+- fit vs prior: **is WORSE than** — mean Brier difference 0.00035 ± 0.00027 (2 s.e.)
 
 The predictions are paired — same rows, same order — so the difference in
 squared error has a standard error of its own, and an interval spanning zero
@@ -39,9 +39,9 @@ score suggests.
 
 | predicted band | n | mean predicted | actual | gap |
 |---|---:|---:|---:|---:|
-| 0–10% | 638 | 6.5% | 7.4% | +0.9pp |
-| 10–20% | 3631 | 13.8% | 14.3% | +0.4pp |
-| 20–30% | 45 | 21.8% | 24.4% | +2.7pp |
+| 0–10% | 637 | 6.5% | 7.4% | +0.9pp |
+| 10–20% | 3638 | 13.8% | 14.3% | +0.5pp |
+| 20–30% | 39 | 21.9% | 23.1% | +1.2pp |
 | 30–40% | 0 | — | — | — |
 | 40–50% | 0 | — | — | — |
 | 50–60% | 0 | — | — | — |
