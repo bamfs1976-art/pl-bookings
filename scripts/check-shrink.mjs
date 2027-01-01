@@ -57,7 +57,7 @@ assert.match(read('assets/pricing.js'), /var SHRINK_MATCHES = C\.SHRINK_MATCHES;
 assert.ok(!/SHRINK_MATCHES\s*=\s*\d/.test(read('today.html') + read('scripts/accas.mjs') + read('assets/pricing.js')), 'a shared page or the record sets its own smoothing strength');
 const A = await import(join(root, 'scripts', 'accas.mjs'));
 assert.equal(A.SHRINK_MATCHES, C.SHRINK_MATCHES, 'scripts/accas.mjs smooths with a different strength');
-assert.equal(A.modelVersion('LL'), `page-${C.CARD_CONVERSION}/k${C.SHRINK_MATCHES}`,
+assert.equal(A.modelVersion('LL'), `play-${C.CARD_CONVERSION}/k${C.SHRINK_MATCHES}`,
   'the record must name both the conversion and the strength, or old and new forecasts pool');
 
 console.log(`check-shrink OK: one strength (${C.SHRINK_MATCHES} matches) across core, ${checked} declarations, `

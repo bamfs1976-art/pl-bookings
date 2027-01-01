@@ -81,6 +81,11 @@
             : typeof EFLC_INJURIES !== 'undefined' ? EFLC_INJURIES
             : typeof LALIGA_INJURIES !== 'undefined' ? LALIGA_INJURIES
             : typeof SERIEA_INJURIES !== 'undefined' ? SERIEA_INJURIES : null,
+    // When that list was made. Prices use it, so a page has to know its age.
+    injuriesBuilt: typeof PL_INJURIES_BUILT !== 'undefined' ? PL_INJURIES_BUILT
+            : typeof EFLC_INJURIES_BUILT !== 'undefined' ? EFLC_INJURIES_BUILT
+            : typeof LALIGA_INJURIES_BUILT !== 'undefined' ? LALIGA_INJURIES_BUILT
+            : typeof SERIEA_INJURIES_BUILT !== 'undefined' ? SERIEA_INJURIES_BUILT : null,
     players: typeof PL_PLAYERS !== 'undefined' ? PL_PLAYERS
            : typeof EFLC_PLAYERS !== 'undefined' ? EFLC_PLAYERS
            : typeof LALIGA_PLAYERS !== 'undefined' ? LALIGA_PLAYERS

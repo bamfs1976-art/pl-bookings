@@ -26,6 +26,7 @@ const ALIASES = {
   ll: 'LL', laliga: 'LL', 'la liga': 'LL', spain: 'LL', primera: 'LL',
   sa: 'SA', seriea: 'SA', 'serie a': 'SA', italy: 'SA',
 };
+const LEAGUE_NAMES = { PL: 'Premier League', EFLC: 'Championship', LL: 'La Liga', SA: 'Serie A' };
 /* Words people use for clubs that the data spells otherwise. An empty string
    drops the word. Whole phrases the data spells differently are mapped first. */
 const WORD_ALIASES = { utd: 'united', spurs: 'tottenham', wolves: 'wolverhampton', forest: 'nottingham', atleti: 'atletico', barca: 'barcelona', fc: '', afc: '' };
@@ -72,8 +73,9 @@ function league(code) {
   if (!L) throw new Error(`The ${code} data could not be read.`);
   const v = {
     L, players: L.players, fixtures: L.fixtures, refs: L.refs, clubs: L.clubs, sheets: A.SHEETS,
-    /* No file is an empty list: nobody is dropped on a guess. */
-    injuries: L.injuries || [], pl: L.pl || null,
+    /* The season's absences, one row per man per match he missed. No file, or an old
+       one, is an empty list: nobody is marked on a guess, and the answers say so. */
+    injuries: L.injuries, noList: L.injuryList.ok ? {} : { note_injuries: C.injuryNote([LEAGUE_NAMES[code]]) }, pl: L.pl || null,
     plDraw: L.pl && L.fxstats ? C.drawTable(L.fixtures, L.fxstats) : null,
     avgs: C.leagueRates(L.refs), leagueRed: C.leagueRedRate(L.refs),
   };
@@ -114,6 +116,8 @@ export const _price = sidePrice;
 /* The Premier League's full-match chance, under its own name. The other leagues'
    rows have none. */
 const fullMatch = (row) => (row && row.full != null ? { prob_full_match: r4(row.full) } : {});
+/* The chance he plays at all. A team sheet settles it, so then there is none. */
+const chancePlays = (row) => (row && row.plays != null && row.role === undefined ? { chance_plays: r4(row.plays) } : {});
 export function _sidePrice(code, fixtureId, club, useXi = true) {
   const g = league(code);
   return sidePrice(g, g.fixtures.find((f) => f.id === fixtureId), club, useXi);
@@ -143,17 +147,15 @@ export function _starting(roles, name) {
    The pages show an OUT or DOUBT chip beside the price and leave the choice to
    the reader. A pick list handed to an assistant has no chip to see, so here a
    man the feed says is OUT leaves the lists and gets no price of his own. A
-   DOUBT stays, flagged. Nobody else's price moves, and neither do the match
-   totals: those still count his season minutes, and the answer says so.
+   DOUBT stays, flagged, at a lower chance. The totals allow for both: the minutes
+   those men leave go to their team-mates (PLDCore.playingShares).
 
    The join is PLDCore.unavailable, this fixture's rows only. ONE ROW THAT FITS
    TWO SQUAD PLAYERS DROPS NEITHER: a chip on the wrong man is a nuisance, but
    dropping the wrong man hides a real price. */
 export function _availability(squad, rows, fxId, p) {
-  const rec = C.unavailable(p.n, p.c, rows, fxId);
+  const rec = C.unavailable(p.n, p.c, rows, fxId, squad.filter((x) => x.c === p.c).map((x) => x.n));
   if (!rec) return null;
-  const same = squad.filter((x) => x.c === p.c && C.unavailable(x.n, x.c, rows, fxId) === rec);
-  if (same.length > 1) return null;
   return { status: C.availabilityLabel(rec).out ? 'OUT' : 'DOUBT', reason: rec.reason || null };
 }
 /* A confirmed team sheet is newer than the feed: if he is named, he is fit. */
@@ -235,6 +237,7 @@ export function roundPicks(code, { matchday, limit = 10 } = {}) {
       out: outBy.get(f.id), availability_listed: availabilityListed(g, f) })),
     picks: picks.slice(0, Math.max(1, Math.min(50, n))),
   };
+  Object.assign(out, g.noList);
   if (!picks.length) out.note = asked ? `No unplayed fixtures in matchday ${md}.` : 'No unplayed fixtures found.';
   return out;
 }
@@ -294,10 +297,10 @@ export function playerCheck(name, code) {
   if (g.pl) {
     const sim = g.pl.simFor(fx.h, fx.a);
     inputs = {
-      engine: 'Premier League page model (assets/plmodel.js): season base price, then referee, derby, venue, game state, opponent and ban terms on the odds scale, then his share of the match',
+      engine: 'Premier League page model (assets/plmodel.js): season base price, then referee, derby, venue, game state, opponent and ban terms on the odds scale, then his chance of playing and his share of the match if he does',
       minutes: p.min, yellows: p.yc,
       ...counted,
-      minutes_weight: row && row.full > 0 ? r4(row.prob / row.full) : null,
+      minutes_weight: row && row.full > 0 ? r4(row.prob / row.full) : null, ...chancePlays(row),
       base_prob: row ? r4(g.pl.pModelBase(p)) : null,
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,
       derby: ctx.derby, derby_factor: ctx.derby ? 1.08 : 1,
@@ -307,9 +310,9 @@ export function playerCheck(name, code) {
     };
   } else {
     inputs = {
-      engine: sp.xi ? 'season rate shrunk to his position, over the confirmed XI\'s minutes' : 'season rate shrunk to his position, over his expected minutes',
+      engine: sp.xi ? 'season rate shrunk to his position, over the confirmed XI\'s minutes' : 'season rate shrunk to his position, over his minutes if he plays, times his chance of playing',
       minutes: from.mins, yellows: from.yc, ...counted, y90_shrunk: from.y90 == null ? null : r4(from.y90),
-      minutes_weight: row ? r4(row.weight) : null,
+      minutes_weight: row ? r4(row.weight) : null, ...chancePlays(row),
       referee: fx.ref || null, ref_factor: r4(ctx.rf), ref_carded: !!ctx.ref,
       derby: ctx.derby, derby_boost: ctx.derby ? 1.08 : 1,
       opponent_magnet: r4(magnet), ban_factor: C.banRiskFactor(p.lyc, fx.r, pick.lc),
@@ -327,7 +330,7 @@ export function playerCheck(name, code) {
     fixture: fixtureLabel(fx), fixture_id: fx.id, kickoff: fx.d, matchday: fx.r,
     prob: rated ? r4(prob) : null, ...(rated ? fullMatch(row) : {}), fair_odds: rated && prob > 0 ? fair(prob) : null, priced_odds: rated && prob > 0 ? priced(prob) : null,
     inputs,
-    ...lineup(g, fx, p.c, p.n), availability: avail,
+    ...lineup(g, fx, p.c, p.n), availability: avail, ...g.noList,
   };
 }
 
@@ -378,9 +381,10 @@ export function fixtureBoard(query, code) {
       p_points_over_35_5: r4(bp.over[35.5]), p_points_over_45_5: r4(bp.over[45.5]), p_points_over_55_5: r4(bp.over[55.5]),
       top_home: top(hp.playing, fx.h), top_away: top(ap.playing, fx.a),
       out, availability_listed: availabilityListed(g, fx),
-      ...(out.length ? { note_out: 'Players listed in out are left off the top risks. The match totals still include them at their season minutes until the team sheets are confirmed.' } : {}),
+      ...(out.length ? { note_out: 'Players listed in out are left off the top risks. The match totals give most of their minutes to their team-mates until the team sheets are confirmed.' } : {}),
+      ...g.noList,
       ...(unlisted ? { starters_not_listed: unlisted, note_lineup: 'A starter who is not in our list counts in the match totals at an average chance, or a goalkeeper\'s if he is the goalkeeper. Players that team sheet does not name are left off the top risks.' } : {}),
-      priced_off: hs.xi ? 'confirmed team sheets' : 'season minutes (no confirmed team sheets yet)',
+      priced_off: hs.xi ? 'confirmed team sheets' : 'season minutes and the injury list (no confirmed team sheets yet)',
     };
   }
   throw new Error(`No unplayed fixture found for "${query}". Use a club name or its three-letter code.`);

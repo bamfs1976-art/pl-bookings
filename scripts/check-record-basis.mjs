@@ -67,7 +67,19 @@ const stats = (code) => Object.fromEntries(past(code).map((f, i) => [f.id, { [f.
 const put = (f, s) => writeFileSync(join(box, 'data', f), s);
 const MODEL = { shrink: { ycMean: { DF: 0.2, MF: 0.22, FW: 0.12, GK: 0.05 }, ycLeague: 0.18, foulMean: {}, foulLeague: 1.1, strengthMatches: 6 }, nbFouls: { dispersion: 4 } };
 put('model.js', `const CARD_MODEL = ${JSON.stringify(MODEL)};\nif (typeof window !== "undefined") window.CARD_MODEL = CARD_MODEL;\n`);
-function lay({ sheets = null, list = {}, out = true, players = {} } = {}) {
+/* `age` is how many hours old the list of who is out is when the job runs: null for a
+   list with no time on it, and 'none' for no file at all. `marks` can change who is on it. */
+let NOW = T0, AGE = 3;
+const lists = new Map();
+function date(now) {
+  NOW = now;
+  for (const [file, [k, text]] of lists) {
+    const t = typeof AGE !== 'number' ? '' : `const ${k}_INJURIES_BUILT = ${JSON.stringify(new Date(now - AGE * H).toISOString())};\n`;
+    if (AGE === 'none') rmSync(join(box, 'data', file), { force: true }); else put(file, text + t);
+  }
+}
+function lay({ sheets = null, list = {}, out = true, players = {}, age = 3, marks = [[OUT, 'Missing Fixture'], [DOUBT, 'Questionable']] } = {}) {
+  AGE = age;
   for (const [code, [file, k]] of Object.entries(CODES)) {
     const men = players[code] || squad(code), fx = list[code] || fixtures(code), clubs = clubsOf(code);
     const old = past(code);
@@ -75,11 +87,12 @@ function lay({ sheets = null, list = {}, out = true, players = {} } = {}) {
     put(`${file}_fixtures.js`, `const ${k}_FIXTURES = ${JSON.stringify([...old, ...fx])};\n`);
     put(`${file}_fxstats.js`, `const ${k}_FXSTATS = ${JSON.stringify(stats(code))};\n`);
     put(`${file}_bookings.js`, `const ${k}_BOOKINGS = ${JSON.stringify({ season: SEASON, rounds: 29, players: [], form: {}, apps: [] })};\n`);
-    put(`${file}_injuries.js`, `const ${k}_INJURIES = ${JSON.stringify(!out ? [] : fx.flatMap((f) => [f.h, f.a].flatMap((c) => [
-      { c, n: name(c, OUT), type: 'Missing Fixture', reason: 'Knee Injury', fx: f.id }, { c, n: name(c, DOUBT), type: 'Questionable', reason: 'Knock', fx: f.id }])))};\n`);
+    lists.set(`${file}_injuries.js`, [k, `const ${k}_INJURIES = ${JSON.stringify(!out ? [] : fx.flatMap((f) => [f.h, f.a].flatMap((c) => marks.map(([i, type]) => (
+      { c, n: name(c, i), type, reason: 'Knock', fx: f.id })))))};\n`]);
   }
   if (sheets) put('lineups.js', `var __LINEUP_SHEETS = ${JSON.stringify(sheets)};\nif (typeof window !== "undefined") window.LINEUP_SHEETS = __LINEUP_SHEETS;\n`);
   else rmSync(join(box, 'data', 'lineups.js'), { force: true });
+  date(NOW);
 }
 
 /* ---- the made-up clock, record and results feed ------------------------------- */
@@ -114,7 +127,7 @@ const DB = join(box, 'db.json'), TABLES = ['plb_accas', 'plb_acca_legs', 'plb_ca
 const set = (d = {}) => writeFileSync(DB, JSON.stringify({ ...Object.fromEntries(TABLES.map((t) => [t, []])), results: {}, ...d }));
 const db = () => JSON.parse(readFileSync(DB, 'utf8'));
 function run(cmds, now, FAIL = '') {
-  let out = '';
+  let out = ''; date(now);
   for (const c of cmds) {
     const r = spawnSync(process.execPath, ['--import', join(box, 'net.mjs'), join(box, 'scripts', 'accas.mjs'), c], { encoding: 'utf8',
       env: { PATH: process.env.PATH, BOX_DB: DB, BOX_NOW: String(now), FAIL, SUPABASE_URL: 'https://record.test', SUPABASE_SERVICE_ROLE_KEY: 'x', API_FOOTBALL_KEY: 'x' } });
@@ -133,7 +146,7 @@ const someSheets = Object.fromEntries(Object.keys(CODES).map((code) => { const f
 let compared = 0;
 for (const [why, sheets] of [['no team sheets', null], ['team sheets in for some', someSheets]]) {
   lay({ sheets }); set(); run(JOB, T0 - 2 * H);
-  const d = db(), page = pagePrices(box);
+  const d = db(), page = pagePrices(box, NOW);
   assert.equal(page.leagues.length, 4, 'the page has lost a made-up league');
   assert.deepEqual(differences(page, saved(d)), [], `${why}: a number was saved that the page does not show`);
   for (const code of Object.keys(CODES)) {
@@ -158,6 +171,58 @@ for (const [why, sheets] of [['no team sheets', null], ['team sheets in for some
   assert.ok(derby.derby && plain === 4, 'the derbies are not marked');
 }
 ok(`every number saved is the page's, in four leagues, with and without team sheets (${compared} rows)`);
+
+/* WHO IS OUT. The marks are in the price, so the record has to read the same list as the
+   page and think it the same age. A list that is missing or too old gives no marks on
+   either side: the match is saved as the page then shows it, and does not wait. */
+{
+  const at = T0 - 2 * H, got = {};
+  for (const [why, age] of [['fresh', 3], ['old', 49], ['no time on it', null], ['missing', 'none']]) for (const [s, sheets] of [['', null], [', team sheets', someSheets]]) {
+    lay({ age, sheets }); set(); const said = run(JOB, at); const d = got[why + s] = db(), page = pagePrices(box, NOW);
+    assert.deepEqual(differences(page, saved(d)), [], `a list that is ${why}${s}: saved and page differ`);
+    assert.ok(page.leagues.every((l) => l.injuryList.ok === (why === 'fresh')), `a list that is ${why}: the page has it the other way`);
+    assert.deepEqual([d.plb_match_predictions.length, d.plb_card_predictions.length], [16, 256], `a list that is ${why}${s}: a match waited`);
+    assert.equal((said.match(/without OUT and DOUBT marks/g) || []).length, why === 'fresh' ? 0 : 8, `a list that is ${why}: the job does not say so`);
+    for (const l of page.leagues) for (const fx of l.fixtures.filter((f) => f.r === 30)) {
+      const rows = Array.from(page.price(l, fx).home.all), mark = (k) => rows.find((r) => r.p.n === name(fx.h, k)).mark || null;
+      const named = !!(sheets && sheets[fx.id]);
+      assert.deepEqual([mark(OUT), mark(DOUBT)], why === 'fresh' && !named ? ['OUT', 'DOUBT'] : [null, null], `a list that is ${why}${s}: ${l.code} ${fx.h} has the wrong marks in its price`);
+    }
+  }
+  const row = (d, k, t = 'plb_card_predictions') => d[t].filter((r) => r.player === name(r.club, k));
+  assert.ok(row(got.fresh, DOUBT).length > 0 && row(got.fresh, DOUBT).every((r) => r.prob < row(got.old, DOUBT).find((x) => x.fixture_id === r.fixture_id && x.club === r.club).prob), 'a doubt is saved at the chance of a fit man');
+  assert.deepEqual([row(got.fresh, OUT).length, row(got.old, OUT).length], [0, 32], 'the made-up list does not show who is out');
+  assert.ok(got.fresh.plb_match_predictions.every((r, i) => r.exp_cards !== got.old.plb_match_predictions[i].exp_cards), 'the marks do not reach the match totals');
+  for (const s of ['', ', team sheets']) for (const why of ['no time on it', 'missing']) assert.deepEqual(got[why + s], got['old' + s], `a list that is ${why}${s} is not treated as an old one`);
+
+  /* SAVED WITH THE MARKS KNOWN THEN, and never revised: the doubt is ruled out, the man
+     who was out is fit, another is hurt, and nothing saved moves. */
+  lay(); set(); run(JOB, T0 - 30 * H); const first = db();
+  assert.ok(first.plb_match_predictions.length === 16 && first.plb_acca_legs.length > 0);
+  const news = { marks: [[DOUBT, 'Missing Fixture'], [4, 'Missing Fixture']] };
+  for (const age of [3, 49, 'none']) { lay({ ...news, age }); run(JOB, T0 - 5 * H); assert.deepEqual(db(), first, 'a saved price was revised when the list of who is out changed'); }
+  lay(news); date(T0 - 5 * H); assert.ok(differences(pagePrices(box, NOW), saved(first)).length > 50, 'the news does not change the page, so this proves nothing');
+
+  /* THE SLIPS. One picked now has the match card's own chances. Once the news moves the
+     match card, or when it was picked on the older method, it keeps its own and says so. */
+  const ctx = { console, PLDCore: C }; ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
+  for (const f of ['accas', 'share']) vm.runInContext(readFileSync(join(root, 'assets', `${f}.js`), 'utf8'), ctx);
+  const pageAt = (o) => { lay(o); date(T0 - 30 * H); return pagePrices(box, NOW); }, then = pageAt(), after = pageAt(news);
+  const card = (pg, leg) => { const l = pg.leagues.find((x) => x.code === leg.league), fx = l.fixtures.find((f) => f.id === leg.fixture_id); return Array.from(pg.price(l, fx)[leg.club === fx.h ? 'home' : 'away'].all).find((r) => r.p.n === leg.player); };
+  let moved = 0;
+  for (const a of first.plb_accas) {
+    const legs = first.plb_acca_legs.filter((l) => l.acca_id === a.id), pic = ctx.PLDShare.accaRowSpec(a, legs, {});
+    assert.match(pic.chance, /as saved when picked/, 'a slip does not say its chances are as saved');
+    legs.forEach((l, i) => {
+      assert.ok(Math.abs(pic.legs[i].prob - card(then, l).prob) <= 0.00005 + 1e-9, `${a.id}: ${l.player} was picked at a chance the match card did not have`);
+      moved += Math.abs(pic.legs[i].prob - card(after, l).prob) > 0.0005;
+    });
+    const old = ctx.PLDShare.accaRowSpec(a, legs.map((l) => ({ ...l, prob: 0.4321, model_version: C.olderRecordVersion(l.league) })), { older: true });
+    assert.ok(old.legs.every((l) => l.prob === 0.4321) && /as saved when picked/.test(old.chance) && /Older method/.test(old.subtitle), 'an old slip has lost its chances or its label');
+  }
+  assert.ok(moved > 0, 'the news moves no leg, so this does not show that a slip keeps its chances');
+}
+ok('the marks in a saved price are the ones on the page then, an old or missing list gives none, and no saved price is revised');
 
 /* ONE SUM, IN ONE PLACE. How a side's cards are shared out can change, and the
    record must follow without a line of its own moving. So the shared price is
@@ -184,7 +249,7 @@ ok(`every number saved is the page's, in four leagues, with and without team she
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 `);
   set(); run(JOB, T0 - 2 * H); const d = db();
-  assert.deepEqual(differences(pagePrices(box), saved(d)), [], 'the shared price changed and the record did not follow the page');
+  assert.deepEqual(differences(pagePrices(box, NOW), saved(d)), [], 'the shared price changed and the record did not follow the page');
   for (const [t, k] of [['plb_card_predictions', 'prob'], ['plb_match_predictions', 'exp_cards'], ['plb_match_predictions', 'exp_points'], ['plb_acca_legs', 'prob']]) {
     assert.ok(d[t].length === was[t].length && d[t].every((r, i) => r[k] !== was[t][i][k]), `${t}.${k} is not taken from the shared price`);
   }
@@ -205,7 +270,7 @@ ok('a change to the shared price of a side reaches every number saved');
     assert.deepEqual(has(late, t), [0, 1, 2, 3], `${t}: eighteen hours out, the rest are saved without one`);
     assert.deepEqual(late[t].slice(0, d[t].length), d[t], `${t}: what was saved first has moved`);
   }
-  assert.deepEqual(differences(pagePrices(box), saved(late)), []);
+  assert.deepEqual(differences(pagePrices(box, NOW), saved(late)), []);
   /* Named an hour later, and a player falls out: the match was saved, and stays. */
   lay(); run(JOB, T0 - 17 * H); assert.deepEqual(db(), late, 'a match already saved was added to');
   set(); run(JOB, T0 + H); d = db();

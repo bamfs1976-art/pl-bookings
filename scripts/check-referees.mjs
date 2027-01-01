@@ -394,12 +394,12 @@ const accas = readFileSync(join(root, 'scripts', 'accas.mjs'), 'utf8');
   assert.ok(/const modelVersion = C\.recordVersion;/.test(accas) && /const v = RECORD_BASIS \+ '-' \+ CARD_CONVERSION \+ '\/k' \+ SHRINK_MATCHES;/.test(core),
     'the model version is hard-coded rather than derived from the card conversion and ' +
     'SHRINK_MATCHES, so retuning either would not bump it and the two models would pool');
-  assert.equal(A.modelVersion('LL'), `page-full90/k${A.SHRINK_MATCHES}`);
+  assert.equal(A.modelVersion('LL'), `play-full90/k${A.SHRINK_MATCHES}`);
   /* The Premier League's history rate carries its own stamp, derived from
      HISTORY_K, so its record cannot pool with the forecasts made before it. */
   assert.ok(/code === 'PL' \? v \+ '\/hist' \+ HISTORY_K : v/.test(core),
     'the Premier League history rate is not stamped on its forecasts');
-  assert.equal(A.modelVersion('PL'), `page-full90/k${A.SHRINK_MATCHES}/hist25`);
+  assert.equal(A.modelVersion('PL'), `play-full90/k${A.SHRINK_MATCHES}/hist25`);
   for (const code of ['EFLC', 'SA']) assert.equal(A.modelVersion(code), A.modelVersion('LL'));
 }
 
@@ -779,7 +779,7 @@ assert.ok(/plb_card_predictions/.test(calib) && !/rest\/v1\/plb_predictions/.tes
     const players = [dh, da, 'ZZZ'].flatMap((c) => Array.from({ length: 14 }, (_, i) =>
       ({ n: `${c} ${i}`, c, p: 'MF', min: 900 - 40 * i, _y90: 0.1 + 0.02 * i })));
     const desk = readFileSync(join(root, file), 'utf8');
-    const dc = { C, PLAYERS: players, shareMin: (p) => p.min, FIXTURES: [], REFLIST: refs, XI_SHEETS: null, DRAW_CACHE: {},
+    const dc = { C, INJURIES: { rows: [], ok: true }, PLAYERS: players, shareMin: (p) => p.min, FIXTURES: [], REFLIST: refs, XI_SHEETS: null, DRAW_CACHE: {},
       refFor: (fx) => ({ ref: refs.find((r) => r.n === fx.ref) || null, appointed: !!fx.ref }) };
     vm.createContext(dc);
     vm.runInContext([line(desk, 'var LEAGUE = C.leagueRates(', file), line(desk, 'var DERBY_BOOST =', file),

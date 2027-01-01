@@ -188,7 +188,7 @@ const same = (got, want, who) => {
 };
 
 for (const [page, L] of [['eflc.html', 0], ['laliga.html', 0], ['seriea.html', 0], ['today.html', 1]]) {
-  const box = { C, PLAYERS: LEAGUE, shareMin: (p) => p.min, XI_SHEETS: SHEET, L: { players: LEAGUE } };
+  const box = { C, INJURIES: { rows: [], ok: true }, PLAYERS: LEAGUE, shareMin: (p) => p.min, XI_SHEETS: SHEET, L: { players: LEAGUE } };
   vm.createContext(box);
   vm.runInContext(lift(page, 'rolesFor') + ';' + lift(page, 'sideProbs'), box);
   const side = vm.runInContext(L ? "sideProbs(L, 'AAA', 1, rolesFor(L, { id: 7 }, 'AAA'), 1)"
@@ -199,10 +199,10 @@ for (const [page, L] of [['eflc.html', 0], ['laliga.html', 0], ['seriea.html', 0
 const plWant = SQUAD.map((p, i) => p.prob * W[i]);
 {
   const box = { PLDCore: C, PL_PLAYERS: [...LEAGUE, ...SQUAD.map((p) => ({ ...p, c: 'BBB' }))], window: {},
-    XI_SHEETS: { 7: { AAA: SHEET[7].AAA, BBB: SHEET[7].AAA } } };
+    plShareMin: (p) => p.min, PL_INJ: { rows: [] }, XI_SHEETS: { 7: { AAA: SHEET[7].AAA, BBB: SHEET[7].AAA } } };
   box.gwCandidates = () => box.PL_PLAYERS.map((p) => ({ p, prob: p.prob }));
   vm.createContext(box);
-  vm.runInContext(lift('index.html', 'rolesFor') + ';' + lift('index.html', 'plBoardSides'), box);
+  vm.runInContext(['rolesFor', 'plOwn', 'plMarks', 'plBoardSides'].map((n) => lift('index.html', n)).join(';'), box);
   const s = vm.runInContext("plBoardSides('AAA', 'BBB', null, false, 7)", box);
   same(s.hp, plWant, 'index.html home');
   same(s.ap, plWant, 'index.html away');
@@ -215,14 +215,14 @@ ok('all five pages price the side the same way');
   const OLD = { ...C };
   for (const f of ['unknownStarters', 'fillUnknownStarter', 'unlistedStarter', 'lineupStatus']) delete OLD[f];
   for (const page of ['eflc.html', 'laliga.html', 'seriea.html', 'today.html', 'index.html']) {
-    const box = { C: OLD, PLDCore: OLD, PLAYERS: SQUAD, PL_PLAYERS: SQUAD, shareMin: (p) => p.min, XI_SHEETS: SHEET, L: { players: SQUAD } };
+    const box = { C: OLD, PLDCore: OLD, INJURIES: { rows: [], ok: true }, PLAYERS: SQUAD, PL_PLAYERS: SQUAD, shareMin: (p) => p.min, XI_SHEETS: SHEET, L: { players: SQUAD } };
     vm.createContext(box);
     vm.runInContext(lift(page, 'rolesFor'), box);
     const call = { 'today.html': "rolesFor(L, { id: 7 }, 'AAA')", 'index.html': "rolesFor(7, 'AAA')" }[page] || "rolesFor({ id: 7 }, 'AAA')";
     assert.equal(vm.runInContext(call, box), null, `${page} uses a sheet its core.js cannot price`);
     if (page === 'index.html') continue;
     vm.runInContext(lift(page, 'sideProbs'), box);
-    assert.equal(vm.runInContext(page === 'today.html' ? "sideProbs(L, 'AAA', 1, null, 1)" : "sideProbs('AAA', 1, null, 1)", box).ps.length, 12);
+    assert.equal(vm.runInContext(page === 'today.html' ? "sideProbs(L, 'AAA', 1, null, 1)" : "sideProbs('AAA', 1, null, 1)", box).ps.length, 13, 'nobody is sure to play, so twelve men cannot fill eleven places: a part of a match is left for somebody else');
   }
 }
 ok('a page beside an older core.js still prices');
@@ -235,9 +235,9 @@ let plGot;
   const src = read('assets/plmodel.js');
   const body = src.match(/var side = function \(c, r\) \{[\s\S]*?\n {6}\};/);
   assert.ok(body, 'plmodel.board has no side()');
-  const box = { C, PLAYERS: LEAGUE, cands: SQUAD.map((p) => ({ p, prob: p.prob })), UNK };
+  const box = { C, INJURIES: null, fxId: 7, squadOf: () => [], shareMin: (p) => p.min, PLAYERS: LEAGUE, cands: SQUAD.map((p) => ({ p, prob: p.prob })), UNK };
   vm.createContext(box);
-  same(plGot = vm.runInContext(`${body[0]} side('AAA', UNK)`, box), plWant, 'plmodel.js');
+  same(plGot = vm.runInContext(`${body[0]} side('AAA', UNK).ps`, box), plWant, 'plmodel.js');
 }
 {
   const { _price, _starting } = await import('../netlify/lib/desk.mjs'), A = await import('./accas.mjs');

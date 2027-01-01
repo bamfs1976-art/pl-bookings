@@ -136,7 +136,7 @@ const PRICING = make(C, globalThis.PLModel, SHEETS);
 
 /* One league's files, put together as the page puts them together (readFrames in
    today.html), and made ready to price. Null when it has no players or matches. */
-function loadLeague(league) {
+function loadLeague(league, now = Date.now()) {
   const d = loadConsts(league.data, [league.players, 'REFS', 'CLUBS']);
   const base = league.data.replace('_data.js', ''), name = league.players.replace('_PLAYERS', '');
   const L = {
@@ -144,7 +144,7 @@ function loadLeague(league) {
     fixtures: loadConsts(league.fixtures, [league.fx])[league.fx] || [],
     fxstats: optional(league.stats, league.st),
     bookings: optional(`${base}_bookings.js`, `${name}_BOOKINGS`),
-    injuries: optional(`${base}_injuries.js`, `${name}_INJURIES`),
+    injuries: optional(`${base}_injuries.js`, `${name}_INJURIES`), injuriesBuilt: optional(`${base}_injuries.js`, `${name}_INJURIES_BUILT`), now,
     model: league.code === 'PL' ? optional('data/model.js', 'CARD_MODEL') : null,
     sim: league.code === 'PL' ? optional('data/sim_model.js', 'SIM_MODEL') : null
   };
@@ -230,11 +230,11 @@ function openMatches(fixtures, now = Date.now()) {
 /* The matches the record takes now, each as the page prices it. A match the page
    cannot price has no number to save. */
 function pricedNow(league, now) {
-  const L = loadLeague(league);
-  if (!L) return { round: null, priced: [], open: new Set(), inRound: () => false };
+  const L = loadLeague(league, now);
+  if (!L) return { round: null, priced: [], open: new Set(), inRound: () => false, noList: false };
   const { round, matches, inRound, upcoming } = openMatches(L.fixtures, now);
   return {
-    round, inRound, priced: matches.map((fx) => PRICING.price(L, fx)).filter(Boolean),
+    round, inRound, noList: !L.injuryList.ok, priced: matches.map((fx) => PRICING.price(L, fx)).filter(Boolean),
     open: new Set(matches.filter(upcoming).map((fx) => fx.id))
   };
 }
@@ -250,7 +250,7 @@ const PER_SIDE = 8;
    still be a new leg. `pool` also has any rearranged match that is due.
    `rated` holds the matches whose referee is known and has a card record. */
 function candidatesFor(league, now = Date.now()) {
-  const { round, priced, open, inRound } = pricedNow(league, now);
+  const { round, priced, open, inRound, noList } = pricedNow(league, now);
   const cands = [], pool = [], rated = new Set();
   for (const p of priced) {
     const fx = p.fx, ref = { referee: fx.ref || null, ref_factor: r4(p.factor) };
@@ -267,7 +267,7 @@ function candidatesFor(league, now = Date.now()) {
     }
   }
   cands.sort((a, b) => b.prob - a.prob);
-  return { round, cands, pool, open, rated };
+  return { round, cands, pool, open, rated, noList };
 }
 
 /* ---- the MATCH-level record -------------------------------------------
@@ -276,7 +276,7 @@ function candidatesFor(league, now = Date.now()) {
  * the over lines, both teams carded, booking points. This is the record of those.
  * They are added up from every player the page counts, not the eight it saves. */
 function matchesFor(league, now = Date.now()) {
-  const { round, priced } = pricedNow(league, now);
+  const { round, priced, noList } = pricedNow(league, now);
   const rows = priced.map((p) => {
     const { fx, m, L } = p, ref = p.ref.ref;
     /* Reds come from the appointed official's own rate where there is one and
@@ -301,7 +301,7 @@ function matchesFor(league, now = Date.now()) {
       model_version: modelVersion(league.code)
     };
   });
-  return { round, rows };
+  return { round, rows, noList };
 }
 
 /* Card counts per side for one finished fixture, or null while it is still
@@ -729,13 +729,21 @@ function cmdSql() {
    referee is known and has a card record, or WAIT_H hours before kick-off without
    one, whichever comes first. Players and match alike. */
 const WAIT_H = 18;
+/* WHO IS OUT, AS KNOWN WHEN IT IS SAVED. An OUT or DOUBT mark lowers a chance, and the
+   marks change until kick-off. A saved price has the marks the page had at that moment
+   and is never revised, whatever the list says later.
+   A LIST THAT IS MISSING OR TWO DAYS OLD DOES NOT HOLD A MATCH BACK. It is saved with no
+   marks, which is the number the page shows then, beside a note saying so. Waiting
+   would save a later number for those matches only, and a list that stayed away would
+   use up the time the runs need before kick-off. */
+const NO_LIST = 'no up-to-date list of who is out, so saved without OUT and DOUBT marks, as the page shows it.';
 const isDue = (kickoff, rated, now) => !kickoff || rated || Date.parse(kickoff) - now <= WAIT_H * 3600000;
 
 async function cmdPredict() {
   if (!SERVICE_KEY) { console.log('No SUPABASE_SERVICE_ROLE_KEY — nothing written.'); return; }
   let total = 0;
   for (const L of LEAGUES) {
-    const { round, pool, rated } = candidatesFor(L);
+    const { round, pool, rated, noList } = candidatesFor(L);
     if (!pool.length) { console.log(`${L.code}: no open round.`); continue; }
     /* Never log a fixture that has already kicked off. The round stays "next"
        until every match in it is finished, so without this a Sunday job would
@@ -751,6 +759,7 @@ async function cmdPredict() {
     const saved = await savedRounds(L, due.map((r) => r.md));
     leftAlone(L.code, due, 'md', saved);
     const rows = due.filter((r) => !saved.get(r.md).older && !saved.get(r.md).players.has(r.fixture_id));
+    if (rows.length && noList) console.log(`${L.code}: ${NO_LIST}`);
     total += await insertNew('plb_card_predictions', rows, 'season,league,fixture_id,player');
     console.log(`${L.code}: round ${round ?? '-'} — ${rows.length} forecasts logged`
       + (waiting ? `, ${waiting} match(es) waiting on a referee` : '')
@@ -813,7 +822,7 @@ async function cmdMatchPredict() {
   if (!SERVICE_KEY) { console.log('No SUPABASE_SERVICE_ROLE_KEY — nothing written.'); return; }
   let total = 0;
   for (const L of LEAGUES) {
-    const { round, rows } = matchesFor(L);
+    const { round, rows, noList } = matchesFor(L);
     if (!rows.length) { console.log(`${L.code}: no open round.`); continue; }
     const now = Date.now();
     const due = rows.filter((r) =>
@@ -829,6 +838,7 @@ async function cmdMatchPredict() {
         + `${late ? `, ${late} already kicked off` : ''}.`);
       continue;
     }
+    if (noList) console.log(`${L.code}: ${NO_LIST}`);
     total += await insertNew('plb_match_predictions', fresh, 'season,league,fixture_id');
     console.log(`${L.code}: round ${round ?? '-'} — ${fresh.length} match forecast(s) logged`
       + ` (${fresh.filter((r) => r.ref_carded).length} with a rated official)`

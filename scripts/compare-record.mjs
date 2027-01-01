@@ -16,7 +16,7 @@ import { pagePrices, differences } from './page-prices.mjs';
 globalThis.fetch = () => { throw new Error('compare-record asks nothing of the network'); };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const A = await import('./accas.mjs');
-const page = pagePrices(root), now = Date.now();
+const now = Date.now(), page = pagePrices(root, now);
 let bad = 0, checked = 0;
 for (const L of A.LEAGUES) {
   const { round, pool } = A.candidatesFor(L, now), { rows } = A.matchesFor(L, now);

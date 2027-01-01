@@ -216,12 +216,21 @@ const says = (c, why, codes) => {
     .has('Saturday 2 January 2027', 'CARDS', 'CORNERS', '5.1', ...(n > 1 ? ['Championship corners: not tested'] : []));
 }
 { /* 2. Week ahead. */
+  const SOME_OUT = 'For matches after each club\u2019s next one, we know only some of the players who are out.';
   const picks = [LONG, 'B. Longsurname', 'C. Longsurname (DOUBT)'].map((name, i) => ({ name, prob: 0.41 - i / 10 }));
   const rows = (codes) => Array.from({ length: 6 }, (_, i) => ({ code: codes[i % codes.length], id: i, homeName: WOLVES, awayName: HOVE, when: 'Sun 4 Apr, 15:15', ref: LONG, refFactor: 1.2, refDriven: !i, exp: 5.34, o35: 0.81, picks }));
   for (const codes of [['LL'], ['PL'], ['PL', 'LL', 'SA']]) {
     const c = await one('strongestCard', S.weekSpec(rows(codes), { days: 7, flag: 1.15, ...FOOT }), `week ahead, ${codes}`);
     c.has('Week ahead', 'most cards expected first', 'Next 7 days', 'EXPECTED CARDS', 'OVER 3.5 CARDS', 'REFEREE-DRIVEN \u00d71.20', 'barely predicts bookings', 'Research estimates, not a guarantee.', '5.34', '81%', `${LONG} 41%`, `Sun 4 Apr, 15:15 \u00b7 Referee: ${LONG}`);
     says(c, `week ahead, ${codes}`, codes);
+    c.has(SOME_OUT);
+    assert.ok(c.marks.find((m) => m.t === SOME_OUT).size >= 18, 'the line about later matches is too small to read');
+    /* The last row's box ends above the first note. */
+    const first = Math.min(...c.marks.filter((m) => m.t.startsWith('Referee-driven: ')).map((m) => m.y - m.size));
+    const names = c.marks.filter((m) => m.t.startsWith(`${WOLVES} v `)).map((m) => m.y), box = names[5] + (names[5] - names[4]) - 47;
+    assert.ok(names.length === 6 && box <= first, `week ahead, ${codes}: the last row ends at ${box} and the notes start at ${first}`);
+    const none = await one('strongestCard', S.weekSpec(rows(codes), { days: 7, flag: 1.15, noList: true, ...FOOT }), `week ahead with a list missing, ${codes}`);
+    assert.ok(!none.all.includes('players who are out'), 'the week ahead says we know some of the men out when a list is missing'); none.has('Research estimates, not a guarantee.');
   }
   assert.ok(!(await one('strongestCard', S.weekSpec(rows(['LL']).slice(1), { days: 7, flag: 1.15, ...FOOT }), 'week ahead')).all.includes('barely predicts'), 'the referee caveat is there with no such match');
 }
@@ -302,7 +311,7 @@ for (const league of CODES) {
   /* Every leg on record is priced on likely minutes, a Premier League player's too. */
   for (const [why, r, legs] of [['an acca with a Premier League player', row, [leg(0, { league: 'PL' }), leg(1), leg(2)]], ['a Premier League acca', { ...row, league: 'PL', matchday: 18 }, [leg(0, { league: null }), leg(1, { league: 'PL' })]]]) {
     const c = await one('accaCard', S.accaRowSpec(r, legs, FOOT), why, { league: r.league });
-    c.has('A player\u2019s % is his chance of a card, allowing for his likely minutes.'); assert.ok(!c.all.includes(FULL) && !/Premier League:/.test(c.all), `${why} says ${FULL}`);
+    c.has('A player\u2019s % is his chance of a card as saved when picked, allowing for his likely minutes.'); assert.ok(!c.all.includes(FULL) && !/Premier League:/.test(c.all), `${why} says ${FULL}`);
   }
   for (const [status, pl, word] of [['won', 16.76, 'WON'], ['lost', -0.5, 'LOST']]) {
     (await one('accaCard', S.accaRowSpec({ ...row, status, pl }, [leg(0, { carded: status === 'won' }), leg(1, { carded: true })], FOOT), status)).has(word, status === 'won' ? '+\u00a316.76' : '\u2212\u00a30.50', status === 'won' ? 'RETURNED' : 'WOULD HAVE RETURNED');

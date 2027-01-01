@@ -345,6 +345,13 @@ jobs:
       - name: The record saves what the page shows
         run: node scripts/check-record-basis.mjs
 
+      # Will he play. A chance allows for the chance that he does not, from his share
+      # of the minutes and from an OUT or DOUBT mark on that match, and what the
+      # absent leave goes to their team-mates. Every page and the connector use one
+      # rule, and faults are put in on purpose to see that the check notices.
+      - name: A player's chance allows for the chance that he does not play
+        run: node scripts/check-playing-chance.mjs
+
       # The referee factor: seven Premier League seasons walked forward. It is
       # priced by decision while it underperforms "no factor"; this fails the
       # day that changes, so the Methodology note cannot go stale.

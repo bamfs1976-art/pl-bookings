@@ -335,6 +335,7 @@
 
 <main class="wrap" id="main">
   <p class="note" id="noPrices" hidden>The card numbers did not load. Reload the page to try again.</p>
+  <p class="note" id="injNote" data-for="front cards home season accas europe match" hidden></p>
   <!-- THE HOMEPAGE, `/`. Drawn by renderFront() from the rows the match list
        prices. The heading names no day until the page knows which one it is. -->
   <section class="front" data-for="front">
@@ -437,6 +438,7 @@
     </section>
     <section id="scWeek" aria-labelledby="scWeekHead" hidden>
       <h2 id="scWeekHead">The week</h2>
+      <p class="note" data-some-out>For matches after each club&rsquo;s next one, we know only some of the players who are out.</p>
       <div class="sc-grid">
         <div class="sc" id="scStrong" hidden>
           <div class="fc-pic"><img id="scStrongImg" alt="" hidden></div>
@@ -536,6 +538,7 @@
       ahead. Priced with the bookmaker&rsquo;s margin left in.
       For what is on right now, see <a href="/matches">today&rsquo;s matches</a>.
     </p>
+    <p class="note" data-some-out>For matches after each club&rsquo;s next one, we know only some of the players who are out.</p>
     <div class="stats" id="statsSeason"></div>
   </section>
 
@@ -991,6 +994,8 @@
     { code: 'SA', name: 'Serie A', href: '/seriea', frame: 'f-seriea' }
   ];
 
+  var OPENED = Date.now();
+
   function readFrames() {
     return SOURCES.map(function (s) {
       /* The __data READ must be inside the try, not just the contentWindow
@@ -1020,7 +1025,7 @@
            a league that fails to load. It is NOT in the readiness test below
            for that reason. */
         bookings: d.bookings || null,
-        injuries: d.injuries || null
+        injuries: d.injuries || null, injuriesBuilt: d.injuriesBuilt || null, now: OPENED
       };
       /* The league's corner rows, or null. A fault here loses this league's
          corners and nothing else, so it has a try of its own. */
@@ -1119,7 +1124,7 @@
   }
   function chanceNote() {
     return ' A player\u2019s percentage is his chance of a card in this match, with his likely minutes '
-      + 'allowed for, in every league. The Premier League page shows his chance if he plays the '
+      + 'and the chance that he does not play allowed for, in every league. The Premier League page shows his chance if he plays the '
       + 'full match, so it is higher there.';
   }
 
@@ -1378,10 +1383,9 @@
       + ' <span class="faint">' + esc(t.p.p || '') + '</span>'
       /* OUT, OR A DOUBT. A player who is not playing cannot be booked,
          and this board rated him exactly as though he were — a 40% top
-         risk who is not in the squad. The flag does NOT move the
-         probability: the feed says "Questionable" as readily as
-         "Missing Fixture", and dropping a doubtful player would be the
-         desk making the selection call the reader came here to make. */
+         risk who is not in the squad. The number beside the flag already
+         allows for it (PLDCore.playingShares), and he is never taken off
+         the board for it: some men marked OUT do play. */
       + markHTML(mark)
       + pipMeter(t.p) + '</span>'
       + '<span class="pc-wrap"><span class="pc band ' + b[0] + '">' + pct(t.prob) + '</span>'
@@ -1915,6 +1919,18 @@
     ALL = []; DAYS = {};
     LEAGUES.forEach(function (L) { ALL = ALL.concat(FRONT.got[L.code]); });
     indexDays();
+    injuriesSay();
+  }
+  /* Said once, at the top, for the leagues whose list is missing or too old. Then the
+     line about later matches is not true of every league here, so it is not shown. */
+  function noLists() {
+    return LEAGUES.filter(function (L) { return L.injuryList && !L.injuryList.ok; }).map(function (L) { return L.name; });
+  }
+  function injuriesSay() {
+    var names = noLists();
+    $('#injNote').textContent = names.length ? C.injuryNote(names) : '';
+    $('#injNote').hidden = !names.length;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-some-out]'), function (n) { n.hidden = !!names.length; });
   }
 
   /* A SLOW LEAGUE IS NOT A MISSING ONE. On a poor connection the frames can take
@@ -2564,7 +2580,7 @@
            team sheet when one exists, and a leg that re-priced it off squad
            minutes would contradict the board on the same page. */
         var b = p.L.pl.board(p.fx.h, p.fx.a, p.ref.ref, p.derby, undefined, [2.5],
-                             p.roles, p.fx.r);
+                             p.roles, p.fx.r, p.fx.id);
         return b && !b.thin ? b.over[2.5] : null;
       }
       /* Same entry point the day board goes through, one line instead of
@@ -4198,7 +4214,7 @@
   }
   function strongestSpec(now) {
     var rows = C.strongestGames(strongestRows(), { now: now || new Date().toISOString() });
-    return S.weekSpec(rows, { days: C.STRONGEST_DAYS, flag: C.STRONGEST_REF_FLAG,
+    return S.weekSpec(rows, { days: C.STRONGEST_DAYS, flag: C.STRONGEST_REF_FLAG, noList: noLists().length > 0,
       resultsTo: resultsTo(rows.map(function (r) { return r.code; })), madeAt: new Date().toISOString() });
   }
   window.__strongestSpec = strongestSpec;
@@ -4306,7 +4322,8 @@
         + trackSumHTML(older) + '.</p>' + rows(older) : '');
 
     $('#trackNote').textContent = 'One acca per league per matchday plus one across all three, '
-      + 'chosen by the model before kick-off and never revised afterwards. Odds are the fair '
+      + 'chosen by the model before kick-off and never revised afterwards. Each chance is as saved '
+      + 'when the acca was picked, so a match card can now say something else. Odds are the fair '
       + 'price shaded by a typical card-market margin, because fair odds are not on offer '
       + 'anywhere — on a treble that margin is taken three times. Flat ' + money(STAKE)
       + ' a go. Research, not betting advice.';
@@ -4699,7 +4716,7 @@
     var p = 1 / Number(row.fair_odds), chance = (p * 100).toFixed(2) + '%';
     return {
       spec: spec, file: spec.filename, draw: function () { return S.accaCard(spec); },
-      what: legs.length + ' players to be booked. Our numbers make the chance ' + chance
+      what: legs.length + ' players to be booked. Each chance is as saved when the acca was picked. Our numbers make the chance ' + chance
         + (p < 0.5 ? ', so it is more likely to lose than win.' : '. It can still lose.'),
       alt: function () {
         return 'Card for a recommended acca, ' + spec.subtitle.replace(/ \u00b7 /g, ', ') + '. ' + spec.legs.map(function (l) {
@@ -4991,6 +5008,7 @@
   if (typeof PLDProfile !== 'undefined' && PLDProfile.wire) PLDProfile.wire();
   LEAGUES = readFrames();
   LEAGUES.forEach(prepare);
+  injuriesSay();
   index();
   if (!LEAGUES.length) {
     if (ROUTE === 'match') renderMatch();

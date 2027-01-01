@@ -1141,7 +1141,7 @@ const cards = (over = {}) => { const d = over.data || everything(); return open(
 { /* The acca: which one, and what it says. */
   const d = everything(), see = async (accas, over = {}) => { const p = cards({ data: d, reply: RECORD(accas), ...over }); await full(p); sound(p, 'acca'); return p; };
   let p = await see([bet(d)]); const what = p.el('scAccaWhat').textContent;
-  assert.match(what, /^3 players to be booked\. Our numbers make the chance 2\.41%, so it is more likely to lose than win\.$/);
+  assert.match(what, /^3 players to be booked\. Each chance is as saved when the acca was picked\. Our numbers make the chance 2\.41%, so it is more likely to lose than win\.$/);
   assert.ok(p.el('scAccaImg').alt.includes('2.41%')); assert.equal(blobOn(p, 'scAcca').spec.fairOdds, 41.49);
   p = await see([bet(d, { fair_odds: 1.6 })]); assert.match(p.el('scAccaWhat').textContent, /Our numbers make the chance 62\.50%\. It can still lose\.$/);
   p = await see([bet(d, { fair_odds: 2.01 })]); assert.match(p.el('scAccaWhat').textContent, /make the chance 49\.75%, so it is more likely to lose/);
@@ -1151,7 +1151,7 @@ const cards = (over = {}) => { const d = over.data || everything(); return open(
   /* The record prices every leg on likely minutes, a Premier League player's too,
      so the picture, its description and the line under it never say otherwise. */
   {
-    const legs_ = bet(d).legs_, pl = [{ ...legs_[0], league: 'PL' }, ...legs_.slice(1)], price = 'A player\u2019s % is his chance of a card, allowing for his likely minutes.';
+    const legs_ = bet(d).legs_, pl = [{ ...legs_[0], league: 'PL' }, ...legs_.slice(1)], price = 'A player\u2019s % is his chance of a card as saved when picked, allowing for his likely minutes.';
     const q = everything(); q.pl.players.push({ ...q.pl.players[0], n: pl[0].player, c: 'AAA' }); q.pl.fixtures.push({ ...q.laliga.fixtures.find((f) => f.id === 1 && f.st === 'NS'), id: 901 }); pl[0].fixture_id = 901;
     const v = cards({ data: q, reply: RECORD([bet(d, { legs_: pl })]) }); await full(v);
     const said_ = [blobOn(v, 'scAcca').spec.chance, v.el('scAccaImg').alt, v.el('scAccaWhat').textContent];

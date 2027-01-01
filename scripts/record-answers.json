@@ -56,5 +56,63 @@
       "7e4da6e7",
       "9dba9300"
     ]
+  },
+  "play-full90/k20/hist25": {
+    "no team sheets": {
+      "PL": [
+        "LIV 1.58 EVE 2.1 o3.5 0.5144 pts 44.4 N. Oakliv 0.1973",
+        "QAA 1.73 QBB 1.82 o3.5 0.4824 pts 36.7 H. Hazelqaa 0.1944",
+        "QCC 1.93 QDD 1.77 o3.5 0.5152 pts 44.4 H. Hazelqcc 0.2021",
+        "QEE 1.87 QFF 1.71 o3.5 0.4903 pts 37.1 J. Juniperqee 0.2119"
+      ],
+      "EFLC": [
+        "BLB 2.78 BUR 2.75 o3.5 0.8334 pts 62.8 N. Oakblb 0.3021",
+        "QAA 2.69 QBB 2.67 o3.5 0.8117 pts 54.8 N. Oakqaa 0.2586",
+        "QCC 2.65 QDD 2.64 o3.5 0.8018 pts 60.4 N. Oakqcc 0.2389",
+        "QEE 2.61 QFF 2.61 o3.5 0.7934 pts 53.4 J. Juniperqee 0.233"
+      ],
+      "LL": [
+        "RMA 2.49 BAR 3.04 o3.5 0.8335 pts 62.8 N. Oakrma 0.2702",
+        "QAA 2.48 QBB 2.47 o3.5 0.7551 pts 50.8 N. Oakqaa 0.2385",
+        "QCC 2.92 QDD 2.44 o3.5 0.8114 pts 61.1 N. Oakqcc 0.2642",
+        "QEE 2.88 QFF 2.41 o3.5 0.8029 pts 54.2 J. Juniperqee 0.2573"
+      ],
+      "SA": [
+        "INT 2.49 ACM 3.04 o3.5 0.8335 pts 62.8 N. Oakint 0.2702",
+        "QAA 2.48 QBB 2.47 o3.5 0.7551 pts 50.8 N. Oakqaa 0.2385",
+        "QCC 2.92 QDD 2.44 o3.5 0.8114 pts 61.1 N. Oakqcc 0.2642",
+        "QEE 2.88 QFF 2.41 o3.5 0.8029 pts 54.2 J. Juniperqee 0.2573"
+      ]
+    },
+    "team sheets for the first match": {
+      "PL": [
+        "LIV 1.55 EVE 2.01 o3.5 0.4875 pts 43.1 N. Oakliv 0.2362",
+        "QAA 1.73 QBB 1.82 o3.5 0.4824 pts 36.7 H. Hazelqaa 0.1944",
+        "QCC 1.93 QDD 1.77 o3.5 0.5152 pts 44.4 H. Hazelqcc 0.2021",
+        "QEE 1.87 QFF 1.71 o3.5 0.4903 pts 37.1 J. Juniperqee 0.2119"
+      ],
+      "EFLC": [
+        "BLB 2.69 BUR 2.61 o3.5 0.8157 pts 60.5 N. Oakblb 0.377",
+        "QAA 2.69 QBB 2.67 o3.5 0.8117 pts 54.8 N. Oakqaa 0.2586",
+        "QCC 2.65 QDD 2.64 o3.5 0.8018 pts 60.4 N. Oakqcc 0.2389",
+        "QEE 2.61 QFF 2.61 o3.5 0.7934 pts 53.4 J. Juniperqee 0.233"
+      ],
+      "LL": [
+        "RMA 2.42 BAR 2.88 o3.5 0.815 pts 60.5 N. Oakrma 0.339",
+        "QAA 2.48 QBB 2.47 o3.5 0.7551 pts 50.8 N. Oakqaa 0.2385",
+        "QCC 2.92 QDD 2.44 o3.5 0.8114 pts 61.1 N. Oakqcc 0.2642",
+        "QEE 2.88 QFF 2.41 o3.5 0.8029 pts 54.2 J. Juniperqee 0.2573"
+      ],
+      "SA": [
+        "INT 2.42 ACM 2.88 o3.5 0.815 pts 60.5 N. Oakint 0.339",
+        "QAA 2.48 QBB 2.47 o3.5 0.7551 pts 50.8 N. Oakqaa 0.2385",
+        "QCC 2.92 QDD 2.44 o3.5 0.8114 pts 61.1 N. Oakqcc 0.2642",
+        "QEE 2.88 QFF 2.41 o3.5 0.8029 pts 54.2 J. Juniperqee 0.2573"
+      ]
+    },
+    "every row": [
+      "1e038369",
+      "3b9b0a17"
+    ]
   }
 }

@@ -11,7 +11,9 @@
  *
  * make(core, plmodel, sheets) gives the functions. `sheets` is the team sheets by
  * match, or null. A league `L` is { code, clubs, refs, players, fixtures, fxstats,
- * bookings, injuries, model, sim }, and prepare(L) goes first.
+ * bookings, injuries, injuriesBuilt, model, sim, now }, and prepare(L) goes first.
+ * `now` is when the page was opened or the job ran: the age of the injury list is
+ * judged then. Left out, it is the time of the call.
  */
 (function (root) {
   'use strict';
@@ -20,6 +22,13 @@
   var SHRINK_MATCHES = C.SHRINK_MATCHES;
 
   function prepare(L) {
+    /* The injury list, if it is fresh enough to price with. Read once, so no number
+       changes while the page is open. An old or missing one gives no marks. */
+    if (!L.injuryList) {
+      L.injuryList = typeof C.injuryList === 'function' ? C.injuryList(L.injuries, L.injuriesBuilt, L.now)
+        : { rows: L.injuries, ok: true };
+      L.injuries = L.injuryList.rows;
+    }
     L.clubBy = {};
     L.clubs.forEach(function (c) { L.clubBy[c.short] = c; });
     L.refBy = {};
@@ -73,7 +82,7 @@
          cards drawn, from this season's finished fixtures. */
       var plDraw = (C.drawTable && L.fxstats) ? C.drawTable(L.fixtures, L.fxstats) : null;
       L.pl = PLModel.create({
-        model: L.model, sim: L.sim, refs: L.refs, players: L.players, ledger: L.bookings, fixtures: L.fixtures,
+        model: L.model, sim: L.sim, refs: L.refs, players: L.players, ledger: L.bookings, fixtures: L.fixtures, injuries: L.injuries,
         magnet: function (opp) { return plDraw ? C.magnetFactor(plDraw, opp).value : 1; }
       });
       L.shareMin = L.pl.shareMin;
@@ -125,11 +134,14 @@
       .map(function (p) { return p.n; }));
   }
 
-  function sideProbs(L, short, factor, roles, opponent) {
+  /* fxId: the match, for the injury list. A European tie has none: the lists are for
+     league matches only. */
+  function sideProbs(L, short, factor, roles, opponent, fxId) {
     /* PLDCore.sideCards has the sums, which the league pages and the connector use
        too. `rest` is men in the total and on no list. */
     if (typeof C.sideCards === 'function') {
-      return C.sideCards({ players: L.players, share: L.shareMin, club: short, factor: factor, opponent: opponent, roles: roles });
+      return C.sideCards({ players: L.players, share: L.shareMin, club: short, factor: factor, opponent: opponent, roles: roles,
+        injuries: L.injuries, fxId: fxId });
     }
     /* Beside a core.js from before the last release: as the page did then. */
     var squad = L.players.filter(function (p) { return p.c === short && p._y90 != null; });
@@ -174,14 +186,16 @@
       });
       var full = mine.map(function (c) { return c.prob; });
       var named = mine.map(function (c) { return (roles && roles[c.p.n]) || null; });
-      ps = roles
-        ? C.fillUnknownStarter(C.lambdasFromWeights(full, C.xiWeights(named, C.unknownStarters(roles))),
+      ps = typeof C.sideFromFull === 'function'
+        ? C.sideFromFull({ full: full, mins: mine.map(function (c) { return mins(c.p); }), named: named, roles: roles,
+            scale: C.unlistedScale(roles, short, players) }).ps
+        : roles ? C.fillUnknownStarter(C.lambdasFromWeights(full, C.xiWeights(named, C.unknownStarters(roles))),
             named, roles, C.unlistedScale(roles, short, players))
         : C.matchLambdas(full, mine.map(function (c) { return mins(c.p); }));
       all = mine.map(function (c, i) { return { p: c.p, prob: ps[i], full: c.prob }; });
     }
     all = all.slice().sort(function (a, b) { return b.prob - a.prob; });
-    return { ps: ps, top: all.slice(0, 4), all: all };
+    return { ps: ps, top: C.likeliest ? C.likeliest(all) : all.slice(0, 4), all: all };
   }
 
   function price(L, fx) {
@@ -194,7 +208,7 @@
       var pref = L.refFor(fx.ref);
       var derby = L.pl.isDerby(fx.h, fx.a);
       var b = L.pl.board(fx.h, fx.a, pref, derby, undefined, undefined,
-                         rh ? { home: rh, away: ra } : null, fx.r);
+                         rh ? { home: rh, away: ra } : null, fx.r, fx.id);
       if (!b) return null;
       var cands = b.home && b.away ? null : L.pl.candidates(fx.h, fx.a, pref, derby, undefined, fx.r);
       return {
@@ -212,7 +226,7 @@
     /* The league pages' derby increase. Kept out of `factor`, which is shown
        as the referee's own figure. */
     var priced = factor * (C.isDerby(fx.h, fx.a, L.code) ? 1.08 : 1);
-    var home = sideProbs(L, fx.h, priced, rh, mh), away = sideProbs(L, fx.a, priced, ra, ma);
+    var home = sideProbs(L, fx.h, priced, rh, mh, fx.id), away = sideProbs(L, fx.a, priced, ra, ma, fx.id);
     if (!home || !away) return null;
     var m = C.teamCardMarkets(home.ps, away.ps, [3.5, 4.5, 5.5]);
     /* Whether a harvested team sheet was actually used, so a shared card can
@@ -235,7 +249,8 @@
   function injuryMark(L, pl, fxId) {
     if (!L || !L.injuries) return null;
     /* THIS fixture's rows only: the file is every absence of the season. */
-    var lab = C.availabilityLabel(C.unavailable(pl.n, pl.c, L.injuries, fxId));
+    var lab = C.availabilityLabel(C.unavailable(pl.n, pl.c, L.injuries, fxId,
+      L.players.filter(function (q) { return q.c === pl.c; }).map(function (q) { return q.n; })));
     return lab && { text: lab.text, cls: lab.out ? 'avail-out' : 'avail-doubt', title: lab.title };
   }
 

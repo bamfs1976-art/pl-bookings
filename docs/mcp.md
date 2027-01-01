@@ -24,7 +24,7 @@ model is not yet backtested, no bet before the lineup is confirmed.
   `scripts/accas.mjs`, `assets/core.js` and `assets/plmodel.js` export.
 - The Premier League is priced through `assets/plmodel.js`, the model the
   Premier League page and `/today` use. `prob` is a player's chance in that match, his
-  likely minutes allowed for, in every league, and matches the shared pages. A Premier
+  likely minutes and the chance that he does not play allowed for, in every league, and matches the shared pages. A Premier
   League player also has `prob_full_match`, his chance if he plays the full match, which
   matches the Premier League page. The
   other three divisions use the shrink-then-hazard path their desks use.
@@ -46,8 +46,13 @@ model is not yet backtested, no bet before the lineup is confirmed.
 - A player the injury feed lists as out for that match (injured or banned) is
   left off round picks and top risks, and gets no price of his own. He is named
   under `out` with the reason. A doubt stays, flagged in `availability`. A
-  confirmed team sheet that names him beats the feed. No other player's price
-  moves. The match totals still include him until the team sheets are in.
+  confirmed team sheet that names him beats the feed. Until the sheets are in, most of
+  his minutes go to his team-mates, so their chances rise a little and the match total
+  stays about where it was. A doubt's own chance is lower.
+- `chance_plays` in a player's `inputs` is the chance that he plays at all. It is left
+  out once the team sheets are in.
+- `note_injuries` appears when the injury list is missing or more than 48 hours old. No
+  marks are used then.
 - `availability_listed: false` means the feed names nobody for that match yet.
   It does not mean everyone is fit.
 - The record tool needs `SUPABASE_SERVICE_ROLE_KEY` (already set for

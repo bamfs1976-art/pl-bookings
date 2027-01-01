@@ -79,6 +79,11 @@ const SHELL = [
      missing one costs that file and not the whole shell. */
   '/data/ucl_ties.js',
   '/data/pl_fixtures.js',
+  /* Who is out. Prices use it. */
+  '/data/pl_injuries.js',
+  '/data/eflc_injuries.js',
+  '/data/laliga_injuries.js',
+  '/data/seriea_injuries.js',
   '/data/pl_fxstats.js',
   /* The 2025/26 match record the Methodology view scores the model against.
      Offline it is the difference between a backtest and an apology. */

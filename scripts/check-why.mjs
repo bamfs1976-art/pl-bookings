@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url);
 const C = require('../assets/core.js');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const A = await import('./accas.mjs');
-const { sharedPath } = await import('./shared-path.mjs');
+const { sharedPath } = await import('./shared-path.mjs'), { byHand } = await import('./playing-by-hand.mjs');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const BANNED = /\b(tips?|tipster|locks?|banker|nailed|sure thing|guaranteed|value bets?|must[- ]bet|best bets?|stake|punt)\b/i;
 
@@ -73,12 +73,13 @@ for (const L of A.LEAGUES) {
         assert.equal(Z.magnetFor(fx, opp), mg.value, `${L.code} ${fx.id}: the opponent's factor`);
         if (mg.value !== 1) magnets++;
         const squad = players.filter((p) => p.c === club && p._y90 != null);
-        const w = C.minuteWeights(squad.map((p) => p.min), 11);
+        /* His minutes if he plays, and the chance that he does, worked out by hand. */
+        const w = byHand(C.minuteWeights(squad.map((p) => p.min), 11));
         const top = Z.side(club, factor * boost, mg.value);
         squad.forEach((p, i) => {
-          const expMin = Math.max(0, w[i]) * 90;
+          const expMin = w.mins[i] * 90;
           const shown = top.find((t) => t.p === p);
-          const r = C.priceSteps({ engine: 'lambda', rate: rateOf(p), expMin, minutesSource: 'share',
+          const r = C.priceSteps({ engine: 'lambda', rate: rateOf(p), expMin, plays: w.plays[i], minutesSource: 'share',
             factors: [{ key: 'referee', value: factor, name: ref ? ref.n : null }, { key: 'derby', value: boost },
               { key: 'opponent', value: mg.value, name: opp, rate: mg.rate, league: mg.league }],
             price: shown.prob, leagueRate: pr._league });
@@ -123,8 +124,8 @@ for (const page of ['eflc.html', 'laliga.html', 'seriea.html']) {
   assert.ok((html.match(/data-why="pl\|/g) || []).length >= 2, `${page}: player-list prices are not marked`);
   assert.ok(/PLDWhy\.setResolver\(whyFor\)/.test(html), `${page} sets no resolver`);
   assert.ok(/whyKey:/.test(html), `${page}: the player record has no keyboard route to the breakdown`);
-  assert.ok(/expMin: expMin/.test(html) && /expMin: row\.expMin/.test(html),
-    `${page}: the breakdown does not use the expected minutes the price was made from`);
+  assert.ok(/expMin: expMin/.test(html) && /expMin: row\.mins90 == null \? row\.expMin : row\.mins90/.test(html) && /plays: row\.plays/.test(html),
+    `${page}: the breakdown does not use the minutes, and the chance of playing, that the price was made from`);
   assert.ok(/price: row\.prob/.test(html) && /price: probFor\(p, ref\)/.test(html),
     `${page}: the breakdown is not checked against the price the desk prints`);
 }

@@ -169,8 +169,9 @@
     return pl && rest ? 'A player\u2019s % is his chance of a card. Premier League: if he plays the full match.'
       : 'A player\u2019s % is his chance of a card, ' + (pl ? 'if he plays the full match.' : 'allowing for his likely minutes.');
   }
-  /* The record's own legs: scripts/accas.mjs prices every league on likely minutes. */
-  var LOGGED_CHANCE = chanceText([]);
+  /* The record's own legs: scripts/accas.mjs prices every league on likely minutes, and
+     keeps the chances it picked on. The same man's match card moves on with the news. */
+  var LOGGED_CHANCE = 'A player\u2019s % is his chance of a card as saved when picked, allowing for his likely minutes.';
 
   /* The brand mark: the Flag & Card logo (December 2026). A Card Yellow card on
      a pole, as a corner flag, tilted 15 degrees and cut by three rising bars.
@@ -365,6 +366,8 @@
     x.textAlign = 'right'; x.fillText(SITE, w - P, h - 32); x.textAlign = 'left';
   }
   var ESTIMATE = 'Research estimates, not a guarantee.';
+  /* The feed names some of the men out of a club's later matches, and not all. */
+  var LATER = 'For matches after each club\u2019s next one, we know only some of the players who are out.';
 
   /* One of the two equal panels: a total, each side's share of it, then either
      the chances or the reason there are none. */
@@ -1992,7 +1995,9 @@
    *
    * rows: [{ code, homeName, awayName, when, ref, refFactor, refDriven, exp,
    *          o35, picks: [{ name, prob }] }]. o = { days, flag, resultsTo,
-   *          madeAt }, flag being the adjustment that earns the mark.
+   *          madeAt, noList }, flag being the adjustment that earns the mark. With
+   *          noList a league has no up-to-date list of who is out, and the line
+   *          about later matches is left off.
    */
   function weekSpec(rows, o) {
     return {
@@ -2001,7 +2006,7 @@
       notes: [
         rows.some(function (r) { return r.refDriven; })
           ? 'Referee-driven: he adds ' + Math.round((o.flag - 1) * 100) + '% or more. Our test found that barely predicts bookings.' : null,
-        chanceText(rows.map(function (r) { return basisOf(r, r.code); })), ESTIMATE
+        chanceText(rows.map(function (r) { return basisOf(r, r.code); })), o.noList ? null : LATER, ESTIMATE
       ],
       filename: 'flag-and-card-week-ahead.png'
     };
@@ -2010,7 +2015,9 @@
     return ready().then(function () {
       var th = theme('ALL'), k = canvas(), x = k.x;
       brandBand(x, th, spec.title, spec.subtitle);
-      var rows = (spec.rows || []).slice(0, 6), top = 268, bottom = H - 186, wide = W - 2 * P - 300;
+      var rows = (spec.rows || []).slice(0, 6), top = 268, wide = W - 2 * P - 300;
+      /* The rows stop above the notes, however many there are. */
+      var bottom = H - 102 - 28 * Math.max(3, (spec.notes || []).filter(Boolean).length);
       if (!rows.length) {
         x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
         x.fillText('No matches left to play in the week ahead.', P, top + 40);
@@ -2153,7 +2160,7 @@
         var first = make(what);
         if (typeof first === 'string') return first;
         return { spec: first.spec, file: first.file, draw: function () {
-          return Promise.resolve().then(load).catch(function (e) { throw Object.assign(e || new Error(NO_LIST), { say: NO_LIST }); })
+          return Promise.resolve().then(load).catch(function (e) { throw Object.assign(e || new Error(NO_LIST), { say: (e && e.say) || NO_LIST }); })
             .then(function () {
               var now = make(what);
               if (typeof now === 'string') throw Object.assign(new Error(now), { say: now });

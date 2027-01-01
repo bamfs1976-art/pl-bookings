@@ -17,7 +17,8 @@ const cut = (src, from, to, what) => {
 };
 const scripts = (html) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 
-export function pagePrices(root) {
+/* `now` is when the page is opened, which says how old the injury list is. */
+export function pagePrices(root, now = Date.now()) {
   const read = (f) => readFileSync(join(root, f), 'utf8');
   const today = read('today.html'), [choose, publish] = scripts(read('data-frame.html').replace(/<\\\/script>/g, '<\\/ script>'));
   const frame = (hash) => {
@@ -30,7 +31,7 @@ export function pagePrices(root) {
   for (const [, id, hash] of today.matchAll(/<iframe id="([^"]+)"\s+src="data-frame\.html#([\w-]+)"/g)) {
     frames[id] = () => (frames[`${id}:`] = frames[`${id}:`] || frame(hash));
   }
-  const page = { console, document: { getElementById: (id) => ({ contentWindow: frames[id]() }) }, CC: { league: () => null } };
+  const page = { console, OPENED: now, document: { getElementById: (id) => ({ contentWindow: frames[id]() }) }, CC: { league: () => null } };
   page.window = page; page.globalThis = page; vm.createContext(page);
   /* The scripts the page loads for pricing, in the order it loads them. */
   for (const [, f] of today.matchAll(/<script src="((?:assets\/(?:core|plmodel|pricing)|data\/lineups)\.js)"/g)) {

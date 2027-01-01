@@ -187,7 +187,7 @@ for (const [page, fx] of [['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SE
   assert.ok(/\{ before: fx\.d/.test(html), `${page} prices a past fixture with cards drawn after it`);
   assert.ok(/C\.cardLambda\(p\._y90, expMin, \{ ref: factor, opponent: opponent \}\)/.test(html),
     `${page} does not price the opponent factor`);
-  assert.ok(/sideProbs\(fx\.h, priced, rh, mh\.value\)/.test(html) && /sideProbs\(fx\.a, priced, ra, ma\.value\)/.test(html),
+  assert.ok(/sideProbs\(fx\.h, priced, rh, mh\.value, fx\.id\)/.test(html) && /sideProbs\(fx\.a, priced, ra, ma\.value, fx\.id\)/.test(html),
     `${page}: a side is priced against the wrong opponent`);
   assert.ok(/whyOpponent\(/.test(html), `${page}: Why this price leaves out the opponent step`);
 }
@@ -204,7 +204,7 @@ for (const [page, fx] of [['laliga.html', 'LALIGA_FXSTATS'], ['seriea.html', 'SE
   const today = read('today.html') + read('assets/pricing.js');
   assert.ok(/function magnetFor\(L, fx, opp\)[\s\S]{0,400}C\.MAGNET_LEAGUES[\s\S]{0,400}before: fx\.d/.test(today),
     'the home page does not price the card-magnet factor the way the desks do');
-  assert.ok(/sideProbs\(L, fx\.h, priced, rh, mh\)/.test(today) && /opponent: opponent/.test(today),
+  assert.ok(/sideProbs\(L, fx\.h, priced, rh, mh, fx\.id\)/.test(today) && /opponent: opponent/.test(today),
     'the home page prices a side against the wrong opponent, or not at all');
   assert.ok(/magnet: function \(opp\)/.test(today), 'the home page builds the Premier League model without the magnet');
   const plm = read('assets/plmodel.js');
