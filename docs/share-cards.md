@@ -28,10 +28,12 @@ Before you add a twelfth, say which question it answers that these do not.
 
 - One heading and one foot. The foot has the results date, when the card was made,
   18+, begambleaware.org and the site's address.
-- Card Clashes and Refs to Watch give each league's own results date in a note, and the foot
-  says only when the card was made. On the other cards, "Results to" is the oldest results
-  date among the leagues on the card. Both mean the last finished match with corner counts,
-  from `PLDCore.resultsTo`.
+- A card with one league on it says "Results to 30 Dec 2026" in the foot. A card with two
+  or more gives each its own date in the line above, "Results: Premier League to 30 Dec,
+  La Liga to 21 Dec.", and the foot says only when it was made. `resultsMeta` in `share.js`
+  decides, from the leagues the card shows, and every card uses it. A European card has the
+  league of each club. A league with no date says "date not available". The date is the
+  last finished match with corner counts, from `PLDCore.resultsTo`.
 - Portrait, 1080 wide. The stat sheet is the one landscape card.
 - UK dates and times.
 - **No player photos and no club badges.** We have not confirmed the right to

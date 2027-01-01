@@ -332,17 +332,34 @@
   function ukTime(d) {
     return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: UK });
   }
-  /* A card with a few leagues on it, each to its own date: "Results: Premier
-     League to 30 Dec, La Liga to 21 Dec." One date for them all is either older
-     than some or newer than others. `to` gives a league's date, or is it. */
+  /* THE RESULTS DATE OF A CARD, for the leagues that are on it. One league goes in
+     the foot: "Results to 30 Dec 2026". Two or more have a line above the foot with
+     a date each: "Results: Premier League to 30 Dec, La Liga to 21 Dec." One date
+     for them all is older than some have or newer than others have. `to` gives the
+     date for a list of codes. A page from before this rule sends one date for them
+     all, and its card says what it always did. */
   function resultsLine(codes, to) {
-    return 'Results: ' + Object.keys(LEAGUE_NAME).filter(function (c) { return codes.indexOf(c) >= 0; }).map(function (c) {
-      var day = typeof to === 'function' ? to([c]) : to, d = new Date(day + 'T12:00:00Z');
-      return (LEAGUE_NAME[c] || c) + (day && !isNaN(d) ? ' to ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ' date not available');
-    }).join(', ') + '.';
+    var known = Object.keys(LEAGUE_NAME);
+    return 'Results: ' + known.filter(function (c) { return codes.indexOf(c) >= 0; })
+      .concat(codes.filter(function (c) { return known.indexOf(c) < 0; })).map(function (c) {
+        var day = to([c]), d = new Date(day + 'T12:00:00Z');
+        return (LEAGUE_NAME[c] || c) + (day && !isNaN(d) ? ' to ' + d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ' date not available');
+      }).join(', ') + '.';
+  }
+  function resultsMeta(codes, to, madeAt) {
+    codes = codes.filter(function (c, i) { return c && c !== 'ALL' && codes.indexOf(c) === i; });
+    if (typeof to !== 'function') return { resultsTo: to, madeAt: madeAt };
+    return codes.length > 1 ? { dated: true, results: resultsLine(codes, to), madeAt: madeAt }
+      : { resultsTo: codes.length ? to(codes) : null, madeAt: madeAt };
+  }
+  /* That line as it is drawn: one row, or two when four leagues need them. */
+  function resultsRows(x, meta, w) {
+    if (!meta || !meta.results) return [];
+    x.font = '600 18px ' + BODY;
+    return wrapLines(x, meta.results, (w || W) - 2 * P);
   }
   function dataTime(meta) {
-    /* The card's own notes have the results dates. */
+    /* The line above has the results dates. */
     if (meta.dated && !isNaN(new Date(meta.madeAt || NaN))) return 'Made ' + longDate(new Date(meta.madeAt), UK) + ', ' + ukTime(new Date(meta.madeAt)) + ' UK time';
     var to = meta.resultsTo ? new Date(meta.resultsTo + 'T12:00:00Z') : null, made = new Date(meta.madeAt || NaN);
     return (to && !isNaN(to) ? 'Results to ' + longDate(to, 'UTC') : 'Results date not available')
@@ -360,12 +377,12 @@
   }
 
   /* THE FOOT OF EVERY CARD. meta = { resultsTo: 'YYYY-MM-DD', madeAt: ISO time },
-     or { dated: true, madeAt } when a note has each league's date (resultsLine),
+     or { dated: true, results: a date for each league, madeAt } (see resultsMeta),
      and `notes` are the caveats above it, the last one lowest. The 18+ line and
      the address have the last line to themselves, so neither can be cut. */
   function jointFooter(x, th, meta, notes, w, h) {
     w = w || W; h = h || H; meta = meta || {};
-    var lines = (notes || [meta.warning, meta.note]).filter(Boolean);
+    var lines = (notes || [meta.warning, meta.note]).filter(Boolean).concat(resultsRows(x, meta, w));
     x.fillStyle = '#586275';
     lines.forEach(function (n, i) {
       whole(x, n, P, h - 102 - (lines.length - 1 - i) * 28, w - 2 * P, '600', [24, 22, 20, 18], BODY, true);
@@ -469,6 +486,9 @@
   function jointMatchCard(spec) {
     return ready().then(function () {
       var th = theme(spec.league), k = canvas(), x = k.x;
+      /* A line of results dates takes 28px. The players give half, from the space
+         around their rows, and move up by the rest. */
+      var line = 28 * resultsRows(x, spec.meta).length, up = line / 2, step = 69 - line / 7, from = 340 - line / 7, deep = 480 - line / 7;
       var gap = 24, pw = (W - 2 * P - gap) / 2, right = P + pw + gap;
       brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34, 30, 27, 24]);
 
@@ -485,28 +505,28 @@
 
       var c = spec.cards, n = spec.corners;
       jointPanel(x, { title: 'CARDS', ink: th.ink, total: c.total, home: c.home, away: c.away, rows: c.rows },
-                 spec.sides, P, 340, pw, 480);
+                 spec.sides, P, from, pw, deep);
       jointPanel(x, { title: 'CORNERS', ink: CORNERS_INK, total: n.total, home: n.home, away: n.away, rows: n.rows, note: n.note },
-                 spec.sides, right, 340, pw, 480);
+                 spec.sides, right, from, pw, deep);
 
       x.fillStyle = '#0c1322'; x.font = '800 30px ' + DISP;
-      x.fillText('Most likely to be booked', P, 862);
+      x.fillText('Most likely to be booked', P, 862 - up);
       x.fillStyle = '#586275';
-      whole(x, spec.chance, P, 890, W - 2 * P, '600', [21, 20, 19], BODY, true);
+      whole(x, spec.chance, P, 890 - up, W - 2 * P, '600', [21, 20, 19], BODY, true);
       spec.sides.forEach(function (s, i) {
         var box = i ? right : P, left = box + 24, room = pw - 48;
         /* Outlined, not filled: the amber chance needs white behind it. */
         x.strokeStyle = '#d5dae3'; x.lineWidth = 2;
-        roundRect(x, box + 1, 906, pw - 2, 284, 16); x.stroke();
-        badge(x, left, 942, s.short, spec.palette, th, 72, 44);
+        roundRect(x, box + 1, 906 - up, pw - 2, 284 - up, 16); x.stroke();
+        badge(x, left, 942 - up, s.short, spec.palette, th, 72, 44);
         x.fillStyle = '#0c1322';
-        whole(x, s.name, left + 88, 951, room - 88, '700', [26, 24, 22], BODY, true);
+        whole(x, s.name, left + 88, 951 - up, room - 88, '700', [26, 24, 22], BODY, true);
         if (!s.risks.length) {
           x.fillStyle = '#586275'; x.font = '600 26px ' + BODY;
-          x.fillText('No rated players.', left, 1016);
+          x.fillText('No rated players.', left, 1016 - up);
         }
         s.risks.forEach(function (r, j) {
-          var y = 1016 + j * 69, value = chance(r.prob);
+          var y = 1016 - up + j * step, value = chance(r.prob);
           x.fillStyle = '#e3e7ee'; x.fillRect(left, y - 44, room, 2);
           x.font = '800 40px ' + DISP;
           var vw = x.measureText(value).width;
@@ -539,6 +559,9 @@
       cardNote: 'Each side is priced on its own league form' + (ctx.formSeason ? ', ' + ctx.formSeason : '') + '.'
     }));
     spec.subtitle = [ctx.seasonLabel, p.fx.r].filter(Boolean).join(' \u00b7 ');
+    /* Two leagues, or one when both clubs are from it. */
+    spec.meta = Object.assign({ warning: spec.meta.warning, note: spec.meta.note },
+      resultsMeta([p.Lh, p.La].map(function (L) { return L && L.code; }), ctx.resultsTo, ctx.madeAt));
     if (named) {
       spec.ref.rate = u && u.ypg != null ? ' \u00b7 ' + Number(u.ypg).toFixed(2) + ' yellows a game in ' + u.matches + ' Champions League matches' : '';
       spec.ref.note = spec.ref.rate ? '' : ' (no European record, so the average is used)';
@@ -940,7 +963,7 @@
     return ready().then(function () {
       var th = theme('ALL'), k = canvas(), x = k.x;
       var panels = (spec.panels || []).slice(0, 4), cols = panels.length > 1 ? 2 : 1;
-      var gap = 20, top = 240, bottom = H - 150, deep = Math.ceil(panels.length / cols) || 1;
+      var gap = 20, top = 240, bottom = H - 150 - 28 * resultsRows(x, spec.meta).length, deep = Math.ceil(panels.length / cols) || 1;
       var cw = (W - 2 * P - gap * (cols - 1)) / cols, ch = (bottom - top - gap * (deep - 1)) / deep;
       brandBand(x, th, spec.title, spec.subtitle);
       panels.forEach(function (p, i) {
@@ -1020,10 +1043,10 @@
         any(function (r) { return r.state === 'finished'; }) 
           ? 'Finished matches: no card number.' + (meta.sort === 'corners' ? '' : ' Order uses today\u2019s ratings.') : null
       ].filter(Boolean),
-      meta: {
-        resultsTo: meta.resultsTo, madeAt: meta.madeAt, note: ESTIMATE,
-        warning: any(function (r) { return r.state === 'live'; }) ? 'Kicked off: these numbers do not use the live match.' : null
-      }
+      /* The leagues of the matches it shows, not of all there are that day. */
+      meta: Object.assign(resultsMeta(shown.map(function (r) { return r.tag; }), meta.resultsTo, meta.madeAt), {
+        note: ESTIMATE, warning: any(function (r) { return r.state === 'live'; }) ? 'Kicked off: these numbers do not use the live match.' : null
+      })
     };
   }
 
@@ -1072,9 +1095,9 @@
       brandBand(x, th, spec.title, spec.subtitle, W, null, [46, 42, 38, 34]);
 
       var under = (spec.count ? [spec.count] : []).concat(spec.notes);
-      var top = 304, n = spec.rows.length, cw = n > 4 ? 144 : 190, gap = 16, quiet = n > 0 && n < 4;
+      var up = 28 * resultsRows(x, spec.meta).length, top = 304, n = spec.rows.length, cw = n > 4 ? 144 : 190, gap = 16, quiet = n > 0 && n < 4;
       /* Ten rows fill the card. Fewer get taller rows and larger type. */
-      var rh = Math.min(230, (1186 - under.length * 30 - top) / Math.max(1, n));
+      var rh = Math.min(230, (1186 - up - under.length * 30 - top) / Math.max(1, n));
       var big = Math.max(1, Math.min(1.7, rh / 86)), px = function (v) { return Math.round(v * big); };
       var cols = [{ t: 'CARDS', key: 'cards', ink: th.ink, x: W - P - 2 * cw - gap },
                   { t: 'CORNERS', key: 'corners', ink: CORNERS_INK, x: W - P - cw }];
@@ -1089,7 +1112,7 @@
       x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
       x.fillText('Expected totals \u00b7 UK time', P, 278);
       if (quiet) {
-        rh = (1180 - under.length * 30 - top) / n;
+        rh = (1180 - up - under.length * 30 - top) / n;
         quietDay(x, th, spec.rows, top, top + n * rh);
       } else cols.forEach(function (c) {
         x.fillStyle = '#f4f6fa'; roundRect(x, c.x, 240, cw, top + n * rh - 240, 16); x.fill();
@@ -1169,10 +1192,9 @@
         }).join(', ') + '.', 'Five league matches or more this season.'],
         got.more.concat(got.fewer).some(function (r) { return r.counts; })
           ? 'The averages are yellows only. 4+ and 2+ count yellows and reds.' : null,
-        'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.',
-        resultsLine(codes, meta.resultsTo)
+        'Past yellows, not a forecast. Our test found a referee\u2019s record barely predicts bookings.'
       ].filter(Boolean),
-      meta: { dated: true, madeAt: meta.madeAt },
+      meta: resultsMeta(codes, meta.resultsTo, meta.madeAt),
       filename: round ? theme(round.league).slug + '-refs-' + slug(round.text) + '.png' : 'flag-and-card-refs-' + slug(meta.key) + '.png'
     };
   }
@@ -1189,7 +1211,7 @@
       var notes = spec.notes.reduce(function (all, t) {
         return all.concat(Array.isArray(t) && fits(t.join(' ')) ? t.join(' ') : t);
       }, []).reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
-      var top = 236, foot = 1222 - notes.length * 30, head = 62, gap = 22;
+      var top = 236, foot = 1222 - 28 * Math.max(0, resultsRows(x, spec.meta).length - 1) - notes.length * 30, head = 62, gap = 22;
       var rh = Math.min(230, (foot - top - groups.length * head - (groups.length - 1) * gap) / Math.max(1, n));
       var c1 = W - P - 190, c2 = W - P, y = top;
       groups.forEach(function (g) {
@@ -1781,7 +1803,7 @@
   function streakCard(spec) {
     var rows = (spec.rows || []).slice(0, 10);
     return ready().then(function () {
-      var th = theme('ALL'), k = canvas(), x = k.x, top = 280, bottom = H - 170;
+      var th = theme('ALL'), k = canvas(), x = k.x, top = 280, bottom = H - 170 - 28 * resultsRows(x, spec.meta).length;
       brandBand(x, th, spec.title, spec.subtitle);
       x.fillStyle = '#586275'; x.font = '700 18px ' + BODY;
       x.fillText(rows.length ? 'PLAYER' : 'No player is on a streak of three or more yet.', P + (rows.length ? 40 : 0), top - 18);
@@ -1837,7 +1859,7 @@
          leaves a player out has to say so. */
       var all = spec.legs || [], legs = all.slice(0, 7), cut = all.length - legs.length;
       var settled = spec.status === 'won' || spec.status === 'lost', won = spec.status === 'won';
-      var MONEY_H = 132, MONEY_TOP = 1020, EV_H = 112, EV_TOP = MONEY_TOP - 22 - EV_H, LEGS_TOP = 340;
+      var MONEY_H = 132, MONEY_TOP = 1020 - 28 * resultsRows(x, spec.meta).length, EV_H = 112, EV_TOP = MONEY_TOP - 22 - EV_H, LEGS_TOP = 340;
 
       /* Whether it came in is first and large: a phone shows the card small. */
       var y = 300;
@@ -1993,7 +2015,7 @@
          shows other numbers. */
       subtitle: [row.season && row.season + ' season', md ? null : 'Matchday ' + row.matchday, shortDate(new Date(row.kickoff_first || NaN)),
         meta && meta.older ? 'Older method' : null].filter(Boolean).join(' · '),
-      meta: meta, chance: LOGGED_CHANCE,
+      meta: resultsMeta((legs || []).map(function (l) { return l.league || row.league; }), (meta || {}).resultsTo, (meta || {}).madeAt), chance: LOGGED_CHANCE,
       legs: (legs || []).map(function (l) {
         return {
           player: l.player, club: l.club, league: l.league || null,
@@ -2028,7 +2050,7 @@
   function weekSpec(rows, o) {
     return {
       title: 'Week ahead', subtitle: 'Next ' + o.days + ' days · most cards expected first',
-      rows: rows, meta: { resultsTo: o.resultsTo, madeAt: o.madeAt },
+      rows: rows, meta: resultsMeta(rows.map(function (r) { return r.code; }), o.resultsTo, o.madeAt),
       notes: [
         rows.some(function (r) { return r.refDriven; })
           ? 'Referee-driven: he adds ' + Math.round((o.flag - 1) * 100) + '% or more. Our test found that barely predicts bookings.' : null,
@@ -2041,9 +2063,9 @@
     return ready().then(function () {
       var th = theme('ALL'), k = canvas(), x = k.x;
       brandBand(x, th, spec.title, spec.subtitle);
-      var rows = (spec.rows || []).slice(0, 6), top = 268, wide = W - 2 * P - 300;
+      var rows = (spec.rows || []).slice(0, 6), up = 28 * resultsRows(x, spec.meta).length, top = 268 - Math.min(18, up), wide = W - 2 * P - 300;
       /* The rows stop above the notes, however many there are. */
-      var bottom = H - 102 - 28 * Math.max(3, (spec.notes || []).filter(Boolean).length);
+      var bottom = H - 102 - 28 * Math.max(3, (spec.notes || []).filter(Boolean).length) - up;
       if (!rows.length) {
         x.fillStyle = '#586275'; x.font = '600 24px ' + BODY;
         x.fillText('No matches left to play in the week ahead.', P, top + 40);
@@ -2066,7 +2088,7 @@
         var picks = (r.picks || []).map(function (q) { return q.name + ' ' + chance(q.prob); });
         x.fillStyle = '#334155';
         if (picks.length) nameLines(x, picks, ' · ', wide, '700', [20, 19, 18, 17, 16], BODY)
-          .forEach(function (t, n, all) { x.fillText(t, P, all.length > 2 ? y + 98 + n * 19 : y + 104 + n * 24); });
+          .forEach(function (t, n, all) { x.fillText(t, P, all.length > 2 ? y + 98 + n * Math.min(19, (rh - 107) / 2) : y + 104 + n * 24); });
         x.textAlign = 'right';
         var mid = y + rh / 2 + (r.refDriven ? 2 : 14);
         x.fillStyle = heatHex(r.exp, 3.6, 4.4); x.font = '800 44px ' + DISP;
@@ -2116,10 +2138,9 @@
         'League matches this season. Yellows and reds added together.',
         'Strongest first. ' + o.C.CLASH_MATCHES + ' matches or more a side. What has happened, not a forecast.',
         (allows.length ? 'Our chances already allow for opponents who draw cards'
-          + (not ? ', but not in the ' + not + '.' : '.') : 'Our ' + not + ' chances do not use this.'),
-        resultsLine(codes, o.resultsTo)
+          + (not ? ', but not in the ' + not + '.' : '.') : 'Our ' + not + ' chances do not use this.')
       ],
-      meta: { dated: true, madeAt: o.madeAt },
+      meta: resultsMeta(codes, o.resultsTo, o.madeAt),
       filename: 'flag-and-card-clashes.png'
     };
   }
@@ -2127,10 +2148,7 @@
     return ready().then(function () {
       var th = theme('ALL'), k = canvas(), x = k.x, rows = spec.rows, top = 236, split = 440;
       brandBand(x, th, spec.title, spec.subtitle);
-      /* Four leagues' dates do not fit on one line, so a note can have two. */
-      x.font = '600 20px ' + BODY;
-      var notes = spec.notes.filter(Boolean).reduce(function (all, t) { return all.concat(wrapLines(x, t, W - 2 * P)); }, []);
-      var bottom = H - 102 - 28 * Math.max(3, notes.length);
+      var bottom = H - 102 - 28 * Math.max(3, spec.notes.filter(Boolean).length + resultsRows(x, spec.meta).length);
       var rh = Math.min(168, (bottom - top) / rows.length);
       rows.forEach(function (r, i) {
         var y = top + i * rh, left = P - 16, wide = W - 2 * left;
@@ -2150,7 +2168,7 @@
           whole(x, f.text, fx, mid + 29, n ? W - P - fx : split - 36, '600', [22, 21, 20, 19, 18, 17], BODY, true);
         });
       });
-      jointFooter(x, th, spec.meta, notes);
+      jointFooter(x, th, spec.meta, spec.notes);
       return toBlob(k.c);
     });
   }
@@ -2336,7 +2354,7 @@
     IN_MATCH: true,
     W: W, H: H, SHEET_W: SW, SHEET_H: SH, THEMES: THEMES, theme: theme,
     /* The eleven cards, and what builds each one. */
-    matchdaySpec: matchdaySpec, matchdayCard: matchdayCard,
+    resultsMeta: resultsMeta, matchdaySpec: matchdaySpec, matchdayCard: matchdayCard,
     weekSpec: weekSpec, strongestCard: strongestCard,
     clashSpec: clashSpec, clashCard: clashCard,
     dayRefsSpec: dayRefsSpec, dayRefsCard: dayRefsCard,
