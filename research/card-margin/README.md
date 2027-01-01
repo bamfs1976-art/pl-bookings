@@ -13,6 +13,10 @@ The desk assumes 6% (`TYPICAL_CARD_MARGIN` in `assets/core.js`). Nobody has meas
 - **Also shown:** all players, and bands under 15%, 15% to 25%, 25% to 35%, and 35% or more.
 - **Interval:** 95%, resampling whole matches 10,000 times.
 
+## Change made before any result was read
+
+The StrikerAPI account had 405 credits left after the first match, not enough for 30 matches at 20 credits each. The sample is now matchdays 17 and 18: 20 matches. Nothing else in the plan or the pass mark changed.
+
 ## Pass mark
 
 1. The 6% assumption fails if the main group's interval sits wholly above 6%.
