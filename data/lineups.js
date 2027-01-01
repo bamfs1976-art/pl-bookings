@@ -5,7 +5,7 @@
 // through PLDCore.matchSquadName. A fixture absent from here prices off
 // squad minute-weights exactly as it always has — that is the normal
 // state until about an hour before kick-off, not a failure.
-// Fetched 2027-01-01T17:10Z.
+// Fetched 2027-01-01T19:31Z.
 //
 // THE GLOBAL IS NOT CALLED `LINEUPS`, and that is deliberate. index.html
 // already declares a top-level `const LINEUPS` for assets/lineup.js (the
@@ -14,7 +14,7 @@
 // a parse error, not a shadow: the whole inline script fails and the desk
 // renders blank. Read `window.LINEUP_SHEETS`.
 var __LINEUP_SHEETS = {
-  "1563373":{"BUR":{start:["M. Weiß", "O. Sonne", "A. Ahmedhodžić", "Igor", "C. Roberts", "J. Laurent", "Max Alleyne", "U. Raghouber", "L. Ramazani", "A. Ramsey", "J. Banel"],sub:["M. Trésor", "K. Walker", "Z. Amdouni", "E. Agyei", "Delfim Betuela Luwawu", "M. Campbell", "G. Coudert", "A. Hountondji", "H. Mejbri"]},"SHU":{start:["M. Cooper", "H. Choudhury", "J. Tanganga", "L. Kitching", "R. Norrington-Davies", "R. Donovan", "Sydie Peck", "O. Arblaster", "H. Burrows", "B. Brereton", "J. Ayew"],sub:["J. Rothwell", "P. Bamford", "J. Baptiste", "T. Campbell", "T. Cannon", "A. Davies", "S. McCallum", "M. McGuinness", "J. Riedewald"]}},
+  "1557552":{"EVE":{start:["J. Pickford", "J. O'Brien", "J. Tarkowski", "J. Branthwaite", "V. Mykolenko", "H. Armstrong", "J. Garner", "M. Röhl", "K. Dewsbury-Hall", "C. Alcaraz", "B. Johnson"],sub:["A. Maitland-Niles", "M. Keane", "J. Grealish", "T. Dibling", "T. Barry", "Tyrique George", "B. Graham", "M. Travers", "T. King"]},"LEE":{start:["J. Trafford", "J. Justin", "N. Elvedi", "T. Muharemović", "J. Bogle", "E. Ampadu", "A. Tanaka", "G. Gudmundsson", "S. Longstaff", "N. Okafor", "D. Calvert-Lewin"],sub:["I. Gruev", "H. Wilson", "D. James", "M. Zetterer", "J. Bijol", "M. Bard", "J. Rodon", "A. Stach", "L. Nmecha"]}},
 };
 if (typeof module !== "undefined" && module.exports) module.exports = __LINEUP_SHEETS;
 if (typeof window !== "undefined") window.LINEUP_SHEETS = __LINEUP_SHEETS;
