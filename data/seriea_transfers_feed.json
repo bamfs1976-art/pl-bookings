@@ -1,6 +1,6 @@
 {
   "note": "PROPOSALS from API-Football /transfers, for a person to read. data/transfers.json is the hand-curated overlay that is actually applied; this is not.",
-  "since": "2026-09-02",
+  "since": "2026-09-03",
   "moves": [
     {
       "n": "E. Borsani",
@@ -327,15 +327,6 @@
       "type": "Free agent"
     },
     {
-      "n": "Patric",
-      "from": "Lazio",
-      "to": "Ittifaq",
-      "fromCode": "LAZ",
-      "toCode": null,
-      "date": "2026-09-26",
-      "type": "-"
-    },
-    {
       "n": "D. Alaba",
       "from": "Real Madrid",
       "to": "Udinese",
@@ -480,15 +471,6 @@
       "type": "Loan"
     },
     {
-      "n": "E. Piana",
-      "from": "Udinese",
-      "to": "Koper",
-      "fromCode": "UDI",
-      "toCode": null,
-      "date": "2026-09-05",
-      "type": "Transfer"
-    },
-    {
       "n": "D. Hodzic",
       "from": "AC Milan",
       "to": "Istra 1961",
@@ -549,60 +531,6 @@
       "fromCode": "FIO",
       "toCode": null,
       "date": "2026-09-03",
-      "type": "Transfer"
-    },
-    {
-      "n": "R. Rodríguez",
-      "from": "Real Betis",
-      "to": "Torino",
-      "fromCode": null,
-      "toCode": "TOR",
-      "date": "2026-09-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "K. Ehizibue",
-      "from": "Udinese",
-      "to": "Genoa",
-      "fromCode": "UDI",
-      "toCode": "GEN",
-      "date": "2026-09-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "I. Koutsoupias",
-      "from": "Frosinone",
-      "to": "Anderlecht",
-      "fromCode": "FRO",
-      "toCode": null,
-      "date": "2026-09-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Romagnoli",
-      "from": "Lazio",
-      "to": "Al Sadd",
-      "fromCode": "LAZ",
-      "toCode": null,
-      "date": "2026-09-02",
-      "type": "Transfer"
-    },
-    {
-      "n": "A. Paleari",
-      "from": "Torino",
-      "to": "AEK Larnaca",
-      "fromCode": "TOR",
-      "toCode": null,
-      "date": "2026-09-02",
-      "type": "Free agent"
-    },
-    {
-      "n": "A. Barák",
-      "from": "Fiorentina",
-      "to": "Apoel Nicosia",
-      "fromCode": "FIO",
-      "toCode": null,
-      "date": "2026-09-02",
       "type": "Transfer"
     }
   ]
