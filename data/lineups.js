@@ -5,7 +5,7 @@
 // through PLDCore.matchSquadName. A fixture absent from here prices off
 // squad minute-weights exactly as it always has — that is the normal
 // state until about an hour before kick-off, not a failure.
-// Fetched 2027-01-02T11:10Z.
+// Fetched 2027-01-02T12:01Z.
 //
 // THE GLOBAL IS NOT CALLED `LINEUPS`, and that is deliberate. index.html
 // already declares a top-level `const LINEUPS` for assets/lineup.js (the
@@ -15,6 +15,7 @@
 // renders blank. Read `window.LINEUP_SHEETS`.
 var __LINEUP_SHEETS = {
   "1550249":{"CAG":{start:["E. Caprile", "A. Obert", "J. Rodríguez", "A. Deiola", "Zé Pedro", "A. Romano", "H. Winks", "M. Adopo", "D. Maldini", "J. Fazzini", "A. Sugamele"],sub:["Y. Trepy", "R. Ciervo", "G. Aurelio", "A. Fadera", "R. Gagliardini", "N. Grandu", "Riyad Idrissi", "Y. Massolin", "Enoch Mawassa Nkazi", "P. Mendy", "B. Radunović", "A. Sherri", "Y. Sugawara", "Ivan Stoyanov Sulev", "A. Akarakiri"]},"GEN":{start:["J. Bijlow", "J. Vásquez", "L. Østigård", "A. Marcandalli", "M. Mitaj", "H. Traorè", "D. Sow", "S. Wiafe", "M. Ellertsson", "M. Osmajić", "L. Lucca"],sub:["D. Sommariva", "F. Stolz", "L. Venturino", "S. Sabelli", "D. Puczka", "S. Otoa", "E. Meichtry", "E. Havel", "M. Frendrup", "S. El Shaarawy", "K. Ehizibue", "C. Drameh", "Alexsandro Amorim", "T. Baldanzi"]}},
+  "1557550":{"BHA":{start:["B. Verbruggen", "F. Kadıoğlu", "L. Vušković", "P. Struijk", "O. Boscagli", "P. Groß", "José María Andrés Baixauli", "D. Gómez", "J. Hinshelwood", "M. De Cuyper", "C. Kostoulas"],sub:["G. Rutter", "Y. Ayari", "I. Osman", "Y. Minteh", "J. Steele", "J. Hadjam", "Costinha", "M. Wieffer", "M. Svoboda"]},"MUN":{start:["S. Lammens", "N. Mazraoui", "H. Maguire", "Lisandro Martínez", "Diogo Dalot", "Y. Tielemans", "K. Mainoo", "B. Mbeumo", "Bruno Fernandes", "P. Dorgu", "M. Rashford"],sub:["T. Fletcher", "H. Amass", "T. Heaton", "K. Darlow", "J. Zirkzee", "A. Diallo", "S. Lacey", "Daniel Armer", "Victor Musa"]}},
 };
 if (typeof module !== "undefined" && module.exports) module.exports = __LINEUP_SHEETS;
 if (typeof window !== "undefined") window.LINEUP_SHEETS = __LINEUP_SHEETS;
